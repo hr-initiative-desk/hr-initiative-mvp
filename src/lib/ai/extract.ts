@@ -15,10 +15,16 @@ export type ExtractResult = ExtractSuccess | ExtractFailure;
 
 const fail = (code: ExtractFailure["code"], message: string): ExtractFailure => ({ ok: false, code, message });
 
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+/** Names travel outside the envelope, so they are flattened to one short line each. */
+const cleanName = (n: string) => n.replace(/[\u0000-\u001f\u007f\u2028\u2029<>]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+
 export function buildUserMessage(input: ExtractInput): string {
+  const date = input.meetingDate && ISO.test(input.meetingDate) ? input.meetingDate : null;
+  const people = (input.knownPeople ?? []).map(cleanName).filter(Boolean).slice(0, 200);
   const lines = [
-    input.meetingDate ? `Meeting date: ${input.meetingDate}` : "Meeting date: not given",
-    input.knownPeople?.length ? `Workspace members (for matching names only): ${input.knownPeople.join(", ")}` : "",
+    date ? `Meeting date: ${date}` : "Meeting date: not given",
+    people.length ? `Workspace members (for matching names only): ${people.join(", ")}` : "",
     wrapSource(input.notes, { label: "meeting notes" }),
   ];
   return lines.filter(Boolean).join("\n\n");

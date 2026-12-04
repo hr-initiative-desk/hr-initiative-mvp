@@ -7,7 +7,7 @@ export type Scan = { categories: CategoryT[]; spans: Span[] };
 
 /**
  * Contract:
- * - Returns every category whose terms or patterns appear in text (case-insensitive, whole words only: "repay" and "payroll" are not hits).
+ * - Returns every category whose terms or patterns appear in text (case-insensitive, whole words with an optional plural s or es: "repay" and "payroll" are not hits, "raises" is).
  * - spans: non-overlapping, sorted by start, text === input.slice(start, end). Overlapping hits merge into the earliest category.
  * - Categories covered at minimum: medical (medical leave, diagnosis, surgery, therapy, disability, accommodation), leave (FMLA, leave of absence, parental leave, out on leave),
  *   pay (salary, raise, compensation for a named person, pay cut, bonus amount, garnishment), discipline (write-up, PIP, performance improvement plan, warning, termination, fired),
@@ -18,7 +18,7 @@ export type Scan = { categories: CategoryT[]; spans: Span[] };
 const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[\s-]+/g, "[\\s-]+");
 const PATTERNS: Array<[CategoryT, RegExp]> = TERMS.map(([c, terms]) => [
   c,
-  new RegExp(`(?<![A-Za-z0-9])(?:${[...terms].sort((a, b) => b.length - a.length).map(esc).join("|")})(?![A-Za-z0-9])`, "gi"),
+  new RegExp(`(?<![A-Za-z0-9])(?:${[...terms].sort((a, b) => b.length - a.length).map(esc).join("|")})(?:s|es)?(?![A-Za-z0-9])`, "gi"),
 ]);
 
 export function scanSensitivity(text: string): Scan {

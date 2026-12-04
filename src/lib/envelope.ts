@@ -18,11 +18,14 @@ export class NotesTooLongError extends Error {
  * - Any `<source`, `</source` (any case, with optional whitespace or attributes) in `text` is escaped so it cannot close or reopen the envelope.
  * - `label`, when given, appears as an attribute value with quotes and angle brackets escaped.
  * - Throws NotesTooLongError when text.length > MAX_NOTES_CHARS.
+ * - Text is NFKC-normalized and zero-width characters are removed, so look-alike tags are escaped too.
  * - The rest of the text is otherwise unchanged (a reader can recover the words).
  */
 export function wrapSource(text: string, opts: { label?: string } = {}): string {
   if (text.length > MAX_NOTES_CHARS) throw new NotesTooLongError(text.length);
-  const body = text.replace(/<(\s*\/?\s*source\b)/gi, "&lt;$1");
+  // Zero-width characters and fullwidth look-alikes could read as a tag to a model, so normalize first.
+  const flat = text.normalize("NFKC").replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, "");
+  const body = flat.replace(/<(\s*\/?\s*source\b)/gi, "&lt;$1");
   const attr = opts.label === undefined ? "" : ` label="${escapeAttr(opts.label)}"`;
   return `<source${attr}>\n${body}\n</source>`;
 }
