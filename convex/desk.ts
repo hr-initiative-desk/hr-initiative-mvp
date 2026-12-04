@@ -22,6 +22,10 @@ const ProposalSchema = ItemSchema.extend({ flags: z.array(z.enum(FLAGS)) }).stri
 const ITEM_FIELDS = ["title", "status", "ownerName", "dueDate", "sealed"] as const;
 type ItemField = (typeof ITEM_FIELDS)[number] | "status" | "sealed";
 const now = () => new Date().toISOString();
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+// Size caps (review finding 2): one member must not be able to make the board unreadable for everyone.
+const MAX = { name: 80, wsName: 120, meetingTitle: 120, notes: 30_000, proposalBytes: 8_000, proposals: 40, userId: 200 };
+const tooLong = (s: string | null | undefined, n: number) => typeof s === "string" && s.length > n;
 
 // Domain shapes (id, not _id), matching src/lib/data/types.ts.
 const wsOut = (w: Doc<"workspaces">) => ({ id: w._id as string, name: w.name, ownerId: w.ownerId });
@@ -39,6 +43,7 @@ const log = (ctx: MutationCtx, e: { itemId: Id<"items">; actor: string; action: 
 
 /** C3: the server never trusts the client's sensitivity. The net can only raise a proposal to sealed. */
 function serverNet(raw: unknown) {
+  if (JSON.stringify(raw ?? null).length > MAX.proposalBytes) return fail("AccessDenied");
   const parsed = ProposalSchema.safeParse(raw);
   if (!parsed.success) return fail("NotFound");
   const p = structuredClone(parsed.data);
@@ -69,7 +74,9 @@ export const joinDemo = mutation({
     const ident = await ctx.auth.getUserIdentity();
     if (!ident) return fail("AccessDenied");
     const me = ident.subject;
-    const display = (name ?? ident.name ?? me).replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 80) || me;
+    // Review finding 1: the shown name comes only from the verified Clerk claim, never from the client, so nobody can pose as a colleague in the share picker.
+    void name;
+    const display = (ident.name ?? me).replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 80) || me;
     await upsertUser(ctx, me, display);
     let ws = await ctx.db.query("workspaces").withIndex("by_demo", (q) => q.eq("demo", true)).first();
     if (!ws) {
@@ -87,7 +94,7 @@ export const createWorkspace = mutation({
   args: { name: v.string() },
   handler: async (ctx, { name }) => {
     const me = await who(ctx);
-    const id = await ctx.db.insert("workspaces", { name: name.slice(0, 120), ownerId: me });
+    const id = await ctx.db.insert("workspaces", { name: name.slice(0, MAX.wsName), ownerId: me });
     await ctx.db.insert("members", { workspaceId: id, userId: me, role: "owner" });
     return wsOut((await ctx.db.get(id))!);
   },
@@ -98,7 +105,7 @@ export const addMember = mutation({
   handler: async (ctx, { workspaceId, userId }) => {
     const me = await who(ctx);
     const ws = await loadMaybe(ctx, "workspaces", workspaceId);
-    if (!ws || ws.ownerId !== me) return fail("AccessDenied");
+    if (!ws || ws.ownerId !== me || tooLong(userId, MAX.userId)) return fail("AccessDenied");
     if (!(await isMember(ctx, userId, ws._id))) await ctx.db.insert("members", { workspaceId: ws._id, userId, role: "member" });
     return null;
   },
@@ -123,6 +130,7 @@ export const saveMeeting = mutation({
   handler: async (ctx, { workspaceId, title, notes, meetingDate }) => {
     const me = await who(ctx);
     const ws = await memberWorkspace(ctx, me, workspaceId);
+    if (tooLong(title, MAX.meetingTitle) || tooLong(notes, MAX.notes) || (meetingDate != null && !ISO_DATE.test(meetingDate))) return fail("AccessDenied");
     const id = await ctx.db.insert("meetings", { workspaceId: ws._id, createdBy: me, title, notes, meetingDate: meetingDate ?? null, createdAt: now() });
     return meetingOut((await ctx.db.get(id))!);
   },
@@ -145,7 +153,7 @@ export const saveProposals = mutation({
     const me = await who(ctx);
     const m = await load(ctx, "meetings", meetingId);
     if (m.createdBy !== me || !(await isMember(ctx, me, m.workspaceId))) return fail("NotFound");
-    if (proposals.length > 40) return fail("AccessDenied");
+    if (proposals.length > MAX.proposals) return fail("AccessDenied");
     const clean = proposals.map(serverNet); // validate all before writing any
     const out = [];
     for (const data of clean) {
@@ -174,12 +182,14 @@ export const acceptProposal = mutation({
     const p = await ownProposal(ctx, me, proposalId);
     if (p.status !== "open") return fail("AccessDenied");
     const d = ProposalSchema.parse(p.data);
-    const title = (edits.title ?? d.title).slice(0, 200);
-    // C4: an edited title is scanned again; a hit seals the item.
-    const sealed = d.sensitivity.level === "sealed" || scanSensitivity(title).categories.length > 0;
+    if (tooLong(edits.title, 200) || tooLong(edits.ownerName, MAX.name) || (edits.dueDate != null && !ISO_DATE.test(edits.dueDate))) return fail("AccessDenied");
+    const title = edits.title ?? d.title;
+    const ownerName = edits.ownerName !== undefined ? edits.ownerName : d.owner.name;
+    // C4: edited text is scanned again (title and owner); a hit seals the item.
+    const sealed = d.sensitivity.level === "sealed" || scanSensitivity([title, ownerName ?? ""].join("\n")).categories.length > 0;
     const id = await ctx.db.insert("items", {
       workspaceId: p.workspaceId, createdBy: me, proposalId: p._id, title, detail: d.detail, status: "open",
-      ownerName: edits.ownerName !== undefined ? edits.ownerName : d.owner.name,
+      ownerName,
       dueDate: edits.dueDate !== undefined ? edits.dueDate : d.due.date,
       hrFunction: d.hr_function, sealed, sourceQuote: d.source_quote,
     });
@@ -333,5 +343,17 @@ export const boardShareable = query({
     if (!me || !ws || !(await isMember(ctx, me, ws._id))) return [];
     const rows = await ctx.db.query("items").withIndex("by_ws", (q) => q.eq("workspaceId", ws._id)).collect();
     return rows.filter((i) => !i.sealed).map(itemOut);
+  },
+});
+
+/** Review finding 3: the LiveKit token route asks this, as the signed-in user, which room they may join. Members of the demo workspace get its room; everyone else gets null. */
+export const roomAccess = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await whoMaybe(ctx);
+    if (!me) return null;
+    const ws = await ctx.db.query("workspaces").withIndex("by_demo", (q) => q.eq("demo", true)).first();
+    if (!ws || !(await isMember(ctx, me, ws._id))) return null;
+    return { room: `ws-${String(ws._id).toLowerCase().replace(/[^a-z0-9]/g, "")}`.slice(0, 40), name: (await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", me)).first())?.name ?? me };
   },
 });

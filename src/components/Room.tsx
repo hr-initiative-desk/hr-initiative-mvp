@@ -13,7 +13,6 @@ type Line = { id: string; who: string; name: string; text: string; at: number; m
 type Person = { id: string; name: string; speaking: boolean; mine: boolean };
 type SpeechRec = { continuous: boolean; interimResults: boolean; lang: string; start(): void; stop(): void; onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null; onend: (() => void) | null };
 
-const ROOM = "people-team";
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 const btn = "inline-flex min-h-9 items-center justify-center rounded-lg border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laurel disabled:opacity-50";
@@ -65,7 +64,7 @@ export default function Room() {
   async function join(withMic: boolean) {
     setPhase("joining"); setError("");
     try {
-      const res = await fetch("/api/livekit/token", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ room: ROOM }) });
+      const res = await fetch("/api/livekit/token", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
       const out = (await res.json()) as { token?: string; url?: string; message?: string };
       if (!res.ok || !out.token || !out.url) { setError(out.message ?? copy.room.failed); setPhase("error"); return; }
       const room = new LkRoom({ adaptiveStream: true, dynacast: true });

@@ -1,6 +1,8 @@
 "use client";
 
-// The desk: paste notes, review proposals, approve onto the board. Runs on the local adapter (browser storage) until the backend lands.
+// The desk: paste notes, review proposals, approve onto the board.
+// Guest mode runs on the local adapter (browser storage) with a "Viewing as" switch, so judges never need to sign in.
+// Live mode runs on Convex as the signed-in Clerk user; the server enforces the sealed lane, this file only displays it.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { copy } from "@/ui/copy";
 import { createLocalRepo } from "@/lib/data/local";
@@ -14,6 +16,15 @@ const META_KEY = "hrid-desk-v1";
 type Meta = { workspaceId: string; shared: string[] };
 type Who = "you" | "colleague";
 type Notice = { tone: "ok" | "warn"; text: string } | null;
+
+/** What the live (signed-in) desk needs beyond the Repo. */
+export type LiveSource = {
+  repo: Repo;
+  me: { id: string; name: string };
+  workspaceId: string;
+  listMembers(): Promise<{ userId: string; name: string }[]>;
+  myInvites(): Promise<{ itemId: string; from: string }[]>;
+};
 
 const safeStorage = () => {
   try { const t = "__hrid"; localStorage.setItem(t, t); localStorage.removeItem(t); return localStorage; } catch { return undefined; }
@@ -45,12 +56,17 @@ const btn = "inline-flex min-h-9 items-center justify-center rounded-lg border p
 const btnPrimary = `${btn} border-laurel bg-laurel text-surface hover:opacity-90`;
 const btnQuiet = `${btn} border-line bg-raised text-ink hover:bg-stone`;
 
-export default function Desk() {
+export default function Desk({ live, guestBanner = false }: { live?: LiveSource; guestBanner?: boolean }) {
   const [repo, setRepo] = useState<Repo | null>(null);
   const [meta, setMeta] = useState<Meta | null>(null);
   const [who, setWho] = useState<Who>("you");
-  const actor = DEMO_USERS[who];
+  const actor = live ? live.me : DEMO_USERS[who];
   const other = DEMO_USERS[who === "you" ? "colleague" : "you"];
+  const [members, setMembers] = useState<{ userId: string; name: string }[]>([]);
+  const [invites, setInvites] = useState<{ itemId: string; from: string }[]>([]);
+  const [invited, setInvited] = useState<Set<string>>(new Set());
+  const [shareTo, setShareTo] = useState<Record<string, string>>({});
+  const nameOf = (id: string) => members.find((m) => m.userId === id)?.name ?? id;
 
   const [title, setTitle] = useState("");
   const [date, setDate] = useState("");
@@ -66,11 +82,16 @@ export default function Desk() {
 
   useEffect(() => {
     let alive = true;
-    boot().then(({ repo, meta }) => { if (alive) { setRepo(repo); setMeta(meta); } });
+    if (live) {
+      // Deferred so the first render never sets state synchronously inside the effect.
+      queueMicrotask(() => { if (alive) { setRepo(live.repo); setMeta({ workspaceId: live.workspaceId, shared: [] }); } });
+    } else {
+      boot().then(({ repo, meta }) => { if (alive) { setRepo(repo); setMeta(meta); } });
+    }
     return () => { alive = false; };
-  }, []);
+  }, [live]);
 
-  type Snap = { ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; sh: number };
+  type Snap = { ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; sh: number; inv: Set<string>; mem: { userId: string; name: string }[]; pend: { itemId: string; from: string }[] };
   const load = useCallback(async (): Promise<Snap | null> => {
     if (!repo || !meta) return null;
     const [ps, is, sh] = await Promise.all([
@@ -79,20 +100,29 @@ export default function Desk() {
       repo.boardShareable(actor.id, meta.workspaceId),
     ]);
     const evs: Record<string, ItemEvent | undefined> = {};
+    const inv = new Set<string>();
     for (const i of is) {
       const list = await repo.listEvents(actor.id, i.id);
       evs[i.id] = [...list].reverse().find((e) => e.action !== "created" && e.action !== "invited");
+      if (list.some((e) => e.action === "invited")) inv.add(i.id);
     }
-    return { ps, is, evs, sh: sh.length };
-  }, [repo, meta, actor.id]);
-  const apply = useCallback((s: Snap | null) => { if (!s) return; setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setShareable(s.sh); }, []);
+    const [mem, pend] = live ? await Promise.all([live.listMembers(), live.myInvites()]) : [[], []];
+    return { ps, is, evs, sh: sh.length, inv, mem, pend };
+  }, [repo, meta, actor.id, live]);
+  const apply = useCallback((s: Snap | null) => {
+    if (!s) return;
+    setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setShareable(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend);
+  }, []);
   const refresh = async () => apply(await load());
 
   useEffect(() => {
     let alive = true;
-    load().then((s) => { if (alive) apply(s); });
-    return () => { alive = false; };
-  }, [load, apply]);
+    const tick = () => load().then((s) => { if (alive) apply(s); }).catch(() => { /* next tick retries */ });
+    tick();
+    // Live mode: pick up teammates' changes. Guest mode is single-browser, so no polling.
+    const timer = live ? setInterval(tick, 5000) : null;
+    return () => { alive = false; if (timer) clearInterval(timer); };
+  }, [load, apply, live]);
 
   const saveMeta = (m: Meta) => { setMeta(m); try { localStorage.setItem(META_KEY, JSON.stringify(m)); } catch { /* demo only */ } };
   const say = (n: Notice) => setNotice(n);
@@ -104,7 +134,7 @@ export default function Desk() {
       const res = await fetch("/api/extract", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ notes, meetingDate: date || null, knownPeople: [DEMO_USERS.you.name, DEMO_USERS.colleague.name] }),
+        body: JSON.stringify({ notes, meetingDate: date || null, knownPeople: live ? members.map((m) => m.name) : [DEMO_USERS.you.name, DEMO_USERS.colleague.name] }),
       });
       const out = (await res.json()) as ExtractResult & { reader?: "claude" | "local" };
       if (!out.ok) { say({ tone: "warn", text: out.message }); return; }
@@ -130,9 +160,12 @@ export default function Desk() {
   }
 
   const pendingShares = useMemo(
-    () => (who === "colleague" && meta ? meta.shared.filter((id) => !items.some((i) => i.id === id)) : []),
-    [who, meta, items],
+    () => live
+      ? invites.filter((v) => !items.some((i) => i.id === v.itemId)).map((v) => v.itemId)
+      : (who === "colleague" && meta ? meta.shared.filter((id) => !items.some((i) => i.id === id)) : []),
+    [live, invites, who, meta, items],
   );
+  const viewerIsColleague = !live && who === "colleague";
 
   const lanes: { key: ItemStatus | "sealed"; name: string }[] = [
     { key: "open", name: copy.lanes.open },
@@ -144,6 +177,15 @@ export default function Desk() {
 
   return (
     <>
+      {guestBanner ? (
+        <p className="mx-auto mt-4 w-full max-w-7xl rounded-lg border border-line bg-raised px-4 py-2 text-sm text-muted sm:px-6">{copy.desk.guestBanner}</p>
+      ) : null}
+      {live ? (
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-6">
+          <p className="text-sm text-muted">{copy.desk.liveAs(live.me.name)}</p>
+          <p className="text-xs text-muted">{copy.desk.liveData}</p>
+        </div>
+      ) : (
       <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-6">
         <div role="radiogroup" aria-label={copy.desk.viewingAs} className="relative inline-flex items-center gap-1 rounded-lg border border-line bg-raised p-1">
           <span className="px-2 text-xs text-muted">{copy.desk.viewingAs}</span>
@@ -164,6 +206,7 @@ export default function Desk() {
           <button className={btnQuiet} onClick={reset}>{copy.desk.reset}</button>
         </div>
       </div>
+      )}
 
       <p ref={liveRef} role="status" aria-live="polite" className="mx-auto w-full max-w-7xl px-4 sm:px-6">
         {notice ? (
@@ -206,7 +249,7 @@ export default function Desk() {
           <h2 id="region-review" className="font-display text-lg font-semibold text-ink">{copy.regions.review.title}</h2>
           {proposals.length === 0 ? (
             <p className="mt-3 rounded-xl border border-dashed border-line bg-stone p-4 text-sm text-muted">
-              {who === "colleague" ? copy.desk.colleagueProposals : copy.regions.review.empty}
+              {viewerIsColleague ? copy.desk.colleagueProposals : copy.regions.review.empty}
             </p>
           ) : (
             <ul className="mt-3 grid gap-3">
@@ -251,9 +294,14 @@ export default function Desk() {
           </div>
           {pendingShares.length ? (
             <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-porphyry bg-porphyry-soft p-3 text-sm text-ink">
-              {pendingShares.map((id) => (
-                <button key={id} className={btnQuiet} onClick={() => act(() => repo!.acceptInvite(actor.id, id))}>{copy.desk.acceptInvite}</button>
-              ))}
+              {pendingShares.map((id) => {
+                const from = invites.find((v) => v.itemId === id)?.from;
+                return (
+                  <button key={id} className={btnQuiet} onClick={() => act(() => repo!.acceptInvite(actor.id, id))}>
+                    {live && from ? copy.desk.acceptInviteFrom(nameOf(from)) : copy.desk.acceptInvite}
+                  </button>
+                );
+              })}
             </div>
           ) : null}
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -265,14 +313,15 @@ export default function Desk() {
                   <h3 className={`text-sm font-semibold ${sealedLane ? "text-porphyry" : "text-ink"}`}>
                     {lane.name} <span className="font-normal text-muted">{list.length}</span>
                   </h3>
-                  {sealedLane ? <p className="mt-1 text-xs text-muted">{who === "colleague" ? copy.desk.sealedHiddenNote : copy.lanes.sealedNote}</p> : null}
+                  {sealedLane ? <p className="mt-1 text-xs text-muted">{viewerIsColleague ? copy.desk.sealedHiddenNote : copy.lanes.sealedNote}</p> : null}
                   {list.length === 0 ? (
                     <p className="mt-3 rounded-lg border border-dashed border-line p-3 text-xs text-muted">{copy.desk.nothingInLane}</p>
                   ) : (
                     <ul className="mt-3 grid gap-2">
                       {list.map((i) => {
                         const mine = i.createdBy === actor.id;
-                        const shared = meta?.shared.includes(i.id);
+                        const shared = live ? invited.has(i.id) : meta?.shared.includes(i.id);
+                        const others = members.filter((m) => m.userId !== actor.id);
                         const ev = lastEvent[i.id];
                         return (
                           <li key={i.id} className="rounded-xl border border-line bg-surface p-3">
@@ -289,7 +338,31 @@ export default function Desk() {
                               {mine ? (
                                 <button className={`${btnQuiet} min-h-8 px-2 text-xs`} onClick={() => act(() => repo!.setSealed(actor.id, i.id, !i.sealed))}>{i.sealed ? copy.desk.unseal : copy.desk.seal}</button>
                               ) : null}
-                              {mine && i.sealed ? (
+                              {mine && i.sealed && live ? (
+                                <span className="inline-flex items-center gap-1">
+                                  {shared ? <span className={`${chip} border-line text-muted`}>{copy.desk.sharedChip}</span> : null}
+                                  {others.length ? (
+                                    <>
+                                      <label className="sr-only" htmlFor={`share-${i.id}`}>{copy.desk.shareWith}</label>
+                                      <select
+                                        id={`share-${i.id}`}
+                                        value={shareTo[i.id] ?? ""}
+                                        onChange={(e) => setShareTo({ ...shareTo, [i.id]: e.target.value })}
+                                        className="min-h-8 rounded-lg border border-line bg-surface px-2 text-xs text-ink"
+                                      >
+                                        <option value="">{copy.desk.shareWith}</option>
+                                        {others.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}
+                                      </select>
+                                      <button
+                                        className={`${btnQuiet} min-h-8 px-2 text-xs`}
+                                        disabled={!shareTo[i.id]}
+                                        onClick={() => act(() => repo!.inviteToItem(actor.id, i.id, shareTo[i.id]), copy.desk.sharedToast(nameOf(shareTo[i.id])))}
+                                      >{copy.desk.share}</button>
+                                    </>
+                                  ) : <span className="text-xs text-muted">{copy.desk.noTeammates}</span>}
+                                </span>
+                              ) : null}
+                              {mine && i.sealed && !live ? (
                                 shared ? <span className={`${chip} border-line text-muted`}>{copy.desk.invited(other.name.split(" ")[0])}</span> : (
                                   <button className={`${btnQuiet} min-h-8 px-2 text-xs`} onClick={() => act(async () => {
                                     await repo!.inviteToItem(actor.id, i.id, other.id);

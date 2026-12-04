@@ -338,3 +338,60 @@ describe("sealed lane: a non-invited colleague never sees a sealed item", () => 
     expect((await repo.getItem(INVITEE, w.sealed.id)).status).toBe("in_progress");
   });
 });
+
+// Fresh-context review findings (Dec 4). Written before the fixes and watched to fail.
+describe("review 1: display names come from the verified identity", () => {
+  it("joinDemo ignores a forged name argument", async () => {
+    const t = newT();
+    await t.withIdentity({ subject: "dana", name: "Dana Ruiz" }).mutation(makeFunctionReference<"mutation">("desk:joinDemo"), { name: "Dana Ruiz" });
+    await t.withIdentity({ subject: "mal", name: "Mal Fox" }).mutation(makeFunctionReference<"mutation">("desk:joinDemo"), { name: "Dana Ruiz" });
+    const wsId = await t.run(async (ctx) => (await ctx.db.query("workspaces").withIndex("by_demo", (q) => q.eq("demo", true)).first())!._id as string);
+    const rows = (await t.withIdentity({ subject: "dana", name: "Dana Ruiz" }).query(makeFunctionReference<"query">("desk:listMembers"), { workspaceId: wsId })) as Array<{ userId: string; name: string }>;
+    expect(rows.find((r) => r.userId === "mal")?.name).toBe("Mal Fox");
+  });
+});
+
+describe("review 2: free-text inputs are bounded and scanned", () => {
+  it("rejects a huge ownerName on accept and stores nothing", async () => {
+    const { t, repo } = setup();
+    const ws = await repo.createWorkspace(OWNER, "W");
+    const m = await repo.saveMeeting(OWNER, ws.id, { title: "t", notes: "n" });
+    const [p] = await repo.saveProposals(OWNER, m.id, [proposal()]);
+    let threw = false;
+    try { await repo.acceptProposal(OWNER, p.id, { ownerName: "x".repeat(10_000) }); } catch { threw = true; }
+    expect(threw).toBe(true);
+    expect(await t.run(async (ctx) => (await ctx.db.query("items").collect()).length)).toBe(0);
+  });
+  it("rejects a due date that is not ISO", async () => {
+    const { repo } = setup();
+    const ws = await repo.createWorkspace(OWNER, "W");
+    const m = await repo.saveMeeting(OWNER, ws.id, { title: "t", notes: "n" });
+    const [p] = await repo.saveProposals(OWNER, m.id, [proposal()]);
+    await rejectsWith(repo.acceptProposal(OWNER, p.id, { dueDate: "whenever" }), AccessDenied, NotFound, Error);
+  });
+  it("an ownerName that mentions leave seals the item", async () => {
+    const { repo } = setup();
+    const ws = await repo.createWorkspace(OWNER, "W");
+    const m = await repo.saveMeeting(OWNER, ws.id, { title: "t", notes: "n" });
+    const [p] = await repo.saveProposals(OWNER, m.id, [proposal()]);
+    expect((await repo.acceptProposal(OWNER, p.id, { ownerName: "Jane, on medical leave" })).sealed).toBe(true);
+  });
+  it("caps meeting notes", async () => {
+    const { repo } = setup();
+    const ws = await repo.createWorkspace(OWNER, "W");
+    let threw = false;
+    try { await repo.saveMeeting(OWNER, ws.id, { title: "t", notes: "n".repeat(30_001) }); } catch { threw = true; }
+    expect(threw).toBe(true);
+  });
+});
+
+describe("review 3: roomAccess", () => {
+  it("returns the demo workspace room only to its members", async () => {
+    const t = newT();
+    await t.withIdentity({ subject: "ana", name: "Ana" }).mutation(makeFunctionReference<"mutation">("desk:joinDemo"), {});
+    const r = (await t.withIdentity({ subject: "ana", name: "Ana" }).query(makeFunctionReference<"query">("desk:roomAccess"), {})) as { room: string } | null;
+    expect(r?.room).toMatch(/^ws-[a-z0-9]+$/);
+    expect(await t.withIdentity({ subject: "cy", name: "Cy" }).query(makeFunctionReference<"query">("desk:roomAccess"), {})).toBeNull();
+    expect(await t.query(makeFunctionReference<"query">("desk:roomAccess"), {})).toBeNull();
+  });
+});

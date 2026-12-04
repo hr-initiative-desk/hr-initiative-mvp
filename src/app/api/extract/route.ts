@@ -22,7 +22,7 @@ const Body = z.object({
   meetingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   knownPeople: z.array(z.string().max(80)).max(200).optional(),
 });
-// Notes cap is 30,000 characters; leave room for JSON escaping and names. Auth and rate limits arrive with the backend (see HANDOFF).
+// Notes cap is 30,000 characters; leave room for JSON escaping and names. 
 const MAX_BODY_BYTES = 200_000;
 
 export async function POST(req: Request) {
@@ -32,9 +32,9 @@ export async function POST(req: Request) {
   try { json = JSON.parse(raw); } catch { json = null; }
   const body = Body.safeParse(json);
   if (!body.success) return NextResponse.json({ ok: false, code: "invalid", message: "Bad request" }, { status: 400 });
-  // Claude costs money, so it runs only for a signed-in user, inside a rate limit. Everyone else gets the built-in reader.
+  // Claude costs money, so it runs only for a signed-in user, inside a rate limit. Guests (judges included) get the
+  // built-in reader, which is free, so the guest demo never needs a sign-in and never spends.
   const user = await signedInUser();
-  if (clerkOn && !user) return NextResponse.json({ ok: false, code: "invalid", message: copy.auth.signInFirst }, { status: 401 });
   const who = user ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
   if (!allow(`extract:${who}`, Number(process.env.EXTRACT_PER_MINUTE ?? 6), 60_000)) {
     return NextResponse.json({ ok: false, code: "no_answer", message: copy.ai.tooMany }, { status: 429 });
