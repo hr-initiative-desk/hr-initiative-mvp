@@ -41,7 +41,7 @@ export function buildBrief(input: Item[], now: Date): Brief {
 /** Plain text to paste into an email or chat, held for a person to send. */
 export function briefText(b: Brief, dateLabel: string): string {
   const c = copy.brief;
-  const fmt = (l: BriefLine) => `- ${l.title}${l.owner ? ` (${l.owner})` : ""}${l.due ? `, ${c.due} ${shortDate(l.due)}` : ""}`;
+  const fmt = (l: BriefLine) => `- ${l.title.replace(/[.\s]+$/, "")}${l.owner ? ` (${l.owner})` : ""}${l.due ? `, ${c.due} ${shortDate(l.due)}` : ""}`;
   const parts = [c.textTitle(dateLabel), c.textCounts(b.counts.open, b.counts.inProgress, b.counts.done)];
   const add = (h: string, ls: BriefLine[]) => { if (ls.length) parts.push("", h, ...ls.map(fmt)); };
   add(c.overdue, b.overdue);

@@ -32,7 +32,7 @@ export default function BriefPanel({ now }: { now: Date }) {
                 <ul className="mt-1 flex flex-col gap-0.5 text-sm">
                   {ls.slice(0, 5).map((l) => (
                     <li key={l.id}>
-                      <Link href="/work" className="text-ink-body underline-offset-2 hover:underline">{l.title}</Link>
+                      <Link href="/work" className="text-ink-body underline-offset-2 hover:underline">{l.title.replace(/[.\s]+$/, "")}</Link>
                       <span className="text-muted">{l.owner ? `, ${l.owner}` : ""}{l.due ? `, ${shortDate(l.due)}` : ""}</span>
                     </li>
                   ))}
