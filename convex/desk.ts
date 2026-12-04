@@ -108,7 +108,9 @@ export const addMember = mutation({
   handler: async (ctx, { workspaceId, userId }) => {
     const me = await who(ctx);
     const ws = await loadMaybe(ctx, "workspaces", workspaceId);
-    if (!ws || ws.ownerId !== me || tooLong(userId, MAX.userId)) return fail("AccessDenied");
+    // Owner power comes from the members role (admin:setRole), not from who opened the desk.
+    const mine = ws ? await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", ws._id).eq("userId", me)).first() : null;
+    if (!ws || mine?.role !== "owner" || tooLong(userId, MAX.userId)) return fail("AccessDenied");
     if (!(await isMember(ctx, userId, ws._id))) await ctx.db.insert("members", { workspaceId: ws._id, userId, role: "member" });
     return null;
   },
