@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "check:dashes": "node scripts/check-dashes.mjs",
     "test": "vitest run",
-    "verify": "npm run typecheck && npm run lint && npm run check:dashes && npm test"
+    "verify": "npm run typecheck && npm run lint && npm run check:dashes && npm test",
+    "e2e:live": "node scripts/e2e-live.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

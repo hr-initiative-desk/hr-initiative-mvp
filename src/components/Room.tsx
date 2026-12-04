@@ -9,6 +9,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Room as LkRoom, RoomEvent, type Participant, type RemoteParticipant } from "livekit-client";
 import { copy } from "@/ui/copy";
+import { FileText, LogOut, Mic, MicOff, Plus, Send, Users } from "lucide-react";
+import { Button, Empty, fieldClass } from "@/ui/kit";
 import { DESK_HANDOFF_KEY, MAX_LINE, clean, shown, toDeskNotes, typedLine, type Line } from "@/lib/room/transcript";
 
 type Person = { id: string; name: string; speaking: boolean; mine: boolean };
@@ -17,8 +19,6 @@ type Phase = "consent" | "joining" | "in" | "solo" | "error";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
-const btn = "inline-flex min-h-9 items-center justify-center rounded-lg border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laurel disabled:opacity-50";
-const btnQuiet = `${btn} border-line bg-raised text-ink`;
 const newId = () => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `l${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`);
 
 function speechCtor(): (new () => SpeechRec) | null {
@@ -144,22 +144,21 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
 
   return (
     <div className="grid w-full gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-      <section aria-labelledby="room-people" className="min-w-0 rounded-xl border border-line bg-raised p-4">
-        <h2 id="room-people" className="font-display text-lg font-semibold text-ink">{copy.room.title}</h2>
-        <p className="mt-1 text-sm text-muted">{liveReady ? copy.room.intro : copy.room.introSolo}</p>
+      <section aria-labelledby="room-people" className="min-w-0 rounded-xl border border-line bg-raised px-5 py-[18px] shadow-1">
+        <h2 id="room-people" className="flex items-center gap-2.5 text-[17px] font-bold text-ink"><Users size={18} aria-hidden className="text-muted" />{copy.room.people}</h2>
         {!inside ? (
-          <div className="mt-4 rounded-xl border border-line bg-surface p-4">
+          <div className="mt-4 rounded-xl border border-line bg-stone p-4">
             <h3 className="text-sm font-semibold text-ink">{copy.room.consentTitle}</h3>
             <p className="mt-1 text-sm text-muted">{liveReady ? copy.room.consentBody : copy.room.soloBody}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {liveReady ? (
                 <>
-                  <button className={`${btn} border-laurel bg-laurel text-surface`} disabled={phase === "joining"} onClick={() => join(true)}>{copy.room.joinAgree}</button>
-                  <button className={btnQuiet} disabled={phase === "joining"} onClick={() => join(false)}>{copy.room.joinMuted}</button>
-                  <button className={btnQuiet} disabled={phase === "joining"} onClick={startSolo}>{copy.room.notesOnly}</button>
+                  <Button variant="primary" icon={Mic} disabled={phase === "joining"} onClick={() => join(true)}>{copy.room.joinAgree}</Button>
+                  <Button icon={MicOff} disabled={phase === "joining"} onClick={() => join(false)}>{copy.room.joinMuted}</Button>
+                  <Button icon={FileText} disabled={phase === "joining"} onClick={startSolo}>{copy.room.notesOnly}</Button>
                 </>
               ) : (
-                <button className={`${btn} border-laurel bg-laurel text-surface`} onClick={startSolo}>{copy.room.startSolo}</button>
+                <Button variant="primary" icon={FileText} onClick={startSolo}>{copy.room.startSolo}</Button>
               )}
             </div>
             {phase === "error" && liveReady ? <p className="mt-3 text-sm text-muted">{copy.room.fallbackHint}</p> : null}
@@ -167,18 +166,18 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
         ) : (
           <>
             <div className="mt-4 flex flex-wrap gap-2">
-              {phase === "in" ? <button className={btnQuiet} onClick={toggleMute} aria-pressed={muted}>{muted ? copy.room.unmute : copy.room.mute}</button> : null}
+              {phase === "in" ? <Button icon={muted ? Mic : MicOff} onClick={toggleMute} aria-pressed={muted}>{muted ? copy.room.unmute : copy.room.mute}</Button> : null}
               {speechCtor() ? (
-                <button className={btnQuiet} onClick={notes ? stopDictation : startDictation} aria-pressed={notes}>{notes ? copy.room.notesOn : copy.room.notesOff}</button>
+                <Button icon={notes ? MicOff : Mic} onClick={notes ? stopDictation : startDictation} aria-pressed={notes} className={notes ? "border-laurel bg-laurel-soft" : undefined}>{notes ? copy.room.notesOn : copy.room.notesOff}</Button>
               ) : null}
-              <button className={`${btn} border-porphyry bg-porphyry-soft text-ink`} onClick={leave}>{phase === "solo" ? copy.room.endSolo : copy.room.leave}</button>
+              <Button icon={LogOut} className="border-porphyry-line bg-porphyry-soft" onClick={leave}>{phase === "solo" ? copy.room.endSolo : copy.room.leave}</Button>
             </div>
             {phase === "in" ? (
               <>
                 <h3 className="mt-4 text-sm font-semibold text-ink">{copy.room.people}</h3>
                 <ul className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(100%,140px),1fr))] gap-2">
                   {people.map((p) => (
-                    <li key={p.id} className={`rounded-xl border p-3 text-sm ${p.speaking ? "border-laurel bg-laurel-soft" : "border-line bg-surface"}`}>
+                    <li key={p.id} className={`rounded-xl border p-3 text-sm ${p.speaking ? "border-laurel bg-laurel-soft" : "border-line bg-stone"}`}>
                       <span className="font-medium text-ink">{p.name}</span>{p.mine ? <span className="text-xs text-muted"> ({copy.room.you})</span> : null}
                     </li>
                   ))}
@@ -198,25 +197,25 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); say(draft, true); setDraft(""); } }}
                 placeholder={copy.room.typePlaceholder}
-                className="rounded-lg border border-line bg-surface p-3 text-sm text-ink"
+                className={`${fieldClass} min-h-24 py-2.5`}
               />
-              <div><button type="submit" className={btnQuiet} disabled={!draft.trim()}>{copy.room.addLine}</button></div>
+              <div><Button type="submit" icon={Plus} disabled={!draft.trim()}>{copy.room.addLine}</Button></div>
             </form>
           </>
         )}
-        {error ? <p role="alert" className="mt-3 rounded-lg border border-porphyry bg-porphyry-soft px-3 py-2 text-sm text-ink">{error}</p> : null}
+        {error ? <p role="alert" className="mt-3 rounded-lg border border-porphyry-line bg-porphyry-soft px-3 py-2 text-sm text-ink">{error}</p> : null}
       </section>
-      <section aria-labelledby="room-notes" className="min-w-0 rounded-xl border border-line bg-raised p-4">
+      <section aria-labelledby="room-notes" className="min-w-0 rounded-xl border border-line bg-raised px-5 py-[18px] shadow-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="room-notes" className="font-display text-lg font-semibold text-ink">{copy.room.transcript}</h2>
-          {lines.length ? <button className={`${btn} border-laurel bg-laurel text-surface`} onClick={sendToDesk}>{copy.room.sendToDesk}</button> : null}
+          <h2 id="room-notes" className="flex items-center gap-2.5 text-[17px] font-bold text-ink"><FileText size={18} aria-hidden className="text-muted" />{copy.room.transcript}</h2>
+          {lines.length ? <Button variant="primary" icon={Send} onClick={sendToDesk}>{copy.room.sendToDesk}</Button> : null}
         </div>
         {lines.length === 0 ? (
-          <p className="mt-3 rounded-xl border border-dashed border-line bg-stone p-4 text-sm text-muted">{copy.room.empty}</p>
+          <div className="mt-3"><Empty>{copy.room.empty}</Empty></div>
         ) : (
           <ol className="mt-3 grid gap-2" aria-live="polite">
             {lines.map((l) => (
-              <li key={l.id} className="rounded-lg border border-line bg-surface px-3 py-2 text-sm">
+              <li key={l.id} className="rounded-lg border border-line bg-stone px-3 py-2 text-[15px]">
                 <span className="font-semibold text-ink">{l.name}</span>
                 <span className="ml-2 text-xs text-muted">{new Date(l.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}{l.typed ? ` · ${copy.room.typedTag}` : ""}</span>
                 <p className="mt-0.5 text-ink">{shown(l)}</p>
