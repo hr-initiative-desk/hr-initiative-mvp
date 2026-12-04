@@ -1,13 +1,17 @@
 // POST /api/extract { notes, meetingDate? } -> ExtractResult. Uses Claude when the server has a key, else the built-in reader.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
 import { z } from "zod";
 import { runExtraction } from "@/lib/ai/extract";
+import { readWithFallback, sharedBreaker, type Named } from "@/lib/ai/chain";
 import { localProvider } from "@/lib/ai/local";
 import { allow } from "@/lib/rateLimit";
 import { availableReaders, pickReader } from "@/lib/ai/select";
 import { copy } from "@/ui/copy";
+
+// Two model attempts at up to 90 seconds each, then the built-in reader.
+export const maxDuration = 300;
 
 const clerkOn = Boolean(process.env.CLERK_SECRET_KEY && process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
 
@@ -22,7 +26,7 @@ const Body = z.object({
   notes: z.string(),
   meetingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   knownPeople: z.array(z.string().max(80)).max(200).optional(),
-  reader: z.enum(["claude", "openai"]).optional(),
+  reader: z.enum(["claude", "openai", "local"]).optional(),
 });
 const MAX_BODY_BYTES = 200_000;
 // Guests (judges) get Claude too, so the demo shows real AI, but on a short leash. These limits are per server instance;
@@ -33,6 +37,7 @@ const GUEST_PER_DAY = Number(process.env.GUEST_EXTRACT_PER_DAY ?? 100);
 
 /** Which readers this server has keys for, so the desk can show a switch. No secrets, no auth needed. */
 export async function GET() {
+  await connection(); // read the environment per request, not at build time (cacheComponents would prerender this)
   return NextResponse.json({ readers: availableReaders(process.env) });
 }
 
@@ -64,9 +69,11 @@ export async function POST(req: Request) {
   }
   const reader = pickReader({ signedIn: Boolean(user), requested: body.data.reader, env: process.env });
   const system = await readFile(path.join(process.cwd(), "prompts/extract.md"), "utf8");
-  const provider = reader === "claude" ? (await import("@/lib/ai/claude")).claudeProvider()
-    : reader === "openai" ? (await import("@/lib/ai/openai")).openaiProvider()
-    : localProvider;
-  const result = await runExtraction(body.data, provider, system);
-  return NextResponse.json({ ...result, reader });
+  const readers: Named[] = [];
+  if (reader === "claude") readers.push({ name: "claude", provider: (await import("@/lib/ai/claude")).claudeProvider() });
+  if (reader === "openai") readers.push({ name: "openai", provider: (await import("@/lib/ai/openai")).openaiProvider() });
+  readers.push({ name: "local", provider: localProvider });
+  // Retry once, then the built-in reader. Notes never move to a second paid vendor the user did not pick (sensitive HR text).
+  const result = await readWithFallback(body.data, readers, system, { breaker: sharedBreaker, timeoutMs: 90_000 });
+  return NextResponse.json({ ...result, requested: reader });
 }

@@ -41,3 +41,10 @@ describe("pickReader", () => {
     expect(pickReader({ signedIn: true, requested: "openai", env: { ...both, AI_PROVIDER: "local" } })).toBe("local");
   });
 });
+
+describe("choosing the built-in reader", () => {
+  it("anyone may ask for the free built-in reader", () => {
+    expect(pickReader({ signedIn: false, requested: "local", env: both })).toBe("local");
+    expect(pickReader({ signedIn: true, requested: "local", env: both })).toBe("local");
+  });
+});
