@@ -1,11 +1,12 @@
 // Local adapter: in-memory, optionally persisted to a Storage (localStorage in the browser). Enforces Repo rules in code.
 import type { Repo } from "./repo";
-import { AccessDenied, NotFound, type Item, type ItemEvent, type Meeting, type StoredProposal, type UserId, type Workspace } from "./types";
+import { AccessDenied, Conflict, NotFound, type Item, type ItemEvent, type Meeting, type StoredProposal, type UserId, type Workspace } from "./types";
 
 export type KV = { getItem(k: string): string | null; setItem(k: string, v: string): void };
 
 type Invite = { itemId: string; userId: UserId; acceptedAt: string | null };
 type State = {
+  meetingKeys?: Record<string, string>;
   workspaces: Workspace[];
   members: { workspaceId: string; userId: UserId; role: "owner" | "member" }[];
   meetings: Meeting[];
@@ -68,8 +69,17 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
     },
     async saveMeeting(actor, workspaceId, input) {
       requireMember(actor, workspaceId);
+      const ck = input.clientKey;
+      if (ck !== undefined && ck.length > 100) throw new AccessDenied("Key too long");
+      const slot = ck !== undefined ? JSON.stringify([actor, workspaceId, ck]) : null;
+      s.meetingKeys ??= {};
+      if (slot && s.meetingKeys[slot]) {
+        const prior = s.meetings.find((x) => x.id === s.meetingKeys![slot]);
+        if (prior) return clone(prior);
+      }
       const m: Meeting = { id: id(), workspaceId, createdBy: actor, title: input.title, notes: input.notes, meetingDate: input.meetingDate ?? null, createdAt: now() };
       s.meetings.push(m);
+      if (slot) s.meetingKeys[slot] = m.id;
       save();
       return clone(m);
     },
@@ -80,6 +90,8 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
     async saveProposals(actor, meetingId, proposals) {
       const m = s.meetings.find((x) => x.id === meetingId);
       if (!m || m.createdBy !== actor || !isMember(actor, m.workspaceId)) throw new NotFound();
+      const prior = s.proposals.filter((p) => p.meetingId === meetingId);
+      if (prior.length) return clone(prior);
       const rows: StoredProposal[] = proposals.map((data) => ({ id: id(), meetingId, workspaceId: m.workspaceId, createdBy: actor, status: "open", data: clone(data) }));
       s.proposals.push(...rows);
       save();
@@ -91,7 +103,11 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
     },
     async acceptProposal(actor, proposalId, edits = {}) {
       const p = ownProposal(actor, proposalId);
-      if (p.status !== "open") throw new AccessDenied("Proposal is not open");
+      if (p.status === "approved") {
+        const made = s.items.find((i) => i.proposalId === p.id);
+        if (made) return clone(made);
+      }
+      if (p.status !== "open") throw new Conflict("Proposal is not open");
       const d = p.data;
       const item: Item = {
         id: id(), workspaceId: p.workspaceId, createdBy: actor, proposalId: p.id,
@@ -108,7 +124,8 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
     },
     async rejectProposal(actor, proposalId) {
       const p = ownProposal(actor, proposalId);
-      if (p.status !== "open") throw new AccessDenied("Proposal is not open");
+      if (p.status === "rejected") return;
+      if (p.status !== "open") throw new Conflict("Proposal is not open");
       p.status = "rejected";
       save();
     },
@@ -117,8 +134,10 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
       return clone(s.items.filter((i) => i.workspaceId === workspaceId && canRead(actor, i)));
     },
     async getItem(actor, itemId) { return clone(readable(actor, itemId)); },
-    async moveItem(actor, itemId, status) {
+    async moveItem(actor, itemId, status, o = {}) {
       const i = readable(actor, itemId);
+      if (o.expected !== undefined && i.status !== o.expected) throw new Conflict();
+      if (i.status === status) return clone(i);
       const before = pick(i, ["status"]);
       i.status = status;
       log({ itemId, actor, action: "moved", before, after: pick(i, ["status"]) });
@@ -128,6 +147,7 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
     async setSealed(actor, itemId, sealed) {
       const i = readable(actor, itemId);
       if (i.createdBy !== actor) throw new AccessDenied("Only the creator can change sealing");
+      if (i.sealed === sealed) return clone(i);
       const before = pick(i, ["sealed"]);
       i.sealed = sealed;
       log({ itemId, actor, action: sealed ? "sealed" : "unsealed", before, after: pick(i, ["sealed"]) });
@@ -138,7 +158,8 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
       const i = readable(actor, itemId);
       if (i.createdBy !== actor) throw new AccessDenied("Only the creator can invite");
       if (!isMember(userId, i.workspaceId)) throw new AccessDenied("Invitee is not a member");
-      if (!s.invites.some((v) => v.itemId === itemId && v.userId === userId)) s.invites.push({ itemId, userId, acceptedAt: null });
+      if (s.invites.some((v) => v.itemId === itemId && v.userId === userId)) return;
+      s.invites.push({ itemId, userId, acceptedAt: null });
       log({ itemId, actor, action: "invited", before: null, after: null });
       save();
     },
@@ -160,6 +181,9 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
       if (!e.before || e.action === "created" || e.action === "invited") throw new AccessDenied("This change cannot be undone");
       const fields = Object.keys(e.before) as (keyof Item)[];
       if (fields.includes("sealed") && i.createdBy !== actor) throw new AccessDenied("Only the creator can change sealing");
+      if (s.events.some((x) => x.undoes === e.id)) throw new Conflict("Already undone");
+      const after = (e.after ?? {}) as Record<string, unknown>;
+      if (fields.some((f) => (i as Record<string, unknown>)[f] !== after[f])) throw new Conflict();
       const before = pick(i, fields);
       Object.assign(i, clone(e.before));
       log({ itemId: i.id, actor, action: "undo", before, after: pick(i, fields), undoes: e.id });

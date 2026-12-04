@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 // R-Tier 1 tests for convex/desk.ts through convex-test's mock backend.
-// Part 1 runs the shared R1 to R10 contract (src/lib/data/contract.ts) through createConvexRepo, one identity per actor.
+// Part 1 runs the shared R1 to R15 contract (src/lib/data/contract.ts) through createConvexRepo, one identity per actor.
 // Part 2 covers the Convex-only rules C1 to C7 from the header of convex/desk.ts.
 import { describe, it, expect } from "vitest";
 import { convexTest } from "convex-test";
@@ -8,7 +8,7 @@ import { makeFunctionReference } from "convex/server";
 import { ConvexError } from "convex/values";
 import schema from "./schema";
 import { createConvexRepo, type Transport } from "@/lib/data/convex";
-import { AccessDenied, NotFound } from "@/lib/data/types";
+import { AccessDenied, Conflict, NotFound } from "@/lib/data/types";
 import type { Repo } from "@/lib/data/repo";
 import { repoContract, world, proposal, OWNER, COLLEAGUE, INVITEE, STRANGER } from "@/lib/data/contract";
 
@@ -393,5 +393,96 @@ describe("review 3: roomAccess", () => {
     expect(r?.room).toMatch(/^ws-[a-z0-9]+$/);
     expect(await t.withIdentity({ subject: "cy", name: "Cy" }).query(makeFunctionReference<"query">("desk:roomAccess"), {})).toBeNull();
     expect(await t.query(makeFunctionReference<"query">("desk:roomAccess"), {})).toBeNull();
+  });
+});
+
+describe("safe mutations: Conflict on the Convex wire (R11 to R15)", () => {
+  const eventCount = (t: T) => t.run(async (ctx) => (await ctx.db.query("events").collect()).length);
+
+  it("saveMeeting accepts clientKey: the same key returns the same id and stores one row", async () => {
+    const { t, repo } = setup();
+    const ws = await repo.createWorkspace(OWNER, "W");
+    const a = (await asMutation(t, OWNER, "desk:saveMeeting", { workspaceId: ws.id, title: "t", notes: "n", clientKey: "k-1" })) as { id: string };
+    const b = (await asMutation(t, OWNER, "desk:saveMeeting", { workspaceId: ws.id, title: "t", notes: "n", clientKey: "k-1" })) as { id: string };
+    expect(b.id).toBe(a.id);
+    expect(await t.run(async (ctx) => (await ctx.db.query("meetings").collect()).length)).toBe(1);
+  });
+
+  it("a clientKey over 100 characters is ConvexError AccessDenied and stores nothing", async () => {
+    const { t, repo } = setup();
+    const ws = await repo.createWorkspace(OWNER, "W");
+    expect(await codeOf(asMutation(t, OWNER, "desk:saveMeeting", { workspaceId: ws.id, title: "t", notes: "n", clientKey: "k".repeat(101) }))).toBe("AccessDenied");
+    expect(await t.run(async (ctx) => (await ctx.db.query("meetings").collect()).length)).toBe(0);
+  });
+
+  it("moveItem with a stale expected status is ConvexError Conflict and writes nothing", async () => {
+    const { t, repo } = setup();
+    const w = await world(repo);
+    await repo.moveItem(COLLEAGUE, w.standard.id, "in_progress");
+    const n = await eventCount(t);
+    expect(await codeOf(asMutation(t, OWNER, "desk:moveItem", { itemId: w.standard.id, status: "done", expected: "open" }))).toBe("Conflict");
+    expect(await eventCount(t)).toBe(n);
+    expect((await repo.getItem(OWNER, w.standard.id)).status).toBe("in_progress");
+    expect(await codeOf(asMutation(t, OWNER, "desk:moveItem", { itemId: w.standard.id, status: "done", expected: "in_progress" }))).toBeNull();
+    expect((await repo.getItem(OWNER, w.standard.id)).status).toBe("done");
+  });
+
+  it("accept after reject and reject after accept are ConvexError Conflict", async () => {
+    const { t, repo } = setup();
+    const ws = await repo.createWorkspace(OWNER, "W");
+    const m = await repo.saveMeeting(OWNER, ws.id, { title: "t", notes: "n" });
+    const [p1, p2] = await repo.saveProposals(OWNER, m.id, [proposal(), proposal({ temp_id: "i3", title: "Book the training room" })]);
+    await repo.rejectProposal(OWNER, p1.id);
+    expect(await codeOf(asMutation(t, OWNER, "desk:acceptProposal", { proposalId: p1.id }))).toBe("Conflict");
+    await repo.acceptProposal(OWNER, p2.id);
+    expect(await codeOf(asMutation(t, OWNER, "desk:rejectProposal", { proposalId: p2.id }))).toBe("Conflict");
+    expect(await t.run(async (ctx) => (await ctx.db.query("items").collect()).length)).toBe(1);
+  });
+
+  it("undoing an event twice is ConvexError Conflict and writes no second undo", async () => {
+    const { t, repo } = setup();
+    const w = await world(repo);
+    await repo.moveItem(OWNER, w.standard.id, "done");
+    const ev = await repo.listEvents(OWNER, w.standard.id);
+    const move = ev[ev.length - 1];
+    expect(await codeOf(asMutation(t, OWNER, "desk:undoEvent", { eventId: move.id }))).toBeNull();
+    const n = await eventCount(t);
+    expect(await codeOf(asMutation(t, OWNER, "desk:undoEvent", { eventId: move.id }))).toBe("Conflict");
+    expect(await eventCount(t)).toBe(n);
+  });
+
+  it("the adapter passes clientKey and expected through and maps Conflict to the Conflict class", async () => {
+    const { t, repo } = setup();
+    const w = await world(repo);
+
+    const a = await repo.saveMeeting(OWNER, w.ws.id, { title: "Retry me", notes: "n", clientKey: "adapter-key" });
+    const b = await repo.saveMeeting(OWNER, w.ws.id, { title: "Retry me", notes: "n", clientKey: "adapter-key" });
+    expect(b.id).toBe(a.id);
+    expect(await t.run(async (ctx) => (await ctx.db.query("meetings").collect()).length)).toBe(2);
+
+    await repo.moveItem(COLLEAGUE, w.standard.id, "in_progress");
+    await rejectsWith(repo.moveItem(OWNER, w.standard.id, "done", { expected: "open" }), Conflict);
+    expect((await repo.moveItem(OWNER, w.standard.id, "done", { expected: "in_progress" })).status).toBe("done");
+
+    const ev = await repo.listEvents(OWNER, w.standard.id);
+    const move = ev[ev.length - 1];
+    await repo.undoEvent(OWNER, move.id);
+    await rejectsWith(repo.undoEvent(OWNER, move.id), Conflict);
+
+    const m = await repo.saveMeeting(OWNER, w.ws.id, { title: "t", notes: "n" });
+    const [p] = await repo.saveProposals(OWNER, m.id, [proposal({ temp_id: "i4", title: "Order badges" })]);
+    await repo.rejectProposal(OWNER, p.id);
+    await rejectsWith(repo.acceptProposal(OWNER, p.id), Conflict);
+  });
+
+  it("Conflict is its own class, not AccessDenied or NotFound", async () => {
+    const { repo } = setup();
+    const w = await world(repo);
+    await repo.moveItem(COLLEAGUE, w.standard.id, "in_progress");
+    let err: unknown = null;
+    try { await repo.moveItem(OWNER, w.standard.id, "done", { expected: "open" }); } catch (e) { err = e; }
+    expect(err).toBeInstanceOf(Conflict);
+    expect(err).not.toBeInstanceOf(AccessDenied);
+    expect(err).not.toBeInstanceOf(NotFound);
   });
 });

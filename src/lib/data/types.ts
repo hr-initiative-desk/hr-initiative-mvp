@@ -17,3 +17,4 @@ export type ItemEvent = { id: string; itemId: string; actor: UserId; action: "cr
 
 export class AccessDenied extends Error { constructor(msg = "Not allowed") { super(msg); this.name = "AccessDenied"; } }
 export class NotFound extends Error { constructor(msg = "Not found") { super(msg); this.name = "NotFound"; } }
+export class Conflict extends Error { constructor(msg = "Changed by someone else") { super(msg); this.name = "Conflict"; } }

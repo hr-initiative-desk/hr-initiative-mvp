@@ -14,11 +14,17 @@ import type { Proposal } from "@/lib/extraction/postpass";
  * R8 Nothing becomes an Item except through acceptProposal by the proposal's creator. Accepting writes a "created" event; a proposal sealed by sensitivity creates a sealed item.
  * R9 Every change to an item (move, seal, unseal, undo, accept) writes exactly one event. undoEvent restores the "before" state and writes a new "undo" event; it never deletes the original.
  * R10 Any user who can read an item may move it; anyone else gets NotFound.
+ * Safe retries and races (Conflict is thrown as the Conflict error class; ConvexError code "Conflict" on Convex):
+ * R11 saveMeeting with a clientKey is idempotent per actor and workspace: the same key returns the first meeting and stores no second row. Keys are at most 100 characters (longer: AccessDenied).
+ * R12 saveProposals runs once per meeting: a second call on a meeting that already has proposals returns the stored proposals unchanged and stores nothing new.
+ * R13 acceptProposal on a proposal its creator already approved returns the item it created (same id), with no second item and no second "created" event. rejectProposal on an already rejected proposal is a no-op. Accepting a rejected proposal or rejecting an approved one throws Conflict.
+ * R14 A move or seal change that changes nothing returns the item and writes no event. moveItem takes an optional `expected` status; if the item's current status differs, it throws Conflict and changes nothing. inviteToItem writes an "invited" event only when the invite is new.
+ * R15 undoEvent throws Conflict, changing nothing, when the event was already undone, or when any field the event changed no longer holds the event's "after" value (someone changed it since).
  */
 export interface Repo {
   createWorkspace(actor: UserId, name: string): Promise<Workspace>;
   addMember(actor: UserId, workspaceId: string, userId: UserId, role?: "member"): Promise<void>;
-  saveMeeting(actor: UserId, workspaceId: string, input: { title: string; notes: string; meetingDate?: string | null }): Promise<Meeting>;
+  saveMeeting(actor: UserId, workspaceId: string, input: { title: string; notes: string; meetingDate?: string | null; clientKey?: string }): Promise<Meeting>;
   listMeetings(actor: UserId, workspaceId: string): Promise<Meeting[]>;
   saveProposals(actor: UserId, meetingId: string, proposals: Proposal[]): Promise<StoredProposal[]>;
   listProposals(actor: UserId, workspaceId: string, opts?: { status?: StoredProposal["status"] }): Promise<StoredProposal[]>;
@@ -26,7 +32,7 @@ export interface Repo {
   rejectProposal(actor: UserId, proposalId: string): Promise<void>;
   listItems(actor: UserId, workspaceId: string): Promise<Item[]>;
   getItem(actor: UserId, itemId: string): Promise<Item>;
-  moveItem(actor: UserId, itemId: string, status: ItemStatus): Promise<Item>;
+  moveItem(actor: UserId, itemId: string, status: ItemStatus, opts?: { expected?: ItemStatus }): Promise<Item>;
   setSealed(actor: UserId, itemId: string, sealed: boolean): Promise<Item>;
   inviteToItem(actor: UserId, itemId: string, userId: UserId): Promise<void>;
   acceptInvite(actor: UserId, itemId: string): Promise<void>;

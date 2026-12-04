@@ -77,6 +77,7 @@ export const copy = {
     shareable: (n: number) => `${n} items can go into an AI summary. Sealed items never do.`,
     nothingInLane: "No items",
     approvedToast: "Added to the board.",
+    conflict: "Someone changed this first. The board is refreshed, so check it and try again.",
     rejectedToast: "Proposal set aside. It never reaches the board.",
   },
   flags: {
