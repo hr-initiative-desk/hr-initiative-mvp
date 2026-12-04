@@ -1,13 +1,5 @@
-import AppHeader from "@/components/AppHeader";
-import Desk from "@/components/Desk";
-import LiveDesk from "@/components/LiveDesk";
-import { backendMode } from "@/lib/config";
+import TodayPage from "@/components/pages/TodayPage";
 
 export default function Home() {
-  return (
-    <>
-      <AppHeader current="desk" />
-      {backendMode ? <LiveDesk /> : <Desk />}
-    </>
-  );
+  return <TodayPage />;
 }

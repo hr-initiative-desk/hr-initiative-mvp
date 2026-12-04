@@ -1,0 +1,159 @@
+"use client";
+
+// The app frame from the Version 3 mockup: an ink side rail with the four pages, the live room, recent meetings
+// and the viewer controls. On a phone the rail becomes a top bar. Pages render inside <main>.
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+import { Inbox, KanbanSquare, Moon, Radio, RotateCcw, Sparkles, Sun, SunMedium, Users } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { useDesk } from "@/components/desk/DeskProvider";
+import AuthControls from "@/components/AuthControls";
+import { backendMode } from "@/lib/config";
+import { useMode } from "@/components/shell/useMode";
+import { copy } from "@/ui/copy";
+
+type NavKey = "today" | "intake" | "work" | "people" | "room";
+const NAV: { key: NavKey; href: string; icon: LucideIcon }[] = [
+  { key: "today", href: "/", icon: SunMedium },
+  { key: "intake", href: "/intake", icon: Inbox },
+  { key: "work", href: "/work", icon: KanbanSquare },
+  { key: "people", href: "/people", icon: Users },
+  { key: "room", href: "/room", icon: Radio },
+];
+const label = (k: NavKey) => (k === "room" ? copy.nav.room : copy.nav[k]);
+
+export default function AppShell({ children }: { children: ReactNode }) {
+  const path = usePathname();
+  const desk = useDesk();
+  const [mode, toggleMode] = useMode();
+  const current = NAV.find((n) => (n.href === "/" ? path === "/" : path.startsWith(n.href)))?.key;
+  const waiting = desk.proposals.length;
+  const guest = desk.mode === "guest";
+
+  const nav = (compact: boolean) => (
+    <nav aria-label={copy.nav.label} className={compact ? "flex gap-1 overflow-x-auto" : "flex flex-col gap-0.5"}>
+      {NAV.map(({ key, href, icon: Icon }) => (
+        <Link
+          key={key}
+          href={href}
+          title={copy.nav.hints[key]}
+          aria-current={current === key ? "page" : undefined}
+          className={`flex min-h-[42px] shrink-0 items-center gap-3 rounded-lg border px-2.5 font-semibold no-underline transition-colors ${
+            current === key ? "border-rail-line bg-rail-sel text-on-rail" : "border-transparent text-on-rail-muted hover:bg-rail-2 hover:text-on-rail"
+          }`}
+        >
+          <Icon size={18} aria-hidden className={current === key ? "text-[#D9B45E]" : undefined} />
+          <span>{label(key)}</span>
+          {key === "intake" && waiting ? <b className="ml-auto rounded-[2px] bg-[#D9B45E] px-1.5 text-xs leading-5 text-[#16181C]">{waiting}</b> : null}
+        </Link>
+      ))}
+    </nav>
+  );
+
+  const viewer = guest ? (
+    <div>
+      <p className="mb-1.5 px-2.5 text-[13px] text-on-rail-muted">{copy.desk.viewingAs}</p>
+      <div role="radiogroup" aria-label={copy.desk.viewingAs} className="grid grid-cols-2 rounded-lg border border-[#2E3239] bg-rail-2 p-[3px]">
+        {(["you", "colleague"] as const).map((w) => (
+          <button
+            key={w}
+            role="radio"
+            aria-checked={desk.who === w}
+            onClick={() => desk.setWho(w)}
+            className={`min-h-9 rounded-md border px-2 text-sm font-semibold transition-colors ${
+              desk.who === w ? (w === "colleague" ? "border-[#5E2A38] bg-[#3A1E27] text-[#F2EEE6]" : "border-rail-line bg-rail-sel text-[#F2EEE6]") : "border-transparent text-on-rail-muted"
+            }`}
+          >
+            {w === "you" ? copy.nav.viewingYou : copy.nav.viewingColleague}
+          </button>
+        ))}
+      </div>
+    </div>
+  ) : null;
+
+  const railBtn = "inline-flex min-h-[38px] flex-1 items-center justify-center gap-2 rounded-lg border border-[#2E3239] text-sm text-on-rail-muted hover:bg-rail-2 hover:text-on-rail";
+  const tools = (
+    <div className="flex flex-wrap gap-2">
+      <button className={railBtn} onClick={toggleMode} aria-label={mode === "dark" ? copy.theme.toggleToLight : copy.theme.toggleToDark}>
+        {mode === "dark" ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}{copy.nav.theme}
+      </button>
+      {guest ? <button className={railBtn} onClick={() => desk.reset()}><RotateCcw size={16} aria-hidden />{copy.desk.reset}</button> : null}
+      {guest ? <button className={`${railBtn} basis-full`} disabled={desk.demoBusy} onClick={() => desk.loadDemo()}><Sparkles size={16} aria-hidden />{desk.demoBusy ? copy.demo.loading : copy.demo.load}</button> : null}
+    </div>
+  );
+
+  const who = desk.personName ?? (guest ? `${desk.actor.name}, ${copy.nav.guestName}` : "");
+
+  return (
+    <>
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-raised focus:px-3 focus:py-2 focus:text-ink">
+        {copy.skipToContent}
+      </a>
+      <div className="min-h-dvh lg:grid lg:grid-cols-[240px_minmax(0,1fr)]">
+        {/* Side rail (desktop) */}
+        <aside className="sticky top-0 hidden h-dvh flex-col gap-6 overflow-y-auto bg-rail px-3.5 py-5 text-on-rail lg:flex">
+          <div className="px-2">
+            <p className="font-display text-lg font-bold leading-tight tracking-[0.01em] text-[#D9B45E]">{copy.appName}</p>
+            {who ? <p className="mt-1 text-[13px] font-medium text-on-rail-muted">{who}</p> : null}
+          </div>
+          {nav(false)}
+          {desk.meetings.length ? (
+            <div>
+              <p className="mb-1 px-2.5 text-[13px] text-on-rail-muted">{copy.nav.meetings}</p>
+              <ul className="flex flex-col gap-0.5">
+                {desk.meetings.slice(-6).reverse().map((m) => (
+                  <li key={m.id} className="truncate rounded-lg px-2.5 py-1.5 text-sm text-on-rail-muted" title={m.title}>{m.title}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          <div className="mt-auto flex flex-col gap-2.5">
+            {viewer}
+            {tools}
+            <div className="flex items-center justify-between gap-2 px-1">
+              <span className={`rounded-[2px] border px-1.5 py-0.5 text-xs ${backendMode ? "border-[#D9B45E] text-[#D9B45E]" : "border-[#3A3D44] text-on-rail-muted"}`}>
+                {backendMode ? copy.auth.liveBadge : copy.auth.demoBadge}
+              </span>
+              {backendMode ? <AuthControls /> : null}
+            </div>
+          </div>
+        </aside>
+
+        {/* Top bar (phone and tablet) */}
+        <header className="bg-rail px-3 pb-2 pt-3 text-on-rail lg:hidden">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-display text-base font-bold text-[#D9B45E]">{copy.appName}</p>
+            <div className="flex items-center gap-2">
+              <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted" onClick={toggleMode} aria-label={mode === "dark" ? copy.theme.toggleToLight : copy.theme.toggleToDark}>
+                {mode === "dark" ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
+              </button>
+              {backendMode ? <AuthControls /> : null}
+            </div>
+          </div>
+          <div className="mt-2">{nav(true)}</div>
+          {guest ? (
+            <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+              {viewer}
+              <div className="flex gap-2">
+                <button className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-[#2E3239] px-3 text-sm text-on-rail-muted" disabled={desk.demoBusy} onClick={() => desk.loadDemo()} aria-label={copy.demo.load}><Sparkles size={16} aria-hidden /><span className="sr-only sm:not-sr-only">{copy.demo.short}</span></button>
+                <button className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-[#2E3239] px-3 text-sm text-on-rail-muted" onClick={() => desk.reset()}><RotateCcw size={16} aria-hidden />{copy.desk.reset}</button>
+              </div>
+            </div>
+          ) : null}
+        </header>
+
+        <div className="min-w-0">
+          <main id="main" className="mx-auto w-full max-w-[1800px] px-[max(3vw,16px)] pb-16 pt-[clamp(20px,3vw,40px)]">
+            <p role="status" aria-live="polite" className="empty:hidden">
+              {desk.notice ? (
+                <span className={`mb-4 block rounded-lg border px-3 py-2 text-sm text-ink ${desk.notice.tone === "ok" ? "border-laurel/40 bg-laurel-soft" : "border-porphyry-line bg-porphyry-soft"}`}>{desk.notice.text}</span>
+              ) : null}
+            </p>
+            {children}
+          </main>
+        </div>
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,375 @@
+"use client";
+
+// One place for the desk's data and actions, shared by every page (Today, Intake, Work, People, Room).
+// Guest mode runs on the local adapter (browser storage) with a "Viewing as" switch, so judges never need to sign in.
+// Live mode runs on Convex as the signed-in Clerk user; the server enforces the sealed lane, the client only displays it.
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { copy } from "@/ui/copy";
+import { createLocalRepo } from "@/lib/data/local";
+import type { Repo } from "@/lib/data/repo";
+import { loadDemo } from "@/lib/demo/load";
+import { Conflict, type Item, type ItemEvent, type ItemStatus, type Meeting, type StoredProposal } from "@/lib/data/types";
+import { DEMO_USERS, SEED_MEETING } from "@/lib/data/seed";
+import type { ExtractResult } from "@/lib/ai/extract";
+import type { Reader } from "@/lib/ai/select";
+import { DESK_HANDOFF_KEY } from "@/lib/room/transcript";
+import { handNotes, handProposal, type HandInput } from "@/lib/extraction/hand";
+
+const DATA_KEY = "hrid-data-v1";
+const META_KEY = "hrid-desk-v1";
+type Meta = { workspaceId: string; shared: string[] };
+export type Who = "you" | "colleague";
+export type Notice = { tone: "ok" | "warn"; text: string } | null;
+export type Edits = { title?: string; ownerName?: string | null; dueDate?: string | null };
+export type Member = { userId: string; name: string };
+
+/** What the live (signed-in) desk needs beyond the Repo. */
+export type LiveSource = {
+  repo: Repo;
+  me: { id: string; name: string };
+  workspaceId: string;
+  listMembers(): Promise<Member[]>;
+  myInvites(): Promise<{ itemId: string; from: string }[]>;
+};
+
+/** randomUUID is missing outside secure contexts (plain http on a phone) and in older Safari. */
+export const newKey = () => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `k${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`);
+
+const safeStorage = () => {
+  try { const t = "__hrid"; localStorage.setItem(t, t); localStorage.removeItem(t); return localStorage; } catch { return undefined; }
+};
+
+async function boot(): Promise<{ repo: Repo; meta: Meta }> {
+  const storage = safeStorage();
+  const repo = createLocalRepo({ storage, key: DATA_KEY });
+  let meta: Meta | null = null;
+  try { meta = JSON.parse(storage?.getItem(META_KEY) ?? "null"); } catch { meta = null; }
+  if (meta) {
+    try { await repo.listItems(DEMO_USERS.you.id, meta.workspaceId); return { repo, meta }; } catch { meta = null; }
+  }
+  const ws = await repo.createWorkspace(DEMO_USERS.you.id, "People team");
+  await repo.addMember(DEMO_USERS.you.id, ws.id, DEMO_USERS.colleague.id);
+  meta = { workspaceId: ws.id, shared: [] };
+  storage?.setItem(META_KEY, JSON.stringify(meta));
+  return { repo, meta };
+}
+
+export type DeskState = {
+  mode: "loading" | "joining" | "guest" | "live";
+  live: LiveSource | null;
+  repo: Repo | null;
+  workspaceId: string | null;
+  actor: { id: string; name: string };
+  /** Display name for greetings: the signed-in person, or null for guests. */
+  personName: string | null;
+  who: Who;
+  setWho(w: Who): void;
+  other: { id: string; name: string };
+  viewerIsColleague: boolean;
+  members: Member[];
+  nameOf(id: string): string;
+
+  meetings: Meeting[];
+  proposals: StoredProposal[];
+  items: Item[];
+  history: Record<string, ItemEvent[]>;
+  lastEvent: Record<string, ItemEvent | undefined>;
+  shareable: number;
+  invited: Set<string>;
+  sharedLocal: string[];
+  pendingShares: { itemId: string; from?: string }[];
+
+  draft: { title: string; date: string; notes: string };
+  setDraft(d: Partial<{ title: string; date: string; notes: string }>): void;
+  loadSample(): void;
+  readers: Reader[];
+  reader: Reader;
+  setReader(r: Reader): void;
+  outage: boolean;
+  setOutage(o: boolean): void;
+  handOpen: boolean;
+  setHandOpen(o: boolean): void;
+
+  busy: boolean;
+  pending: Set<string>;
+  notice: Notice;
+  say(n: Notice): void;
+
+  readNotes(): Promise<boolean>;
+  addHand(h: HandInput): Promise<boolean>;
+  approve(p: StoredProposal, edits?: Edits): Promise<void>;
+  reject(p: StoredProposal): Promise<void>;
+  approveAll(): Promise<void>;
+  move(i: Item, to: ItemStatus): Promise<void>;
+  toggleSeal(i: Item): Promise<void>;
+  share(i: Item, userId: string): Promise<void>;
+  acceptInvite(itemId: string): Promise<void>;
+  undo(ev: ItemEvent): Promise<void>;
+  reset(): Promise<void>;
+  /** Fill this desk with the fictional demo (src/lib/demo). Safe to call twice. */
+  loadDemo(): Promise<void>;
+  demoBusy: boolean;
+  refresh(): Promise<void>;
+};
+
+const Ctx = createContext<DeskState | null>(null);
+
+export function useDesk(): DeskState {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("useDesk must be used inside DeskProvider");
+  return v;
+}
+
+/** The desk core. `live` is null for guests; `joining` while a signed-in user's workspace is being opened. */
+export function DeskCore({ live, joining = false, children }: { live: LiveSource | null; joining?: boolean; children: ReactNode }) {
+  const [repo, setRepo] = useState<Repo | null>(null);
+  const [meta, setMeta] = useState<Meta | null>(null);
+  const [who, setWhoState] = useState<Who>("you");
+  const actor = live ? live.me : DEMO_USERS[who];
+  const other = DEMO_USERS[who === "you" ? "colleague" : "you"];
+  const [members, setMembers] = useState<Member[]>([]);
+  const [invites, setInvites] = useState<{ itemId: string; from: string }[]>([]);
+  const [invited, setInvited] = useState<Set<string>>(new Set());
+
+  const [draft, setDraftState] = useState({ title: "", date: "", notes: "" });
+  const [busy, setBusy] = useState(false);
+  const [readers, setReaders] = useState<Reader[]>(["local"]);
+  const [reader, setReader] = useState<Reader>("local");
+  const [outage, setOutage] = useState(false);
+  const [handOpen, setHandOpen] = useState(false);
+  // One action at a time per control: a double click or a slow network never sends the same change twice.
+  const [pending, setPending] = useState<Set<string>>(new Set());
+  const inFlight = useRef<Set<string>>(new Set());
+  // One key per set of notes, so a retried read after a dropped response reuses the first meeting (R11).
+  const readKey = useRef<{ sig: string; key: string } | null>(null);
+  const [notice, setNotice] = useState<Notice>(null);
+  const [demoBusy, setDemoBusy] = useState(false);
+  const autoDemo = useRef(false);
+
+  const [meetings, setMeetings] = useState<Meeting[]>([]);
+  const [proposals, setProposals] = useState<StoredProposal[]>([]);
+  const [items, setItems] = useState<Item[]>([]);
+  const [history, setHistory] = useState<Record<string, ItemEvent[]>>({});
+  const [lastEvent, setLastEvent] = useState<Record<string, ItemEvent | undefined>>({});
+  const [shareable, setShareable] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    if (live) {
+      // Deferred so the first render never sets state synchronously inside the effect.
+      queueMicrotask(() => { if (alive) { setRepo(live.repo); setMeta({ workspaceId: live.workspaceId, shared: [] }); } });
+    } else if (!joining) {
+      boot().then(({ repo, meta }) => { if (alive) { setRepo(repo); setMeta(meta); } });
+    }
+    return () => { alive = false; };
+  }, [live, joining]);
+
+  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: number; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[] };
+  const load = useCallback(async (): Promise<Snap | null> => {
+    if (!repo || !meta) return null;
+    const [ms, ps, is, sh] = await Promise.all([
+      repo.listMeetings(actor.id, meta.workspaceId),
+      repo.listProposals(actor.id, meta.workspaceId, { status: "open" }),
+      repo.listItems(actor.id, meta.workspaceId),
+      repo.boardShareable(actor.id, meta.workspaceId),
+    ]);
+    const evs: Record<string, ItemEvent | undefined> = {};
+    const all: Record<string, ItemEvent[]> = {};
+    const inv = new Set<string>();
+    const lists = await Promise.all(is.map((i) => repo.listEvents(actor.id, i.id)));
+    is.forEach((i, k) => {
+      const list = lists[k];
+      all[i.id] = list;
+      evs[i.id] = [...list].reverse().find((e) => e.action !== "created" && e.action !== "invited");
+      if (list.some((e) => e.action === "invited")) inv.add(i.id);
+    });
+    const [mem, pend] = live ? await Promise.all([live.listMembers(), live.myInvites()]) : [[], []];
+    return { ms, ps, is, evs, all, sh: sh.length, inv, mem, pend };
+  }, [repo, meta, actor.id, live]);
+  const apply = useCallback((s: Snap | null) => {
+    if (!s) return;
+    setMeetings(s.ms); setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setHistory(s.all); setShareable(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend);
+  }, []);
+  const refresh = useCallback(async () => apply(await load()), [apply, load]);
+
+  useEffect(() => {
+    let alive = true;
+    const tick = () => load().then((s) => { if (alive) apply(s); }).catch(() => { /* next tick retries */ });
+    tick();
+    // Live mode: pick up teammates' changes. Guest mode is single-browser, so no polling.
+    const timer = live ? setInterval(tick, 5000) : null;
+    return () => { alive = false; if (timer) clearInterval(timer); };
+  }, [load, apply, live]);
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/extract").then((r) => r.json()).then((j: { readers?: Reader[] }) => {
+      if (!alive) return;
+      const have = (j.readers ?? []).filter((r) => r === "claude" || (r === "openai" && live));
+      const list: Reader[] = [...have, "local"];
+      setReaders(list);
+      setReader(list[0]);
+    }).catch(() => { /* keep the built-in reader */ });
+    return () => { alive = false; };
+  }, [live]);
+
+  // Notes sent from the room arrive once, prefilled, for the person to read and approve as usual.
+  const takeHandoff = useCallback(() => {
+    let handed: string | null = null;
+    try { handed = sessionStorage.getItem(DESK_HANDOFF_KEY); sessionStorage.removeItem(DESK_HANDOFF_KEY); } catch { handed = null; }
+    if (!handed) return;
+    const text = handed;
+    queueMicrotask(() => { setDraftState({ notes: text, title: copy.room.deskTitle, date: new Date().toISOString().slice(0, 10) }); setNotice({ tone: "ok", text: copy.desk.fromRoom }); });
+  }, []);
+  useEffect(() => {
+    takeHandoff();
+    window.addEventListener("hrid-handoff", takeHandoff);
+    return () => window.removeEventListener("hrid-handoff", takeHandoff);
+  }, [takeHandoff]);
+
+  const saveMeta = (m: Meta) => { setMeta(m); try { localStorage.setItem(META_KEY, JSON.stringify(m)); } catch { /* demo only */ } };
+
+  const act = useCallback(async (fn: () => Promise<unknown>, ok?: string, lock?: string) => {
+    if (lock) {
+      if (inFlight.current.has(lock)) return;
+      inFlight.current.add(lock); setPending(new Set(inFlight.current));
+    }
+    try { await fn(); if (ok) setNotice({ tone: "ok", text: ok }); }
+    catch (e) { setNotice({ tone: "warn", text: e instanceof Conflict ? copy.desk.conflict : e instanceof Error ? e.message : String(e) }); }
+    finally {
+      // Release only after the board shows the new state, so a fast second click never sends a stale expected status.
+      await refresh().catch(() => { /* next poll retries */ });
+      if (lock) { inFlight.current.delete(lock); setPending(new Set(inFlight.current)); }
+    }
+  }, [refresh]);
+
+  const readNotes = async (): Promise<boolean> => {
+    if (!repo || !meta || inFlight.current.has("read")) return false;
+    inFlight.current.add("read");
+    setBusy(true); setNotice(null);
+    const { notes, title, date } = draft;
+    try {
+      const sig = JSON.stringify([notes, title, date]);
+      if (!readKey.current || readKey.current.sig !== sig) readKey.current = { sig, key: newKey() };
+      const clientKey = readKey.current.key;
+      const res = await fetch("/api/extract", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ notes, reader, simulate: outage ? "outage" : undefined, meetingDate: date || null, knownPeople: live ? members.map((m) => m.name) : [DEMO_USERS.you.name, DEMO_USERS.colleague.name] }),
+      });
+      const out = (await res.json()) as ExtractResult & { reader?: Reader; requested?: Reader; fellBack?: boolean };
+      if (!out.ok) {
+        if (out.code === "no_answer") setHandOpen(true);
+        setNotice({ tone: "warn", text: outage ? copy.desk.outageNotice : out.message });
+        return false;
+      }
+      const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: title || out.meeting.title || copy.regions.paste.title, notes, meetingDate: date || null, clientKey });
+      await repo.saveProposals(actor.id, meeting.id, out.proposals);
+      const by = out.reader === "claude" ? copy.desk.readerClaude : out.reader === "openai" ? copy.desk.readerOpenai : copy.ai.localMode;
+      const from = out.requested === "openai" ? "OpenAI" : "Claude";
+      readKey.current = null; // saved: the next press is a new reading
+      setNotice(out.fellBack && out.requested !== "local"
+        ? { tone: "warn", text: `${copy.desk.found(out.proposals.length)} ${copy.desk.fellBack(from)}` }
+        : { tone: "ok", text: `${copy.desk.found(out.proposals.length)} ${by}` });
+      await refresh();
+      return true;
+    } catch {
+      setNotice({ tone: "warn", text: copy.desk.networkError });
+      return false;
+    } finally { setBusy(false); inFlight.current.delete("read"); }
+  };
+
+  const addHand = async (h: HandInput): Promise<boolean> => {
+    if (!repo || !meta || inFlight.current.has("hand")) return false;
+    inFlight.current.add("hand"); setBusy(true);
+    try {
+      const proposal = handProposal(h);
+      const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: proposal.title, notes: handNotes(h), meetingDate: null, clientKey: newKey() });
+      await repo.saveProposals(actor.id, meeting.id, [proposal]);
+      setNotice({ tone: "ok", text: copy.hand.added });
+      await refresh();
+      return true;
+    } catch (e) {
+      setNotice({ tone: "warn", text: e instanceof Error ? e.message : String(e) });
+      return false;
+    } finally { setBusy(false); inFlight.current.delete("hand"); }
+  };
+
+  const nameOf = useCallback((id: string) => {
+    const m = members.find((x) => x.userId === id)?.name;
+    if (m) return m;
+    if (live && id === live.me.id) return live.me.name;
+    return Object.values(DEMO_USERS).find((u) => u.id === id)?.name ?? id;
+  }, [members, live]);
+
+  const pendingShares = useMemo(
+    () => live
+      ? invites.filter((v) => !items.some((i) => i.id === v.itemId))
+      : (who === "colleague" && meta ? meta.shared.filter((id) => !items.some((i) => i.id === id)).map((itemId) => ({ itemId })) : []),
+    [live, invites, who, meta, items],
+  );
+
+  // The demo is loaded as the guest "you" (Sam) or the signed-in user, so the sealed card belongs to the loader.
+  const loadDemoNow = useCallback(async () => {
+    if (!repo || !meta) return;
+    const by = live ? live.me.id : DEMO_USERS.you.id;
+    setDemoBusy(true);
+    try {
+      const r = await loadDemo(repo, by, meta.workspaceId);
+      if (!live) setWhoState("you");
+      setNotice({ tone: "ok", text: copy.demo.loaded(r.approved, r.waiting) });
+    } catch { setNotice({ tone: "warn", text: copy.demo.failed }); }
+    finally { setDemoBusy(false); await refresh().catch(() => { /* next poll retries */ }); }
+  }, [repo, meta, live, refresh]);
+
+  // Guests can open /?demo=1 to land on a filled desk (showcase links and recordings).
+  useEffect(() => {
+    if (live || !repo || !meta || autoDemo.current || !wantsDemo()) return;
+    autoDemo.current = true;
+    queueMicrotask(() => { void loadDemoNow(); });
+  }, [live, repo, meta, loadDemoNow]);
+
+  const value: DeskState = {
+    mode: live ? "live" : joining ? "joining" : repo ? "guest" : "loading",
+    live, repo, workspaceId: meta?.workspaceId ?? null,
+    actor, personName: live ? live.me.name : null,
+    who, setWho: (w) => { setWhoState(w); setNotice(null); }, other,
+    viewerIsColleague: !live && who === "colleague",
+    members, nameOf,
+    meetings, proposals, items, history, lastEvent, shareable, invited, sharedLocal: meta?.shared ?? [], pendingShares,
+    draft, setDraft: (d) => setDraftState((s) => ({ ...s, ...d })),
+    loadSample: () => setDraftState({ notes: SEED_MEETING.notes, title: SEED_MEETING.title, date: SEED_MEETING.meetingDate }),
+    readers, reader, setReader, outage, setOutage, handOpen, setHandOpen,
+    busy, pending, notice, say: setNotice,
+    readNotes, addHand,
+    approve: (p, edits) => act(() => repo!.acceptProposal(actor.id, p.id, edits), copy.desk.approvedToast, `p:${p.id}`),
+    reject: (p) => act(() => repo!.rejectProposal(actor.id, p.id), copy.desk.rejectedToast, `p:${p.id}`),
+    approveAll: async () => {
+      const standard = proposals.filter((p) => p.data.sensitivity.level !== "sealed");
+      if (!repo || !standard.length) return;
+      await act(async () => { for (const p of standard) await repo.acceptProposal(actor.id, p.id); }, copy.desk.approvedMany(standard.length), "approve-all");
+    },
+    move: (i, to) => act(() => repo!.moveItem(actor.id, i.id, to, { expected: i.status }), undefined, `i:${i.id}`),
+    toggleSeal: (i) => act(() => repo!.setSealed(actor.id, i.id, !i.sealed), undefined, `i:${i.id}`),
+    share: (i, userId) => act(async () => {
+      await repo!.inviteToItem(actor.id, i.id, userId);
+      if (!live && meta) saveMeta({ ...meta, shared: [...meta.shared, i.id] });
+    }, live ? copy.desk.sharedToast(nameOf(userId)) : undefined),
+    acceptInvite: (itemId) => act(() => repo!.acceptInvite(actor.id, itemId)),
+    undo: (ev) => act(() => repo!.undoEvent(actor.id, ev.id), undefined, `i:${ev.itemId}`),
+    reset: async () => {
+      try { localStorage.removeItem(DATA_KEY); localStorage.removeItem(META_KEY); } catch { /* demo only */ }
+      const b = await boot();
+      setRepo(b.repo); setMeta(b.meta); setWhoState("you"); setDraftState({ title: "", date: "", notes: "" }); setNotice(null);
+    },
+    loadDemo: loadDemoNow, demoBusy,
+    refresh,
+  };
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/** True when the page was opened with ?demo=1. */
+function wantsDemo(): boolean {
+  try { return new URLSearchParams(window.location.search).get("demo") === "1"; } catch { return false; }
+}

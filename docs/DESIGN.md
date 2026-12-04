@@ -34,6 +34,13 @@ Every color is a CSS variable, mapped into the Tailwind theme (`bg-surface`, `te
 - Touch targets are at least 44 px.
 - The sealed lane is styled with `porphyry-soft` and a porphyry border.
 
+## App frame and kit (Dec 4)
+- Target: the Version 3 mockup (`mockup/hr-desk.html` on `claude/g1-mockup`, public copy on here.now). Every PR should move the live app toward it.
+- Frame: ink side rail (Today, Intake, Work, People, Live room, recent meetings, viewer switch, theme, sign-in). Below 1024 px the rail becomes a top bar.
+- Pages grouped by the job: Today (what needs you, gaps), Intake (read a meeting, approve), Work (board and history with undo), People and access (who carries what as a count, sealed work and the colleague proof).
+- Components: `src/ui/kit/index.tsx`. Contributor guide: `CONTRIBUTING.md`.
+- Tokens now include the mockup's full set: `stone-2`, `ink-body`, `line-strong`, `laurel-ink`, `porphyry-line`, `warn`, `ok`, `danger` (each with `-soft`), the rail colors, two shadow steps (`shadow-1`, `shadow-2`) and nine workstream pairs (`w-ta` to `w-off`, each with `-ink` and `-mark`).
+
 ## Open items
 - Contrast of `--laurel` and `--porphyry` text on their soft fills has not been measured yet. Check in G1 with the design critique.
 - The DEUS LABS wordmark is not used here until Mo confirms attribution (PLAN section 8).
