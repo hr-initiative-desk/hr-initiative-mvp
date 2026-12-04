@@ -183,7 +183,7 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
       if (fields.includes("sealed") && i.createdBy !== actor) throw new AccessDenied("Only the creator can change sealing");
       if (s.events.some((x) => x.undoes === e.id)) throw new Conflict("Already undone");
       const after = (e.after ?? {}) as Record<string, unknown>;
-      if (fields.some((f) => (i as Record<string, unknown>)[f] !== after[f])) throw new Conflict();
+      if (fields.some((f) => ((i as Record<string, unknown>)[f] ?? null) !== (after[f] ?? null))) throw new Conflict();
       const before = pick(i, fields);
       Object.assign(i, clone(e.before));
       log({ itemId: i.id, actor, action: "undo", before, after: pick(i, fields), undoes: e.id });

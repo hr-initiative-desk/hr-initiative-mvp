@@ -26,6 +26,9 @@ export type LiveSource = {
   myInvites(): Promise<{ itemId: string; from: string }[]>;
 };
 
+/** randomUUID is missing outside secure contexts (plain http on a phone) and in older Safari. */
+const newKey = () => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `k${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`);
+
 const safeStorage = () => {
   try { const t = "__hrid"; localStorage.setItem(t, t); localStorage.removeItem(t); return localStorage; } catch { return undefined; }
 };
@@ -76,7 +79,7 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
   const [pending, setPending] = useState<Set<string>>(new Set());
   const inFlight = useRef<Set<string>>(new Set());
   // One key per set of notes, so a retried read after a dropped response reuses the first meeting (R11).
-  const readKey = useRef<{ notes: string; key: string } | null>(null);
+  const readKey = useRef<{ sig: string; key: string } | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
 
   const [proposals, setProposals] = useState<StoredProposal[]>([]);
@@ -136,9 +139,10 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
     if (!repo || !meta || inFlight.current.has("read")) return;
     inFlight.current.add("read");
     setBusy(true); say(null);
-    if (!readKey.current || readKey.current.notes !== notes) readKey.current = { notes, key: crypto.randomUUID() };
-    const clientKey = readKey.current.key;
     try {
+      const sig = JSON.stringify([notes, title, date]);
+      if (!readKey.current || readKey.current.sig !== sig) readKey.current = { sig, key: newKey() };
+      const clientKey = readKey.current.key;
       const res = await fetch("/api/extract", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -149,6 +153,7 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
       const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: title || out.meeting.title || copy.regions.paste.title, notes, meetingDate: date || null, clientKey });
       await repo.saveProposals(actor.id, meeting.id, out.proposals);
       const reader = out.reader === "claude" ? copy.desk.readerClaude : copy.ai.localMode;
+      readKey.current = null; // saved: the next press is a new reading
       say({ tone: "ok", text: `${copy.desk.found(out.proposals.length)} ${reader}` });
       await refresh();
     } catch {
@@ -163,8 +168,11 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
     }
     try { await fn(); if (ok) say({ tone: "ok", text: ok }); }
     catch (e) { say({ tone: "warn", text: e instanceof Conflict ? copy.desk.conflict : e instanceof Error ? e.message : String(e) }); }
-    finally { if (lock) { inFlight.current.delete(lock); setPending(new Set(inFlight.current)); } }
-    await refresh().catch(() => { /* next poll retries */ });
+    finally {
+      // Release only after the board shows the new state, so a fast second click never sends a stale expected status.
+      await refresh().catch(() => { /* next poll retries */ });
+      if (lock) { inFlight.current.delete(lock); setPending(new Set(inFlight.current)); }
+    }
   }
 
   async function reset() {

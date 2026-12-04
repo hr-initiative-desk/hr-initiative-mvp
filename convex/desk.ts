@@ -352,7 +352,7 @@ export const undoEvent = mutation({
     // R15: never undo twice, and never undo over a newer change.
     if (await ctx.db.query("events").withIndex("by_undoes", (q) => q.eq("undoes", e._id)).first()) return fail("Conflict");
     const changed = (e.after ?? {}) as Record<string, unknown>;
-    if (fields.some((f) => i[f] !== changed[f])) return fail("Conflict");
+    if (fields.some((f) => (i[f] ?? null) !== (changed[f] ?? null))) return fail("Conflict");
     const before = pick(i, fields);
     await ctx.db.patch(i._id, Object.fromEntries(fields.map((f) => [f, restore[f]])) as Partial<Doc<"items">>);
     const after = (await ctx.db.get(i._id))!;

@@ -17,9 +17,9 @@ import type { Proposal } from "@/lib/extraction/postpass";
  * Safe retries and races (Conflict is thrown as the Conflict error class; ConvexError code "Conflict" on Convex):
  * R11 saveMeeting with a clientKey is idempotent per actor and workspace: the same key returns the first meeting and stores no second row. Keys are at most 100 characters (longer: AccessDenied).
  * R12 saveProposals runs once per meeting: a second call on a meeting that already has proposals returns the stored proposals unchanged and stores nothing new.
- * R13 acceptProposal on a proposal its creator already approved returns the item it created (same id), with no second item and no second "created" event. rejectProposal on an already rejected proposal is a no-op. Accepting a rejected proposal or rejecting an approved one throws Conflict.
+ * R13 acceptProposal on a proposal its creator already approved returns the item it created (same id), with no second item and no second "created" event; edits sent with the retry are ignored. rejectProposal on an already rejected proposal is a no-op. Accepting a rejected proposal or rejecting an approved one throws Conflict.
  * R14 A move or seal change that changes nothing returns the item and writes no event. moveItem takes an optional `expected` status; if the item's current status differs, it throws Conflict and changes nothing. inviteToItem writes an "invited" event only when the invite is new.
- * R15 undoEvent throws Conflict, changing nothing, when the event was already undone, or when any field the event changed no longer holds the event's "after" value (someone changed it since).
+ * R15 undoEvent throws Conflict, changing nothing, when the event was already undone, or when any field the event changed no longer holds the event's "after" value (someone changed it since). An event stays undone for good: after an undo is itself undone (redo), only the newest event can be undone.
  */
 export interface Repo {
   createWorkspace(actor: UserId, name: string): Promise<Workspace>;
