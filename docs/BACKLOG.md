@@ -8,6 +8,8 @@ Ideas Mo has asked to keep, not yet scheduled. Nothing here is built until it mo
 | B-2 | Meeting room | A shared capture session people join by magic link or sign in. Each signed-in participant's own mic is credited to them; mute or stop at any time. Later: live highlighting of sensitive phrases and owner-only masking | Could | See feasibility below. Needs multi-user auth first |
 | B-3 | Desk voice (ElevenLabs) | The desk agent answers out loud: what is left, what is on my day | Could | Same read-only tools as the text agent, so it never reads sealed items. Key stays server side |
 | B-4 | More meeting imports | Otter, Fireflies, Fathom, shown as coming soon | Won't (roadmap card only) | Shown on the Intake page as Coming soon |
+| B-6 | Live room on LiveKit | Remote teammates join a real audio call inside the app. Each person's mic is its own track, so speech to text credits every line to the signed-in speaker. Consent banner, mute, pause transcript, host-only view of sensitive phrases | Should (demo centerpiece) | LiveKit Cloud Build plan is free: 5,000 participant minutes a month, 100 at once, $2.50 model credit, and it stops rather than bills at the limit (livekit.com/pricing, checked 2026-12-04). About 2 days to wire. Keep a recorded fallback for demo day |
+| B-7 | Topic channels (async dictation) | Slack-like channels per topic. People drop voice notes any time; raw words kept, polished version is a proposal | Should (fallback if the live room misbehaves) | Builds on B-1 |
 | B-5 | Stack review | Clerk for sign-in and OAuth with role-based access; Convex instead of Supabase | Decide before G2 | Not decided. D-001 stands until Mo changes it. Convex has no row level security, so the sealed lane rule (D-002) would move into every query function and needs its own tests |
 
 ## Feasibility notes for B-2, the meeting room
@@ -18,3 +20,7 @@ Ideas Mo has asked to keep, not yet scheduled. Nothing here is built until it mo
 - **Real time.** Convex is a natural fit for the live transcript, since its queries push updates to every open browser. Supabase Realtime can do the same.
 - **Sealing.** Room transcripts are meeting notes, so they are creator only by law, and the room raises a new question: is a room transcript owned by the host, or shared with everyone who joined? Needs a decision before build.
 - **Size.** Two browsers, two signed-in people, one merged live transcript: about a day once auth exists. Sensitive phrase masking is a separate, later piece.
+
+## Mockups
+
+- `mockup/room-preview.html`: live room, topic channels, desk voice and how it works. Private preview for Mo; not on here.now until Mo briefs the team.
