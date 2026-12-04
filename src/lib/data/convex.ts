@@ -1,7 +1,7 @@
 // Convex adapter for the Repo interface. The acting user is whoever the transport is signed in as; the actor argument only picks the transport.
 // In the browser one transport is used (the signed-in Clerk user). In tests each actor gets its own identity (convex-test withIdentity).
 import type { Repo } from "./repo";
-import { AccessDenied, NotFound, type Item, type ItemEvent, type Meeting, type StoredProposal, type UserId, type Workspace } from "./types";
+import { AccessDenied, Conflict, NotFound, type Item, type ItemEvent, type Meeting, type StoredProposal, type UserId, type Workspace } from "./types";
 
 /** Calls a Convex function by name ("desk:listItems") as `actor`. Errors are thrown as received. */
 export type Transport = {
@@ -21,6 +21,7 @@ function mapError(e: unknown): never {
   const code = errorCode(e);
   if (code === "AccessDenied") throw new AccessDenied();
   if (code === "NotFound") throw new NotFound();
+  if (code === "Conflict") throw new Conflict();
   throw e;
 }
 
@@ -31,7 +32,7 @@ export function createConvexRepo(t: Transport): Repo {
   return {
     createWorkspace: (a, name) => m<Workspace>(a, "createWorkspace", { name }),
     addMember: async (a, workspaceId, userId) => { await m(a, "addMember", { workspaceId, userId }); },
-    saveMeeting: (a, workspaceId, input) => m<Meeting>(a, "saveMeeting", { workspaceId, title: input.title, notes: input.notes, meetingDate: input.meetingDate ?? null }),
+    saveMeeting: (a, workspaceId, input) => m<Meeting>(a, "saveMeeting", { workspaceId, title: input.title, notes: input.notes, meetingDate: input.meetingDate ?? null, ...(input.clientKey !== undefined ? { clientKey: input.clientKey } : {}) }),
     listMeetings: (a, workspaceId) => q<Meeting[]>(a, "listMeetings", { workspaceId }),
     saveProposals: (a, meetingId, proposals) => m<StoredProposal[]>(a, "saveProposals", { meetingId, proposals }),
     listProposals: (a, workspaceId, o = {}) => q<StoredProposal[]>(a, "listProposals", o.status ? { workspaceId, status: o.status } : { workspaceId }),
@@ -39,7 +40,7 @@ export function createConvexRepo(t: Transport): Repo {
     rejectProposal: async (a, proposalId) => { await m(a, "rejectProposal", { proposalId }); },
     listItems: (a, workspaceId) => q<Item[]>(a, "listItems", { workspaceId }),
     getItem: (a, itemId) => q<Item>(a, "getItem", { itemId }),
-    moveItem: (a, itemId, status) => m<Item>(a, "moveItem", { itemId, status }),
+    moveItem: (a, itemId, status, o = {}) => m<Item>(a, "moveItem", o.expected !== undefined ? { itemId, status, expected: o.expected } : { itemId, status }),
     setSealed: (a, itemId, sealed) => m<Item>(a, "setSealed", { itemId, sealed }),
     inviteToItem: async (a, itemId, userId) => { await m(a, "inviteToItem", { itemId, userId }); },
     acceptInvite: async (a, itemId) => { await m(a, "acceptInvite", { itemId }); },

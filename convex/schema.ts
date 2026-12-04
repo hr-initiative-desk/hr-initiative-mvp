@@ -8,18 +8,21 @@ export default defineSchema({
   members: defineTable({ workspaceId: v.id("workspaces"), userId: v.string(), role: v.union(v.literal("owner"), v.literal("member")) })
     .index("by_ws_user", ["workspaceId", "userId"])
     .index("by_user", ["userId"]),
-  meetings: defineTable({ workspaceId: v.id("workspaces"), createdBy: v.string(), title: v.string(), notes: v.string(), meetingDate: v.union(v.string(), v.null()), createdAt: v.string() })
-    .index("by_ws_creator", ["workspaceId", "createdBy"]),
+  meetings: defineTable({ workspaceId: v.id("workspaces"), createdBy: v.string(), title: v.string(), notes: v.string(), meetingDate: v.union(v.string(), v.null()), createdAt: v.string(), clientKey: v.optional(v.string()) })
+    .index("by_ws_creator", ["workspaceId", "createdBy"])
+    .index("by_ws_creator_key", ["workspaceId", "createdBy", "clientKey"]),
   proposals: defineTable({ meetingId: v.id("meetings"), workspaceId: v.id("workspaces"), createdBy: v.string(), status: v.union(v.literal("open"), v.literal("approved"), v.literal("rejected")), data: v.any() })
-    .index("by_ws_creator", ["workspaceId", "createdBy"]),
+    .index("by_ws_creator", ["workspaceId", "createdBy"])
+    .index("by_meeting", ["meetingId"]),
   items: defineTable({
     workspaceId: v.id("workspaces"), createdBy: v.string(), proposalId: v.union(v.id("proposals"), v.null()),
     title: v.string(), detail: v.union(v.string(), v.null()), status: v.union(v.literal("open"), v.literal("in_progress"), v.literal("done")),
     ownerName: v.union(v.string(), v.null()), dueDate: v.union(v.string(), v.null()), hrFunction: v.string(), sealed: v.boolean(), sourceQuote: v.string(),
-  }).index("by_ws", ["workspaceId"]),
+  }).index("by_ws", ["workspaceId"]).index("by_proposal", ["proposalId"]),
   invites: defineTable({ itemId: v.id("items"), userId: v.string(), acceptedAt: v.union(v.string(), v.null()) })
     .index("by_item_user", ["itemId", "userId"])
     .index("by_user", ["userId"]),
   events: defineTable({ itemId: v.id("items"), actor: v.string(), action: v.string(), before: v.any(), after: v.any(), at: v.string(), undoes: v.optional(v.id("events")) })
-    .index("by_item", ["itemId"]),
+    .index("by_item", ["itemId"])
+    .index("by_undoes", ["undoes"]),
 });

@@ -1,12 +1,15 @@
 // R-Tier 1. Every Convex function the app calls. Identity comes only from ctx.auth (Clerk JWT); there is no actor argument.
 // Contract: the same rules R1 to R10 as src/lib/data/repo.ts, plus:
 // C1 Unauthenticated calls: queries return [] or throw AccessDenied; mutations throw AccessDenied. Nothing is readable without a signed-in identity.
-// C2 Errors are ConvexError with data { code: "AccessDenied" | "NotFound" }. Malformed or foreign ids are NotFound, never a validation leak.
+// C2 Errors are ConvexError with data { code: "AccessDenied" | "NotFound" | "Conflict" }. Malformed or foreign ids are NotFound, never a validation leak.
 // C3 saveProposals re-validates each proposal with the Zod schema and re-runs the sensitivity net on the server (can only raise to sealed, adds flag sealed_by_net).
 // C4 acceptProposal re-scans an edited title; a hit seals the new item.
 // C5 myInvites returns only the caller's own pending invites as { itemId, from } with no title or other item fields.
 // C6 joinDemo is idempotent: it creates the shared demo workspace on first call (caller becomes owner) and adds later callers as members. It also records the caller's display name.
 // C7 listMembers returns { userId, name } for members of a workspace the caller belongs to, else [].
+// C8 Safe retries and races (R11 to R15): Conflict is ConvexError code "Conflict". Convex runs each mutation as one serializable
+// transaction and retries it on a write conflict, so two submits with the same clientKey or two approvals of one proposal
+// cannot both write: the second sees the first one's row and returns it (or throws Conflict).
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
 import { z } from "zod";
@@ -126,12 +129,17 @@ export const listMembers = query({
 });
 
 export const saveMeeting = mutation({
-  args: { workspaceId: v.string(), title: v.string(), notes: v.string(), meetingDate: v.optional(v.union(v.string(), v.null())) },
-  handler: async (ctx, { workspaceId, title, notes, meetingDate }) => {
+  args: { workspaceId: v.string(), title: v.string(), notes: v.string(), meetingDate: v.optional(v.union(v.string(), v.null())), clientKey: v.optional(v.string()) },
+  handler: async (ctx, { workspaceId, title, notes, meetingDate, clientKey }) => {
     const me = await who(ctx);
     const ws = await memberWorkspace(ctx, me, workspaceId);
-    if (tooLong(title, MAX.meetingTitle) || tooLong(notes, MAX.notes) || (meetingDate != null && !ISO_DATE.test(meetingDate))) return fail("AccessDenied");
-    const id = await ctx.db.insert("meetings", { workspaceId: ws._id, createdBy: me, title, notes, meetingDate: meetingDate ?? null, createdAt: now() });
+    if (tooLong(title, MAX.meetingTitle) || tooLong(notes, MAX.notes) || tooLong(clientKey, 100) || (meetingDate != null && !ISO_DATE.test(meetingDate))) return fail("AccessDenied");
+    if (clientKey !== undefined) {
+      // R11: a retried submit returns the first meeting.
+      const prior = await ctx.db.query("meetings").withIndex("by_ws_creator_key", (q) => q.eq("workspaceId", ws._id).eq("createdBy", me).eq("clientKey", clientKey)).first();
+      if (prior) return meetingOut(prior);
+    }
+    const id = await ctx.db.insert("meetings", { workspaceId: ws._id, createdBy: me, title, notes, meetingDate: meetingDate ?? null, createdAt: now(), ...(clientKey !== undefined ? { clientKey } : {}) });
     return meetingOut((await ctx.db.get(id))!);
   },
 });
@@ -154,6 +162,9 @@ export const saveProposals = mutation({
     const m = await load(ctx, "meetings", meetingId);
     if (m.createdBy !== me || !(await isMember(ctx, me, m.workspaceId))) return fail("NotFound");
     if (proposals.length > MAX.proposals) return fail("AccessDenied");
+    // R12: one reading per meeting; a retry returns what is stored.
+    const prior = await ctx.db.query("proposals").withIndex("by_meeting", (q) => q.eq("meetingId", m._id)).collect();
+    if (prior.length) return prior.map(proposalOut);
     const clean = proposals.map(serverNet); // validate all before writing any
     const out = [];
     for (const data of clean) {
@@ -180,7 +191,12 @@ export const acceptProposal = mutation({
   handler: async (ctx, { proposalId, edits = {} }) => {
     const me = await who(ctx);
     const p = await ownProposal(ctx, me, proposalId);
-    if (p.status !== "open") return fail("AccessDenied");
+    if (p.status === "approved") {
+      // R13: a retried approval returns the item the first one made.
+      const made = await ctx.db.query("items").withIndex("by_proposal", (q) => q.eq("proposalId", p._id)).first();
+      if (made) return itemOut(made);
+    }
+    if (p.status !== "open") return fail("Conflict");
     const d = ProposalSchema.parse(p.data);
     if (tooLong(edits.title, 200) || tooLong(edits.ownerName, MAX.name) || (edits.dueDate != null && !ISO_DATE.test(edits.dueDate))) return fail("AccessDenied");
     const title = edits.title ?? d.title;
@@ -205,7 +221,8 @@ export const rejectProposal = mutation({
   handler: async (ctx, { proposalId }) => {
     const me = await who(ctx);
     const p = await ownProposal(ctx, me, proposalId);
-    if (p.status !== "open") return fail("AccessDenied");
+    if (p.status === "rejected") return null;
+    if (p.status !== "open") return fail("Conflict");
     await ctx.db.patch(p._id, { status: "rejected" });
     return null;
   },
@@ -237,10 +254,13 @@ export const getItem = query({
 });
 
 export const moveItem = mutation({
-  args: { itemId: v.string(), status },
-  handler: async (ctx, { itemId, status: st }) => {
+  args: { itemId: v.string(), status, expected: v.optional(status) },
+  handler: async (ctx, { itemId, status: st, expected }) => {
     const me = await who(ctx);
     const i = await readableItem(ctx, me, itemId);
+    // R14: a stale expected status means someone moved it first; a no-op move writes nothing.
+    if (expected !== undefined && i.status !== expected) return fail("Conflict");
+    if (i.status === st) return itemOut(i);
     const before = pick(i, ["status"]);
     await ctx.db.patch(i._id, { status: st });
     const after = (await ctx.db.get(i._id))!;
@@ -255,6 +275,7 @@ export const setSealed = mutation({
     const me = await who(ctx);
     const i = await readableItem(ctx, me, itemId);
     if (i.createdBy !== me) return fail("AccessDenied");
+    if (i.sealed === sealed) return itemOut(i);
     const before = pick(i, ["sealed"]);
     await ctx.db.patch(i._id, { sealed });
     const after = (await ctx.db.get(i._id))!;
@@ -271,7 +292,8 @@ export const inviteToItem = mutation({
     if (i.createdBy !== me) return fail("AccessDenied");
     if (!(await isMember(ctx, userId, i.workspaceId))) return fail("AccessDenied");
     const existing = await ctx.db.query("invites").withIndex("by_item_user", (q) => q.eq("itemId", i._id).eq("userId", userId)).first();
-    if (!existing) await ctx.db.insert("invites", { itemId: i._id, userId, acceptedAt: null });
+    if (existing) return null;
+    await ctx.db.insert("invites", { itemId: i._id, userId, acceptedAt: null });
     await log(ctx, { itemId: i._id, actor: me, action: "invited", before: null, after: null });
     return null;
   },
@@ -327,6 +349,10 @@ export const undoEvent = mutation({
     const restore = e.before as Record<string, unknown>;
     const fields = Object.keys(restore).filter((f): f is ItemField => (ITEM_FIELDS as readonly string[]).includes(f));
     if (fields.includes("sealed") && i.createdBy !== me) return fail("AccessDenied");
+    // R15: never undo twice, and never undo over a newer change.
+    if (await ctx.db.query("events").withIndex("by_undoes", (q) => q.eq("undoes", e._id)).first()) return fail("Conflict");
+    const changed = (e.after ?? {}) as Record<string, unknown>;
+    if (fields.some((f) => (i[f] ?? null) !== (changed[f] ?? null))) return fail("Conflict");
     const before = pick(i, fields);
     await ctx.db.patch(i._id, Object.fromEntries(fields.map((f) => [f, restore[f]])) as Partial<Doc<"items">>);
     const after = (await ctx.db.get(i._id))!;

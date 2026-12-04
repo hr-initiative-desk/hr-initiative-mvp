@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { copy } from "@/ui/copy";
 import { createLocalRepo } from "@/lib/data/local";
 import type { Repo } from "@/lib/data/repo";
-import type { Item, ItemEvent, ItemStatus, StoredProposal } from "@/lib/data/types";
+import { Conflict, type Item, type ItemEvent, type ItemStatus, type StoredProposal } from "@/lib/data/types";
 import { DEMO_USERS, SEED_MEETING } from "@/lib/data/seed";
 import type { ExtractResult } from "@/lib/ai/extract";
 
@@ -25,6 +25,9 @@ export type LiveSource = {
   listMembers(): Promise<{ userId: string; name: string }[]>;
   myInvites(): Promise<{ itemId: string; from: string }[]>;
 };
+
+/** randomUUID is missing outside secure contexts (plain http on a phone) and in older Safari. */
+const newKey = () => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `k${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`);
 
 const safeStorage = () => {
   try { const t = "__hrid"; localStorage.setItem(t, t); localStorage.removeItem(t); return localStorage; } catch { return undefined; }
@@ -72,6 +75,11 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
   const [date, setDate] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
+  // One action at a time per control: a double click or a slow network never sends the same change twice.
+  const [pending, setPending] = useState<Set<string>>(new Set());
+  const inFlight = useRef<Set<string>>(new Set());
+  // One key per set of notes, so a retried read after a dropped response reuses the first meeting (R11).
+  const readKey = useRef<{ sig: string; key: string } | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
 
   const [proposals, setProposals] = useState<StoredProposal[]>([]);
@@ -128,9 +136,13 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
   const say = (n: Notice) => setNotice(n);
 
   async function readNotes() {
-    if (!repo || !meta) return;
+    if (!repo || !meta || inFlight.current.has("read")) return;
+    inFlight.current.add("read");
     setBusy(true); say(null);
     try {
+      const sig = JSON.stringify([notes, title, date]);
+      if (!readKey.current || readKey.current.sig !== sig) readKey.current = { sig, key: newKey() };
+      const clientKey = readKey.current.key;
       const res = await fetch("/api/extract", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -138,19 +150,29 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
       });
       const out = (await res.json()) as ExtractResult & { reader?: "claude" | "local" };
       if (!out.ok) { say({ tone: "warn", text: out.message }); return; }
-      const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: title || out.meeting.title || copy.regions.paste.title, notes, meetingDate: date || null });
+      const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: title || out.meeting.title || copy.regions.paste.title, notes, meetingDate: date || null, clientKey });
       await repo.saveProposals(actor.id, meeting.id, out.proposals);
       const reader = out.reader === "claude" ? copy.desk.readerClaude : copy.ai.localMode;
+      readKey.current = null; // saved: the next press is a new reading
       say({ tone: "ok", text: `${copy.desk.found(out.proposals.length)} ${reader}` });
       await refresh();
     } catch {
       say({ tone: "warn", text: copy.desk.networkError });
-    } finally { setBusy(false); }
+    } finally { setBusy(false); inFlight.current.delete("read"); }
   }
 
-  async function act(fn: () => Promise<unknown>, ok?: string) {
-    try { await fn(); if (ok) say({ tone: "ok", text: ok }); } catch (e) { say({ tone: "warn", text: e instanceof Error ? e.message : String(e) }); }
-    await refresh();
+  async function act(fn: () => Promise<unknown>, ok?: string, lock?: string) {
+    if (lock) {
+      if (inFlight.current.has(lock)) return;
+      inFlight.current.add(lock); setPending(new Set(inFlight.current));
+    }
+    try { await fn(); if (ok) say({ tone: "ok", text: ok }); }
+    catch (e) { say({ tone: "warn", text: e instanceof Conflict ? copy.desk.conflict : e instanceof Error ? e.message : String(e) }); }
+    finally {
+      // Release only after the board shows the new state, so a fast second click never sends a stale expected status.
+      await refresh().catch(() => { /* next poll retries */ });
+      if (lock) { inFlight.current.delete(lock); setPending(new Set(inFlight.current)); }
+    }
   }
 
   async function reset() {
@@ -276,8 +298,8 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
                       </ul>
                     ) : null}
                     <div className="mt-3 flex gap-2">
-                      <button className={btnPrimary} onClick={() => act(() => repo!.acceptProposal(actor.id, p.id), copy.desk.approvedToast)}>{copy.desk.approve}</button>
-                      <button className={btnQuiet} onClick={() => act(() => repo!.rejectProposal(actor.id, p.id), copy.desk.rejectedToast)}>{copy.desk.reject}</button>
+                      <button className={btnPrimary} disabled={pending.has(`p:${p.id}`)} onClick={() => act(() => repo!.acceptProposal(actor.id, p.id), copy.desk.approvedToast, `p:${p.id}`)}>{copy.desk.approve}</button>
+                      <button className={btnQuiet} disabled={pending.has(`p:${p.id}`)} onClick={() => act(() => repo!.rejectProposal(actor.id, p.id), copy.desk.rejectedToast, `p:${p.id}`)}>{copy.desk.reject}</button>
                     </div>
                   </li>
                 );
@@ -333,10 +355,10 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
                             <p className="mt-1 text-xs text-muted">{i.ownerName ?? copy.desk.noOwner} · {i.dueDate ?? copy.desk.noDue}</p>
                             <div className="mt-2 flex flex-wrap gap-1.5">
                               {NEXT[i.status].map((n) => (
-                                <button key={n.to} className={`${btnQuiet} min-h-8 px-2 text-xs`} onClick={() => act(() => repo!.moveItem(actor.id, i.id, n.to))}>{n.label}</button>
+                                <button key={n.to} className={`${btnQuiet} min-h-8 px-2 text-xs`} disabled={pending.has(`i:${i.id}`)} onClick={() => act(() => repo!.moveItem(actor.id, i.id, n.to, { expected: i.status }), undefined, `i:${i.id}`)}>{n.label}</button>
                               ))}
                               {mine ? (
-                                <button className={`${btnQuiet} min-h-8 px-2 text-xs`} onClick={() => act(() => repo!.setSealed(actor.id, i.id, !i.sealed))}>{i.sealed ? copy.desk.unseal : copy.desk.seal}</button>
+                                <button className={`${btnQuiet} min-h-8 px-2 text-xs`} disabled={pending.has(`i:${i.id}`)} onClick={() => act(() => repo!.setSealed(actor.id, i.id, !i.sealed), undefined, `i:${i.id}`)}>{i.sealed ? copy.desk.unseal : copy.desk.seal}</button>
                               ) : null}
                               {mine && i.sealed && live ? (
                                 <span className="inline-flex items-center gap-1">
@@ -371,7 +393,7 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
                                 )
                               ) : null}
                               {ev ? (
-                                <button className={`${btnQuiet} min-h-8 px-2 text-xs`} onClick={() => act(() => repo!.undoEvent(actor.id, ev.id))}>{copy.desk.undo}</button>
+                                <button className={`${btnQuiet} min-h-8 px-2 text-xs`} disabled={pending.has(`i:${i.id}`)} onClick={() => act(() => repo!.undoEvent(actor.id, ev.id), undefined, `i:${i.id}`)}>{copy.desk.undo}</button>
                               ) : null}
                             </div>
                           </li>
