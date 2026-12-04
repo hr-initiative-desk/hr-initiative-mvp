@@ -1,0 +1,9 @@
+# Decisions
+
+Append-only. Ids D-001 onward belong to this repo.
+
+| Id | Date | Decision | State | Reversal |
+|---|---|---|---|---|
+| D-001 | 2026-12-04 | Stack: Next.js (App Router, TypeScript) on Vercel, Supabase (Postgres, RLS, anonymous auth), Anthropic API with `claude-opus-5-5` behind a provider adapter | Proposed | Swap the adapter to OpenAI; Bolt can open the repo |
+| D-002 | 2026-12-04 | Sealed lane: RLS with `can_read_item`, creator-only source notes, fail-closed keyword net, `board_shareable` view for AI summaries, live "View as colleague" proof | Proposed | Relax to UI-only (not recommended) or tighten to a separate sealed table |
+| D-003 | 2026-12-04 | Extraction: one structured-output call with `source_quote` and status fields, then a code grounding pass that blanks unsupported owners and dates | Proposed | Split into three calls if quality needs it |
