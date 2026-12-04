@@ -16,3 +16,7 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Guests can open `/?demo=1` to land on a filled desk (for showcase links and recordings).
 - Convex `demo:currentDesk` and `demo:resetDesk` (owner only, `expected` id required): reset archives the shared desk and opens a fresh one with the same members. Nothing is deleted. Saving a meeting on an archived desk is Conflict. Signed-in desks follow the new desk within 15 seconds.
 - Fresh review: 0 high; fixed M1 (expected now required), M2 (no full scan: a generation counter), M3 (archived desk refuses new meetings), L1 (concurrent loads share one run). Open: M4 `?demo=1` approves the demo cards on load (guest, fictional, hand-written cards, not AI output) needs Mo's call; L3 `myInvites` still lists old-desk invites after a reset.
+
+## Settings and admin (2026-12-04)
+- New Settings page (`/settings`, a link in the rail and a gear on phones), grouped by job: Demo desk (load, guest reset, owner-only "Start a fresh desk" with an inline confirm), Team (desk name, people and roles), AI and privacy (readers on this server, the desk's AI rules, how many visible cards may go into a summary), This session.
+- Convex `admin:setRole`, `admin:renameDesk` (owners of the current desk only; a desk always keeps an owner) and `admin:deskPeople` (names and roles only, no counts or scores). Contract A1 to A4 in `convex/admin.ts`, 24 tests written first by a Test Author subagent.

@@ -9,13 +9,16 @@ import { makeFunctionReference } from "convex/server";
 import { convexClient } from "@/components/ConvexClerk";
 import { createConvexRepo, type Transport } from "@/lib/data/convex";
 import { backendMode } from "@/lib/config";
-import { DeskCore, type LiveSource } from "./DeskProvider";
+import { DeskCore, type DeskInfo, type DeskPerson, type LiveSource, type Notice } from "./DeskProvider";
+import { copy } from "@/ui/copy";
 
 function LiveDeskProvider({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const { user } = useUser();
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  // Shown by the new desk after an owner reset (the desk remounts, so the old one cannot say it).
+  const [resetNotice, setResetNotice] = useState<Notice>(null);
   const name = user?.fullName || user?.username || user?.primaryEmailAddress?.emailAddress?.split("@")[0] || "";
 
   const transport = useMemo<Transport | null>(() => convexClient ? {
@@ -51,11 +54,22 @@ function LiveDeskProvider({ children }: { children: ReactNode }) {
       workspaceId,
       listMembers: () => transport.query("", "desk:listMembers", { workspaceId }) as Promise<{ userId: string; name: string }[]>,
       myInvites: () => transport.query("", "desk:myInvites", {}) as Promise<{ itemId: string; from: string }[]>,
+      admin: {
+        currentDesk: () => transport.query("", "demo:currentDesk", {}) as Promise<DeskInfo | null>,
+        people: () => transport.query("", "admin:deskPeople", {}) as Promise<DeskPerson[]>,
+        setRole: async (userId, role) => { await transport.mutation("", "admin:setRole", { userId, role }); },
+        rename: async (n) => ((await transport.mutation("", "admin:renameDesk", { name: n })) as { name: string }).name,
+        reset: async () => {
+          const r = (await transport.mutation("", "demo:resetDesk", { expected: workspaceId })) as { workspaceId: string };
+          setResetNotice({ tone: "ok", text: copy.settings.freshDone });
+          setWorkspaceId(r.workspaceId);
+        },
+      },
     };
   }, [transport, workspaceId, user, name, isAuthenticated]);
 
   const joining = isLoading || (isAuthenticated && !failed && !live);
-  return <DeskCore key={live?.workspaceId ?? (joining ? "joining" : "guest")} live={failed ? null : live} joining={joining}>{children}</DeskCore>;
+  return <DeskCore key={live?.workspaceId ?? (joining ? "joining" : "guest")} live={failed ? null : live} joining={joining} startNotice={resetNotice}>{children}</DeskCore>;
 }
 
 export default function DeskProvider({ children }: { children: ReactNode }) {

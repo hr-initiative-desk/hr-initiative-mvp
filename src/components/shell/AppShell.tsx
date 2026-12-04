@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { Inbox, KanbanSquare, Moon, Radio, RotateCcw, Sparkles, Sun, SunMedium, Users } from "lucide-react";
+import { Inbox, KanbanSquare, Moon, Radio, RotateCcw, Settings, Sparkles, Sun, SunMedium, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import AuthControls from "@/components/AuthControls";
@@ -78,6 +78,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       <button className={railBtn} onClick={toggleMode} aria-label={mode === "dark" ? copy.theme.toggleToLight : copy.theme.toggleToDark}>
         {mode === "dark" ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}{copy.nav.theme}
       </button>
+      <Link href="/settings" aria-current={path.startsWith("/settings") ? "page" : undefined} className={`${railBtn} no-underline ${path.startsWith("/settings") ? "border-rail-line bg-rail-sel text-on-rail" : ""}`}><Settings size={16} aria-hidden />{copy.settings.nav}</Link>
       {guest ? <button className={railBtn} onClick={() => desk.reset()}><RotateCcw size={16} aria-hidden />{copy.desk.reset}</button> : null}
       {guest ? <button className={`${railBtn} basis-full`} disabled={desk.demoBusy} onClick={() => desk.loadDemo()}><Sparkles size={16} aria-hidden />{desk.demoBusy ? copy.demo.loading : copy.demo.load}</button> : null}
     </div>
@@ -125,6 +126,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <div className="flex items-center justify-between gap-2">
             <p className="font-display text-base font-bold text-[#D9B45E]">{copy.appName}</p>
             <div className="flex items-center gap-2">
+              <Link href="/settings" aria-label={copy.settings.nav} aria-current={path.startsWith("/settings") ? "page" : undefined} className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted"><Settings size={16} aria-hidden /></Link>
               <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted" onClick={toggleMode} aria-label={mode === "dark" ? copy.theme.toggleToLight : copy.theme.toggleToDark}>
                 {mode === "dark" ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
               </button>
