@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { Inbox, KanbanSquare, Moon, Radio, RotateCcw, Sun, SunMedium, Users } from "lucide-react";
+import { Inbox, KanbanSquare, Moon, Radio, RotateCcw, Sparkles, Sun, SunMedium, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import AuthControls from "@/components/AuthControls";
@@ -79,6 +79,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         {mode === "dark" ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}{copy.nav.theme}
       </button>
       {guest ? <button className={railBtn} onClick={() => desk.reset()}><RotateCcw size={16} aria-hidden />{copy.desk.reset}</button> : null}
+      {guest ? <button className={`${railBtn} basis-full`} disabled={desk.demoBusy} onClick={() => desk.loadDemo()}><Sparkles size={16} aria-hidden />{desk.demoBusy ? copy.demo.loading : copy.demo.load}</button> : null}
     </div>
   );
 
@@ -134,7 +135,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
           {guest ? (
             <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
               {viewer}
-              <button className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-[#2E3239] px-3 text-sm text-on-rail-muted" onClick={() => desk.reset()}><RotateCcw size={16} aria-hidden />{copy.desk.reset}</button>
+              <div className="flex gap-2">
+                <button className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-[#2E3239] px-3 text-sm text-on-rail-muted" disabled={desk.demoBusy} onClick={() => desk.loadDemo()} aria-label={copy.demo.load}><Sparkles size={16} aria-hidden /><span className="sr-only sm:not-sr-only">{copy.demo.short}</span></button>
+                <button className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-[#2E3239] px-3 text-sm text-on-rail-muted" onClick={() => desk.reset()}><RotateCcw size={16} aria-hidden />{copy.desk.reset}</button>
+              </div>
             </div>
           ) : null}
         </header>

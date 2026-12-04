@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowRight, Check, Clock, Inbox, KanbanSquare, User } from "lucide-react";
+import { AlertTriangle, ArrowRight, Sparkles, Check, Clock, Inbox, KanbanSquare, User } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import BriefPanel from "@/components/desk/BriefPanel";
 import { Button, Chip, Empty, FN_MARK, FunctionChip, PageHeader, Panel, Progress, Row, Rows, isFn } from "@/ui/kit";
@@ -47,6 +47,7 @@ export default function TodayPage() {
           <div className="mt-4 flex flex-wrap gap-2">
             <Button variant="primary" icon={ArrowRight} onClick={() => { desk.loadSample(); router.push("/intake"); }}>{copy.today.loadCta}</Button>
             <Link href="/intake" className="inline-flex min-h-10 items-center rounded-lg border border-line-strong bg-raised px-3.5 text-[15px] font-semibold text-ink hover:bg-stone">{copy.today.startCta}</Link>
+            <Button icon={Sparkles} disabled={desk.demoBusy} onClick={() => desk.loadDemo()}>{desk.demoBusy ? copy.demo.loading : copy.demo.load}</Button>
           </div>
         </Panel>
       ) : null}

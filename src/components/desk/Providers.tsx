@@ -32,6 +32,17 @@ function LiveDeskProvider({ children }: { children: ReactNode }) {
     return () => { alive = false; };
   }, [isAuthenticated, transport, name]);
 
+  // When an owner resets the demo desk (convex/demo.ts D2), everyone's desk follows the new one within 15 seconds.
+  useEffect(() => {
+    if (!isAuthenticated || !transport || !workspaceId) return;
+    const timer = setInterval(() => {
+      transport.query("", "demo:currentDesk", {})
+        .then((d) => { const id = (d as { workspaceId?: string } | null)?.workspaceId; if (id && id !== workspaceId) setWorkspaceId(id); })
+        .catch(() => { /* keep the current desk */ });
+    }, 15000);
+    return () => clearInterval(timer);
+  }, [isAuthenticated, transport, workspaceId]);
+
   const live = useMemo<LiveSource | null>(() => {
     if (!transport || !workspaceId || !user || !isAuthenticated) return null;
     return {
