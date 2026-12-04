@@ -12,6 +12,7 @@ import { DEMO_USERS, SEED_MEETING } from "@/lib/data/seed";
 import type { ExtractResult } from "@/lib/ai/extract";
 import type { Reader } from "@/lib/ai/select";
 import { DESK_HANDOFF_KEY } from "@/lib/room/transcript";
+import Greeting from "@/components/Greeting";
 
 const DATA_KEY = "hrid-data-v1";
 const META_KEY = "hrid-desk-v1";
@@ -228,6 +229,9 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
 
   return (
     <>
+      <div className="mx-auto w-full max-w-7xl px-4 pt-5 sm:px-6">
+        <Greeting name={live ? live.me.name : null} context={live ? copy.greeting.teamDesk : copy.greeting.guestDesk} />
+      </div>
       {guestBanner ? (
         <p className="mx-auto mt-4 w-full max-w-7xl rounded-lg border border-line bg-raised px-4 py-2 text-sm text-muted sm:px-6">{copy.desk.guestBanner}</p>
       ) : null}

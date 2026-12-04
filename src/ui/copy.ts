@@ -3,6 +3,13 @@ export const copy = {
   appName: "HR Initiative Desk",
   tagline: "Meeting notes in, approved action items out.",
   skipToContent: "Skip to content",
+  greeting: {
+    morning: "Good morning",
+    afternoon: "Good afternoon",
+    evening: "Good evening",
+    teamDesk: "Shared team desk",
+    guestDesk: "Guest demo desk",
+  },
   theme: {
     toggleToDark: "Switch to dark mode",
     toggleToLight: "Switch to light mode",
