@@ -1,0 +1,26 @@
+// R-Tier 1. Untrusted text (pasted notes, transcripts) reaches the model only inside <source>.
+// Any text that could open or close the envelope is neutralized so instructions inside notes stay data.
+
+/** Largest notes payload we send to the model. Larger input is refused before any call. */
+export const MAX_NOTES_CHARS = 30000;
+
+export class NotesTooLongError extends Error {
+  constructor(public readonly length: number) {
+    super(`Notes are ${length} characters; the limit is ${MAX_NOTES_CHARS}.`);
+    this.name = "NotesTooLongError";
+  }
+}
+
+/**
+ * Wrap untrusted text in the source envelope.
+ * Contract:
+ * - Output starts with `<source` and ends with `</source>`; exactly one opening and one closing tag appear.
+ * - Any `<source`, `</source` (any case, with optional whitespace or attributes) in `text` is escaped so it cannot close or reopen the envelope.
+ * - `label`, when given, appears as an attribute value with quotes and angle brackets escaped.
+ * - Throws NotesTooLongError when text.length > MAX_NOTES_CHARS.
+ * - The rest of the text is otherwise unchanged (a reader can recover the words).
+ */
+export function wrapSource(text: string, opts: { label?: string } = {}): string {
+  void text; void opts;
+  throw new Error("not implemented");
+}
