@@ -11,7 +11,8 @@ export function availableReaders(env: Env): Exclude<Reader, "local">[] {
   return out;
 }
 
-export function pickReader(o: { signedIn: boolean; requested?: "claude" | "openai"; env: Env }): Reader {
+export function pickReader(o: { signedIn: boolean; requested?: Reader; env: Env }): Reader {
+  if (o.requested === "local") return "local";
   const have = availableReaders(o.env);
   if (!have.length) return "local";
   if (!o.signedIn) return have.includes("claude") ? "claude" : "local";

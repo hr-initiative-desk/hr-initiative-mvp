@@ -10,6 +10,7 @@ import type { Repo } from "@/lib/data/repo";
 import { Conflict, type Item, type ItemEvent, type ItemStatus, type StoredProposal } from "@/lib/data/types";
 import { DEMO_USERS, SEED_MEETING } from "@/lib/data/seed";
 import type { ExtractResult } from "@/lib/ai/extract";
+import type { Reader } from "@/lib/ai/select";
 
 const DATA_KEY = "hrid-data-v1";
 const META_KEY = "hrid-desk-v1";
@@ -75,6 +76,9 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
   const [date, setDate] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
+  // Which readers this server can use. Claude is the default; OpenAI shows only for signed-in users; the built-in reader is always there.
+  const [readers, setReaders] = useState<Reader[]>(["local"]);
+  const [reader, setReader] = useState<Reader>("local");
   // One action at a time per control: a double click or a slow network never sends the same change twice.
   const [pending, setPending] = useState<Set<string>>(new Set());
   const inFlight = useRef<Set<string>>(new Set());
@@ -132,6 +136,18 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
     return () => { alive = false; if (timer) clearInterval(timer); };
   }, [load, apply, live]);
 
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/extract").then((r) => r.json()).then((j: { readers?: Reader[] }) => {
+      if (!alive) return;
+      const have = (j.readers ?? []).filter((r) => r === "claude" || (r === "openai" && live));
+      const list: Reader[] = [...have, "local"];
+      setReaders(list);
+      setReader(list[0]);
+    }).catch(() => { /* keep the built-in reader */ });
+    return () => { alive = false; };
+  }, [live]);
+
   const saveMeta = (m: Meta) => { setMeta(m); try { localStorage.setItem(META_KEY, JSON.stringify(m)); } catch { /* demo only */ } };
   const say = (n: Notice) => setNotice(n);
 
@@ -146,15 +162,18 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
       const res = await fetch("/api/extract", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ notes, meetingDate: date || null, knownPeople: live ? members.map((m) => m.name) : [DEMO_USERS.you.name, DEMO_USERS.colleague.name] }),
+        body: JSON.stringify({ notes, reader, meetingDate: date || null, knownPeople: live ? members.map((m) => m.name) : [DEMO_USERS.you.name, DEMO_USERS.colleague.name] }),
       });
-      const out = (await res.json()) as ExtractResult & { reader?: "claude" | "local" };
+      const out = (await res.json()) as ExtractResult & { reader?: Reader; requested?: Reader; fellBack?: boolean };
       if (!out.ok) { say({ tone: "warn", text: out.message }); return; }
       const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: title || out.meeting.title || copy.regions.paste.title, notes, meetingDate: date || null, clientKey });
       await repo.saveProposals(actor.id, meeting.id, out.proposals);
-      const reader = out.reader === "claude" ? copy.desk.readerClaude : copy.ai.localMode;
+      const by = out.reader === "claude" ? copy.desk.readerClaude : out.reader === "openai" ? copy.desk.readerOpenai : copy.ai.localMode;
+      const from = out.requested === "openai" ? "OpenAI" : "Claude";
       readKey.current = null; // saved: the next press is a new reading
-      say({ tone: "ok", text: `${copy.desk.found(out.proposals.length)} ${reader}` });
+      say(out.fellBack && out.requested !== "local"
+        ? { tone: "warn", text: `${copy.desk.found(out.proposals.length)} ${copy.desk.fellBack(from)}` }
+        : { tone: "ok", text: `${copy.desk.found(out.proposals.length)} ${by}` });
       await refresh();
     } catch {
       say({ tone: "warn", text: copy.desk.networkError });
@@ -261,9 +280,16 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
             />
           </label>
           <div className="mt-3 flex flex-wrap gap-2">
+            <label className="inline-flex items-center gap-2 text-sm text-muted">
+              {copy.desk.readerLabel}
+              <select value={reader} onChange={(e) => setReader(e.target.value as Reader)} disabled={busy} className="min-h-9 rounded-lg border border-line bg-surface px-2 text-sm text-ink">
+                {readers.map((r) => <option key={r} value={r}>{copy.desk.readerNames[r]}</option>)}
+              </select>
+            </label>
             <button className={btnPrimary} disabled={busy || !notes.trim() || !repo} onClick={readNotes}>{busy ? copy.desk.reading : copy.desk.read}</button>
             <button className={btnQuiet} onClick={() => { setNotes(SEED_MEETING.notes); setTitle(SEED_MEETING.title); setDate(SEED_MEETING.meetingDate); }}>{copy.desk.loadSample}</button>
           </div>
+          {!live && reader === "claude" ? <p className="mt-2 text-xs text-muted">{copy.desk.guestReaderNote}</p> : null}
         </section>
 
         {/* Review */}
