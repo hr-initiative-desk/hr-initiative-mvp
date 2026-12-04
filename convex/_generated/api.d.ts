@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as demo from "../demo.js";
 import type * as desk from "../desk.js";
 import type * as lib_access from "../lib/access.js";
 
@@ -18,6 +19,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  demo: typeof demo;
   desk: typeof desk;
   "lib/access": typeof lib_access;
 }>;

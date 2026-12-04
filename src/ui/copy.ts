@@ -10,6 +10,14 @@ export const copy = {
     teamDesk: "Shared team desk",
     guestDesk: "Guest demo desk",
   },
+  demo: {
+    load: "Load the demo desk",
+    loading: "Loading the demo desk",
+    short: "Demo",
+    loaded: (approved: number, waiting: number) => `Demo desk ready: ${approved} cards on the board and ${waiting} proposals waiting for you. Everyone in it is fictional.`,
+    failed: "We couldn't load the demo desk. Try again.",
+    emptyHint: "Nothing on the board yet. Paste notes, or load the demo desk to see a filled one.",
+  },
   theme: {
     toggleToDark: "Switch to dark mode",
     toggleToLight: "Switch to light mode",

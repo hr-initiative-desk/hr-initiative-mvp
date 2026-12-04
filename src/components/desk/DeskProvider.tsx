@@ -7,6 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { copy } from "@/ui/copy";
 import { createLocalRepo } from "@/lib/data/local";
 import type { Repo } from "@/lib/data/repo";
+import { loadDemo } from "@/lib/demo/load";
 import { Conflict, type Item, type ItemEvent, type ItemStatus, type Meeting, type StoredProposal } from "@/lib/data/types";
 import { DEMO_USERS, SEED_MEETING } from "@/lib/data/seed";
 import type { ExtractResult } from "@/lib/ai/extract";
@@ -107,6 +108,9 @@ export type DeskState = {
   acceptInvite(itemId: string): Promise<void>;
   undo(ev: ItemEvent): Promise<void>;
   reset(): Promise<void>;
+  /** Fill this desk with the fictional demo (src/lib/demo). Safe to call twice. */
+  loadDemo(): Promise<void>;
+  demoBusy: boolean;
   refresh(): Promise<void>;
 };
 
@@ -141,6 +145,8 @@ export function DeskCore({ live, joining = false, children }: { live: LiveSource
   // One key per set of notes, so a retried read after a dropped response reuses the first meeting (R11).
   const readKey = useRef<{ sig: string; key: string } | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
+  const [demoBusy, setDemoBusy] = useState(false);
+  const autoDemo = useRef(false);
 
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [proposals, setProposals] = useState<StoredProposal[]>([]);
@@ -306,6 +312,26 @@ export function DeskCore({ live, joining = false, children }: { live: LiveSource
     [live, invites, who, meta, items],
   );
 
+  // The demo is loaded as the guest "you" (Sam) or the signed-in user, so the sealed card belongs to the loader.
+  const loadDemoNow = useCallback(async () => {
+    if (!repo || !meta) return;
+    const by = live ? live.me.id : DEMO_USERS.you.id;
+    setDemoBusy(true);
+    try {
+      const r = await loadDemo(repo, by, meta.workspaceId);
+      if (!live) setWhoState("you");
+      setNotice({ tone: "ok", text: copy.demo.loaded(r.approved, r.waiting) });
+    } catch { setNotice({ tone: "warn", text: copy.demo.failed }); }
+    finally { setDemoBusy(false); await refresh().catch(() => { /* next poll retries */ }); }
+  }, [repo, meta, live, refresh]);
+
+  // Guests can open /?demo=1 to land on a filled desk (showcase links and recordings).
+  useEffect(() => {
+    if (live || !repo || !meta || autoDemo.current || !wantsDemo()) return;
+    autoDemo.current = true;
+    queueMicrotask(() => { void loadDemoNow(); });
+  }, [live, repo, meta, loadDemoNow]);
+
   const value: DeskState = {
     mode: live ? "live" : joining ? "joining" : repo ? "guest" : "loading",
     live, repo, workspaceId: meta?.workspaceId ?? null,
@@ -343,8 +369,14 @@ export function DeskCore({ live, joining = false, children }: { live: LiveSource
       const b = await boot();
       setRepo(b.repo); setMeta(b.meta); setWhoState("you"); setDraftState({ title: "", date: "", notes: "" }); setNotice(null);
     },
+    loadDemo: loadDemoNow, demoBusy,
     refresh,
   };
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/** True when the page was opened with ?demo=1. */
+function wantsDemo(): boolean {
+  try { return new URLSearchParams(window.location.search).get("demo") === "1"; } catch { return false; }
 }

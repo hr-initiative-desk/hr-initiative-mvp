@@ -4,7 +4,7 @@ import { v } from "convex/values";
 
 export default defineSchema({
   users: defineTable({ subject: v.string(), name: v.string() }).index("by_subject", ["subject"]),
-  workspaces: defineTable({ name: v.string(), ownerId: v.string(), demo: v.optional(v.boolean()) }).index("by_demo", ["demo"]),
+  workspaces: defineTable({ name: v.string(), ownerId: v.string(), demo: v.optional(v.boolean()), archivedAt: v.optional(v.string()), replacedBy: v.optional(v.id("workspaces")), generation: v.optional(v.number()) }).index("by_demo", ["demo"]),
   members: defineTable({ workspaceId: v.id("workspaces"), userId: v.string(), role: v.union(v.literal("owner"), v.literal("member")) })
     .index("by_ws_user", ["workspaceId", "userId"])
     .index("by_user", ["userId"]),
