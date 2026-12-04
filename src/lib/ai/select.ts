@@ -1,0 +1,20 @@
+// Which reader may handle a request. Pure, so spend rules can be tested. Guests get the default model only; OpenAI is a switch for signed-in users.
+export type Reader = "claude" | "openai" | "local";
+export type Env = Record<string, string | undefined> & { ANTHROPIC_API_KEY?: string; OPENAI_API_KEY?: string; OPENAI_MODEL?: string; AI_PROVIDER?: string };
+
+/** Readers that are set up on this server. Empty when the built-in reader is forced. */
+export function availableReaders(env: Env): Exclude<Reader, "local">[] {
+  if (env.AI_PROVIDER === "local") return [];
+  const out: Exclude<Reader, "local">[] = [];
+  if (env.ANTHROPIC_API_KEY) out.push("claude");
+  if (env.OPENAI_API_KEY && env.OPENAI_MODEL) out.push("openai");
+  return out;
+}
+
+export function pickReader(o: { signedIn: boolean; requested?: "claude" | "openai"; env: Env }): Reader {
+  const have = availableReaders(o.env);
+  if (!have.length) return "local";
+  if (!o.signedIn) return have.includes("claude") ? "claude" : "local";
+  if (o.requested && have.includes(o.requested)) return o.requested;
+  return have.includes("claude") ? "claude" : have[0];
+}
