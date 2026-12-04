@@ -6,7 +6,7 @@ import { copy } from "@/ui/copy";
 export default function RoomPage() {
   return (
     <>
-      <PageHeader title={copy.room.title} subtitle={copy.room.intro} />
+      <PageHeader title={copy.room.title} subtitle={backendMode && LIVEKIT_URL ? copy.room.intro : copy.room.introSolo} />
       {/* LiveKit needs sign-in (backend mode) and its URL; without them the room runs notes only, so guests can still try it. */}
       <Room liveReady={backendMode && Boolean(LIVEKIT_URL)} />
     </>
