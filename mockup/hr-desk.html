@@ -86,7 +86,7 @@ q{display:block;color:var(--muted);font-style:italic;quotes:"\201C" "\201D"}
 @media(min-width:960px){.split{grid-template-columns:minmax(0,7fr) minmax(0,4fr)}}
 .panel{background:var(--raised);border:1px solid var(--line);border-radius:14px;padding:16px}
 #constel{min-height:420px}
-.podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:10px;height:100%;min-height:340px}
+.podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:10px;min-height:340px}
 .step{display:flex;flex-direction:column;justify-content:flex-start;gap:8px;border:1px solid var(--line);border-radius:12px 12px 0 0;padding:12px 10px;background:var(--stone);cursor:pointer;text-align:left}
 .step:hover{border-color:var(--laurel)}
 .step.s1{min-height:300px;background:var(--laurel-soft)}
@@ -98,8 +98,8 @@ q{display:block;color:var(--muted);font-style:italic;quotes:"\201C" "\201D"}
 .legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:14px;color:var(--muted);margin-bottom:10px}
 .legend i{display:inline-block;width:26px;height:0;border-top:3px solid var(--laurel);vertical-align:middle;margin-right:6px}
 .legend .a i{border-top:2px solid var(--ink)}
-.legend .s i{border-top:2px dashed var(--laurel)}
-.legend .c i{border-top:2px dotted var(--muted)}
+.legend .s i{border-top:2px dashed light-dark(#1F6E8C,#6EC3E0)}
+.legend .c i{border-top:2px dotted light-dark(#4A4FB0,#A4A9F2)}
 .legend .n i{border-top:1px solid var(--muted);opacity:.6}
 #web{min-height:380px}
 .edge{transition:opacity .2s}
@@ -141,11 +141,32 @@ q{display:block;color:var(--muted);font-style:italic;quotes:"\201C" "\201D"}
 .sec h3{font-size:15px;margin-bottom:8px}
 .foot{color:var(--muted);font-size:14px}
 @media(max-width:600px){.figs{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:14px}#radar{min-height:360px}.hero .rad{order:-1}.podium{min-height:300px}.step.s1{min-height:250px}.step.s2{min-height:200px}.step.s3{min-height:170px}.brand small{display:none}}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;order:3;flex:1 1 100%}
+.tabs::-webkit-scrollbar{display:none}
+.tabs a{flex-shrink:0;color:#A7A9AE;text-decoration:none;padding:8px 14px;border-radius:999px;font-size:15px;white-space:nowrap;min-height:40px;display:inline-flex;align-items:center;gap:8px;border:1px solid transparent}
+.tabs a:hover{color:#F2EEE6;border-color:#2E3239}
+.tabs a[aria-current=page]{color:#16181C;background:var(--tc,#D9B45E);font-weight:700}
+.tabs a i{font-style:normal;font-size:12px;background:#2E3239;color:#F2EEE6;border-radius:999px;padding:1px 7px}
+.tabs a[aria-current=page] i{background:rgba(0,0,0,.18);color:#16181C}
+@media(min-width:1100px){.tabs{order:0;flex:0 1 auto}}
+[data-page][hidden]{display:none!important}
+main{min-height:70vh}
+.wsl{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--muted)}
+.wsl span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.wsl b{width:11px;height:11px;border-radius:50%;display:inline-block}
+.panel .wsl{margin-bottom:6px}
+.ws{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--wc)}
+.ws b{width:10px;height:10px;border-radius:50%;background:var(--wc)}
+.card{border-top:4px solid var(--wc,var(--line))}
+.tile{border-left:4px solid var(--wc,var(--line))}
+.pnext{display:flex;justify-content:flex-end;margin-top:26px}
+.pnext a{color:var(--laurel);font-weight:700;text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:9px 18px}
 @media(prefers-reduced-motion:reduce){.sweep,.ping{animation:none}#drawer{transition:none}}
 </style>
 
 <header class="top"><div class="wrap">
   <div class="brand">HR Initiative Desk<small>Open enrollment kickoff, Dec 2</small></div>
+  <nav class="tabs" id="tabs" aria-label="Pages"></nav>
   <div class="ctl">
     <div class="seg" role="group" aria-label="View as">
       <button id="vCreator" aria-pressed="true">You, the creator</button>
@@ -155,7 +176,7 @@ q{display:block;color:var(--muted);font-style:italic;quotes:"\201C" "\201D"}
   </div>
 </div></header>
 
-<section class="band night"><div class="wrap hero">
+<section class="band night" data-page="intake"><div class="wrap hero">
   <div class="intake">
     <h1>Every action in the room, read and placed</h1>
     <p class="note">Paste meeting notes. The desk pulls out each action, fills an owner or date only when the notes say so, and routes anything about one person's pay, leave, health or discipline into the vault.</p>
@@ -163,32 +184,33 @@ q{display:block;color:var(--muted);font-style:italic;quotes:"\201C" "\201D"}
     <textarea id="notes" spellcheck="false"></textarea>
     <div class="ctl"><button class="primary" id="read">Read the notes</button><span class="note" id="readMsg"></span></div>
     <div class="figs" id="figs"></div>
+    <div class="wsl" id="wsl1"></div>
   </div>
   <div class="rad"><div class="fig" id="radar" aria-label="Intake radar"></div></div>
 </div></section>
 
-<section class="band"><div class="wrap">
+<section class="band" data-page="review"><div class="wrap">
   <div class="head"><div><h2>Waiting for your yes</h2><p class="lede">Nothing reaches the board until a person approves it. Blanks stay blank until someone fills them.</p></div></div>
   <div class="cards" id="props"></div>
 </div></section>
 
-<section class="band" style="background:var(--stone)"><div class="wrap">
+<section class="band" data-page="map" style="background:var(--stone)"><div class="wrap">
   <div class="head"><div><h2>Where the pressure sits</h2><p class="lede">Initiatives plotted by how soon they are due and how many teams they touch. Sealed items never feed this map.</p></div></div>
   <div class="split">
-    <div class="panel"><div class="fig" id="constel" aria-label="Initiative map"></div></div>
+    <div class="panel"><div class="wsl" id="wsl2"></div><div class="fig" id="constel" aria-label="Initiative map"></div></div>
     <div class="panel"><h3 style="margin-bottom:12px">This week's top three</h3><div class="podium" id="podium"></div></div>
   </div>
 </div></section>
 
-<section class="band"><div class="wrap">
+<section class="band" data-page="people"><div class="wrap">
   <div class="head"><div><h2>Who is carrying what</h2><p class="lede">An accountability web from the approved roles. Load is a count of roles, never a rating of anyone. Tap a person to trace their work.</p></div></div>
-  <div class="legend"><span><i></i>Responsible</span><span class="a"><i></i>Accountable</span><span class="s"><i></i>Supporting</span><span class="c"><i></i>Consulted</span><span class="n"><i></i>Informed</span></div>
+  <div class="wsl" id="wsl3"></div><div class="legend"><span><i></i>Responsible</span><span class="a"><i></i>Accountable</span><span class="s"><i></i>Supporting</span><span class="c"><i></i>Consulted</span><span class="n"><i></i>Informed</span></div>
   <div class="panel"><div class="fig" id="web" aria-label="Accountability web"></div></div>
 </div></section>
 
-<section class="band vault" id="vaultBand"><div class="wrap vgrid" id="vault"></div></section>
+<section class="band vault" id="vaultBand" data-page="vault"><div class="wrap vgrid" id="vault"></div></section>
 
-<section class="band"><div class="wrap split">
+<section class="band" data-page="board"><div class="wrap split">
   <div><div class="head"><div><h2>Board</h2><p class="lede">Approved work only. Every move lands in the ledger and can be undone.</p></div></div><div class="board" id="board"></div></div>
   <div><div class="head"><div><h2>Ledger</h2><p class="lede">Newest first.</p></div></div><ol class="ledger" id="ledger"></ol></div>
 </div></section>
@@ -205,17 +227,20 @@ const KEY='hrid-g1-v1';
 const TODAY=new Date(2026,11,4);
 const LOCK='<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7h1zm2 0h4V5a2 2 0 0 0-4 0v2z"/></svg>';
 const P={sam:['Sam Okafor','HR director (you)'],dana:['Dana Ruiz','Benefits lead'],priya:['Priya Shah','Internal comms'],marcus:['Marcus Lee','Learning'],jordan:['Jordan Kim','HRIS'],elena:['Elena Park','Finance']};
+const WS={Benefits:['#85620F','#D9B45E'],Comms:['#1F6E8C','#6EC3E0'],Systems:['#4A4FB0','#A4A9F2'],Finance:['#2D7A4F','#7FD3A2'],Learning:['#A8461F','#F29B72']};
+const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+const wc=(w,night)=>WS[w][night||dark()?1:0];
 const SEED=[
-{id:'i1',t:'Confirm 2027 medical rates with the broker',s:'Medical rates',q:'Dana will confirm the 2027 medical rates with Halden Benefits by Dec 12.',o:'dana',due:'2026-12-12',raw:'by Dec 12',teams:['All employees','Finance','Payroll'],eff:2,r:{A:['sam'],S:[],C:['elena'],I:['priya']},st:'open'},
-{id:'i2',t:'Draft the open enrollment announcement',s:'Announcement',q:'Priya to draft the OE announcement email by Dec 9 so managers see it first.',o:'priya',due:'2026-12-09',raw:'by Dec 9',teams:['All employees','Managers'],eff:1,r:{A:['sam'],S:[],C:['dana'],I:['marcus']},st:'doing'},
-{id:'i3',t:'Update the benefits guide with the new plan names',s:'Benefits guide',q:'The benefits guide PDF needs the new plan names before Dec 15. Nobody took this yet.',o:null,due:'2026-12-15',raw:'before Dec 15',teams:['All employees','Benefits'],eff:2,r:{A:['sam'],S:[],C:['dana'],I:[]},st:'proposed'},
-{id:'i4',t:'Schedule two benefits webinars, one per shift',s:'Webinars',q:'Marcus will schedule two benefits webinars, one per shift.',o:'marcus',due:null,raw:null,teams:['All employees','Managers','Operations'],eff:2,r:{A:['sam'],S:['dana'],C:[],I:['priya']},st:'proposed'},
-{id:'i5',t:'Configure the 2027 plan options in the HRIS',s:'HRIS setup',q:'Jordan owns configuring the plan options in the HRIS by Dec 18.',o:'jordan',due:'2026-12-18',raw:'by Dec 18',teams:['HRIS','Payroll','All employees'],eff:3,r:{A:['sam'],S:[],C:['dana'],I:['elena']},st:'open'},
-{id:'i6',t:'Translate the benefits guide into Spanish',s:'Spanish guide',q:'We should get the guide translated into Spanish.',o:null,due:null,raw:null,teams:['Spanish-speaking staff','Benefits'],eff:2,r:{A:['sam'],S:[],C:['priya'],I:[]},st:'proposed'},
-{id:'i7',t:'Write manager talking points',s:'Talking points',q:'Priya will also write manager talking points by Dec 11.',o:'priya',due:'2026-12-11',raw:'by Dec 11',teams:['Managers'],eff:1,r:{A:['sam'],S:[],C:['dana'],I:[]},st:'proposed'},
-{id:'i8',t:'Decide the HSA employer contribution',s:'HSA decision',q:'Elena needs to decide the HSA employer contribution by Dec 10.',o:'elena',due:'2026-12-10',raw:'by Dec 10',teams:['All employees','Finance','Payroll'],eff:1,r:{A:['elena'],S:[],C:['sam','dana'],I:['jordan']},st:'open'},
-{id:'i9',t:'Adjust one employee\'s enrollment window for a leave accommodation',s:'Leave accommodation',q:'Sam: one employee\'s leave accommodation changes their enrollment window, handle privately.',o:'sam',due:null,raw:null,teams:['Benefits'],eff:1,r:{A:['sam'],S:[],C:[],I:[]},st:'proposed',seal:['Medical','Leave'],why:'It concerns one named employee\'s leave and an accommodation.'},
-{id:'i10',t:'Correct a dependent deduction error',s:'Deduction fix',q:'Payroll found a dependent deduction error on one paycheck; Sam to sort the correction with payroll.',o:'sam',due:null,raw:null,teams:['Payroll'],eff:1,r:{A:['sam'],S:[],C:[],I:[]},st:'open',seal:['Pay'],why:'It concerns one employee\'s pay.'}];
+{id:'i1',w:'Benefits',t:'Confirm 2027 medical rates with the broker',s:'Medical rates',q:'Dana will confirm the 2027 medical rates with Halden Benefits by Dec 12.',o:'dana',due:'2026-12-12',raw:'by Dec 12',teams:['All employees','Finance','Payroll'],eff:2,r:{A:['sam'],S:[],C:['elena'],I:['priya']},st:'open'},
+{id:'i2',w:'Comms',t:'Draft the open enrollment announcement',s:'Announcement',q:'Priya to draft the OE announcement email by Dec 9 so managers see it first.',o:'priya',due:'2026-12-09',raw:'by Dec 9',teams:['All employees','Managers'],eff:1,r:{A:['sam'],S:[],C:['dana'],I:['marcus']},st:'doing'},
+{id:'i3',w:'Benefits',t:'Update the benefits guide with the new plan names',s:'Benefits guide',q:'The benefits guide PDF needs the new plan names before Dec 15. Nobody took this yet.',o:null,due:'2026-12-15',raw:'before Dec 15',teams:['All employees','Benefits'],eff:2,r:{A:['sam'],S:[],C:['dana'],I:[]},st:'proposed'},
+{id:'i4',w:'Learning',t:'Schedule two benefits webinars, one per shift',s:'Webinars',q:'Marcus will schedule two benefits webinars, one per shift.',o:'marcus',due:null,raw:null,teams:['All employees','Managers','Operations'],eff:2,r:{A:['sam'],S:['dana'],C:[],I:['priya']},st:'proposed'},
+{id:'i5',w:'Systems',t:'Configure the 2027 plan options in the HRIS',s:'HRIS setup',q:'Jordan owns configuring the plan options in the HRIS by Dec 18.',o:'jordan',due:'2026-12-18',raw:'by Dec 18',teams:['HRIS','Payroll','All employees'],eff:3,r:{A:['sam'],S:[],C:['dana'],I:['elena']},st:'open'},
+{id:'i6',w:'Comms',t:'Translate the benefits guide into Spanish',s:'Spanish guide',q:'We should get the guide translated into Spanish.',o:null,due:null,raw:null,teams:['Spanish-speaking staff','Benefits'],eff:2,r:{A:['sam'],S:[],C:['priya'],I:[]},st:'proposed'},
+{id:'i7',w:'Comms',t:'Write manager talking points',s:'Talking points',q:'Priya will also write manager talking points by Dec 11.',o:'priya',due:'2026-12-11',raw:'by Dec 11',teams:['Managers'],eff:1,r:{A:['sam'],S:[],C:['dana'],I:[]},st:'proposed'},
+{id:'i8',w:'Finance',t:'Decide the HSA employer contribution',s:'HSA decision',q:'Elena needs to decide the HSA employer contribution by Dec 10.',o:'elena',due:'2026-12-10',raw:'by Dec 10',teams:['All employees','Finance','Payroll'],eff:1,r:{A:['elena'],S:[],C:['sam','dana'],I:['jordan']},st:'open'},
+{id:'i9',w:'Benefits',t:'Adjust one employee\'s enrollment window for a leave accommodation',s:'Leave accommodation',q:'Sam: one employee\'s leave accommodation changes their enrollment window, handle privately.',o:'sam',due:null,raw:null,teams:['Benefits'],eff:1,r:{A:['sam'],S:[],C:[],I:[]},st:'proposed',seal:['Medical','Leave'],why:'It concerns one named employee\'s leave and an accommodation.'},
+{id:'i10',w:'Finance',t:'Correct a dependent deduction error',s:'Deduction fix',q:'Payroll found a dependent deduction error on one paycheck; Sam to sort the correction with payroll.',o:'sam',due:null,raw:null,teams:['Payroll'],eff:1,r:{A:['sam'],S:[],C:[],I:[]},st:'open',seal:['Pay'],why:'It concerns one employee\'s pay.'}];
 const NOTES='Open enrollment kickoff, Tue Dec 2\nAttendees: Sam Okafor, Dana Ruiz, Priya Shah, Marcus Lee, Jordan Kim, Elena Park\n\n'+SEED.map(i=>'- '+i.q).join('\n');
 const SEEDEV=[
 {id:1,t:'2:04 PM',label:'Read the kickoff notes: 10 actions, 2 sealed',k:'info'},
@@ -247,7 +272,7 @@ let reveal=99,timer=null;
 function figs(){const L=all(),v=L.filter(i=>!i.seal);const seal=L.filter(i=>i.seal).length;
 $('#figs').innerHTML=`<div><b>${L.length}</b><span>Actions found</span></div><div class="w"><b>${v.filter(i=>!i.o).length}</b><span>Need an owner</span></div><div class="w"><b>${v.filter(i=>!i.due).length}</b><span>Need a date</span></div><div class="p"><b>${S.viewer==='creator'?seal:0}</b><span>${S.viewer==='creator'?'Sealed in vault':'Sealed you can see'}</span></div>`;}
 const radar=$('#radar');
-function drawRadar(){const W=radar.clientWidth,H=radar.clientHeight;const cx=W/2,cy=H/2,R=Math.min(W,H)/2-30;const rings=['This week','Next week','Later','No date yet'];
+function drawRadar(){const W=radar.clientWidth,H=radar.clientHeight;if(!W)return;const cx=W/2,cy=H/2,R=Math.min(W,H)/2-30;const rings=['This week','Next week','Later','No date yet'];
 const v=live().filter(i=>!i.seal).sort((a,b)=>bucket(a)-bucket(b));const n=v.length;let s='';
 s+=`<defs><linearGradient id="sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#D9B45E" stop-opacity="0"/><stop offset="1" stop-color="#D9B45E" stop-opacity=".38"/></linearGradient><radialGradient id="glow"><stop offset="0" stop-color="#D9B45E" stop-opacity=".14"/><stop offset="1" stop-color="#D9B45E" stop-opacity="0"/></radialGradient></defs>`;
 s+=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#glow)"/>`;
@@ -258,7 +283,7 @@ s+=`<g class="sweep" style="transform-origin:${cx}px ${cy}px"><path d="${wedge}"
 rings.forEach((l,k)=>{const r=R*RR[k];s+=`<text class="m" x="${cx-6}" y="${cy-r+16}" text-anchor="end">${l}</text>`;});
 v.forEach((i,idx)=>{if(idx>=reveal)return;const b=bucket(i);const ang=-Math.PI/2+(idx+.5)*(2*Math.PI/n)+((idx*37)%11-5)/60;const lo=b?RR[b-1]:.12;const r=R*(lo+(RR[b]-lo)*(.45+((idx*29)%7)/20));const x=cx+r*Math.cos(ang),y=cy+r*Math.sin(ang);const full=i.o&&i.due;const appr=i.st!=='proposed';
 const side=x>=cx;const lab=W<420?String(i.num):i.s;
-s+=`<g class="blip" data-id="${i.id}" tabindex="0" role="button" aria-label="${esc(i.t)}">${full?'':`<circle class="ping" cx="${x}" cy="${y}" r="9" fill="none" stroke="#F0B46A" stroke-width="1.5"/>`}<circle class="core" cx="${x}" cy="${y}" r="${appr?8:7}" fill="${full?'#D9B45E':'#101215'}" stroke="${full?'#D9B45E':'#F0B46A'}" stroke-width="2.5" ${full?'':'stroke-dasharray="3 2.5"'}/>${appr?`<circle cx="${x}" cy="${y}" r="13" fill="none" stroke="#D9B45E" stroke-opacity=".45"/>`:''}<text x="${side?x+17:x-17}" y="${y+5}" text-anchor="${side?'start':'end'}">${esc(lab)}</text></g>`;});
+s+=`<g class="blip" data-id="${i.id}" tabindex="0" role="button" aria-label="${esc(i.t)}">${full?'':`<circle class="ping" cx="${x}" cy="${y}" r="9" fill="none" stroke="#F0B46A" stroke-width="1.5"/>`}<circle class="core" cx="${x}" cy="${y}" r="${appr?8:7}" fill="${full?wc(i.w,1):'#101215'}" stroke="${wc(i.w,1)}" stroke-width="2.5" ${full?'':'stroke-dasharray="3 2.5"'}/>${appr?`<circle cx="${x}" cy="${y}" r="13" fill="none" stroke="${wc(i.w,1)}" stroke-opacity=".5"/>`:''}<text x="${side?x+17:x-17}" y="${y+5}" text-anchor="${side?'start':'end'}">${esc(lab)}</text></g>`;});
 s+=`<circle cx="${cx}" cy="${cy}" r="4" fill="#D9B45E"/>`;
 const sealN=all().filter(i=>i.seal&&i.st!=='rejected').length;
 if(S.viewer==='creator'&&sealN&&reveal>=n)s+=`<text x="12" y="${H-30}" style="fill:#D697A8">${sealN} sealed went straight to the vault</text>`;
@@ -272,9 +297,9 @@ c.push(i.o?`<span class="chip ok">Owner: ${esc(name(i.o))}${i.os==='assigned'?' 
 c.push(i.due?`<span class="chip ok">Due ${fmt(i.due)}</span>`:`<span class="chip miss">No date stated</span>`);return `<div class="chips">${c.join('')}</div>`;}
 function rasci(i){return `<div class="rasci">${['R','A','S','C','I'].map(k=>i.r[k]&&i.r[k].length?`<span><b>${k}</b>${esc(i.r[k].map(name).join(', '))}</span>`:'').join('')}</div>`;}
 function props(){const L=all().filter(i=>i.st==='proposed');
-$('#props').innerHTML=L.length?L.map(i=>`<article class="card${i.seal?' sealed':''}"><h3><span class="num">${i.num}</span>${esc(i.t)}</h3><q>${esc(i.q)}</q>${chips(i)}${rasci(i)}${!i.o?`<label class="note" for="as-${i.id}">Assign an owner</label><select id="as-${i.id}" data-as="${i.id}"><option value="">Choose a person</option>${Object.keys(P).map(k=>`<option value="${k}">${esc(P[k][0])}, ${esc(P[k][1])}</option>`).join('')}</select>`:''}<div class="acts"><button class="btn go" data-ok="${i.id}">Approve</button><button class="btn" data-no="${i.id}">Reject</button><button class="btn" data-open="${i.id}">Evidence</button></div></article>`).join(''):`<div class="empty">Nothing is waiting. Every proposal has a decision, and each one can be undone in the ledger.</div>`;}
+$('#props').innerHTML=L.length?L.map(i=>`<article class="card${i.seal?' sealed':''}" style="--wc:${i.seal?'var(--porph)':wc(i.w)}"><span class="ws"><b></b>${i.seal?'Sealed':i.w}</span><h3><span class="num">${i.num}</span>${esc(i.t)}</h3><q>${esc(i.q)}</q>${chips(i)}${rasci(i)}${!i.o?`<label class="note" for="as-${i.id}">Assign an owner</label><select id="as-${i.id}" data-as="${i.id}"><option value="">Choose a person</option>${Object.keys(P).map(k=>`<option value="${k}">${esc(P[k][0])}, ${esc(P[k][1])}</option>`).join('')}</select>`:''}<div class="acts"><button class="btn go" data-ok="${i.id}">Approve</button><button class="btn" data-no="${i.id}">Reject</button><button class="btn" data-open="${i.id}">Evidence</button></div></article>`).join(''):`<div class="empty">Nothing is waiting. Every proposal has a decision, and each one can be undone in the ledger.</div>`;}
 const cons=$('#constel');
-function drawCons(){const W=cons.clientWidth,H=cons.clientHeight;const m={l:44,r:16,t:22,b:44};const iw=W-m.l-m.r,ih=H-m.t-m.b;
+function drawCons(){const W=cons.clientWidth,H=cons.clientHeight;if(!W)return;const m={l:44,r:16,t:22,b:44};const iw=W-m.l-m.r,ih=H-m.t-m.b;
 const X=v=>m.l+(v+4)/25*iw,Y=v=>m.t+ih-(v-.5)/4*ih;const v=live().filter(i=>!i.seal&&i.st!=='done');const top=pod().map(i=>i.id);let s='';
 s+=`<rect x="${X(-4)}" y="${m.t}" width="${X(0)-X(-4)}" height="${ih}" fill="var(--stone)"/><text class="m" x="${X(-2)}" y="${m.t+ih-8}" text-anchor="middle">No date</text>`;
 s+=`<line x1="${X(14)}" y1="${m.t}" x2="${X(14)}" y2="${m.t+ih}" stroke="var(--line)" stroke-dasharray="4 4"/><line x1="${X(0)}" y1="${Y(2.5)}" x2="${X(21)}" y2="${Y(2.5)}" stroke="var(--line)" stroke-dasharray="4 4"/>`;
@@ -284,22 +309,22 @@ for(let t=1;t<=4;t++)s+=`<text class="m" x="${m.l-10}" y="${Y(t)+4}" text-anchor
 s+=`<text class="m" x="${m.l}" y="${H-12}">Teams touched (up), due sooner (right)</text>`;
 v.forEach((i,k)=>{const d=dleft(i.due);const xv=d==null?-2+(k%2?.8:-.8):Math.max(0,Math.min(21,21-d));const x=X(xv),y=Y(i.teams.length);const r=7+i.eff*4;const ap=i.st!=='proposed';
 const below=k%2===1;const lx=x>W-120?x-r-6:x+r+6;const anc=x>W-120?'end':'start';
-s+=`<g class="blip" data-id="${i.id}" tabindex="0" role="button" aria-label="${esc(i.t)}">${top.includes(i.id)?`<circle cx="${x}" cy="${y}" r="${r+7}" fill="none" stroke="var(--laurel)" stroke-dasharray="4 3"/>`:''}<circle cx="${x}" cy="${y}" r="${r}" fill="${ap?'var(--laurel)':'var(--raised)'}" fill-opacity="${ap?.85:1}" stroke="var(--laurel)" stroke-width="2"/><text x="${lx}" y="${below?y+r+12:y-r+2}" text-anchor="${anc}">${esc(W<480?String(i.num):i.s)}</text></g>`;});
+s+=`<g class="blip" data-id="${i.id}" tabindex="0" role="button" aria-label="${esc(i.t)}">${top.includes(i.id)?`<circle cx="${x}" cy="${y}" r="${r+7}" fill="none" stroke="var(--laurel)" stroke-dasharray="4 3"/>`:''}<circle cx="${x}" cy="${y}" r="${r}" fill="${ap?wc(i.w):'var(--raised)'}" fill-opacity="${ap?.88:1}" stroke="${wc(i.w)}" stroke-width="2.5" ${ap?'':'stroke-dasharray="4 3"'}/><text x="${lx}" y="${below?y+r+12:y-r+2}" text-anchor="${anc}">${esc(W<480?String(i.num):i.s)}</text></g>`;});
 cons.innerHTML=`<svg role="img" aria-label="Initiative map">${s}</svg>`;}
 const roC=new ResizeObserver(drawCons);roC.observe(cons);
 cons.addEventListener('click',e=>{const g=e.target.closest('.blip');if(g)openD(g.dataset.id)});
 function pod(){return live().filter(i=>!i.seal&&i.st!=='done').sort((a,b)=>score(b)-score(a)).slice(0,3)}
 function dial(v){const c=2*Math.PI*18;return `<svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="18" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="24" cy="24" r="18" fill="none" stroke="var(--laurel)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${c*v/100} ${c}" transform="rotate(-90 24 24)"/><text x="24" y="29" text-anchor="middle" style="font-size:14px;font-weight:700;stroke-width:0">${v}</text></svg>`;}
-function podium(){const t=pod();const order=[1,0,2].filter(k=>t[k]);$('#podium').innerHTML=t.length?order.map(k=>{const i=t[k];return `<button class="step s${k+1}" data-open="${i.id}"><span class="rn">${['I','II','III'][k]}</span>${dial(score(i))}<strong>${esc(i.t)}</strong><small>${i.due?'Due '+fmt(i.due):'No date yet'}, ${i.teams.length} teams</small></button>`}).join(''):'<div class="empty">No open initiatives.</div>';}
+function podium(){const t=pod();const order=[1,0,2].filter(k=>t[k]);$('#podium').innerHTML=t.length?order.map(k=>{const i=t[k];return `<button class="step s${k+1}" data-open="${i.id}" style="border-top:4px solid ${wc(i.w)}"><span class="rn">${['I','II','III'][k]}</span>${dial(score(i))}<strong>${esc(i.t)}</strong><small>${i.due?'Due '+fmt(i.due):'No date yet'}, ${i.teams.length} teams</small></button>`}).join(''):'<div class="empty">No open initiatives.</div>';}
 const web=$('#web');let focus=null;
 function drawWeb(){const it=live().filter(i=>i.st!=='proposed');const ppl=Object.keys(P).filter(k=>it.some(i=>['R','A','S','C','I'].some(r=>i.r[r].includes(k))));
-const rows=Math.max(it.length,ppl.length);web.style.height=(rows*42+30)+'px';const W=web.clientWidth,H=web.clientHeight;
+const rows=Math.max(it.length,ppl.length);web.style.height=(rows*42+30)+'px';const W=web.clientWidth,H=web.clientHeight;if(!W)return;
 const narrow=W<560;const px=narrow?92:150,ix=narrow?W-92:W-230;const py=k=>18+(k+.5)*(H-36)/ppl.length,iy=k=>18+(k+.5)*(H-36)/it.length;
 const load=k=>it.filter(i=>i.r.R.includes(k)||i.r.A.includes(k)).length;let s='';
-const sty={R:'stroke="var(--laurel)" stroke-width="3"',A:'stroke="var(--ink)" stroke-width="2"',S:'stroke="var(--laurel)" stroke-width="2" stroke-dasharray="6 4"',C:'stroke="var(--muted)" stroke-width="2" stroke-dasharray="2 4"',I:'stroke="var(--muted)" stroke-width="1" stroke-opacity=".6"'};
+const sty={R:'stroke="var(--laurel)" stroke-width="3"',A:'stroke="var(--ink)" stroke-width="2.2"',S:`stroke="${wc('Comms')}" stroke-width="2" stroke-dasharray="6 4"`,C:`stroke="${wc('Systems')}" stroke-width="2" stroke-dasharray="2 4"`,I:'stroke="var(--muted)" stroke-width="1" stroke-opacity=".6"'};
 it.forEach((i,ki)=>['I','C','S','A','R'].forEach(r=>i.r[r].forEach(p=>{const pk=ppl.indexOf(p);if(pk<0)return;const x1=px+10,y1=py(pk),x2=ix-10,y2=iy(ki),mx=(x1+x2)/2;const dim=focus&&focus!==p?' opacity=".12"':'';s+=`<path class="edge" d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" ${sty[r]}${dim}/>`;})));
 ppl.forEach((k,j)=>{const l=load(k),r=7+l*2.5;const on=!focus||focus===k;s+=`<g class="blip" data-p="${k}" tabindex="0" role="button" aria-label="${esc(P[k][0])}" opacity="${on?1:.35}"><circle cx="${px}" cy="${py(j)}" r="${r}" fill="var(--laurel-soft)" stroke="var(--laurel)" stroke-width="2"/><text x="${px-r-8}" y="${py(j)+5}" text-anchor="end">${esc(narrow?P[k][0].split(' ')[0]:P[k][0])}</text><text class="m" x="${px}" y="${py(j)+4.5}" text-anchor="middle" style="stroke-width:0;font-weight:700;fill:var(--ink)">${l}</text></g>`;});
-it.forEach((i,k)=>{s+=`<g class="blip" data-id="${i.id}" tabindex="0" role="button" aria-label="${esc(i.t)}"><rect x="${ix-9}" y="${iy(k)-9}" width="18" height="18" rx="4" fill="${i.seal?'var(--porph)':'var(--raised)'}" stroke="${i.seal?'var(--porph)':'var(--ink)'}" stroke-width="1.5"/><text x="${ix+16}" y="${iy(k)+5}" ${i.seal?'style="fill:var(--porph)"':''}>${esc(narrow?i.s.split(' ')[0]:(i.seal?'Sealed: ':'')+i.s)}</text></g>`;});
+it.forEach((i,k)=>{s+=`<g class="blip" data-id="${i.id}" tabindex="0" role="button" aria-label="${esc(i.t)}"><rect x="${ix-9}" y="${iy(k)-9}" width="18" height="18" rx="4" fill="${i.seal?'var(--porph)':wc(i.w)}" stroke="${i.seal?'var(--porph)':wc(i.w)}" stroke-width="1.5"/><text x="${ix+16}" y="${iy(k)+5}" ${i.seal?'style="fill:var(--porph)"':''}>${esc(narrow?i.s.split(' ')[0]:(i.seal?'Sealed: ':'')+i.s)}</text></g>`;});
 web.innerHTML=`<svg role="img" aria-label="Accountability web">${s}</svg>`;}
 const roW=new ResizeObserver(()=>drawWeb());roW.observe(web);
 web.addEventListener('click',e=>{const g=e.target.closest('.blip');if(!g)return;if(g.dataset.p){focus=focus===g.dataset.p?null:g.dataset.p;drawWeb();}else openD(g.dataset.id)});
@@ -307,7 +332,7 @@ function vault(){const L=all().filter(i=>i.seal&&i.st!=='rejected');
 if(S.viewer==='colleague'){$('#vault').innerHTML=`<div><h2>The vault</h2><p class="lede" style="color:#D9B9C2">You are signed in as Dana Ruiz, a colleague who was not invited to any sealed item.</p><div class="zero" style="margin-top:18px">0 rows</div></div><div style="display:flex;flex-direction:column;gap:12px;justify-content:center"><div class="sql">select id, title from items\nwhere sealed = true;\n\n-- 0 rows</div><p>The database refused the read, not the screen. Row level security checks <b>can_read_item()</b> on every row before it leaves Postgres, so sealed work never reaches this browser, the board, the web or any AI summary. Not even the count leaks.</p></div>`;return;}
 $('#vault').innerHTML=`<div><h2>The vault</h2><p class="lede" style="color:#D9B9C2">Work about one person's pay, leave, health, discipline or an investigation. Readable by you and the people you invite, and never sent to the AI for summaries.</p><div class="zero" style="margin-top:18px">${L.length}</div><p style="color:#D9B9C2">sealed items. Flip to "View as colleague" to watch the database say no.</p></div><div style="display:grid;gap:12px;align-content:start">${L.map(i=>`<div class="vcard" data-open="${i.id}" role="button" tabindex="0"><strong>${LOCK} ${esc(i.t)}</strong><span style="color:#D9B9C2;font-size:14px">${esc(i.seal.join(', '))}. ${esc(i.why)}</span><span style="font-size:14px">Readers: Sam Okafor (creator). ${i.st==='proposed'?'Waiting for your yes.':'On your board.'}</span></div>`).join('')||'<div class="empty">The vault is empty.</div>'}</div>`;}
 const COLS=[['open','Open'],['doing','In progress'],['done','Done']];
-function board(){const L=all();$('#board').innerHTML=COLS.map(([k,l],ci)=>{const c=L.filter(i=>i.st===k);return `<div class="col"><h3>${l}<span>${c.length}</span></h3>${c.map(i=>`<div class="tile${i.seal?' sealed':''}"><button class="t" data-open="${i.id}">${i.seal?LOCK+' ':''}${esc(i.t)}</button><div class="mv">${ci>0?`<button data-mv="${i.id}" data-to="${COLS[ci-1][0]}" aria-label="Move back">&larr;</button>`:'<span></span>'}<span>${esc(i.o?name(i.o):'No owner')}${i.due?', '+fmt(i.due):''}</span>${ci<2?`<button data-mv="${i.id}" data-to="${COLS[ci+1][0]}" aria-label="Move forward">&rarr;</button>`:'<span></span>'}</div></div>`).join('')||'<p class="note">Nothing here.</p>'}</div>`}).join('');}
+function board(){const L=all();$('#board').innerHTML=COLS.map(([k,l],ci)=>{const c=L.filter(i=>i.st===k);return `<div class="col"><h3>${l}<span>${c.length}</span></h3>${c.map(i=>`<div class="tile${i.seal?' sealed':''}" style="--wc:${i.seal?'var(--porph)':wc(i.w)}"><button class="t" data-open="${i.id}">${i.seal?LOCK+' ':''}${esc(i.t)}</button><div class="mv">${ci>0?`<button data-mv="${i.id}" data-to="${COLS[ci-1][0]}" aria-label="Move back">&larr;</button>`:'<span></span>'}<span>${esc(i.o?name(i.o):'No owner')}${i.due?', '+fmt(i.due):''}</span>${ci<2?`<button data-mv="${i.id}" data-to="${COLS[ci+1][0]}" aria-label="Move forward">&rarr;</button>`:'<span></span>'}</div></div>`).join('')||'<p class="note">Nothing here.</p>'}</div>`}).join('');}
 function ledger(){const sealedIds=SEED.filter(i=>i.seal).map(i=>i.id);const E=S.ev.filter(e=>S.viewer==='creator'||!sealedIds.includes(e.item)&&!/sealed/i.test(e.label)).slice().reverse();
 $('#ledger').innerHTML=E.map(e=>`<li class="${e.undone?'u':''}"><time>${esc(e.t)}</time><span>${esc(e.label)}</span>${(e.k==='state'||e.k==='owner')&&!e.undone?`<button data-undo="${e.id}">Undo</button>`:''}</li>`).join('');}
 const drawer=$('#drawer');let openId=null;
@@ -335,7 +360,14 @@ $('#vCreator').onclick=()=>viewer('creator');$('#vColleague').onclick=()=>viewer
 let armed=null;$('#reset').onclick=e=>{const b=e.currentTarget;if(armed){clearTimeout(armed);armed=null;S=fresh();save();closeD();$('#notes').value=NOTES;b.textContent='Reset demo';viewer('creator');return;}b.textContent='Tap again to reset';armed=setTimeout(()=>{armed=null;b.textContent='Reset demo'},3000);};
 $('#notes').value=NOTES;
 $('#read').onclick=()=>{const changed=$('#notes').value.trim()!==NOTES.trim();$('#readMsg').textContent=changed?'The mockup reads the sample notes; live extraction arrives in the build.':'';clearInterval(timer);reveal=0;figs();drawRadar();const n=live().filter(i=>!i.seal).length;timer=setInterval(()=>{reveal++;drawRadar();if(reveal>=n){clearInterval(timer);reveal=99;drawRadar();}},420);};
-function renderAll(){figs();drawRadar();props();drawCons();podium();drawWeb();vault();board();ledger();}
-viewer(S.viewer||'creator');
+function wsl(){const used=[...new Set(live().filter(i=>!i.seal).map(i=>i.w))];['wsl1','wsl2','wsl3'].forEach((id,k)=>{$('#'+id).innerHTML=used.map(w=>`<span><b style="background:${wc(w,k===0)}"></b>${w}</span>`).join('')});}
+function renderAll(){wsl();tabs();figs();drawRadar();props();drawCons();podium();drawWeb();vault();board();ledger();}
+const PAGES=[['intake','Intake','#D9B45E'],['review','Review','#F0B46A'],['map','Map','#6EC3E0'],['people','People','#A4A9F2'],['vault','Vault','#D697A8'],['board','Board and ledger','#7FD3A2']];
+function tabs(){const cur=(location.hash.slice(1)||'intake');const n={review:all().filter(i=>i.st==='proposed').length,vault:S.viewer==='creator'?all().filter(i=>i.seal&&i.st!=='rejected').length:0};
+$('#tabs').innerHTML=PAGES.map(([k,l,c])=>`<a href="#${k}" style="--tc:${c}" ${k===cur?'aria-current="page"':''}>${l}${n[k]!=null?`<i>${n[k]}</i>`:''}</a>`).join('');}
+function route(){let h=location.hash.slice(1);if(!PAGES.some(p=>p[0]===h))h='intake';document.querySelectorAll('[data-page]').forEach(el=>el.hidden=el.dataset.page!==h);tabs();window.scrollTo(0,0);}
+document.querySelectorAll('[data-page]').forEach(el=>{const k=PAGES.findIndex(p=>p[0]===el.dataset.page);const nx=PAGES[k+1];if(nx){const d=document.createElement('div');d.className='wrap pnext';d.innerHTML=`<a href="#${nx[0]}">Next: ${nx[1]}</a>`;el.appendChild(d);}});
+addEventListener('hashchange',route);
+viewer(S.viewer||'creator');route();
 }
 </script>
