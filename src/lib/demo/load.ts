@@ -16,7 +16,18 @@ export function demoProposals() {
 
 const PATH: Record<ItemStatus, ItemStatus[]> = { open: [], in_progress: ["in_progress"], done: ["in_progress", "done"] };
 
-export async function loadDemo(repo: Repo, actor: string, workspaceId: string): Promise<DemoResult> {
+// One load per desk at a time: a second press (or ?demo=1 plus a click) joins the run already going.
+const running = new Map<string, Promise<DemoResult>>();
+export function loadDemo(repo: Repo, actor: string, workspaceId: string): Promise<DemoResult> {
+  const key = `${actor}\u0000${workspaceId}`;
+  const prior = running.get(key);
+  if (prior) return prior;
+  const run = loadOnce(repo, actor, workspaceId).finally(() => running.delete(key));
+  running.set(key, run);
+  return run;
+}
+
+async function loadOnce(repo: Repo, actor: string, workspaceId: string): Promise<DemoResult> {
   const meeting = await repo.saveMeeting(actor, workspaceId, { title: SEED_MEETING.title, notes: SEED_MEETING.notes, meetingDate: SEED_MEETING.meetingDate, clientKey: DEMO_KEY });
   const stored = await repo.saveProposals(actor, meeting.id, demoProposals());
   const out: DemoResult = { approved: 0, waiting: 0, sealed: 0 };
@@ -35,7 +46,8 @@ export async function loadDemo(repo: Repo, actor: string, workspaceId: string): 
     let at: ItemStatus = item.status;
     for (const next of PATH[step.to]) {
       if (at === next) continue;
-      item = await repo.moveItem(actor, item.id, next, { expected: at });
+      try { item = await repo.moveItem(actor, item.id, next, { expected: at }); }
+      catch (e) { if (e instanceof Conflict) break; throw e; } // someone moved it first: leave it where they put it
       at = item.status;
     }
   }

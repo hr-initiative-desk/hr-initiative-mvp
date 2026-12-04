@@ -38,10 +38,11 @@ async function codeOf(p: Promise<unknown>): Promise<string | null> {
   }
 }
 
-type Desk = { workspaceId: string; name: string; role: string; archivedCount: number };
+type Desk = { workspaceId: string; name: string; role: string; generation: number };
 const currentDesk = (t: T, actor: string | null) => asQuery(t, actor, "demo:currentDesk") as Promise<Desk | null>;
-const resetDesk = (t: T, actor: string | null, args: Record<string, unknown> = {}) =>
-  asMutation(t, actor, "demo:resetDesk", args) as Promise<{ workspaceId: string }>;
+/** expected is required by D2; when a test leaves it out, pass the current demo desk (the UI always does). */
+const resetDesk = async (t: T, actor: string | null, args?: Record<string, unknown>) =>
+  asMutation(t, actor, "demo:resetDesk", args ?? { expected: (await demoIds(t))[0] ?? "none" }) as Promise<{ workspaceId: string }>;
 const join = (t: T, actor: string) => asMutation(t, actor, "desk:joinDemo", {}) as Promise<{ id: string; name: string; ownerId: string }>;
 
 /** The demo desk with content: two items (one sealed, invited to CY and accepted), a move event, meetings by ANA and BEN, one open proposal. */
@@ -125,19 +126,19 @@ describe("D1 currentDesk", () => {
     expect(a!.workspaceId).toBe(w.wsId);
     expect(a!.name).toBe(w.name);
     expect(a!.role).toBe("owner");
-    expect(a!.archivedCount).toBe(0);
+    expect(a!.generation).toBe(0);
     const b = await currentDesk(t, BEN);
     expect(b!.workspaceId).toBe(w.wsId);
     expect(b!.role).toBe("member");
   });
 
-  it("after a reset it returns the new desk, roles kept, and archivedCount goes up by one", async () => {
+  it("after a reset it returns the new desk, roles kept, and generation goes up by one", async () => {
     const t = newT();
     const w = await demoWorld(t);
     const { workspaceId } = await resetDesk(t, ANA);
     const a = await currentDesk(t, ANA);
     const b = await currentDesk(t, BEN);
-    expect(a).toEqual({ workspaceId, name: w.name, role: "owner", archivedCount: 1 });
+    expect(a).toEqual({ workspaceId, name: w.name, role: "owner", generation: 1 });
     expect(b!.workspaceId).toBe(workspaceId);
     expect(b!.role).toBe("member");
     expect(await currentDesk(t, DEE)).toBeNull();
@@ -333,11 +334,11 @@ describe("D2 expected: a stale reset is Conflict and changes nothing", () => {
     const n = counts(await allRows(t));
     expect(await codeOf(resetDesk(t, ANA, { expected: w.wsId }))).toBe("Conflict");
     expect(counts(await allRows(t))).toEqual(n);
-    // With the right expected id a second reset works, archives the first new desk, and archivedCount is 2.
+    // With the right expected id a second reset works, archives the first new desk, and generation is 2.
     const second = await resetDesk(t, ANA, { expected: first.workspaceId });
     expect(second.workspaceId).not.toBe(first.workspaceId);
     expect((await workspace(t, first.workspaceId))!.replacedBy).toBe(second.workspaceId);
-    expect((await currentDesk(t, ANA))!.archivedCount).toBe(2);
+    expect((await currentDesk(t, ANA))!.generation).toBe(2);
   });
 });
 
@@ -359,7 +360,7 @@ describe("D3 joinDemo after a reset", () => {
     expect((await join(t, EVE)).id).toBe(workspaceId);
     expect(await membersOf(t, workspaceId)).toContainEqual({ userId: EVE, role: "member" });
     expect((await membersOf(t, w.wsId)).map((m) => m.userId)).not.toContain(EVE);
-    expect(await currentDesk(t, EVE)).toEqual({ workspaceId, name: w.name, role: "member", archivedCount: 1 });
+    expect(await currentDesk(t, EVE)).toEqual({ workspaceId, name: w.name, role: "member", generation: 1 });
     // EVE never sees the old desk.
     expect(await asQuery(t, EVE, "desk:listItems", { workspaceId: w.wsId })).toEqual([]);
     expect(await asQuery(t, EVE, "desk:listMembers", { workspaceId: w.wsId })).toEqual([]);
@@ -396,5 +397,25 @@ describe("D4 roomAccess and desk.ts keep working for the new desk", () => {
     expect(await codeOf(asQuery(t, ANA, "desk:getItem", { itemId: sea.id }))).toBe("NotFound");
     expect(await asQuery(t, ANA, "desk:listMeetings", { workspaceId })).toEqual([]);
     expect(((await asMutation(t, CY, "desk:moveItem", { itemId: std.id, status: "done" })) as { status: string }).status).toBe("done");
+  });
+});
+
+describe("review fixes", () => {
+  it("M1: a reset without expected is refused and changes nothing", async () => {
+    const t = newT();
+    const w = await demoWorld(t);
+    const before = await allRows(t);
+    await expect(asMutation(t, ANA, "demo:resetDesk", {})).rejects.toThrow();
+    expect(await allRows(t)).toEqual(before);
+    expect(await demoIds(t)).toEqual([w.wsId]);
+  });
+
+  it("M3: saving a meeting on an archived desk is Conflict and stores nothing", async () => {
+    const t = newT();
+    const w = await demoWorld(t);
+    await resetDesk(t, ANA);
+    const before = await allRows(t);
+    expect(await codeOf(asMutation(t, BEN, "desk:saveMeeting", { workspaceId: w.wsId, title: "Late", notes: "Ben will send it by Friday." }))).toBe("Conflict");
+    expect(await allRows(t)).toEqual(before);
   });
 });

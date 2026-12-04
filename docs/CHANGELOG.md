@@ -14,4 +14,5 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 ## Demo desk (2026-12-04)
 - "Load the demo desk" fills the board with the fictional open enrollment kickoff: one card in each lane, a sealed card, and two proposals waiting for review. It uses a cached reading that still runs through the real post-pass and the normal Repo methods, so every rule holds. Safe to press twice.
 - Guests can open `/?demo=1` to land on a filled desk (for showcase links and recordings).
-- Convex `demo:currentDesk` and `demo:resetDesk` (owner only): reset archives the shared desk and opens a fresh one with the same members. Nothing is deleted. Signed-in desks follow the new desk within 15 seconds.
+- Convex `demo:currentDesk` and `demo:resetDesk` (owner only, `expected` id required): reset archives the shared desk and opens a fresh one with the same members. Nothing is deleted. Saving a meeting on an archived desk is Conflict. Signed-in desks follow the new desk within 15 seconds.
+- Fresh review: 0 high; fixed M1 (expected now required), M2 (no full scan: a generation counter), M3 (archived desk refuses new meetings), L1 (concurrent loads share one run). Open: M4 `?demo=1` approves the demo cards on load (guest, fictional, hand-written cards, not AI output) needs Mo's call; L3 `myInvites` still lists old-desk invites after a reset.

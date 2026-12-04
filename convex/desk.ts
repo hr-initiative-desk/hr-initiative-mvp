@@ -133,6 +133,7 @@ export const saveMeeting = mutation({
   handler: async (ctx, { workspaceId, title, notes, meetingDate, clientKey }) => {
     const me = await who(ctx);
     const ws = await memberWorkspace(ctx, me, workspaceId);
+    if (ws.archivedAt !== undefined) return fail("Conflict"); // convex/demo.ts D2: the desk was reset
     if (tooLong(title, MAX.meetingTitle) || tooLong(notes, MAX.notes) || tooLong(clientKey, 100) || (meetingDate != null && !ISO_DATE.test(meetingDate))) return fail("AccessDenied");
     if (clientKey !== undefined) {
       // R11: a retried submit returns the first meeting.

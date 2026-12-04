@@ -40,6 +40,13 @@ export function demoSuite(label: string, make: () => Promise<{ repo: Repo; ws: s
       expect(await Promise.all(items.map((i) => repo.listEvents(ME, i.id)))).toEqual(events);
     });
 
+    it("two loads at once make one set of cards and both report success", async () => {
+      const { repo, ws } = await make();
+      const [a, b] = await Promise.all([loadDemo(repo, ME, ws), loadDemo(repo, ME, ws)]);
+      expect(a).toEqual(b);
+      expect((await repo.listItems(ME, ws)).length).toBe(4);
+    });
+
     it("never moves a card someone moved after the first load", async () => {
       const { repo, ws } = await make();
       await loadDemo(repo, ME, ws);
