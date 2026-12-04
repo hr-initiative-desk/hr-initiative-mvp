@@ -6,6 +6,7 @@ import { z } from "zod";
 import { runExtraction } from "@/lib/ai/extract";
 import { localProvider } from "@/lib/ai/local";
 import { allow } from "@/lib/rateLimit";
+import { availableReaders, pickReader } from "@/lib/ai/select";
 import { copy } from "@/ui/copy";
 
 const clerkOn = Boolean(process.env.CLERK_SECRET_KEY && process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
@@ -21,9 +22,19 @@ const Body = z.object({
   notes: z.string(),
   meetingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   knownPeople: z.array(z.string().max(80)).max(200).optional(),
+  reader: z.enum(["claude", "openai"]).optional(),
 });
-// Notes cap is 30,000 characters; leave room for JSON escaping and names. 
 const MAX_BODY_BYTES = 200_000;
+// Guests (judges) get Claude too, so the demo shows real AI, but on a short leash. These limits are per server instance;
+// the hard cap is the monthly spend limit set in each vendor's console.
+const GUEST_NOTES_MAX = 8_000;
+const GUEST_PER_HOUR = Number(process.env.GUEST_EXTRACT_PER_HOUR ?? 3);
+const GUEST_PER_DAY = Number(process.env.GUEST_EXTRACT_PER_DAY ?? 100);
+
+/** Which readers this server has keys for, so the desk can show a switch. No secrets, no auth needed. */
+export async function GET() {
+  return NextResponse.json({ readers: availableReaders(process.env) });
+}
 
 export async function POST(req: Request) {
   const raw = await req.text().catch(() => "");
@@ -32,16 +43,30 @@ export async function POST(req: Request) {
   try { json = JSON.parse(raw); } catch { json = null; }
   const body = Body.safeParse(json);
   if (!body.success) return NextResponse.json({ ok: false, code: "invalid", message: "Bad request" }, { status: 400 });
-  // Claude costs money, so it runs only for a signed-in user, inside a rate limit. Guests (judges included) get the
-  // built-in reader, which is free, so the guest demo never needs a sign-in and never spends.
+  // Claude and OpenAI cost money. Signed-in users get a per-minute limit; guests get a smaller hourly limit, a shorter notes cap
+  // and a daily ceiling, and only ever the default model.
   const user = await signedInUser();
-  const who = user ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
-  if (!allow(`extract:${who}`, Number(process.env.EXTRACT_PER_MINUTE ?? 6), 60_000)) {
-    return NextResponse.json({ ok: false, code: "no_answer", message: copy.ai.tooMany }, { status: 429 });
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
+  if (user) {
+    if (!allow(`extract:${user}`, Number(process.env.EXTRACT_PER_MINUTE ?? 6), 60_000)) {
+      return NextResponse.json({ ok: false, code: "no_answer", message: copy.ai.tooMany }, { status: 429 });
+    }
+  } else {
+    const limited = !allow(`guest:${ip}`, GUEST_PER_HOUR, 3_600_000) || !allow("guest:all", GUEST_PER_DAY, 86_400_000);
+    if (limited) {
+      // Over the guest limit: fall back to the free built-in reader instead of failing the demo.
+      const result = await runExtraction(body.data, localProvider, await readFile(path.join(process.cwd(), "prompts/extract.md"), "utf8"));
+      return NextResponse.json({ ...result, reader: "local", guestLimited: true });
+    }
+    if (body.data.notes.length > GUEST_NOTES_MAX) {
+      return NextResponse.json({ ok: false, code: "too_long", message: copy.ai.tooLong(GUEST_NOTES_MAX) }, { status: 413 });
+    }
   }
-  const useClaude = Boolean(user) && Boolean(process.env.ANTHROPIC_API_KEY) && process.env.AI_PROVIDER !== "local";
+  const reader = pickReader({ signedIn: Boolean(user), requested: body.data.reader, env: process.env });
   const system = await readFile(path.join(process.cwd(), "prompts/extract.md"), "utf8");
-  const provider = useClaude ? (await import("@/lib/ai/claude")).claudeProvider() : localProvider;
+  const provider = reader === "claude" ? (await import("@/lib/ai/claude")).claudeProvider()
+    : reader === "openai" ? (await import("@/lib/ai/openai")).openaiProvider()
+    : localProvider;
   const result = await runExtraction(body.data, provider, system);
-  return NextResponse.json({ ...result, reader: useClaude ? "claude" : "local" });
+  return NextResponse.json({ ...result, reader });
 }
