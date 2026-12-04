@@ -7,8 +7,8 @@ History below is append-only. Newest entry at the bottom.
 D-004 to D-020 are reserved for the main build thread. Runs G0 and later record new decisions in `docs/DECISIONS.md` only with ids from that range, assigned by the main thread.
 
 ## Current state
-- Branches: `claude/g1-mockup` (mockups, draft PR 3), `claude/g2-groundwork` (PR 4), `claude/g3-convex` (Convex, Clerk, LiveKit; stacked on PR 4).
-- Next: Mo creates the Convex, Clerk and LiveKit projects and sets the keys (list in the G3 entry), then a Vercel preview and a signed-in two-person check.
+- Merged to main: PR 4 (G2), PR 5 (G3), PR 6 (OpenAI second reader), PR 7 (safe retries and races), PR 8 (AI fallback and reader dropdown), PR 9 (room typed notes). Draft PR 3 (mockups) is still open.
+- Next: Mo follows `docs/VERCEL_SETUP.md` for the public link; LiveKit keys tomorrow; a signed-in two-person check on the live link.
 
 ## History
 
@@ -34,3 +34,10 @@ D-004 to D-020 are reserved for the main build thread. Runs G0 and later record 
 - Run locally: `npm install`, `npm run dev`, `npm run verify`.
 - Not done on purpose: Supabase project, Vercel project and preview URL (need Mo), any schema, RLS, prompt or AI code.
 - Look at first: `src/app/globals.css` (tokens), `src/app/page.tsx` (shell), `src/ui/copy.ts` (all strings).
+
+### 2026-12-04, G4 hardening (PRs 6 to 9)
+- Done: OpenAI as a second reader (signed-in only); R11 to R15 and C8 (idempotent submits by clientKey, one reading per meeting, retried approvals return the first item, no-op changes write nothing, Conflict on stale moves and undos); AI fallback chain (retry once, built-in reader, breaker retests after 60 s, refusals final, no cross-vendor reroute); reader dropdown; room notes-only mode with typed lines and "Send notes to the desk".
+- Rigor: R11 to R15 tests first by a Test Author subagent (71 new, 47 failing first), fresh-context review (0 high, 2 medium fixed). 320 tests.
+- Found and fixed: `GET /api/extract` was prerendered at build time under `cacheComponents`, so new keys were invisible until a rebuild.
+- NOT RUN: real Claude or OpenAI calls, LiveKit, Convex cloud (functions are pushed by `npx convex dev` locally or by the Vercel build), Codex adversarial review (not installed in the cloud environment).
+- Look at first: `src/lib/data/repo.ts` (R11 to R15), `src/lib/ai/chain.ts`, `src/lib/room/transcript.ts`.
