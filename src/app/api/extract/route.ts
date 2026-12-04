@@ -27,6 +27,8 @@ const Body = z.object({
   meetingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   knownPeople: z.array(z.string().max(80)).max(200).optional(),
   reader: z.enum(["claude", "openai", "local"]).optional(),
+  // Demo control: answer as if every reader were down, so the calm error path can be shown on stage. Costs nothing.
+  simulate: z.literal("outage").optional(),
 });
 const MAX_BODY_BYTES = 200_000;
 // Guests (judges) get Claude too, so the demo shows real AI, but on a short leash. These limits are per server instance;
@@ -48,6 +50,7 @@ export async function POST(req: Request) {
   try { json = JSON.parse(raw); } catch { json = null; }
   const body = Body.safeParse(json);
   if (!body.success) return NextResponse.json({ ok: false, code: "invalid", message: "Bad request" }, { status: 400 });
+  if (body.data.simulate === "outage") return NextResponse.json({ ok: false, code: "no_answer", message: copy.ai.noAnswer, simulated: true }, { status: 503 });
   // Claude and OpenAI cost money. Signed-in users get a per-minute limit; guests get a smaller hourly limit, a shorter notes cap
   // and a daily ceiling, and only ever the default model.
   const user = await signedInUser();
