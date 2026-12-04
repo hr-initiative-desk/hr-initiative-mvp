@@ -1,5 +1,6 @@
 // R-Tier 1. Sensitivity net: keyword and pattern list, versioned in terms.ts. Fail closed.
 import type { CategoryT } from "@/lib/extraction/schema";
+import { TERMS } from "./terms";
 
 export type Span = { start: number; end: number; category: CategoryT; text: string };
 export type Scan = { categories: CategoryT[]; spans: Span[] };
@@ -14,13 +15,42 @@ export type Scan = { categories: CategoryT[]; spans: Span[] };
  * - individual_employee is left to the model; the net does not guess names.
  * - Empty or whitespace text -> { categories: [], spans: [] }.
  */
+const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[\s-]+/g, "[\\s-]+");
+const PATTERNS: Array<[CategoryT, RegExp]> = TERMS.map(([c, terms]) => [
+  c,
+  new RegExp(`(?<![A-Za-z0-9])(?:${[...terms].sort((a, b) => b.length - a.length).map(esc).join("|")})(?![A-Za-z0-9])`, "gi"),
+]);
+
 export function scanSensitivity(text: string): Scan {
-  void text;
-  throw new Error("not implemented");
+  if (!text || !text.trim()) return { categories: [], spans: [] };
+  const hits: Span[] = [];
+  for (const [category, re] of PATTERNS) {
+    re.lastIndex = 0;
+    for (let m = re.exec(text); m; m = re.exec(text)) {
+      hits.push({ start: m.index, end: m.index + m[0].length, category, text: m[0] });
+      if (m[0].length === 0) re.lastIndex++;
+    }
+  }
+  hits.sort((a, b) => a.start - b.start || b.end - a.end);
+  const spans: Span[] = [];
+  for (const h of hits) {
+    const last = spans[spans.length - 1];
+    if (last && h.start < last.end) {
+      if (h.end > last.end) { last.end = h.end; last.text = text.slice(last.start, last.end); }
+      continue;
+    }
+    spans.push({ ...h });
+  }
+  const categories: CategoryT[] = [];
+  for (const h of hits) if (!categories.includes(h.category)) categories.push(h.category);
+  return { categories, spans };
 }
 
 /** Replace each span with a placeholder for viewers who are not allowed to see it. */
 export function maskSensitive(text: string, placeholder = "[sensitive]"): string {
-  void text; void placeholder;
-  throw new Error("not implemented");
+  const { spans } = scanSensitivity(text);
+  let out = "";
+  let at = 0;
+  for (const s of spans) { out += text.slice(at, s.start) + placeholder; at = s.end; }
+  return out + text.slice(at);
 }

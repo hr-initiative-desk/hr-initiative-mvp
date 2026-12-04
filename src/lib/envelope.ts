@@ -21,6 +21,12 @@ export class NotesTooLongError extends Error {
  * - The rest of the text is otherwise unchanged (a reader can recover the words).
  */
 export function wrapSource(text: string, opts: { label?: string } = {}): string {
-  void text; void opts;
-  throw new Error("not implemented");
+  if (text.length > MAX_NOTES_CHARS) throw new NotesTooLongError(text.length);
+  const body = text.replace(/<(\s*\/?\s*source\b)/gi, "&lt;$1");
+  const attr = opts.label === undefined ? "" : ` label="${escapeAttr(opts.label)}"`;
+  return `<source${attr}>\n${body}\n</source>`;
+}
+
+function escapeAttr(v: string): string {
+  return v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }

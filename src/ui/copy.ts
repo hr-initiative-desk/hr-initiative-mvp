@@ -30,4 +30,11 @@ export const copy = {
     sealed: "Sealed lane",
     sealedNote: "Visible only to the creator and invited people.",
   },
+  ai: {
+    noAnswer: "The assistant didn't answer. Try again, or add items by hand.",
+    nothingSaved: "Nothing was saved.",
+    empty: "No action items found.",
+    tooLong: (limit: number) => `These notes are too long to read in one go. The limit is ${limit.toLocaleString("en-US")} characters.`,
+    localMode: "Reading with the built-in reader. Connect the assistant for better results.",
+  },
 } as const;
