@@ -1,0 +1,103 @@
+"use client";
+
+// Intake: bring in a meeting, read it, and approve what belongs on the board.
+import { CheckCheck, Eye, FileText, ListChecks } from "lucide-react";
+import { useDesk } from "@/components/desk/DeskProvider";
+import ProposalCard from "@/components/desk/ProposalCard";
+import HandItem from "@/components/desk/HandItem";
+import { Button, Empty, Field, PageHeader, Panel, Stat, fieldClass } from "@/ui/kit";
+import type { Reader } from "@/lib/ai/select";
+import { copy } from "@/ui/copy";
+
+export default function IntakePage() {
+  const desk = useDesk();
+  const { draft } = desk;
+  const standard = desk.proposals.filter((p) => p.data.sensitivity.level !== "sealed");
+  const stats = {
+    actions: desk.proposals.length,
+    owner: desk.proposals.filter((p) => !p.data.owner.name).length,
+    date: desk.proposals.filter((p) => !p.data.due.date).length,
+    sealed: desk.proposals.filter((p) => p.data.sensitivity.level === "sealed").length,
+  };
+  return (
+    <>
+      <PageHeader title={copy.intake.title} subtitle={copy.intake.subtitle} />
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div className="flex flex-col gap-5">
+          <Panel title={copy.intake.sources} icon={FileText} id="sources">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,11rem)]">
+              <Field label={copy.desk.meetingTitle}><input value={draft.title} onChange={(e) => desk.setDraft({ title: e.target.value })} className={fieldClass} /></Field>
+              <Field label={copy.desk.meetingDate}><input type="date" value={draft.date} onChange={(e) => desk.setDraft({ date: e.target.value })} className={fieldClass} /></Field>
+            </div>
+            <div className="mt-3">
+              <Field label={copy.desk.notesLabel}>
+                <textarea
+                  value={draft.notes}
+                  onChange={(e) => desk.setDraft({ notes: e.target.value })}
+                  rows={12}
+                  placeholder={copy.desk.notesPlaceholder}
+                  className="min-h-48 w-full resize-y rounded-lg border border-line-strong bg-raised p-3 text-[15px] leading-relaxed text-ink placeholder:text-muted"
+                />
+              </Field>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <Button variant="primary" icon={Eye} disabled={desk.busy || !draft.notes.trim() || !desk.repo} onClick={() => desk.readNotes()}>
+                {desk.busy ? copy.desk.reading : copy.intake.readTheNotes}
+              </Button>
+              <Button onClick={desk.loadSample}>{copy.desk.loadSample}</Button>
+              <label className="ml-auto inline-flex items-center gap-2 text-sm text-muted">
+                {copy.desk.readerLabel}
+                <select value={desk.reader} onChange={(e) => desk.setReader(e.target.value as Reader)} disabled={desk.busy} className="min-h-10 rounded-lg border border-line-strong bg-raised px-2 text-sm text-ink">
+                  {desk.readers.map((r) => <option key={r} value={r}>{copy.desk.readerNames[r]}</option>)}
+                </select>
+              </label>
+            </div>
+            {!desk.live && desk.reader === "claude" ? <p className="mt-2 text-xs text-muted">{copy.desk.guestReaderNote}</p> : null}
+            <label className="mt-3 inline-flex items-center gap-2 text-sm text-muted">
+              <input type="checkbox" checked={desk.outage} onChange={(e) => desk.setOutage(e.target.checked)} className="size-4 accent-[var(--laurel)]" />
+              {copy.desk.simulateOutage}
+            </label>
+            <HandItem open={desk.handOpen} onToggle={desk.setHandOpen} onAdd={desk.addHand} busy={desk.busy} />
+          </Panel>
+          <Panel title={copy.intake.stats} icon={ListChecks}>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <Stat value={stats.actions} label={copy.intake.statActions} />
+              <Stat value={stats.owner} label={copy.intake.statOwner} />
+              <Stat value={stats.date} label={copy.intake.statDate} />
+              <Stat value={stats.sealed} label={copy.intake.statSealed} />
+            </div>
+          </Panel>
+        </div>
+        <Panel
+          title={copy.intake.needsYes}
+          icon={CheckCheck}
+          id="needs-yes"
+          meta={desk.proposals.length ? copy.intake.waiting(desk.proposals.length) : undefined}
+        >
+          {standard.length > 1 ? (
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-muted">{copy.desk.approveAllNote}</p>
+              <Button icon={CheckCheck} size="sm" disabled={desk.pending.has("approve-all")} onClick={() => desk.approveAll()}>{copy.desk.approveAll(standard.length)}</Button>
+            </div>
+          ) : null}
+          {desk.proposals.length === 0 ? (
+            <Empty>{desk.viewerIsColleague ? copy.desk.colleagueProposals : copy.regions.review.empty}</Empty>
+          ) : (
+            <ol className="flex flex-col">
+              {desk.proposals.map((p, k) => (
+                <ProposalCard
+                  key={p.id}
+                  n={k + 1}
+                  p={p}
+                  busy={desk.pending.has(`p:${p.id}`) || desk.pending.has("approve-all")}
+                  onApprove={(edits) => desk.approve(p, edits)}
+                  onReject={() => desk.reject(p)}
+                />
+              ))}
+            </ol>
+          )}
+        </Panel>
+      </div>
+    </>
+  );
+}

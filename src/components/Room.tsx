@@ -134,7 +134,8 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
   function sendToDesk() {
     try { sessionStorage.setItem(DESK_HANDOFF_KEY, toDeskNotes(lines)); } catch { setError(copy.room.sendFailed); return; }
     stopDictation();
-    router.push("/");
+    window.dispatchEvent(new Event("hrid-handoff"));
+    router.push("/intake");
   }
 
   useEffect(() => () => { notesRef.current = false; recRef.current?.stop(); void roomRef.current?.disconnect(); }, []);
@@ -142,7 +143,7 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
   const inside = phase === "in" || phase === "solo";
 
   return (
-    <main id="main" className="mx-auto grid w-full max-w-7xl flex-1 gap-4 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+    <div className="grid w-full gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
       <section aria-labelledby="room-people" className="min-w-0 rounded-xl border border-line bg-raised p-4">
         <h2 id="room-people" className="font-display text-lg font-semibold text-ink">{copy.room.title}</h2>
         <p className="mt-1 text-sm text-muted">{liveReady ? copy.room.intro : copy.room.introSolo}</p>
@@ -224,6 +225,6 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
           </ol>
         )}
       </section>
-    </main>
+    </div>
   );
 }
