@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+/* Deus Labs tokens. Light is the default; dark applies via data-mode="dark"
+   or, when no explicit choice is made, prefers-color-scheme. */
+:root {
+  --surface: #f7f4ee;
+  --raised: #ffffff;
+  --line: #e2dcd0;
+  --ink: #16181c;
+  --muted: #5a5d64;
+  --laurel: #85620f;
+  --laurel-soft: #f1e6cc;
+  --porphyry: #5b2333;
+  --porphyry-soft: #f3e8ea;
+  --stone: #efebe3;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) {
+    --surface: #14161a;
+    --raised: #1c1f24;
+    --line: #2e3239;
+    --ink: #f2eee6;
+    --muted: #a7a9ae;
+    --laurel: #d9b45e;
+    --laurel-soft: #2e2614;
+    --porphyry: #d697a8;
+    --porphyry-soft: #2a1c21;
+    --stone: #191b20;
+    color-scheme: dark;
+  }
+}
+
+:root[data-mode="dark"] {
+  --surface: #14161a;
+  --raised: #1c1f24;
+  --line: #2e3239;
+  --ink: #f2eee6;
+  --muted: #a7a9ae;
+  --laurel: #d9b45e;
+  --laurel-soft: #2e2614;
+  --porphyry: #d697a8;
+  --porphyry-soft: #2a1c21;
+  --stone: #191b20;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-laurel: var(--laurel);
+  --color-laurel-soft: var(--laurel-soft);
+  --color-porphyry: var(--porphyry);
+  --color-porphyry-soft: var(--porphyry-soft);
+  --color-stone: var(--stone);
+  --font-display: var(--font-cinzel), Georgia, serif;
+  --font-sans: var(--font-source-sans), system-ui, sans-serif;
+}
+
+html {
+  background: var(--surface);
+}
+
+body {
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-source-sans), system-ui, sans-serif;
+  overflow-x: hidden;
+}
