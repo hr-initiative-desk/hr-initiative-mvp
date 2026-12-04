@@ -1,0 +1,50 @@
+// Convex adapter for the Repo interface. The acting user is whoever the transport is signed in as; the actor argument only picks the transport.
+// In the browser one transport is used (the signed-in Clerk user). In tests each actor gets its own identity (convex-test withIdentity).
+import type { Repo } from "./repo";
+import { AccessDenied, NotFound, type Item, type ItemEvent, type Meeting, type StoredProposal, type UserId, type Workspace } from "./types";
+
+/** Calls a Convex function by name ("desk:listItems") as `actor`. Errors are thrown as received. */
+export type Transport = {
+  query(actor: UserId, name: string, args: Record<string, unknown>): Promise<unknown>;
+  mutation(actor: UserId, name: string, args: Record<string, unknown>): Promise<unknown>;
+};
+
+/** The ConvexError code on an error, if any. The data may arrive as an object or a JSON string. */
+export function errorCode(e: unknown): string | null {
+  let data: unknown = (e as { data?: unknown } | null)?.data;
+  if (typeof data === "string") { try { data = JSON.parse(data); } catch { return null; } }
+  const code = (data as { code?: unknown } | undefined)?.code;
+  return typeof code === "string" ? code : null;
+}
+
+function mapError(e: unknown): never {
+  const code = errorCode(e);
+  if (code === "AccessDenied") throw new AccessDenied();
+  if (code === "NotFound") throw new NotFound();
+  throw e;
+}
+
+/** Contract: implements every Repo method over desk.ts, maps ConvexError codes to AccessDenied and NotFound, and returns plain domain objects (id, not _id). */
+export function createConvexRepo(t: Transport): Repo {
+  const q = <T>(actor: UserId, name: string, args: Record<string, unknown> = {}) => t.query(actor, `desk:${name}`, args).then((r) => r as T, mapError);
+  const m = <T>(actor: UserId, name: string, args: Record<string, unknown> = {}) => t.mutation(actor, `desk:${name}`, args).then((r) => r as T, mapError);
+  return {
+    createWorkspace: (a, name) => m<Workspace>(a, "createWorkspace", { name }),
+    addMember: async (a, workspaceId, userId) => { await m(a, "addMember", { workspaceId, userId }); },
+    saveMeeting: (a, workspaceId, input) => m<Meeting>(a, "saveMeeting", { workspaceId, title: input.title, notes: input.notes, meetingDate: input.meetingDate ?? null }),
+    listMeetings: (a, workspaceId) => q<Meeting[]>(a, "listMeetings", { workspaceId }),
+    saveProposals: (a, meetingId, proposals) => m<StoredProposal[]>(a, "saveProposals", { meetingId, proposals }),
+    listProposals: (a, workspaceId, o = {}) => q<StoredProposal[]>(a, "listProposals", o.status ? { workspaceId, status: o.status } : { workspaceId }),
+    acceptProposal: (a, proposalId, edits) => m<Item>(a, "acceptProposal", edits ? { proposalId, edits } : { proposalId }),
+    rejectProposal: async (a, proposalId) => { await m(a, "rejectProposal", { proposalId }); },
+    listItems: (a, workspaceId) => q<Item[]>(a, "listItems", { workspaceId }),
+    getItem: (a, itemId) => q<Item>(a, "getItem", { itemId }),
+    moveItem: (a, itemId, status) => m<Item>(a, "moveItem", { itemId, status }),
+    setSealed: (a, itemId, sealed) => m<Item>(a, "setSealed", { itemId, sealed }),
+    inviteToItem: async (a, itemId, userId) => { await m(a, "inviteToItem", { itemId, userId }); },
+    acceptInvite: async (a, itemId) => { await m(a, "acceptInvite", { itemId }); },
+    listEvents: (a, itemId) => q<ItemEvent[]>(a, "listEvents", { itemId }),
+    undoEvent: (a, eventId) => m<Item>(a, "undoEvent", { eventId }),
+    boardShareable: (a, workspaceId) => q<Item[]>(a, "boardShareable", { workspaceId }),
+  };
+}

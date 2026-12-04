@@ -1,0 +1,25 @@
+// Convex schema. Convex has no row level security, so every read and write goes through convex/lib/access.ts (sealed-lane contract, D-002 on Convex).
+import { defineSchema, defineTable } from "convex/server";
+import { v } from "convex/values";
+
+export default defineSchema({
+  users: defineTable({ subject: v.string(), name: v.string() }).index("by_subject", ["subject"]),
+  workspaces: defineTable({ name: v.string(), ownerId: v.string(), demo: v.optional(v.boolean()) }).index("by_demo", ["demo"]),
+  members: defineTable({ workspaceId: v.id("workspaces"), userId: v.string(), role: v.union(v.literal("owner"), v.literal("member")) })
+    .index("by_ws_user", ["workspaceId", "userId"])
+    .index("by_user", ["userId"]),
+  meetings: defineTable({ workspaceId: v.id("workspaces"), createdBy: v.string(), title: v.string(), notes: v.string(), meetingDate: v.union(v.string(), v.null()), createdAt: v.string() })
+    .index("by_ws_creator", ["workspaceId", "createdBy"]),
+  proposals: defineTable({ meetingId: v.id("meetings"), workspaceId: v.id("workspaces"), createdBy: v.string(), status: v.union(v.literal("open"), v.literal("approved"), v.literal("rejected")), data: v.any() })
+    .index("by_ws_creator", ["workspaceId", "createdBy"]),
+  items: defineTable({
+    workspaceId: v.id("workspaces"), createdBy: v.string(), proposalId: v.union(v.id("proposals"), v.null()),
+    title: v.string(), detail: v.union(v.string(), v.null()), status: v.union(v.literal("open"), v.literal("in_progress"), v.literal("done")),
+    ownerName: v.union(v.string(), v.null()), dueDate: v.union(v.string(), v.null()), hrFunction: v.string(), sealed: v.boolean(), sourceQuote: v.string(),
+  }).index("by_ws", ["workspaceId"]),
+  invites: defineTable({ itemId: v.id("items"), userId: v.string(), acceptedAt: v.union(v.string(), v.null()) })
+    .index("by_item_user", ["itemId", "userId"])
+    .index("by_user", ["userId"]),
+  events: defineTable({ itemId: v.id("items"), actor: v.string(), action: v.string(), before: v.any(), after: v.any(), at: v.string(), undoes: v.optional(v.id("events")) })
+    .index("by_item", ["itemId"]),
+});

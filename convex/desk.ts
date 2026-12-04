@@ -1,0 +1,337 @@
+// R-Tier 1. Every Convex function the app calls. Identity comes only from ctx.auth (Clerk JWT); there is no actor argument.
+// Contract: the same rules R1 to R10 as src/lib/data/repo.ts, plus:
+// C1 Unauthenticated calls: queries return [] or throw AccessDenied; mutations throw AccessDenied. Nothing is readable without a signed-in identity.
+// C2 Errors are ConvexError with data { code: "AccessDenied" | "NotFound" }. Malformed or foreign ids are NotFound, never a validation leak.
+// C3 saveProposals re-validates each proposal with the Zod schema and re-runs the sensitivity net on the server (can only raise to sealed, adds flag sealed_by_net).
+// C4 acceptProposal re-scans an edited title; a hit seals the new item.
+// C5 myInvites returns only the caller's own pending invites as { itemId, from } with no title or other item fields.
+// C6 joinDemo is idempotent: it creates the shared demo workspace on first call (caller becomes owner) and adds later callers as members. It also records the caller's display name.
+// C7 listMembers returns { userId, name } for members of a workspace the caller belongs to, else [].
+import { mutation, query, type MutationCtx } from "./_generated/server";
+import { v } from "convex/values";
+import { z } from "zod";
+import type { Doc, Id } from "./_generated/dataModel";
+import { Item as ItemSchema } from "../src/lib/extraction/schema";
+import { scanSensitivity } from "../src/lib/sensitivity";
+import { canRead, fail, isMember, load, loadMaybe, memberWorkspace, readableItem, who, whoMaybe } from "./lib/access";
+
+const status = v.union(v.literal("open"), v.literal("in_progress"), v.literal("done"));
+const proposalStatus = v.union(v.literal("open"), v.literal("approved"), v.literal("rejected"));
+const FLAGS = ["owner_not_in_text", "due_not_in_text", "quote_not_found", "date_unresolved", "sealed_by_net", "rasci_dropped"] as const;
+const ProposalSchema = ItemSchema.extend({ flags: z.array(z.enum(FLAGS)) }).strict();
+const ITEM_FIELDS = ["title", "status", "ownerName", "dueDate", "sealed"] as const;
+type ItemField = (typeof ITEM_FIELDS)[number] | "status" | "sealed";
+const now = () => new Date().toISOString();
+
+// Domain shapes (id, not _id), matching src/lib/data/types.ts.
+const wsOut = (w: Doc<"workspaces">) => ({ id: w._id as string, name: w.name, ownerId: w.ownerId });
+const meetingOut = (m: Doc<"meetings">) => ({ id: m._id as string, workspaceId: m.workspaceId as string, createdBy: m.createdBy, title: m.title, notes: m.notes, meetingDate: m.meetingDate, createdAt: m.createdAt });
+const proposalOut = (p: Doc<"proposals">) => ({ id: p._id as string, meetingId: p.meetingId as string, workspaceId: p.workspaceId as string, createdBy: p.createdBy, status: p.status, data: p.data });
+const itemOut = (i: Doc<"items">) => ({
+  id: i._id as string, workspaceId: i.workspaceId as string, createdBy: i.createdBy, proposalId: i.proposalId as string | null,
+  title: i.title, detail: i.detail, status: i.status, ownerName: i.ownerName, dueDate: i.dueDate, hrFunction: i.hrFunction, sealed: i.sealed, sourceQuote: i.sourceQuote,
+});
+const eventOut = (e: Doc<"events">) => ({ id: e._id as string, itemId: e.itemId as string, actor: e.actor, action: e.action, before: e.before, after: e.after, at: e.at, ...(e.undoes ? { undoes: e.undoes as string } : {}) });
+
+const pick = (i: Doc<"items">, fields: readonly ItemField[]) => Object.fromEntries(fields.map((f) => [f, i[f]]));
+const log = (ctx: MutationCtx, e: { itemId: Id<"items">; actor: string; action: string; before: unknown; after: unknown; undoes?: Id<"events"> }) =>
+  ctx.db.insert("events", { ...e, at: now() });
+
+/** C3: the server never trusts the client's sensitivity. The net can only raise a proposal to sealed. */
+function serverNet(raw: unknown) {
+  const parsed = ProposalSchema.safeParse(raw);
+  if (!parsed.success) return fail("NotFound");
+  const p = structuredClone(parsed.data);
+  const scan = scanSensitivity([p.title, p.detail ?? "", p.source_quote].join("\n"));
+  if (scan.categories.length) {
+    if (p.sensitivity.level === "standard" && !p.flags.includes("sealed_by_net")) p.flags.push("sealed_by_net");
+    p.sensitivity.level = "sealed";
+    for (const c of scan.categories) if (!p.sensitivity.categories.includes(c)) p.sensitivity.categories.push(c);
+  }
+  return p;
+}
+
+async function ownProposal(ctx: MutationCtx, me: string, raw: string) {
+  const p = await load(ctx, "proposals", raw);
+  if (p.createdBy !== me || !(await isMember(ctx, me, p.workspaceId))) return fail("NotFound");
+  return p;
+}
+
+async function upsertUser(ctx: MutationCtx, subject: string, name: string) {
+  const u = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", subject)).first();
+  if (!u) await ctx.db.insert("users", { subject, name });
+  else if (u.name !== name) await ctx.db.patch(u._id, { name });
+}
+
+export const joinDemo = mutation({
+  args: { name: v.optional(v.string()) },
+  handler: async (ctx, { name }) => {
+    const ident = await ctx.auth.getUserIdentity();
+    if (!ident) return fail("AccessDenied");
+    const me = ident.subject;
+    const display = (name ?? ident.name ?? me).replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 80) || me;
+    await upsertUser(ctx, me, display);
+    let ws = await ctx.db.query("workspaces").withIndex("by_demo", (q) => q.eq("demo", true)).first();
+    if (!ws) {
+      const id = await ctx.db.insert("workspaces", { name: "People team (demo)", ownerId: me, demo: true });
+      await ctx.db.insert("members", { workspaceId: id, userId: me, role: "owner" });
+      ws = (await ctx.db.get(id))!;
+    } else if (!(await isMember(ctx, me, ws._id))) {
+      await ctx.db.insert("members", { workspaceId: ws._id, userId: me, role: "member" });
+    }
+    return wsOut(ws);
+  },
+});
+
+export const createWorkspace = mutation({
+  args: { name: v.string() },
+  handler: async (ctx, { name }) => {
+    const me = await who(ctx);
+    const id = await ctx.db.insert("workspaces", { name: name.slice(0, 120), ownerId: me });
+    await ctx.db.insert("members", { workspaceId: id, userId: me, role: "owner" });
+    return wsOut((await ctx.db.get(id))!);
+  },
+});
+
+export const addMember = mutation({
+  args: { workspaceId: v.string(), userId: v.string() },
+  handler: async (ctx, { workspaceId, userId }) => {
+    const me = await who(ctx);
+    const ws = await loadMaybe(ctx, "workspaces", workspaceId);
+    if (!ws || ws.ownerId !== me) return fail("AccessDenied");
+    if (!(await isMember(ctx, userId, ws._id))) await ctx.db.insert("members", { workspaceId: ws._id, userId, role: "member" });
+    return null;
+  },
+});
+
+export const listMembers = query({
+  args: { workspaceId: v.string() },
+  handler: async (ctx, { workspaceId }) => {
+    const me = await whoMaybe(ctx);
+    const ws = me ? await loadMaybe(ctx, "workspaces", workspaceId) : null;
+    if (!me || !ws || !(await isMember(ctx, me, ws._id))) return [];
+    const rows = await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", ws._id)).collect();
+    return Promise.all(rows.map(async (m) => {
+      const u = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", m.userId)).first();
+      return { userId: m.userId, name: u?.name ?? m.userId };
+    }));
+  },
+});
+
+export const saveMeeting = mutation({
+  args: { workspaceId: v.string(), title: v.string(), notes: v.string(), meetingDate: v.optional(v.union(v.string(), v.null())) },
+  handler: async (ctx, { workspaceId, title, notes, meetingDate }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    const id = await ctx.db.insert("meetings", { workspaceId: ws._id, createdBy: me, title, notes, meetingDate: meetingDate ?? null, createdAt: now() });
+    return meetingOut((await ctx.db.get(id))!);
+  },
+});
+
+export const listMeetings = query({
+  args: { workspaceId: v.string() },
+  handler: async (ctx, { workspaceId }) => {
+    const me = await whoMaybe(ctx);
+    const ws = me ? await loadMaybe(ctx, "workspaces", workspaceId) : null;
+    if (!me || !ws || !(await isMember(ctx, me, ws._id))) return [];
+    const rows = await ctx.db.query("meetings").withIndex("by_ws_creator", (q) => q.eq("workspaceId", ws._id).eq("createdBy", me)).collect();
+    return rows.map(meetingOut);
+  },
+});
+
+export const saveProposals = mutation({
+  args: { meetingId: v.string(), proposals: v.array(v.any()) },
+  handler: async (ctx, { meetingId, proposals }) => {
+    const me = await who(ctx);
+    const m = await load(ctx, "meetings", meetingId);
+    if (m.createdBy !== me || !(await isMember(ctx, me, m.workspaceId))) return fail("NotFound");
+    if (proposals.length > 40) return fail("AccessDenied");
+    const clean = proposals.map(serverNet); // validate all before writing any
+    const out = [];
+    for (const data of clean) {
+      const id = await ctx.db.insert("proposals", { meetingId: m._id, workspaceId: m.workspaceId, createdBy: me, status: "open", data });
+      out.push(proposalOut((await ctx.db.get(id))!));
+    }
+    return out;
+  },
+});
+
+export const listProposals = query({
+  args: { workspaceId: v.string(), status: v.optional(proposalStatus) },
+  handler: async (ctx, { workspaceId, status: st }) => {
+    const me = await whoMaybe(ctx);
+    const ws = me ? await loadMaybe(ctx, "workspaces", workspaceId) : null;
+    if (!me || !ws || !(await isMember(ctx, me, ws._id))) return [];
+    const rows = await ctx.db.query("proposals").withIndex("by_ws_creator", (q) => q.eq("workspaceId", ws._id).eq("createdBy", me)).collect();
+    return rows.filter((p) => !st || p.status === st).map(proposalOut);
+  },
+});
+
+export const acceptProposal = mutation({
+  args: { proposalId: v.string(), edits: v.optional(v.object({ title: v.optional(v.string()), ownerName: v.optional(v.union(v.string(), v.null())), dueDate: v.optional(v.union(v.string(), v.null())) })) },
+  handler: async (ctx, { proposalId, edits = {} }) => {
+    const me = await who(ctx);
+    const p = await ownProposal(ctx, me, proposalId);
+    if (p.status !== "open") return fail("AccessDenied");
+    const d = ProposalSchema.parse(p.data);
+    const title = (edits.title ?? d.title).slice(0, 200);
+    // C4: an edited title is scanned again; a hit seals the item.
+    const sealed = d.sensitivity.level === "sealed" || scanSensitivity(title).categories.length > 0;
+    const id = await ctx.db.insert("items", {
+      workspaceId: p.workspaceId, createdBy: me, proposalId: p._id, title, detail: d.detail, status: "open",
+      ownerName: edits.ownerName !== undefined ? edits.ownerName : d.owner.name,
+      dueDate: edits.dueDate !== undefined ? edits.dueDate : d.due.date,
+      hrFunction: d.hr_function, sealed, sourceQuote: d.source_quote,
+    });
+    await ctx.db.patch(p._id, { status: "approved" });
+    const item = (await ctx.db.get(id))!;
+    await log(ctx, { itemId: id, actor: me, action: "created", before: null, after: pick(item, ITEM_FIELDS) });
+    return itemOut(item);
+  },
+});
+
+export const rejectProposal = mutation({
+  args: { proposalId: v.string() },
+  handler: async (ctx, { proposalId }) => {
+    const me = await who(ctx);
+    const p = await ownProposal(ctx, me, proposalId);
+    if (p.status !== "open") return fail("AccessDenied");
+    await ctx.db.patch(p._id, { status: "rejected" });
+    return null;
+  },
+});
+
+async function readableIn(ctx: Parameters<typeof canRead>[0], me: string, wsId: Id<"workspaces">) {
+  const rows = await ctx.db.query("items").withIndex("by_ws", (q) => q.eq("workspaceId", wsId)).collect();
+  const out = [];
+  for (const i of rows) if (await canRead(ctx, me, i)) out.push(i);
+  return out;
+}
+
+export const listItems = query({
+  args: { workspaceId: v.string() },
+  handler: async (ctx, { workspaceId }) => {
+    const me = await whoMaybe(ctx);
+    const ws = me ? await loadMaybe(ctx, "workspaces", workspaceId) : null;
+    if (!me || !ws || !(await isMember(ctx, me, ws._id))) return [];
+    return (await readableIn(ctx, me, ws._id)).map(itemOut);
+  },
+});
+
+export const getItem = query({
+  args: { itemId: v.string() },
+  handler: async (ctx, { itemId }) => {
+    const me = await who(ctx);
+    return itemOut(await readableItem(ctx, me, itemId));
+  },
+});
+
+export const moveItem = mutation({
+  args: { itemId: v.string(), status },
+  handler: async (ctx, { itemId, status: st }) => {
+    const me = await who(ctx);
+    const i = await readableItem(ctx, me, itemId);
+    const before = pick(i, ["status"]);
+    await ctx.db.patch(i._id, { status: st });
+    const after = (await ctx.db.get(i._id))!;
+    await log(ctx, { itemId: i._id, actor: me, action: "moved", before, after: pick(after, ["status"]) });
+    return itemOut(after);
+  },
+});
+
+export const setSealed = mutation({
+  args: { itemId: v.string(), sealed: v.boolean() },
+  handler: async (ctx, { itemId, sealed }) => {
+    const me = await who(ctx);
+    const i = await readableItem(ctx, me, itemId);
+    if (i.createdBy !== me) return fail("AccessDenied");
+    const before = pick(i, ["sealed"]);
+    await ctx.db.patch(i._id, { sealed });
+    const after = (await ctx.db.get(i._id))!;
+    await log(ctx, { itemId: i._id, actor: me, action: sealed ? "sealed" : "unsealed", before, after: pick(after, ["sealed"]) });
+    return itemOut(after);
+  },
+});
+
+export const inviteToItem = mutation({
+  args: { itemId: v.string(), userId: v.string() },
+  handler: async (ctx, { itemId, userId }) => {
+    const me = await who(ctx);
+    const i = await readableItem(ctx, me, itemId);
+    if (i.createdBy !== me) return fail("AccessDenied");
+    if (!(await isMember(ctx, userId, i.workspaceId))) return fail("AccessDenied");
+    const existing = await ctx.db.query("invites").withIndex("by_item_user", (q) => q.eq("itemId", i._id).eq("userId", userId)).first();
+    if (!existing) await ctx.db.insert("invites", { itemId: i._id, userId, acceptedAt: null });
+    await log(ctx, { itemId: i._id, actor: me, action: "invited", before: null, after: null });
+    return null;
+  },
+});
+
+export const acceptInvite = mutation({
+  args: { itemId: v.string() },
+  handler: async (ctx, { itemId }) => {
+    const me = await who(ctx);
+    const item = await loadMaybe(ctx, "items", itemId);
+    const inv = item ? await ctx.db.query("invites").withIndex("by_item_user", (q) => q.eq("itemId", item._id).eq("userId", me)).first() : null;
+    if (!inv) return fail("NotFound");
+    if (inv.acceptedAt === null) await ctx.db.patch(inv._id, { acceptedAt: now() });
+    return null;
+  },
+});
+
+export const myInvites = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await whoMaybe(ctx);
+    if (!me) return [];
+    const rows = await ctx.db.query("invites").withIndex("by_user", (q) => q.eq("userId", me)).collect();
+    const out: { itemId: string; from: string }[] = [];
+    for (const inv of rows) {
+      if (inv.acceptedAt !== null) continue;
+      const item = await ctx.db.get(inv.itemId);
+      if (!item || !(await isMember(ctx, me, item.workspaceId))) continue;
+      out.push({ itemId: item._id as string, from: item.createdBy });
+    }
+    return out;
+  },
+});
+
+export const listEvents = query({
+  args: { itemId: v.string() },
+  handler: async (ctx, { itemId }) => {
+    const me = await whoMaybe(ctx);
+    const item = me ? await loadMaybe(ctx, "items", itemId) : null;
+    if (!me || !item || !(await canRead(ctx, me, item))) return [];
+    const rows = await ctx.db.query("events").withIndex("by_item", (q) => q.eq("itemId", item._id)).collect();
+    return rows.map(eventOut);
+  },
+});
+
+export const undoEvent = mutation({
+  args: { eventId: v.string() },
+  handler: async (ctx, { eventId }) => {
+    const me = await who(ctx);
+    const e = await load(ctx, "events", eventId);
+    const i = await readableItem(ctx, me, e.itemId);
+    if (!e.before || e.action === "created" || e.action === "invited") return fail("AccessDenied");
+    const restore = e.before as Record<string, unknown>;
+    const fields = Object.keys(restore).filter((f): f is ItemField => (ITEM_FIELDS as readonly string[]).includes(f));
+    if (fields.includes("sealed") && i.createdBy !== me) return fail("AccessDenied");
+    const before = pick(i, fields);
+    await ctx.db.patch(i._id, Object.fromEntries(fields.map((f) => [f, restore[f]])) as Partial<Doc<"items">>);
+    const after = (await ctx.db.get(i._id))!;
+    await log(ctx, { itemId: i._id, actor: me, action: "undo", before, after: pick(after, fields), undoes: e._id });
+    return itemOut(after);
+  },
+});
+
+export const boardShareable = query({
+  args: { workspaceId: v.string() },
+  handler: async (ctx, { workspaceId }) => {
+    const me = await whoMaybe(ctx);
+    const ws = me ? await loadMaybe(ctx, "workspaces", workspaceId) : null;
+    if (!me || !ws || !(await isMember(ctx, me, ws._id))) return [];
+    const rows = await ctx.db.query("items").withIndex("by_ws", (q) => q.eq("workspaceId", ws._id)).collect();
+    return rows.filter((i) => !i.sealed).map(itemOut);
+  },
+});
