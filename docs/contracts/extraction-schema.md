@@ -1,6 +1,6 @@
-# Contract: extraction output schema (D-003, proposed)
+# Contract: extraction output schema (D-003, approved)
 
-Status: proposed, waiting on Mo. R-Tier 1: tests are written from this file before the code.
+Status: approved by Mo, 2026-12-04. R-Tier 1: tests are written from this file before the code.
 Mechanism: Claude Opus 5.5 (`claude-opus-5-5`) structured outputs (`output_config.format`, parsed with `client.messages.parse()` and the Zod schema below). Then the deterministic post-pass in section 3. Prompt lives in `prompts/extract.md` with a version line.
 
 ## 1. Input

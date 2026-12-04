@@ -1,6 +1,6 @@
 # HR Initiative Desk: hackathon MVP plan
 
-Status: **Plan Mode, waiting on Mo's sign-off of D-001 to D-003.** No app code exists yet.
+Status: **D-001 to D-003 approved by Mo, 2026-12-04.** Next: G0 scaffold.
 Tags: project: hrid · build_type: micro · mode: Fast (no Mode line in project instructions means Fast; this plan's three decisions are the one check-in)
 Date: 2026-12-04. Owner: Mohales Deis. Drafted by Claude under Mo's direction.
 

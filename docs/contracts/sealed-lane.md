@@ -1,6 +1,6 @@
-# Contract: sealed lane enforced in the database (D-002, proposed)
+# Contract: sealed lane enforced in the database (D-002, approved)
 
-Status: proposed, waiting on Mo. R-Tier 1: the Test Author writes `supabase/tests/rls.test.sql` (pgTAP) from this file first.
+Status: approved by Mo, 2026-12-04. R-Tier 1: the Test Author writes `supabase/tests/rls.test.sql` (pgTAP) from this file first.
 
 ## Tables (draft)
 | Table | Purpose | Read | Write |
