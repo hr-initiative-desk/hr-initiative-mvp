@@ -1,0 +1,135 @@
+"use client";
+
+// Work: the board (Open, In progress, Done, Sealed) and the history ledger with undo.
+import { useState } from "react";
+import { ArrowLeft, ArrowRight, History, Lock, LockOpen, Share2, Undo2, User, Clock } from "lucide-react";
+import { useDesk } from "@/components/desk/DeskProvider";
+import { eventText } from "@/components/desk/ItemHistory";
+import { Button, Chip, Empty, FunctionChip, PageHeader, Panel } from "@/ui/kit";
+import { clock, shortDate } from "@/ui/format";
+import type { Item, ItemEvent, ItemStatus } from "@/lib/data/types";
+import { copy } from "@/ui/copy";
+
+const ORDER: ItemStatus[] = ["open", "in_progress", "done"];
+const laneName = (s: ItemStatus) => (s === "in_progress" ? copy.lanes.inProgress : s === "done" ? copy.lanes.done : copy.lanes.open);
+
+function ItemCard({ i }: { i: Item }) {
+  const desk = useDesk();
+  const [shareTo, setShareTo] = useState("");
+  const k = ORDER.indexOf(i.status);
+  const back = k > 0 ? ORDER[k - 1] : null;
+  const on = k < ORDER.length - 1 ? ORDER[k + 1] : null;
+  const mine = i.createdBy === desk.actor.id;
+  const busy = desk.pending.has(`i:${i.id}`);
+  const shared = desk.live ? desk.invited.has(i.id) : desk.sharedLocal.includes(i.id);
+  const others = desk.live ? desk.members.filter((m) => m.userId !== desk.actor.id) : [{ userId: desk.other.id, name: desk.other.name }];
+  return (
+    <li data-testid="item" className="rounded-xl border border-line bg-raised p-3.5 shadow-1">
+      <p className="font-semibold leading-snug text-ink">{i.title}</p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        <FunctionChip fn={i.hrFunction} />
+        {i.sealed ? <Chip tone="seal" icon={Lock}>{laneName(i.status)}</Chip> : null}
+        {shared ? <Chip>{copy.desk.sharedChip}</Chip> : null}
+      </div>
+      <div className="mt-3 flex items-center gap-2">
+        {back ? <Button variant="icon" size="sm" icon={ArrowLeft} aria-label={copy.desk.moveBack(laneName(back))} title={copy.desk.moveBack(laneName(back))} disabled={busy} onClick={() => desk.move(i, back)} /> : null}
+        <p className="min-w-0 flex-1 truncate text-center text-sm text-muted">
+          {i.ownerName ?? copy.desk.noOwner}{i.dueDate ? `, ${shortDate(i.dueDate)}` : ""}
+        </p>
+        {on ? <Button variant="icon" size="sm" icon={ArrowRight} aria-label={copy.desk.moveOn(laneName(on))} title={copy.desk.moveOn(laneName(on))} disabled={busy} onClick={() => desk.move(i, on)} /> : null}
+      </div>
+      {mine ? (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line pt-2">
+          <Button size="sm" variant="ghost" icon={i.sealed ? LockOpen : Lock} disabled={busy} onClick={() => desk.toggleSeal(i)}>{i.sealed ? copy.desk.unseal : copy.desk.seal}</Button>
+          {i.sealed && !shared && others.length ? (
+            desk.live ? (
+              <span className="inline-flex items-center gap-1">
+                <label className="sr-only" htmlFor={`share-${i.id}`}>{copy.desk.shareWith}</label>
+                <select id={`share-${i.id}`} value={shareTo} onChange={(e) => setShareTo(e.target.value)} className="min-h-9 rounded-lg border border-line-strong bg-raised px-2 text-sm text-ink">
+                  <option value="">{copy.desk.shareWith}</option>
+                  {others.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}
+                </select>
+                <Button size="sm" icon={Share2} disabled={!shareTo} onClick={() => desk.share(i, shareTo)}>{copy.desk.share}</Button>
+              </span>
+            ) : <Button size="sm" variant="ghost" icon={Share2} onClick={() => desk.share(i, desk.other.id)}>{copy.desk.invite(desk.other.name.split(" ")[0])}</Button>
+          ) : null}
+          {i.sealed && desk.live && !others.length ? <span className="text-xs text-muted">{copy.desk.noTeammates}</span> : null}
+        </div>
+      ) : null}
+      {!i.ownerName || !i.dueDate ? (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {!i.ownerName ? <Chip tone="warn" icon={User}>{copy.desk.ownerBlank}</Chip> : null}
+          {!i.dueDate ? <Chip tone="warn" icon={Clock}>{copy.desk.dueBlank}</Chip> : null}
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+export default function WorkPage() {
+  const desk = useDesk();
+  const lanes: { key: ItemStatus | "sealed"; name: string }[] = [
+    { key: "open", name: copy.lanes.open }, { key: "in_progress", name: copy.lanes.inProgress },
+    { key: "done", name: copy.lanes.done }, { key: "sealed", name: copy.lanes.sealed },
+  ];
+  const inLane = (k: ItemStatus | "sealed") => desk.items.filter((i) => (k === "sealed" ? i.sealed : !i.sealed && i.status === k));
+  const titleOf = (id: string) => desk.items.find((i) => i.id === id)?.title ?? "";
+  const events: ItemEvent[] = Object.values(desk.history).flat().sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 25);
+  const undoable = new Set(Object.values(desk.lastEvent).filter(Boolean).map((e) => e!.id));
+
+  return (
+    <>
+      <PageHeader title={copy.work.title} subtitle={copy.work.subtitle} />
+      {desk.pendingShares.length ? (
+        <Panel tone="sealed" title={copy.work.sharedWithYou} icon={Lock} className="mb-5">
+          <div className="flex flex-wrap gap-2">
+            {desk.pendingShares.map((v) => (
+              <Button key={v.itemId} onClick={() => desk.acceptInvite(v.itemId)}>
+                {v.from ? copy.desk.acceptInviteFrom(desk.nameOf(v.from)) : copy.desk.acceptInvite}
+              </Button>
+            ))}
+          </div>
+        </Panel>
+      ) : null}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <section aria-label={copy.regions.board.title} className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-4">
+          {lanes.map((lane) => {
+            const list = inLane(lane.key);
+            const sealedLane = lane.key === "sealed";
+            return (
+              <div key={lane.key} className={`min-w-0 rounded-xl border p-3.5 ${sealedLane ? "border-porphyry-line bg-porphyry-soft" : "border-line bg-stone"}`}>
+                <h2 className={`flex items-center gap-2 font-bold ${sealedLane ? "text-porphyry" : "text-ink"}`}>
+                  {sealedLane ? <Lock size={16} aria-hidden /> : null}
+                  {lane.name}
+                  <span className="ml-auto text-sm font-medium text-muted tabular-nums">{list.length}</span>
+                </h2>
+                {sealedLane ? <p className="mt-1 text-xs text-muted">{desk.viewerIsColleague ? copy.desk.sealedHiddenNote : copy.lanes.sealedNote}</p> : null}
+                {list.length === 0 ? <p className="mt-3 text-sm text-muted">{copy.desk.nothingInLane}</p> : (
+                  <ul className="mt-3 flex flex-col gap-2.5">{list.map((i) => <ItemCard key={i.id} i={i} />)}</ul>
+                )}
+              </div>
+            );
+          })}
+        </section>
+        <Panel title={copy.work.history} icon={History} id="history">
+          {events.length === 0 ? <Empty>{copy.work.historyEmpty}</Empty> : (
+            <ol className="flex flex-col">
+              {events.map((e) => (
+                <li key={e.id} className="grid grid-cols-[14px_minmax(0,1fr)_auto] gap-x-2.5 border-line py-2.5 [&+li]:border-t">
+                  <span aria-hidden className="mt-1.5 size-3 rounded-full border-2 border-laurel" />
+                  <div className="min-w-0">
+                    <p className="text-sm text-ink">{eventText(e)}: &ldquo;{titleOf(e.itemId)}&rdquo;</p>
+                    <p className="text-xs text-muted">{desk.nameOf(e.actor)}, {clock(e.at)}</p>
+                  </div>
+                  {undoable.has(e.id) ? (
+                    <Button size="sm" className="self-start" icon={Undo2} disabled={desk.pending.has(`i:${e.itemId}`)} onClick={() => desk.undo(e)}>{copy.work.undo}</Button>
+                  ) : <span />}
+                </li>
+              ))}
+            </ol>
+          )}
+        </Panel>
+      </div>
+    </>
+  );
+}

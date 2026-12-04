@@ -1,0 +1,161 @@
+// The shared component kit. Every screen (and every teammate PR) builds from these, so the app stays one design.
+// Rules (docs/DESIGN.md): no one-sided colored edges; emphasis is a tinted surface inside a full 1 px hairline;
+// 12 px cards, 8 px controls, 2 px chips; Lucide icons at 18 px; category color always sits next to a text label.
+import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
+import { copy } from "@/ui/copy";
+
+const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
+
+/* ---------- Page header: Cinzel title with the laurel full stop ---------- */
+export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
+  return (
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <div className="min-w-0">
+        <h1 className="font-display text-[clamp(30px,3.2vw,42px)] font-bold leading-[1.05] tracking-[-0.01em] text-ink">
+          {title}<span className="text-laurel">.</span>
+        </h1>
+        {subtitle ? <p className="mt-2 max-w-[68ch] text-muted">{subtitle}</p> : null}
+      </div>
+      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+    </header>
+  );
+}
+
+/* ---------- Panel: the card every region sits in ---------- */
+export function Panel({ title, icon: Icon, meta, children, tone, className, id, as: As = "section" }: {
+  title?: ReactNode; icon?: LucideIcon; meta?: ReactNode; children: ReactNode; tone?: "sealed"; className?: string; id?: string; as?: "section" | "div";
+}) {
+  return (
+    <As aria-labelledby={id && title ? `${id}-title` : undefined} className={cx(
+      "min-w-0 rounded-xl border px-5 py-[18px] shadow-1",
+      tone === "sealed" ? "border-porphyry-line bg-porphyry-soft" : "border-line bg-raised",
+      className,
+    )}>
+      {title ? (
+        <h2 id={id ? `${id}-title` : undefined} className="mb-3 flex items-center gap-2.5 text-[17px] font-bold text-ink">
+          {Icon ? <Icon size={18} aria-hidden className="shrink-0 text-muted" /> : null}
+          <span className="min-w-0">{title}</span>
+          {meta ? <small className="ml-auto text-sm font-medium text-muted">{meta}</small> : null}
+        </h2>
+      ) : null}
+      {children}
+    </As>
+  );
+}
+
+/* ---------- Chips: 2 px, tinted fill, text always present ---------- */
+export type ChipTone = "neutral" | "warn" | "danger" | "ok" | "seal" | "laurel";
+const CHIP: Record<ChipTone, string> = {
+  neutral: "bg-stone text-ink-body",
+  warn: "bg-warn-soft text-warn",
+  danger: "bg-danger-soft text-danger",
+  ok: "bg-ok-soft text-ok",
+  seal: "bg-porphyry-soft text-porphyry",
+  laurel: "bg-laurel-soft text-laurel-ink",
+};
+export function Chip({ tone = "neutral", icon: Icon, children, className }: { tone?: ChipTone; icon?: LucideIcon; children: ReactNode; className?: string }) {
+  return (
+    <span className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-[2px] px-2.5 text-[13px] font-semibold leading-[22px]", CHIP[tone], className)}>
+      {Icon ? <Icon size={13} aria-hidden /> : null}
+      {children}
+    </span>
+  );
+}
+
+export type HrFn = keyof typeof copy.functions;
+const FN: Record<HrFn, string> = {
+  TA: "bg-w-ta text-w-ta-ink", ON: "bg-w-on text-w-on-ink", TR: "bg-w-tr text-w-tr-ink", PY: "bg-w-py text-w-py-ink", PD: "bg-w-pd text-w-pd-ink",
+  ER: "bg-w-er text-w-er-ink", EX: "bg-w-ex text-w-ex-ink", OPS: "bg-w-ops text-w-ops-ink", OFF: "bg-w-off text-w-off-ink",
+};
+export const FN_MARK: Record<HrFn, string> = {
+  TA: "bg-w-ta-mark", ON: "bg-w-on-mark", TR: "bg-w-tr-mark", PY: "bg-w-py-mark", PD: "bg-w-pd-mark", ER: "bg-w-er-mark", EX: "bg-w-ex-mark", OPS: "bg-w-ops-mark", OFF: "bg-w-off-mark",
+};
+export const isFn = (f: string): f is HrFn => f in FN;
+export function FunctionChip({ fn }: { fn: string }) {
+  if (!isFn(fn)) return <Chip>{fn}</Chip>;
+  return <span className={cx("inline-flex items-center whitespace-nowrap rounded-[2px] px-2.5 text-[13px] font-semibold leading-[22px]", FN[fn])}>{copy.functions[fn]}</span>;
+}
+
+/* ---------- Buttons: ink primary, hairline quiet, 40 px square icon ---------- */
+type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "quiet" | "icon" | "ghost"; icon?: LucideIcon; size?: "md" | "sm" };
+export function Button({ variant = "quiet", icon: Icon, size = "md", className, children, type = "button", ...rest }: BtnProps) {
+  const base = "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border font-semibold transition-colors disabled:cursor-default disabled:opacity-50";
+  const sz = variant === "icon" ? (size === "sm" ? "size-9" : "size-10") : size === "sm" ? "min-h-9 px-3 text-sm" : "min-h-10 px-3.5 text-[15px]";
+  const v = {
+    primary: "border-ink bg-ink text-surface hover:opacity-90",
+    quiet: "border-line-strong bg-raised text-ink hover:bg-stone active:bg-stone-2",
+    icon: "border-line-strong bg-raised text-ink hover:bg-stone",
+    ghost: "border-transparent bg-transparent text-ink hover:bg-stone",
+  }[variant];
+  return (
+    <button type={type} className={cx(base, sz, v, className)} {...rest}>
+      {Icon ? <Icon size={size === "sm" ? 16 : 18} aria-hidden /> : null}
+      {children}
+    </button>
+  );
+}
+
+/* ---------- Form fields ---------- */
+export const fieldClass = "min-h-10 w-full min-w-0 rounded-lg border border-line-strong bg-raised px-3 text-[15px] text-ink placeholder:text-muted";
+export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {
+  return (
+    <label className="grid gap-1 text-sm font-medium text-muted">
+      {label}
+      {children}
+      {hint ? <span className="text-xs font-normal">{hint}</span> : null}
+    </label>
+  );
+}
+
+/* ---------- Rows: list inside a panel, hairline between ---------- */
+export function Rows({ children, label }: { children: ReactNode; label?: string }) {
+  return <ul aria-label={label} className="flex flex-col [&>li+li]:border-t [&>li+li]:border-line">{children}</ul>;
+}
+export function Row({ title, meta, actions, children }: { title: ReactNode; meta?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
+  return (
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 py-3 first:pt-1">
+      <div className="min-w-0">
+        <p className="font-semibold leading-snug text-ink">{title}</p>
+        {meta ? <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm text-muted">{meta}</div> : null}
+        {children}
+      </div>
+      {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
+    </li>
+  );
+}
+
+/* ---------- Quote from the notes ---------- */
+export function Quote({ children }: { children: ReactNode }) {
+  return (
+    <blockquote className="flex gap-2.5 rounded-lg border border-line bg-stone px-3 py-2.5 text-[15px] text-ink-body">
+      <span aria-hidden className="mt-0.5 font-display text-lg leading-none text-muted">&ldquo;</span>
+      <span><span className="sr-only">{copy.desk.quote}: </span>{children}</span>
+    </blockquote>
+  );
+}
+
+/* ---------- Stat tile ---------- */
+export function Stat({ value, label }: { value: ReactNode; label: string }) {
+  return (
+    <div className="rounded-lg border border-line bg-stone px-3 py-2.5">
+      <b className="block text-[26px] leading-[1.1] text-ink tabular-nums">{value}</b>
+      <span className="text-[13px] text-muted">{label}</span>
+    </div>
+  );
+}
+
+/* ---------- Empty state ---------- */
+export function Empty({ children }: { children: ReactNode }) {
+  return <p className="rounded-lg border border-dashed border-line-strong bg-stone p-4 text-sm text-muted">{children}</p>;
+}
+
+/* ---------- Progress bar: segments by share ---------- */
+export function Progress({ parts, label }: { parts: { value: number; className: string }[]; label: string }) {
+  const total = parts.reduce((a, p) => a + p.value, 0) || 1;
+  return (
+    <div role="img" aria-label={label} className="mt-2 flex h-2 overflow-hidden rounded-[2px] bg-stone-2">
+      {parts.map((p, i) => <i key={i} className={cx("block h-full", p.className)} style={{ width: `${(p.value / total) * 100}%` }} />)}
+    </div>
+  );
+}

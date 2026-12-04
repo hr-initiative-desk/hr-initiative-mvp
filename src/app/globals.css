@@ -1,18 +1,48 @@
 @import "tailwindcss";
 
-/* Deus Labs tokens. Light is the default; dark applies via data-mode="dark"
-   or, when no explicit choice is made, prefers-color-scheme. */
+/* Deus Labs tokens, matched to the Version 3 mockup (mockup/hr-desk.html on the g1-mockup branch).
+   Names: surface = page ground, raised = cards, stone = inset fill, rail = the ink side rail.
+   Workstreams (HR functions) are a soft tint with a dark ink pair, always next to a text label.
+   Light is the default; dark applies via data-mode="dark" or, with no explicit choice, prefers-color-scheme. */
 :root {
   --surface: #f7f4ee;
   --raised: #ffffff;
-  --line: #e2dcd0;
+  --stone: #f0ece4;
+  --stone-2: #e7e1d5;
   --ink: #16181c;
+  --ink-body: #33363c;
   --muted: #5a5d64;
+  --line: #e2dcd0;
+  --line-strong: #cbc3b3;
   --laurel: #85620f;
+  --laurel-ink: #5e450a;
   --laurel-soft: #f1e6cc;
   --porphyry: #5b2333;
   --porphyry-soft: #f3e8ea;
-  --stone: #efebe3;
+  --porphyry-line: #d9b9c2;
+  --warn: #7a5106;
+  --warn-soft: #fbefd5;
+  --ok: #1f5a3a;
+  --ok-soft: #e0efe5;
+  --danger: #9e2a1e;
+  --danger-soft: #fbe7e3;
+  --rail: #16181c;
+  --rail-2: #202329;
+  --on-rail: #f2eee6;
+  --on-rail-muted: #a7a9ae;
+  --rail-sel: #2e2614;
+  --rail-line: #3a3428;
+  --sh-1: 0 1px 2px rgb(22 24 28 / .06), 0 2px 8px rgb(22 24 28 / .05);
+  --sh-2: 0 4px 12px rgb(22 24 28 / .10), 0 16px 40px rgb(22 24 28 / .14);
+  --w-ta: #ede3f3; --w-ta-ink: #4e2a6b; --w-ta-mark: #7b4ba3;
+  --w-on: #ecebd3; --w-on-ink: #4d4f14; --w-on-mark: #7c8120;
+  --w-tr: #f1e6cc; --w-tr-ink: #5e450a; --w-tr-mark: #85620f;
+  --w-py: #e0efe5; --w-py-ink: #1f5a3a; --w-py-mark: #2d7a4f;
+  --w-pd: #e5e6f6; --w-pd-ink: #34378a; --w-pd-mark: #4a4fb0;
+  --w-er: #f6e2d8; --w-er-ink: #7a3415; --w-er-mark: #b0582b;
+  --w-ex: #ddebf1; --w-ex-ink: #164a5e; --w-ex-mark: #2b7a99;
+  --w-ops: #e4e8ee; --w-ops-ink: #2f3b4c; --w-ops-mark: #55657d;
+  --w-off: #efe5de; --w-off-ink: #5a3a28; --w-off-mark: #8a5e44;
   color-scheme: light;
 }
 
@@ -20,14 +50,42 @@
   :root:not([data-mode="light"]) {
     --surface: #14161a;
     --raised: #1c1f24;
-    --line: #2e3239;
+    --stone: #181a1f;
+    --stone-2: #262a31;
     --ink: #f2eee6;
+    --ink-body: #d7d3cb;
     --muted: #a7a9ae;
+    --line: #2e3239;
+    --line-strong: #454a53;
     --laurel: #d9b45e;
+    --laurel-ink: #e9cf8e;
     --laurel-soft: #2e2614;
     --porphyry: #d697a8;
     --porphyry-soft: #2a1c21;
-    --stone: #191b20;
+    --porphyry-line: #5e2a38;
+    --warn: #f0c57a;
+    --warn-soft: #33270d;
+    --ok: #a8ddbc;
+    --ok-soft: #14301f;
+    --danger: #ff9d8c;
+    --danger-soft: #3a1a16;
+    --rail: #0e1013;
+    --rail-2: #17191d;
+    --on-rail: #f2eee6;
+    --on-rail-muted: #a7a9ae;
+    --rail-sel: #2e2614;
+    --rail-line: #3a3428;
+    --sh-1: 0 1px 2px rgb(0 0 0 / .3), 0 2px 8px rgb(0 0 0 / .2);
+    --sh-2: 0 4px 12px rgb(0 0 0 / .35), 0 16px 40px rgb(0 0 0 / .45);
+    --w-ta: #2a1e36; --w-ta-ink: #d7c2ea; --w-ta-mark: #b993db;
+    --w-on: #2a2a14; --w-on-ink: #dadb9e; --w-on-mark: #c2c55e;
+    --w-tr: #2e2614; --w-tr-ink: #e9cf8e; --w-tr-mark: #d9b45e;
+    --w-py: #14301f; --w-py-ink: #a8ddbc; --w-py-mark: #7fd3a2;
+    --w-pd: #22234a; --w-pd-ink: #c4c6f5; --w-pd-mark: #a4a9f2;
+    --w-er: #3a1e12; --w-er-ink: #f3bc9f; --w-er-mark: #f29b72;
+    --w-ex: #13303b; --w-ex-ink: #a9d8ea; --w-ex-mark: #6ec3e0;
+    --w-ops: #1e2530; --w-ops-ink: #bcc7d6; --w-ops-mark: #8fa1ba;
+    --w-off: #2e2119; --w-off-ink: #e3c8b6; --w-off-mark: #c49a80;
     color-scheme: dark;
   }
 }
@@ -35,28 +93,102 @@
 :root[data-mode="dark"] {
   --surface: #14161a;
   --raised: #1c1f24;
-  --line: #2e3239;
+  --stone: #181a1f;
+  --stone-2: #262a31;
   --ink: #f2eee6;
+  --ink-body: #d7d3cb;
   --muted: #a7a9ae;
+  --line: #2e3239;
+  --line-strong: #454a53;
   --laurel: #d9b45e;
+  --laurel-ink: #e9cf8e;
   --laurel-soft: #2e2614;
   --porphyry: #d697a8;
   --porphyry-soft: #2a1c21;
-  --stone: #191b20;
+  --porphyry-line: #5e2a38;
+  --warn: #f0c57a;
+  --warn-soft: #33270d;
+  --ok: #a8ddbc;
+  --ok-soft: #14301f;
+  --danger: #ff9d8c;
+  --danger-soft: #3a1a16;
+  --rail: #0e1013;
+  --rail-2: #17191d;
+  --on-rail: #f2eee6;
+  --on-rail-muted: #a7a9ae;
+  --rail-sel: #2e2614;
+  --rail-line: #3a3428;
+  --sh-1: 0 1px 2px rgb(0 0 0 / .3), 0 2px 8px rgb(0 0 0 / .2);
+  --sh-2: 0 4px 12px rgb(0 0 0 / .35), 0 16px 40px rgb(0 0 0 / .45);
+  --w-ta: #2a1e36; --w-ta-ink: #d7c2ea; --w-ta-mark: #b993db;
+  --w-on: #2a2a14; --w-on-ink: #dadb9e; --w-on-mark: #c2c55e;
+  --w-tr: #2e2614; --w-tr-ink: #e9cf8e; --w-tr-mark: #d9b45e;
+  --w-py: #14301f; --w-py-ink: #a8ddbc; --w-py-mark: #7fd3a2;
+  --w-pd: #22234a; --w-pd-ink: #c4c6f5; --w-pd-mark: #a4a9f2;
+  --w-er: #3a1e12; --w-er-ink: #f3bc9f; --w-er-mark: #f29b72;
+  --w-ex: #13303b; --w-ex-ink: #a9d8ea; --w-ex-mark: #6ec3e0;
+  --w-ops: #1e2530; --w-ops-ink: #bcc7d6; --w-ops-mark: #8fa1ba;
+  --w-off: #2e2119; --w-off-ink: #e3c8b6; --w-off-mark: #c49a80;
   color-scheme: dark;
 }
 
 @theme inline {
   --color-surface: var(--surface);
   --color-raised: var(--raised);
-  --color-line: var(--line);
+  --color-stone: var(--stone);
+  --color-stone-2: var(--stone-2);
   --color-ink: var(--ink);
+  --color-ink-body: var(--ink-body);
   --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-laurel: var(--laurel);
+  --color-laurel-ink: var(--laurel-ink);
   --color-laurel-soft: var(--laurel-soft);
   --color-porphyry: var(--porphyry);
   --color-porphyry-soft: var(--porphyry-soft);
-  --color-stone: var(--stone);
+  --color-porphyry-line: var(--porphyry-line);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-rail: var(--rail);
+  --color-rail-2: var(--rail-2);
+  --color-on-rail: var(--on-rail);
+  --color-on-rail-muted: var(--on-rail-muted);
+  --color-rail-sel: var(--rail-sel);
+  --color-rail-line: var(--rail-line);
+  --color-w-ta: var(--w-ta);
+  --color-w-ta-ink: var(--w-ta-ink);
+  --color-w-ta-mark: var(--w-ta-mark);
+  --color-w-on: var(--w-on);
+  --color-w-on-ink: var(--w-on-ink);
+  --color-w-on-mark: var(--w-on-mark);
+  --color-w-tr: var(--w-tr);
+  --color-w-tr-ink: var(--w-tr-ink);
+  --color-w-tr-mark: var(--w-tr-mark);
+  --color-w-py: var(--w-py);
+  --color-w-py-ink: var(--w-py-ink);
+  --color-w-py-mark: var(--w-py-mark);
+  --color-w-pd: var(--w-pd);
+  --color-w-pd-ink: var(--w-pd-ink);
+  --color-w-pd-mark: var(--w-pd-mark);
+  --color-w-er: var(--w-er);
+  --color-w-er-ink: var(--w-er-ink);
+  --color-w-er-mark: var(--w-er-mark);
+  --color-w-ex: var(--w-ex);
+  --color-w-ex-ink: var(--w-ex-ink);
+  --color-w-ex-mark: var(--w-ex-mark);
+  --color-w-ops: var(--w-ops);
+  --color-w-ops-ink: var(--w-ops-ink);
+  --color-w-ops-mark: var(--w-ops-mark);
+  --color-w-off: var(--w-off);
+  --color-w-off-ink: var(--w-off-ink);
+  --color-w-off-mark: var(--w-off-mark);
+  --shadow-1: var(--sh-1);
+  --shadow-2: var(--sh-2);
   --font-display: var(--font-cinzel), Georgia, serif;
   --font-sans: var(--font-source-sans), system-ui, sans-serif;
 }
@@ -67,7 +199,24 @@ html {
 
 body {
   background: var(--surface);
-  color: var(--ink);
+  color: var(--ink-body);
   font-family: var(--font-source-sans), system-ui, sans-serif;
-  overflow-x: hidden;
+  overflow-x: clip;
+}
+
+::selection {
+  background: var(--laurel-soft);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--laurel);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
 }

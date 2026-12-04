@@ -5,18 +5,20 @@ import { copy } from "@/ui/copy";
 import { ClerkProvider } from "@clerk/nextjs";
 import ConvexClerk from "@/components/ConvexClerk";
 import { backendMode } from "@/lib/config";
+import DeskProvider from "@/components/desk/Providers";
+import AppShell from "@/components/shell/AppShell";
 
 const cinzel = Cinzel({
   variable: "--font-cinzel",
   subsets: ["latin"],
-  weight: ["500", "600"],
+  weight: ["500", "600", "700"],
   display: "swap",
 });
 
 const sourceSans = Source_Sans_3({
   variable: "--font-source-sans",
   subsets: ["latin"],
-  weight: ["400", "600"],
+  weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
@@ -47,13 +49,13 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: modeScript }} />
       </head>
-      <body className="min-h-full flex flex-col">
+      <body className="min-h-full">
         {backendMode ? (
           <ClerkProvider>
-            <ConvexClerk>{children}</ConvexClerk>
+            <ConvexClerk><DeskProvider><AppShell>{children}</AppShell></DeskProvider></ConvexClerk>
           </ClerkProvider>
         ) : (
-          children
+          <DeskProvider><AppShell>{children}</AppShell></DeskProvider>
         )}
       </body>
     </html>
