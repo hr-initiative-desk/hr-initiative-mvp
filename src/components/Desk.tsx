@@ -15,6 +15,11 @@ import { DESK_HANDOFF_KEY } from "@/lib/room/transcript";
 import Greeting from "@/components/Greeting";
 import DemoControls, { wantsDemo } from "@/components/DemoControls";
 import type { DemoResult } from "@/lib/demo/load";
+import ProposalCard, { type Edits } from "@/components/desk/ProposalCard";
+import HandItem from "@/components/desk/HandItem";
+import ItemHistory from "@/components/desk/ItemHistory";
+import { btnPrimary, btnQuiet, chip } from "@/components/desk/ui";
+import { handNotes, handProposal, type HandInput } from "@/lib/extraction/hand";
 
 const DATA_KEY = "hrid-data-v1";
 const META_KEY = "hrid-desk-v1";
@@ -59,10 +64,6 @@ const NEXT: Record<ItemStatus, { to: ItemStatus; label: string }[]> = {
   done: [{ to: "in_progress", label: copy.desk.reopen }],
 };
 
-const chip = "inline-flex items-center rounded-[2px] border px-1.5 py-0.5 text-xs leading-tight";
-const btn = "inline-flex min-h-9 items-center justify-center rounded-lg border px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laurel disabled:opacity-50";
-const btnPrimary = `${btn} border-laurel bg-laurel text-surface hover:opacity-90`;
-const btnQuiet = `${btn} border-line bg-raised text-ink hover:bg-stone`;
 
 export default function Desk({ live, guestBanner = false }: { live?: LiveSource; guestBanner?: boolean }) {
   const [repo, setRepo] = useState<Repo | null>(null);
@@ -93,6 +94,10 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
   const [proposals, setProposals] = useState<StoredProposal[]>([]);
   const [items, setItems] = useState<Item[]>([]);
   const [lastEvent, setLastEvent] = useState<Record<string, ItemEvent | undefined>>({});
+  const [history, setHistory] = useState<Record<string, ItemEvent[]>>({});
+  const [showHistory, setShowHistory] = useState<Set<string>>(new Set());
+  const [outage, setOutage] = useState(false);
+  const [handOpen, setHandOpen] = useState(false);
   const [shareable, setShareable] = useState(0);
   const liveRef = useRef<HTMLParagraphElement>(null);
 
@@ -107,7 +112,7 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
     return () => { alive = false; };
   }, [live]);
 
-  type Snap = { ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; sh: number; inv: Set<string>; mem: { userId: string; name: string }[]; pend: { itemId: string; from: string }[] };
+  type Snap = { ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: number; inv: Set<string>; mem: { userId: string; name: string }[]; pend: { itemId: string; from: string }[] };
   const load = useCallback(async (): Promise<Snap | null> => {
     if (!repo || !meta) return null;
     const [ps, is, sh] = await Promise.all([
@@ -116,18 +121,20 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
       repo.boardShareable(actor.id, meta.workspaceId),
     ]);
     const evs: Record<string, ItemEvent | undefined> = {};
+    const all: Record<string, ItemEvent[]> = {};
     const inv = new Set<string>();
     for (const i of is) {
       const list = await repo.listEvents(actor.id, i.id);
+      all[i.id] = list;
       evs[i.id] = [...list].reverse().find((e) => e.action !== "created" && e.action !== "invited");
       if (list.some((e) => e.action === "invited")) inv.add(i.id);
     }
     const [mem, pend] = live ? await Promise.all([live.listMembers(), live.myInvites()]) : [[], []];
-    return { ps, is, evs, sh: sh.length, inv, mem, pend };
+    return { ps, is, evs, all, sh: sh.length, inv, mem, pend };
   }, [repo, meta, actor.id, live]);
   const apply = useCallback((s: Snap | null) => {
     if (!s) return;
-    setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setShareable(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend);
+    setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setHistory(s.all); setShareable(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend);
   }, []);
   const refresh = async () => apply(await load());
 
@@ -175,10 +182,14 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
       const res = await fetch("/api/extract", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ notes, reader, meetingDate: date || null, knownPeople: live ? members.map((m) => m.name) : [DEMO_USERS.you.name, DEMO_USERS.colleague.name] }),
+        body: JSON.stringify({ notes, reader, simulate: outage ? "outage" : undefined, meetingDate: date || null, knownPeople: live ? members.map((m) => m.name) : [DEMO_USERS.you.name, DEMO_USERS.colleague.name] }),
       });
       const out = (await res.json()) as ExtractResult & { reader?: Reader; requested?: Reader; fellBack?: boolean };
-      if (!out.ok) { say({ tone: "warn", text: out.message }); return; }
+      if (!out.ok) {
+        if (out.code === "no_answer") setHandOpen(true);
+        say({ tone: "warn", text: outage ? copy.desk.outageNotice : out.message });
+        return;
+      }
       const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: title || out.meeting.title || copy.regions.paste.title, notes, meetingDate: date || null, clientKey });
       await repo.saveProposals(actor.id, meeting.id, out.proposals);
       const by = out.reader === "claude" ? copy.desk.readerClaude : out.reader === "openai" ? copy.desk.readerOpenai : copy.ai.localMode;
@@ -215,6 +226,31 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
     else say({ tone: "warn", text: error ?? copy.demo.failed });
     await refresh().catch(() => { /* next poll retries */ });
   };
+  async function addHand(h: HandInput): Promise<boolean> {
+    if (!repo || !meta || inFlight.current.has("hand")) return false;
+    inFlight.current.add("hand"); setBusy(true);
+    try {
+      const proposal = handProposal(h);
+      const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: proposal.title, notes: handNotes(h), meetingDate: null, clientKey: newKey() });
+      await repo.saveProposals(actor.id, meeting.id, [proposal]);
+      say({ tone: "ok", text: copy.hand.added });
+      await refresh();
+      return true;
+    } catch (e) {
+      say({ tone: "warn", text: e instanceof Error ? e.message : String(e) });
+      return false;
+    } finally { setBusy(false); inFlight.current.delete("hand"); }
+  }
+
+  async function approveAll() {
+    const standard = proposals.filter((p) => p.data.sensitivity.level !== "sealed");
+    if (!repo || !standard.length) return;
+    await act(async () => {
+      for (const p of standard) await repo.acceptProposal(actor.id, p.id);
+    }, copy.desk.approvedMany(standard.length), "approve-all");
+  }
+
+  const nameOfActor = (id: string) => live ? nameOf(id) : (Object.values(DEMO_USERS).find((u) => u.id === id)?.name ?? id);
 
   async function reset() {
     try { localStorage.removeItem(DATA_KEY); localStorage.removeItem(META_KEY); } catch { /* demo only */ }
@@ -316,46 +352,38 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
             <button className={btnQuiet} onClick={() => { setNotes(SEED_MEETING.notes); setTitle(SEED_MEETING.title); setDate(SEED_MEETING.meetingDate); }}>{copy.desk.loadSample}</button>
           </div>
           {!live && reader === "claude" ? <p className="mt-2 text-xs text-muted">{copy.desk.guestReaderNote}</p> : null}
+          <label className="mt-3 inline-flex items-center gap-2 text-xs text-muted">
+            <input type="checkbox" checked={outage} onChange={(e) => setOutage(e.target.checked)} className="size-4 accent-[var(--laurel)]" />
+            {copy.desk.simulateOutage}
+          </label>
+          <HandItem open={handOpen} onToggle={setHandOpen} onAdd={addHand} busy={busy} />
         </section>
 
         {/* Review */}
         <section aria-labelledby="region-review" className="min-w-0 rounded-xl border border-line bg-raised p-4">
-          <h2 id="region-review" className="font-display text-lg font-semibold text-ink">{copy.regions.review.title}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="region-review" className="font-display text-lg font-semibold text-ink">{copy.regions.review.title}</h2>
+            {proposals.filter((p) => p.data.sensitivity.level !== "sealed").length > 1 ? (
+              <button className={btnQuiet} disabled={pending.has("approve-all")} onClick={approveAll} title={copy.desk.approveAllNote}>
+                {copy.desk.approveAll(proposals.filter((p) => p.data.sensitivity.level !== "sealed").length)}
+              </button>
+            ) : null}
+          </div>
           {proposals.length === 0 ? (
             <p className="mt-3 rounded-xl border border-dashed border-line bg-stone p-4 text-sm text-muted">
               {viewerIsColleague ? copy.desk.colleagueProposals : copy.regions.review.empty}
             </p>
           ) : (
             <ul className="mt-3 grid gap-3">
-              {proposals.map((p) => {
-                const d = p.data;
-                const sealed = d.sensitivity.level === "sealed";
-                return (
-                  <li key={p.id} className={`rounded-xl border p-3 ${sealed ? "border-porphyry bg-porphyry-soft" : "border-line bg-surface"}`}>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className={`${chip} border-line bg-raised text-muted`}>{copy.functions[d.hr_function]}</span>
-                      {sealed ? <span className={`${chip} border-porphyry text-porphyry`}>{copy.desk.sealedBadge}</span> : null}
-                    </div>
-                    <h3 className="mt-2 text-sm font-semibold text-ink">{d.title}</h3>
-                    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-                      <dt className="text-muted">{copy.desk.owner}</dt><dd className="text-ink">{d.owner.name ?? copy.desk.noOwner}</dd>
-                      <dt className="text-muted">{copy.desk.due}</dt><dd className="text-ink">{d.due.date ?? d.due.raw ?? copy.desk.noDue}</dd>
-                    </dl>
-                    <blockquote className="mt-2 rounded-lg border border-line bg-raised px-2.5 py-2 text-xs text-muted">
-                      <span className="sr-only">{copy.desk.quote}: </span>{d.source_quote}
-                    </blockquote>
-                    {p.data.flags.length ? (
-                      <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Checks">
-                        {p.data.flags.map((f) => <li key={f} className={`${chip} border-line bg-stone text-muted`}>{copy.flags[f]}</li>)}
-                      </ul>
-                    ) : null}
-                    <div className="mt-3 flex gap-2">
-                      <button className={btnPrimary} disabled={pending.has(`p:${p.id}`)} onClick={() => act(() => repo!.acceptProposal(actor.id, p.id), copy.desk.approvedToast, `p:${p.id}`)}>{copy.desk.approve}</button>
-                      <button className={btnQuiet} disabled={pending.has(`p:${p.id}`)} onClick={() => act(() => repo!.rejectProposal(actor.id, p.id), copy.desk.rejectedToast, `p:${p.id}`)}>{copy.desk.reject}</button>
-                    </div>
-                  </li>
-                );
-              })}
+              {proposals.map((p) => (
+                <ProposalCard
+                  key={p.id}
+                  p={p}
+                  busy={pending.has(`p:${p.id}`) || pending.has("approve-all")}
+                  onApprove={(edits?: Edits) => act(() => repo!.acceptProposal(actor.id, p.id, edits), copy.desk.approvedToast, `p:${p.id}`)}
+                  onReject={() => act(() => repo!.rejectProposal(actor.id, p.id), copy.desk.rejectedToast, `p:${p.id}`)}
+                />
+              ))}
             </ul>
           )}
         </section>
@@ -450,10 +478,16 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
                                   })}>{copy.desk.invite(other.name.split(" ")[0])}</button>
                                 )
                               ) : null}
+                              {history[i.id]?.length ? (
+                                <button className={`${btnQuiet} min-h-8 px-2 text-xs`} aria-expanded={showHistory.has(i.id)} onClick={() => { const n = new Set(showHistory); if (n.has(i.id)) n.delete(i.id); else n.add(i.id); setShowHistory(n); }}>
+                                  {showHistory.has(i.id) ? copy.desk.hideHistory : copy.desk.history}
+                                </button>
+                              ) : null}
                               {ev ? (
                                 <button className={`${btnQuiet} min-h-8 px-2 text-xs`} disabled={pending.has(`i:${i.id}`)} onClick={() => act(() => repo!.undoEvent(actor.id, ev.id), undefined, `i:${i.id}`)}>{copy.desk.undo}</button>
                               ) : null}
                             </div>
+                            {showHistory.has(i.id) && history[i.id] ? <ItemHistory events={history[i.id]} nameOf={nameOfActor} /> : null}
                           </li>
                         );
                       })}
