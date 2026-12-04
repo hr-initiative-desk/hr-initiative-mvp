@@ -2,6 +2,9 @@ import type { Metadata, Viewport } from "next";
 import { Cinzel, Source_Sans_3 } from "next/font/google";
 import "./globals.css";
 import { copy } from "@/ui/copy";
+import { ClerkProvider } from "@clerk/nextjs";
+import ConvexClerk from "@/components/ConvexClerk";
+import { backendMode } from "@/lib/config";
 
 const cinzel = Cinzel({
   variable: "--font-cinzel",
@@ -44,7 +47,15 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: modeScript }} />
       </head>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {backendMode ? (
+          <ClerkProvider>
+            <ConvexClerk>{children}</ConvexClerk>
+          </ClerkProvider>
+        ) : (
+          children
+        )}
+      </body>
     </html>
   );
 }

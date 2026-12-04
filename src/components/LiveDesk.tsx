@@ -1,0 +1,50 @@
+"use client";
+
+// Chooses the desk for backend mode: signed-in users get the shared Convex desk, everyone else the guest demo.
+// Judges and visitors never meet a sign-in wall; sign-in is offered, not required.
+import { useEffect, useMemo, useState } from "react";
+import { useUser } from "@clerk/nextjs";
+import { useConvexAuth } from "convex/react";
+import { makeFunctionReference } from "convex/server";
+import Desk, { type LiveSource } from "@/components/Desk";
+import { convexClient } from "@/components/ConvexClerk";
+import { createConvexRepo, type Transport } from "@/lib/data/convex";
+import { copy } from "@/ui/copy";
+
+export default function LiveDesk() {
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const { user } = useUser();
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const name = user?.fullName || user?.username || user?.primaryEmailAddress?.emailAddress?.split("@")[0] || "";
+
+  const transport = useMemo<Transport | null>(() => convexClient ? {
+    query: (_a, fn, args) => convexClient!.query(makeFunctionReference<"query">(fn), args),
+    mutation: (_a, fn, args) => convexClient!.mutation(makeFunctionReference<"mutation">(fn), args),
+  } : null, []);
+
+  useEffect(() => {
+    if (!isAuthenticated || !transport) return;
+    let alive = true;
+    transport.mutation("", "desk:joinDemo", name ? { name } : {})
+      .then((ws) => { if (alive) setWorkspaceId((ws as { id: string }).id); })
+      .catch(() => { if (alive) setFailed(true); });
+    return () => { alive = false; };
+  }, [isAuthenticated, transport, name]);
+
+  const live = useMemo<LiveSource | null>(() => {
+    if (!transport || !workspaceId || !user) return null;
+    return {
+      repo: createConvexRepo(transport),
+      me: { id: user.id, name: name || user.id },
+      workspaceId,
+      listMembers: () => transport.query("", "desk:listMembers", { workspaceId }) as Promise<{ userId: string; name: string }[]>,
+      myInvites: () => transport.query("", "desk:myInvites", {}) as Promise<{ itemId: string; from: string }[]>,
+    };
+  }, [transport, workspaceId, user, name]);
+
+  if (isLoading) return <p className="mx-auto mt-6 w-full max-w-7xl px-4 text-sm text-muted sm:px-6">{copy.auth.loading}</p>;
+  if (!isAuthenticated || failed) return <Desk guestBanner />;
+  if (!live) return <p className="mx-auto mt-6 w-full max-w-7xl px-4 text-sm text-muted sm:px-6">{copy.auth.joining}</p>;
+  return <Desk key={live.workspaceId} live={live} />;
+}
