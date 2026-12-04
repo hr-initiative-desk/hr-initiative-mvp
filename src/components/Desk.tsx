@@ -13,6 +13,8 @@ import type { ExtractResult } from "@/lib/ai/extract";
 import type { Reader } from "@/lib/ai/select";
 import { DESK_HANDOFF_KEY } from "@/lib/room/transcript";
 import Greeting from "@/components/Greeting";
+import DemoControls, { wantsDemo } from "@/components/DemoControls";
+import type { DemoResult } from "@/lib/demo/load";
 
 const DATA_KEY = "hrid-data-v1";
 const META_KEY = "hrid-desk-v1";
@@ -205,6 +207,15 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
     }
   }
 
+  // Demo data is loaded as the guest "you" (Sam), or as the signed-in user, so the sealed card belongs to the loader.
+  const demoActor = live ? live.me.id : DEMO_USERS.you.id;
+  const [autoDemo] = useState(() => !live && typeof window !== "undefined" && wantsDemo());
+  const demoDone = async (r: DemoResult | null, error?: string) => {
+    if (r) { if (!live) setWho("you"); say({ tone: "ok", text: copy.demo.loaded(r.approved, r.waiting) }); }
+    else say({ tone: "warn", text: error ?? copy.demo.failed });
+    await refresh().catch(() => { /* next poll retries */ });
+  };
+
   async function reset() {
     try { localStorage.removeItem(DATA_KEY); localStorage.removeItem(META_KEY); } catch { /* demo only */ }
     const b = await boot();
@@ -258,6 +269,7 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
         </div>
         <div className="flex items-center gap-3">
           <p className="hidden text-xs text-muted md:block">{copy.desk.localData}</p>
+          <DemoControls repo={repo} actor={demoActor} workspaceId={meta?.workspaceId ?? null} onDone={demoDone} autoLoad={autoDemo} />
           <button className={btnQuiet} onClick={reset}>{copy.desk.reset}</button>
         </div>
       </div>
@@ -354,6 +366,12 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
             <h2 id="region-board" className="font-display text-lg font-semibold text-ink">{copy.regions.board.title}</h2>
             <p className="text-xs text-muted">{copy.desk.shareable(shareable)}</p>
           </div>
+          {items.length === 0 && proposals.length === 0 && !viewerIsColleague ? (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-stone p-3">
+              <p className="min-w-0 flex-1 text-sm text-muted">{copy.demo.emptyHint}</p>
+              <DemoControls repo={repo} actor={demoActor} workspaceId={meta?.workspaceId ?? null} onDone={demoDone} primary />
+            </div>
+          ) : null}
           {pendingShares.length ? (
             <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-porphyry bg-porphyry-soft p-3 text-sm text-ink">
               {pendingShares.map((id) => {
