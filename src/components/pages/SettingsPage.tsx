@@ -1,0 +1,135 @@
+"use client";
+
+// Settings and admin, grouped by job: run the demo, manage the team, and see the AI's rules on this desk.
+// Every owner action is checked on the server (convex/demo.ts, convex/admin.ts); this page only shows the controls.
+import { useCallback, useEffect, useState } from "react";
+import { Archive, Check, Lock, RotateCcw, ShieldCheck, Sparkles, UserRound, Users } from "lucide-react";
+import { useDesk, type DeskInfo, type DeskPerson } from "@/components/desk/DeskProvider";
+import { Button, Chip, Empty, Field, PageHeader, Panel, Row, Rows, fieldClass } from "@/ui/kit";
+import { Conflict } from "@/lib/data/types";
+import { errorCode } from "@/lib/data/convex";
+import { copy } from "@/ui/copy";
+
+const c = copy.settings;
+const READER_NAMES = copy.desk.readerNames;
+
+export default function SettingsPage() {
+  const desk = useDesk();
+  const admin = desk.live?.admin ?? null;
+  const [info, setInfo] = useState<DeskInfo | null>(null);
+  const [people, setPeople] = useState<DeskPerson[]>([]);
+  const [name, setName] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    if (!admin) return;
+    const [d, p] = await Promise.all([admin.currentDesk(), admin.people()]);
+    setInfo(d); setPeople(p); if (d) setName(d.name);
+  }, [admin]);
+  useEffect(() => { queueMicrotask(() => { void load().catch(() => { /* shown as empty */ }); }); }, [load]);
+
+  const owner = info?.role === "owner";
+  const run = async (key: string, fn: () => Promise<unknown>, ok: string) => {
+    if (busy) return;
+    setBusy(key);
+    try { await fn(); desk.say({ tone: "ok", text: ok }); }
+    catch (e) { desk.say({ tone: "warn", text: e instanceof Conflict || errorCode(e) === "Conflict" ? (key.startsWith("role") ? c.lastOwner : copy.desk.conflict) : c.failed }); }
+    finally { setBusy(null); await load().catch(() => { /* next visit */ }); }
+  };
+
+  const visible = desk.items.length;
+  const readers = desk.readers.filter((r) => r !== "local");
+
+  return (
+    <>
+      <PageHeader title={c.title} subtitle={c.subtitle} />
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <div className="flex min-w-0 flex-col gap-5">
+          <Panel title={c.demoTitle} icon={Sparkles} id="demo" meta={info ? c.generation(info.generation) : undefined}>
+            <p className="max-w-[62ch] text-ink-body">{c.demoBody}</p>
+            <ul className="mt-3 flex flex-wrap gap-2" aria-label={c.demoTitle}>
+              {c.demoInside.map((t, i) => <li key={t}><Chip tone={i === 1 ? "seal" : "neutral"} icon={i === 1 ? Lock : undefined}>{t}</Chip></li>)}
+            </ul>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <Button variant="primary" icon={Sparkles} disabled={desk.demoBusy || !desk.repo} onClick={() => desk.loadDemo()}>{desk.demoBusy ? copy.demo.loading : copy.demo.load}</Button>
+              {desk.mode === "guest" ? <Button icon={RotateCcw} onClick={() => desk.reset()}>{copy.desk.reset}</Button> : null}
+              <span className="text-sm text-muted">{c.demoTwice}</span>
+            </div>
+            {desk.mode === "guest" ? <p className="mt-3 text-sm text-muted">{c.guestReset}</p> : null}
+
+            {admin ? (
+              <div className="mt-5 rounded-lg border border-line bg-stone p-4">
+                <p className="flex items-center gap-2 font-semibold text-ink"><Archive size={18} aria-hidden className="text-muted" />{c.freshTitle}</p>
+                <p className="mt-1 max-w-[62ch] text-sm text-muted">{owner ? c.freshBody : c.ownersOnly}</p>
+                {owner ? (
+                  confirming ? (
+                    <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label={c.freshAsk}>
+                      <span className="text-sm font-semibold text-ink">{c.freshAsk}</span>
+                      <Button variant="primary" icon={Archive} disabled={busy !== null} onClick={() => run("reset", async () => { await admin.reset(); setConfirming(false); }, c.freshDone)}>{c.freshGo}</Button>
+                      <Button onClick={() => setConfirming(false)}>{c.cancel}</Button>
+                    </div>
+                  ) : <Button className="mt-3" icon={Archive} onClick={() => setConfirming(true)}>{c.freshTitle}</Button>
+                ) : null}
+              </div>
+            ) : null}
+          </Panel>
+
+          <Panel title={c.teamTitle} icon={Users} id="team" meta={admin && people.length ? `${people.length}` : undefined}>
+            {admin ? (
+              <>
+                {owner ? (
+                  <form className="mb-4 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void run("rename", () => admin.rename(name), c.renamed); }}>
+                    <div className="min-w-[14rem] flex-1"><Field label={c.deskName}><input className={fieldClass} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} /></Field></div>
+                    <Button type="submit" icon={Check} disabled={busy !== null || !name.trim() || name.trim() === info?.name}>{c.rename}</Button>
+                  </form>
+                ) : info ? <p className="mb-3 font-semibold text-ink">{info.name}</p> : null}
+                {people.length === 0 ? <Empty>{copy.desk.noTeammates}</Empty> : (
+                  <Rows label={c.teamTitle}>
+                    {people.map((p) => (
+                      <Row
+                        key={p.userId}
+                        title={<span className="flex items-center gap-2"><UserRound size={16} aria-hidden className="text-muted" />{p.name}{p.you ? <span className="font-normal text-muted">({c.you})</span> : null}</span>}
+                        meta={<Chip tone={p.role === "owner" ? "laurel" : "neutral"}>{p.role === "owner" ? c.owner : c.member}</Chip>}
+                        actions={owner ? (
+                          <Button size="sm" disabled={busy !== null} onClick={() => run(`role:${p.userId}`, () => admin.setRole(p.userId, p.role === "owner" ? "member" : "owner"), c.roleSaved)}>
+                            {p.role === "owner" ? c.makeMember : c.makeOwner}
+                          </Button>
+                        ) : undefined}
+                      />
+                    ))}
+                  </Rows>
+                )}
+                <p className="mt-3 text-sm text-muted">{c.teamJoin}</p>
+              </>
+            ) : <p className="text-ink-body">{c.guestTeam}</p>}
+          </Panel>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-5">
+          <Panel title={c.aiTitle} icon={ShieldCheck} id="ai">
+            <p className="text-sm font-semibold text-ink">{c.readers}</p>
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {desk.readers.map((r) => <li key={r}><Chip tone={r === "local" ? "neutral" : "ok"}>{READER_NAMES[r]}</Chip></li>)}
+            </ul>
+            {readers.length === 0 ? <p className="mt-2 text-sm text-muted">{c.readerNone}</p> : null}
+            <ul className="mt-4 flex flex-col gap-2.5">
+              {c.rules.map((r) => (
+                <li key={r} className="grid grid-cols-[18px_minmax(0,1fr)] gap-2.5 text-ink-body">
+                  <Check size={18} aria-hidden className="mt-0.5 text-ok" />{r}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-4 rounded-lg border border-line bg-stone px-3 py-2 text-sm text-muted">{c.shareable(desk.shareable, visible)}</p>
+          </Panel>
+
+          <Panel title={c.sessionTitle} icon={UserRound} id="session">
+            <p className="text-ink-body">
+              {desk.live ? c.liveSession(desk.live.me.name, info?.role === "owner" ? c.owner : c.member) : c.guestSession}
+            </p>
+          </Panel>
+        </div>
+      </div>
+    </>
+  );
+}

@@ -30,6 +30,19 @@ export type LiveSource = {
   workspaceId: string;
   listMembers(): Promise<Member[]>;
   myInvites(): Promise<{ itemId: string; from: string }[]>;
+  /** Settings and admin (convex/demo.ts, convex/admin.ts). The server checks the owner role on every call. */
+  admin?: DeskAdmin;
+};
+
+export type DeskInfo = { workspaceId: string; name: string; role: "owner" | "member"; generation: number };
+export type DeskPerson = { userId: string; name: string; role: "owner" | "member"; you: boolean };
+export type DeskAdmin = {
+  currentDesk(): Promise<DeskInfo | null>;
+  people(): Promise<DeskPerson[]>;
+  setRole(userId: string, role: "owner" | "member"): Promise<void>;
+  rename(name: string): Promise<string>;
+  /** Archives this desk and opens an empty one with the same people; the app then follows the new desk. */
+  reset(): Promise<void>;
 };
 
 /** randomUUID is missing outside secure contexts (plain http on a phone) and in older Safari. */

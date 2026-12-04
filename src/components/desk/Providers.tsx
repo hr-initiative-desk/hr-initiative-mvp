@@ -9,7 +9,7 @@ import { makeFunctionReference } from "convex/server";
 import { convexClient } from "@/components/ConvexClerk";
 import { createConvexRepo, type Transport } from "@/lib/data/convex";
 import { backendMode } from "@/lib/config";
-import { DeskCore, type LiveSource } from "./DeskProvider";
+import { DeskCore, type DeskInfo, type DeskPerson, type LiveSource } from "./DeskProvider";
 
 function LiveDeskProvider({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading } = useConvexAuth();
@@ -51,6 +51,16 @@ function LiveDeskProvider({ children }: { children: ReactNode }) {
       workspaceId,
       listMembers: () => transport.query("", "desk:listMembers", { workspaceId }) as Promise<{ userId: string; name: string }[]>,
       myInvites: () => transport.query("", "desk:myInvites", {}) as Promise<{ itemId: string; from: string }[]>,
+      admin: {
+        currentDesk: () => transport.query("", "demo:currentDesk", {}) as Promise<DeskInfo | null>,
+        people: () => transport.query("", "admin:deskPeople", {}) as Promise<DeskPerson[]>,
+        setRole: async (userId, role) => { await transport.mutation("", "admin:setRole", { userId, role }); },
+        rename: async (n) => ((await transport.mutation("", "admin:renameDesk", { name: n })) as { name: string }).name,
+        reset: async () => {
+          const r = (await transport.mutation("", "demo:resetDesk", { expected: workspaceId })) as { workspaceId: string };
+          setWorkspaceId(r.workspaceId);
+        },
+      },
     };
   }, [transport, workspaceId, user, name, isAuthenticated]);
 
