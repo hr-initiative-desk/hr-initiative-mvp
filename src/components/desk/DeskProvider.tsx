@@ -74,6 +74,8 @@ export type DeskState = {
   history: Record<string, ItemEvent[]>;
   lastEvent: Record<string, ItemEvent | undefined>;
   shareable: number;
+  /** Server-filtered list (R6): never a sealed item. The only input the Monday brief reads. */
+  shareableItems: Item[];
   invited: Set<string>;
   sharedLocal: string[];
   pendingShares: { itemId: string; from?: string }[];
@@ -146,6 +148,7 @@ export function DeskCore({ live, joining = false, children }: { live: LiveSource
   const [history, setHistory] = useState<Record<string, ItemEvent[]>>({});
   const [lastEvent, setLastEvent] = useState<Record<string, ItemEvent | undefined>>({});
   const [shareable, setShareable] = useState(0);
+  const [shareableItems, setShareableItems] = useState<Item[]>([]);
 
   useEffect(() => {
     let alive = true;
@@ -158,7 +161,7 @@ export function DeskCore({ live, joining = false, children }: { live: LiveSource
     return () => { alive = false; };
   }, [live, joining]);
 
-  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: number; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[] };
+  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: Item[]; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[] };
   const load = useCallback(async (): Promise<Snap | null> => {
     if (!repo || !meta) return null;
     const [ms, ps, is, sh] = await Promise.all([
@@ -178,11 +181,11 @@ export function DeskCore({ live, joining = false, children }: { live: LiveSource
       if (list.some((e) => e.action === "invited")) inv.add(i.id);
     });
     const [mem, pend] = live ? await Promise.all([live.listMembers(), live.myInvites()]) : [[], []];
-    return { ms, ps, is, evs, all, sh: sh.length, inv, mem, pend };
+    return { ms, ps, is, evs, all, sh, inv, mem, pend };
   }, [repo, meta, actor.id, live]);
   const apply = useCallback((s: Snap | null) => {
     if (!s) return;
-    setMeetings(s.ms); setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setHistory(s.all); setShareable(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend);
+    setMeetings(s.ms); setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setHistory(s.all); setShareable(s.sh.length); setShareableItems(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend);
   }, []);
   const refresh = useCallback(async () => apply(await load()), [apply, load]);
 
@@ -307,10 +310,10 @@ export function DeskCore({ live, joining = false, children }: { live: LiveSource
     mode: live ? "live" : joining ? "joining" : repo ? "guest" : "loading",
     live, repo, workspaceId: meta?.workspaceId ?? null,
     actor, personName: live ? live.me.name : null,
-    who, setWho: (w) => { setWhoState(w); setNotice(null); }, other,
+    who, setWho: (w) => { setWhoState(w); setShareableItems([]); setNotice(null); }, other,
     viewerIsColleague: !live && who === "colleague",
     members, nameOf,
-    meetings, proposals, items, history, lastEvent, shareable, invited, sharedLocal: meta?.shared ?? [], pendingShares,
+    meetings, proposals, items, history, lastEvent, shareable, shareableItems, invited, sharedLocal: meta?.shared ?? [], pendingShares,
     draft, setDraft: (d) => setDraftState((s) => ({ ...s, ...d })),
     loadSample: () => setDraftState({ notes: SEED_MEETING.notes, title: SEED_MEETING.title, date: SEED_MEETING.meetingDate }),
     readers, reader, setReader, outage, setOutage, handOpen, setHandOpen,
@@ -324,7 +327,11 @@ export function DeskCore({ live, joining = false, children }: { live: LiveSource
       await act(async () => { for (const p of standard) await repo.acceptProposal(actor.id, p.id); }, copy.desk.approvedMany(standard.length), "approve-all");
     },
     move: (i, to) => act(() => repo!.moveItem(actor.id, i.id, to, { expected: i.status }), undefined, `i:${i.id}`),
-    toggleSeal: (i) => act(() => repo!.setSealed(actor.id, i.id, !i.sealed), undefined, `i:${i.id}`),
+    toggleSeal: (i) => {
+      // Sealing takes the item out of the brief at once, before the server round trip.
+      if (!i.sealed) setShareableItems((prev) => prev.filter((x) => x.id !== i.id));
+      return act(() => repo!.setSealed(actor.id, i.id, !i.sealed), undefined, `i:${i.id}`);
+    },
     share: (i, userId) => act(async () => {
       await repo!.inviteToItem(actor.id, i.id, userId);
       if (!live && meta) saveMeta({ ...meta, shared: [...meta.shared, i.id] });

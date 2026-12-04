@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowRight, Check, Clock, Inbox, KanbanSquare, User } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
+import BriefPanel from "@/components/desk/BriefPanel";
 import { Button, Chip, Empty, FN_MARK, FunctionChip, PageHeader, Panel, Progress, Row, Rows, isFn } from "@/ui/kit";
 import { greeting, todayLabel } from "@/lib/greeting/greeting";
 import { daysUntil, shortDate } from "@/ui/format";
@@ -90,6 +91,7 @@ export default function TodayPage() {
             ) : <Empty>{copy.regions.board.empty}</Empty>}
             <p className="mt-3 text-xs text-muted">{copy.desk.shareable(desk.shareable)}</p>
           </Panel>
+          {now ? <BriefPanel now={now} /> : null}
           <Panel title={copy.today.needsPerson} icon={AlertTriangle} meta={gaps.length ? String(gaps.length) : undefined}>
             <p className="mb-2 text-sm text-muted">{copy.today.needsPersonNote}</p>
             {gaps.length === 0 ? <Empty>{copy.today.needsPersonEmpty}</Empty> : (
