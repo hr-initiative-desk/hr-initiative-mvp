@@ -11,6 +11,7 @@ import { Conflict, type Item, type ItemEvent, type ItemStatus, type StoredPropos
 import { DEMO_USERS, SEED_MEETING } from "@/lib/data/seed";
 import type { ExtractResult } from "@/lib/ai/extract";
 import type { Reader } from "@/lib/ai/select";
+import { DESK_HANDOFF_KEY } from "@/lib/room/transcript";
 
 const DATA_KEY = "hrid-data-v1";
 const META_KEY = "hrid-desk-v1";
@@ -147,6 +148,15 @@ export default function Desk({ live, guestBanner = false }: { live?: LiveSource;
     }).catch(() => { /* keep the built-in reader */ });
     return () => { alive = false; };
   }, [live]);
+
+  // Notes sent from the room arrive once, prefilled, for the person to read and approve as usual.
+  useEffect(() => {
+    let handed: string | null = null;
+    try { handed = sessionStorage.getItem(DESK_HANDOFF_KEY); sessionStorage.removeItem(DESK_HANDOFF_KEY); } catch { handed = null; }
+    if (!handed) return;
+    const text = handed;
+    queueMicrotask(() => { setNotes(text); setTitle(copy.room.deskTitle); setDate(new Date().toISOString().slice(0, 10)); setNotice({ tone: "ok", text: copy.desk.fromRoom }); });
+  }, []);
 
   const saveMeta = (m: Meta) => { setMeta(m); try { localStorage.setItem(META_KEY, JSON.stringify(m)); } catch { /* demo only */ } };
   const say = (n: Notice) => setNotice(n);
