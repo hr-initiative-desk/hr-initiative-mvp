@@ -66,7 +66,7 @@ export default function SettingsPage() {
                   confirming ? (
                     <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label={c.freshAsk}>
                       <span className="text-sm font-semibold text-ink">{c.freshAsk}</span>
-                      <Button variant="primary" icon={Archive} disabled={busy !== null} onClick={() => run("reset", async () => { await admin.reset(); setConfirming(false); }, c.freshDone)}>{c.freshGo}</Button>
+                      <Button variant="primary" icon={Archive} disabled={busy !== null} onClick={() => run("reset", async () => { setConfirming(false); await admin.reset(); }, c.freshDone)}>{c.freshGo}</Button>
                       <Button onClick={() => setConfirming(false)}>{c.cancel}</Button>
                     </div>
                   ) : <Button className="mt-3" icon={Archive} onClick={() => setConfirming(true)}>{c.freshTitle}</Button>

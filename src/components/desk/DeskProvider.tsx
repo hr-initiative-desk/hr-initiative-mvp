@@ -136,7 +136,7 @@ export function useDesk(): DeskState {
 }
 
 /** The desk core. `live` is null for guests; `joining` while a signed-in user's workspace is being opened. */
-export function DeskCore({ live, joining = false, children }: { live: LiveSource | null; joining?: boolean; children: ReactNode }) {
+export function DeskCore({ live, joining = false, startNotice = null, children }: { live: LiveSource | null; joining?: boolean; startNotice?: Notice; children: ReactNode }) {
   const [repo, setRepo] = useState<Repo | null>(null);
   const [meta, setMeta] = useState<Meta | null>(null);
   const [who, setWhoState] = useState<Who>("you");
@@ -157,7 +157,7 @@ export function DeskCore({ live, joining = false, children }: { live: LiveSource
   const inFlight = useRef<Set<string>>(new Set());
   // One key per set of notes, so a retried read after a dropped response reuses the first meeting (R11).
   const readKey = useRef<{ sig: string; key: string } | null>(null);
-  const [notice, setNotice] = useState<Notice>(null);
+  const [notice, setNotice] = useState<Notice>(startNotice);
   const [demoBusy, setDemoBusy] = useState(false);
   const autoDemo = useRef(false);
 

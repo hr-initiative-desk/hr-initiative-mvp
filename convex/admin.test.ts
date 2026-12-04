@@ -390,3 +390,27 @@ describe("A4 deskPeople", () => {
     ]);
   });
 });
+
+describe("review fixes", () => {
+  it("M1: a demoted desk opener loses addMember; a promoted owner gains it", async () => {
+    const t = newT();
+    await join(t, ANA); await join(t, BEN);
+    const ws = (await asQuery(t, ANA, "demo:currentDesk", {})) as { workspaceId: string };
+    await asMutation(t, ANA, "admin:setRole", { userId: BEN, role: "owner" });
+    await asMutation(t, BEN, "admin:setRole", { userId: ANA, role: "member" });
+    expect(await codeOf(asMutation(t, ANA, "desk:addMember", { workspaceId: ws.workspaceId, userId: "zed" }))).toBe("AccessDenied");
+    await asMutation(t, BEN, "desk:addMember", { workspaceId: ws.workspaceId, userId: "zed" });
+    const people = (await asQuery(t, BEN, "admin:deskPeople", {})) as { userId: string; name: string }[];
+    expect(people.find((p) => p.userId === "zed")?.name).toBe("Teammate");
+  });
+
+  it("M2: invisible, direction and letterless names are refused; NFC applied", async () => {
+    const t = newT();
+    await join(t, ANA);
+    for (const bad of ["\u200b", "\u202e", "\u00ad", "\u200d\u2066", "!!!", "\u0085"]) {
+      expect(await codeOf(asMutation(t, ANA, "admin:renameDesk", { name: bad })), JSON.stringify(bad)).toBe("AccessDenied");
+    }
+    const r = (await asMutation(t, ANA, "admin:renameDesk", { name: "\u202eCafe\u0301 team\u200b" })) as { name: string };
+    expect(r.name).toBe("Caf\u00e9 team");
+  });
+});
