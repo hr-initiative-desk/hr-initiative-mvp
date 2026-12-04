@@ -1,0 +1,175 @@
+// Local adapter: in-memory, optionally persisted to a Storage (localStorage in the browser). Enforces Repo rules in code.
+import type { Repo } from "./repo";
+import { AccessDenied, NotFound, type Item, type ItemEvent, type Meeting, type StoredProposal, type UserId, type Workspace } from "./types";
+
+export type KV = { getItem(k: string): string | null; setItem(k: string, v: string): void };
+
+type Invite = { itemId: string; userId: UserId; acceptedAt: string | null };
+type State = {
+  workspaces: Workspace[];
+  members: { workspaceId: string; userId: UserId; role: "owner" | "member" }[];
+  meetings: Meeting[];
+  proposals: StoredProposal[];
+  items: Item[];
+  invites: Invite[];
+  events: ItemEvent[];
+};
+
+const empty = (): State => ({ workspaces: [], members: [], meetings: [], proposals: [], items: [], invites: [], events: [] });
+const clone = <T>(v: T): T => structuredClone(v);
+const ITEM_FIELDS = ["title", "status", "ownerName", "dueDate", "sealed"] as const;
+
+/** Create a repo. With `storage`, state is loaded from and saved to `key` after every write. */
+export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => string; id?: () => string } = {}): Repo {
+  const key = opts.key ?? "hrid-data-v1";
+  const now = opts.now ?? (() => new Date().toISOString());
+  let n = 0;
+  const id = opts.id ?? (() => `${Date.now().toString(36)}-${(n++).toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
+
+  let s: State = empty();
+  if (opts.storage) {
+    try {
+      const raw = opts.storage.getItem(key);
+      if (raw) s = { ...empty(), ...JSON.parse(raw) };
+    } catch { s = empty(); }
+  }
+  const save = () => { if (opts.storage) opts.storage.setItem(key, JSON.stringify(s)); };
+
+  const isMember = (u: UserId, ws: string) => s.members.some((m) => m.workspaceId === ws && m.userId === u);
+  const requireMember = (u: UserId, ws: string) => { if (!s.workspaces.some((w) => w.id === ws) || !isMember(u, ws)) throw new AccessDenied(); };
+  const canRead = (u: UserId, i: Item) =>
+    isMember(u, i.workspaceId) && (!i.sealed || i.createdBy === u || s.invites.some((v) => v.itemId === i.id && v.userId === u && v.acceptedAt !== null));
+  const readable = (u: UserId, itemId: string) => {
+    const i = s.items.find((x) => x.id === itemId);
+    if (!i || !canRead(u, i)) throw new NotFound();
+    return i;
+  };
+  const ownProposal = (u: UserId, pid: string) => {
+    const p = s.proposals.find((x) => x.id === pid);
+    if (!p || p.createdBy !== u || !isMember(u, p.workspaceId)) throw new NotFound();
+    return p;
+  };
+  const pick = (i: Item, fields: readonly (keyof Item)[]): Partial<Item> => Object.fromEntries(fields.map((f) => [f, i[f]])) as Partial<Item>;
+  const log = (e: Omit<ItemEvent, "id" | "at">) => { s.events.push({ ...clone(e), id: id(), at: now() }); };
+
+  const repo: Repo = {
+    async createWorkspace(actor, name) {
+      const ws: Workspace = { id: id(), name, ownerId: actor };
+      s.workspaces.push(ws);
+      s.members.push({ workspaceId: ws.id, userId: actor, role: "owner" });
+      save();
+      return clone(ws);
+    },
+    async addMember(actor, workspaceId, userId) {
+      const ws = s.workspaces.find((w) => w.id === workspaceId);
+      if (!ws || ws.ownerId !== actor) throw new AccessDenied();
+      if (!isMember(userId, workspaceId)) s.members.push({ workspaceId, userId, role: "member" });
+      save();
+    },
+    async saveMeeting(actor, workspaceId, input) {
+      requireMember(actor, workspaceId);
+      const m: Meeting = { id: id(), workspaceId, createdBy: actor, title: input.title, notes: input.notes, meetingDate: input.meetingDate ?? null, createdAt: now() };
+      s.meetings.push(m);
+      save();
+      return clone(m);
+    },
+    async listMeetings(actor, workspaceId) {
+      if (!isMember(actor, workspaceId)) return [];
+      return clone(s.meetings.filter((m) => m.workspaceId === workspaceId && m.createdBy === actor));
+    },
+    async saveProposals(actor, meetingId, proposals) {
+      const m = s.meetings.find((x) => x.id === meetingId);
+      if (!m || m.createdBy !== actor || !isMember(actor, m.workspaceId)) throw new NotFound();
+      const rows: StoredProposal[] = proposals.map((data) => ({ id: id(), meetingId, workspaceId: m.workspaceId, createdBy: actor, status: "open", data: clone(data) }));
+      s.proposals.push(...rows);
+      save();
+      return clone(rows);
+    },
+    async listProposals(actor, workspaceId, o = {}) {
+      if (!isMember(actor, workspaceId)) return [];
+      return clone(s.proposals.filter((p) => p.workspaceId === workspaceId && p.createdBy === actor && (!o.status || p.status === o.status)));
+    },
+    async acceptProposal(actor, proposalId, edits = {}) {
+      const p = ownProposal(actor, proposalId);
+      if (p.status !== "open") throw new AccessDenied("Proposal is not open");
+      const d = p.data;
+      const item: Item = {
+        id: id(), workspaceId: p.workspaceId, createdBy: actor, proposalId: p.id,
+        title: edits.title ?? d.title, detail: d.detail, status: "open",
+        ownerName: edits.ownerName !== undefined ? edits.ownerName : d.owner.name,
+        dueDate: edits.dueDate !== undefined ? edits.dueDate : d.due.date,
+        hrFunction: d.hr_function, sealed: d.sensitivity.level === "sealed", sourceQuote: d.source_quote,
+      };
+      s.items.push(item);
+      p.status = "approved";
+      log({ itemId: item.id, actor, action: "created", before: null, after: pick(item, ITEM_FIELDS) });
+      save();
+      return clone(item);
+    },
+    async rejectProposal(actor, proposalId) {
+      const p = ownProposal(actor, proposalId);
+      if (p.status !== "open") throw new AccessDenied("Proposal is not open");
+      p.status = "rejected";
+      save();
+    },
+    async listItems(actor, workspaceId) {
+      if (!isMember(actor, workspaceId)) return [];
+      return clone(s.items.filter((i) => i.workspaceId === workspaceId && canRead(actor, i)));
+    },
+    async getItem(actor, itemId) { return clone(readable(actor, itemId)); },
+    async moveItem(actor, itemId, status) {
+      const i = readable(actor, itemId);
+      const before = pick(i, ["status"]);
+      i.status = status;
+      log({ itemId, actor, action: "moved", before, after: pick(i, ["status"]) });
+      save();
+      return clone(i);
+    },
+    async setSealed(actor, itemId, sealed) {
+      const i = readable(actor, itemId);
+      if (i.createdBy !== actor) throw new AccessDenied("Only the creator can change sealing");
+      const before = pick(i, ["sealed"]);
+      i.sealed = sealed;
+      log({ itemId, actor, action: sealed ? "sealed" : "unsealed", before, after: pick(i, ["sealed"]) });
+      save();
+      return clone(i);
+    },
+    async inviteToItem(actor, itemId, userId) {
+      const i = readable(actor, itemId);
+      if (i.createdBy !== actor) throw new AccessDenied("Only the creator can invite");
+      if (!isMember(userId, i.workspaceId)) throw new AccessDenied("Invitee is not a member");
+      if (!s.invites.some((v) => v.itemId === itemId && v.userId === userId)) s.invites.push({ itemId, userId, acceptedAt: null });
+      log({ itemId, actor, action: "invited", before: null, after: null });
+      save();
+    },
+    async acceptInvite(actor, itemId) {
+      const v = s.invites.find((x) => x.itemId === itemId && x.userId === actor);
+      if (!v) throw new NotFound();
+      v.acceptedAt = v.acceptedAt ?? now();
+      save();
+    },
+    async listEvents(actor, itemId) {
+      const i = s.items.find((x) => x.id === itemId);
+      if (!i || !canRead(actor, i)) return [];
+      return clone(s.events.filter((e) => e.itemId === itemId));
+    },
+    async undoEvent(actor, eventId) {
+      const e = s.events.find((x) => x.id === eventId);
+      if (!e) throw new NotFound();
+      const i = readable(actor, e.itemId);
+      if (!e.before || e.action === "created" || e.action === "invited") throw new AccessDenied("This change cannot be undone");
+      const fields = Object.keys(e.before) as (keyof Item)[];
+      if (fields.includes("sealed") && i.createdBy !== actor) throw new AccessDenied("Only the creator can change sealing");
+      const before = pick(i, fields);
+      Object.assign(i, clone(e.before));
+      log({ itemId: i.id, actor, action: "undo", before, after: pick(i, fields), undoes: e.id });
+      save();
+      return clone(i);
+    },
+    async boardShareable(actor, workspaceId) {
+      if (!isMember(actor, workspaceId)) return [];
+      return clone(s.items.filter((i) => i.workspaceId === workspaceId && !i.sealed));
+    },
+  };
+  return repo;
+}
