@@ -123,6 +123,7 @@ main{padding:clamp(20px,3vw,40px) max(3vw,16px,env(safe-area-inset-right,0px)) 6
 .conn span{font-size:14px;color:var(--muted);grid-column:2;align-self:start}
 .conn .mlist{grid-column:1/-1}
 .conn .btn{grid-column:3;grid-row:1/span 2}
+.conn .chip{grid-column:3;grid-row:1/span 2;align-self:center;font-size:13px;color:var(--muted)}
 .mlist{grid-column:1/-1;display:flex;flex-direction:column;gap:4px;margin-top:10px}
 .mlist button{display:flex;justify-content:space-between;gap:12px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:9px 12px;font-size:15px}
 .mlist button:hover{background:var(--surface-2)}
@@ -339,6 +340,12 @@ svg text.m{fill:var(--muted);font-size:13px}
           <div class="conn"><div class="logo" style="background:var(--wC);color:var(--wCi)">T</div><b>Tactiq</b><span>Call summaries from Meet, Zoom and Teams</span><button class="btn" data-src="tactiq">Browse meetings</button><div class="mlist" id="ml-tactiq" hidden></div></div>
           <details id="pasteBox"><summary><svg class="ic s"><use href="#i-chev"/></svg>Notes for this project</summary><label for="notes" class="sr" hidden>Meeting notes</label><textarea id="notes" spellcheck="false"></textarea></details>
           <div class="readbar"><button class="btn pri" id="read"><svg class="ic"><use href="#i-eye"/></svg>Read the notes</button><span class="st" id="readSt"></span></div>
+        </div>
+        <div class="panel"><div class="ptitle"><svg class="ic"><use href="#i-upload"/></svg>Coming soon<small>Roadmap, not live yet</small></div>
+          <div class="conn"><div class="logo" style="background:var(--wS);color:var(--wSi)">R</div><b>Meeting room</b><span>Native confidential capture. Teammates join by link or sign in, each mic is credited to its owner, and anyone can mute or stop at any time</span><span class="chip">Soon</span></div>
+          <div class="conn"><div class="logo" style="background:var(--wO);color:var(--wOi)">D</div><b>Dictation</b><span>Speak your notes. The raw transcript is kept, and the polished version arrives as a proposal for your yes</span><span class="chip">Soon</span></div>
+          <div class="conn"><div class="logo" style="background:var(--wL);color:var(--wLi)">V</div><b>Desk voice</b><span>Ask out loud what is left today and hear the answer. It never reads sealed items</span><span class="chip">Soon</span></div>
+          <div class="conn"><div class="logo" style="background:var(--wB);color:var(--wBi)">O</div><b>Otter, Fireflies and Fathom</b><span>Import call notes from the other meeting tools your team uses</span><span class="chip">Soon</span></div>
         </div>
         <div class="panel"><div class="ptitle">Due radar<small>Open dots need a person</small></div><div class="fig" id="radar"></div><div class="stats" id="stats"></div></div>
       </div>
