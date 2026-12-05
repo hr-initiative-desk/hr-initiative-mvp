@@ -7,12 +7,17 @@
 // T2 startInvite cleans the email (lower case), name and optional title (src/lib/team/invite.ts); anything unusable is Invalid.
 //    Role is "member" or "owner" (the validator refuses anything else). A second open invite for the same email on the desk is Conflict.
 //    Each owner may send INVITES_PER_HOUR new or resent invites an hour, and a desk may hold MAX_OPEN_INVITES open ones: RateLimited.
-//    Returns { id, token, email }. Only the SHA-256 of the token is stored.
+//    An owner cannot invite their own sign-in email (Invalid). Returns { id, token, email }. Lookup is by the token's SHA-256;
+//    the copyable link (owners only, cleared when the invite closes) carries the token.
 // T3 acceptInvite(token): a signed-in person with an open, unexpired invite joins the current demo desk with the invite's role.
-//    An unknown, used, revoked or expired token is NotFound (one answer for all). When the sign-in carries an email that is not the
-//    invite's, AccessDenied. Accepting never demotes: an existing owner stays owner; an existing member becomes owner only when the
+//    An unknown, used, revoked or expired token, one from an archived desk, or one whose sender is no longer an owner is NotFound
+//    (one answer for all). The sign-in must carry the invite's email and not mark it unverified; otherwise AccessDenied (fails closed
+//    when the sign-in token has no email claim). Accepting never demotes: an existing owner stays owner; an existing member becomes owner only when the
 //    invite says owner. The invite's title becomes the person's profile title when the desk has no profile for that name yet.
-// T4 joinDemo also accepts an open invite whose email matches the verified sign-in email, so a lost link still lands the right role.
+// T4 joinDemo also accepts a usable invite whose email matches the sign-in email when the sign-in says it is verified (true, not
+//    missing), so a lost link still lands the right role.
+// T7 attachInvite only takes the provider's sign-up link (accounts host, with a ticket) or the desk landing link with this invite's
+//    own token, and a provider invitation id shaped inv_...
 // T5 Every write appends an auditLog row (actor, action, invite id, time). No email, name or title is logged.
 // T6 listInvites returns the newest 100 invites of the current demo desk for owners: email, name, role, title, status, dates and,
 //    while pending, the sign-up link. Never the token or its hash.
@@ -58,7 +63,9 @@ export const startInvite = mutation({
     const name = cleanInviteName(a.name);
     const title = cleanInviteTitle(a.title);
     if (!email || !name || title === "bad") return fail("Invalid");
-    const open = await ctx.db.query("deskInvites").withIndex("by_ws_status", (q) => q.eq("workspaceId", ws._id).eq("status", "pending")).collect();
+    const mine = (await ctx.auth.getUserIdentity())?.email;
+    if (typeof mine === "string" && cleanEmail(mine) === email) return fail("Invalid"); // no invites to yourself
+    const open = await ctx.db.query("deskInvites").withIndex("by_ws_status", (q) => q.eq("workspaceId", ws._id).eq("status", "pending")).take(1000);
     const now = Date.now();
     if (open.some((i) => i.email === email && !expired(i, now))) return fail("Conflict");
     if (open.filter((i) => !expired(i, now)).length >= MAX_OPEN_INVITES || !(await underHourly(ctx, me))) return fail("RateLimited");
@@ -73,14 +80,26 @@ export const startInvite = mutation({
   },
 });
 
+/** A link owners may copy: the sign-in provider's own sign-up page with a ticket, or the desk's landing link carrying THIS
+ *  invite's token (checked by hash). Anything else, such as a look-alike login page, is refused. */
+async function linkFits(link: string, inv: Doc<"deskInvites">) {
+  let u: URL;
+  try { u = new URL(link); } catch { return false; }
+  if (u.protocol !== "https:" || u.username || u.password) return false;
+  if (/^accounts\.[a-z0-9.-]+$|^[a-z0-9-]+\.accounts\.dev$/.test(u.hostname) && u.searchParams.has("__clerk_ticket")) return true;
+  const t = u.searchParams.get("invite");
+  return u.pathname === "/" && t !== null && TOKEN.test(t) && (await hashInviteToken(t)) === inv.tokenHash;
+}
+
 /** The route records what the provider made: its invitation id, the sign-up link, and whether it sent the email. */
 export const attachInvite = mutation({
   args: { id: v.string(), clerkId: v.union(v.string(), v.null()), link: v.string(), emailed: v.boolean() },
   handler: async (ctx, { id, clerkId, link, emailed }) => {
-    const { inv } = await ownedInvite(ctx, id);
+    const { me, ws, inv } = await ownedInvite(ctx, id);
     if (inv.status !== "pending") return fail("Conflict");
-    if (link.length > 2000 || !/^https:\/\/[^\s<>"']+$/.test(link) || (clerkId !== null && (clerkId.length > 100 || !/^[A-Za-z0-9_]+$/.test(clerkId)))) return fail("Invalid");
+    if (link.length > 2000 || !(await linkFits(link, inv)) || (clerkId !== null && !/^inv_[A-Za-z0-9]{1,60}$/.test(clerkId))) return fail("Invalid");
     await ctx.db.patch(inv._id, { clerkId, link, emailed });
+    await log(ctx, ws._id, me, "invite.attach", inv._id);
     return null;
   },
 });
@@ -142,15 +161,25 @@ export const listInvites = query({
   },
 });
 
+/** Open, unexpired, on the current desk (an invite from an archived desk dies with it), and its sender is still an owner there,
+ *  so a demoted owner cannot keep an invite to themself as a way back in. */
+async function usable(ctx: MutationCtx, inv: Doc<"deskInvites">, ws: Doc<"workspaces">) {
+  if (inv.status !== "pending" || expired(inv, Date.now()) || inv.workspaceId !== ws._id) return false;
+  const sender = await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", ws._id).eq("userId", inv.createdBy)).first();
+  return sender?.role === "owner";
+}
+
 /** T3, T4: put the signed-in person on the current desk with the invite's role, never lowering a role they already have. */
 export async function applyInvite(ctx: MutationCtx, inv: Doc<"deskInvites">, me: string, ws: Doc<"workspaces">) {
   const row = await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", ws._id).eq("userId", me)).first();
   if (!row) await ctx.db.insert("members", { workspaceId: ws._id, userId: me, role: inv.role });
   else if (row.role === "member" && inv.role === "owner") await ctx.db.patch(row._id, { role: "owner" });
   const list = ws.profiles ?? [];
-  const have = list.find((p) => p.name.toLowerCase() === inv.name.toLowerCase());
-  const p = cleanProfile(have ? { ...have, title: have.title ?? inv.title, userId: have.userId ?? me } : { name: inv.name, title: inv.title, areas: [], startDate: null, userId: me });
-  if (p) await ctx.db.patch(ws._id, { profiles: upsertProfile(list, p) });
+  // A new profile only: an existing one with that name is left alone, so an invite can never tie someone else's profile to this account.
+  if (!list.some((p) => p.name.toLowerCase() === inv.name.toLowerCase())) {
+    const p = cleanProfile({ name: inv.name, title: inv.title, areas: [], startDate: null, userId: me });
+    if (p) await ctx.db.patch(ws._id, { profiles: upsertProfile(list, p) });
+  }
   await ctx.db.patch(inv._id, { status: "accepted", acceptedBy: me, acceptedAt: new Date().toISOString(), link: null });
   await log(ctx, ws._id, me, "invite.accept", inv._id);
 }
@@ -170,11 +199,11 @@ export const acceptInvite = mutation({
     if (!TOKEN.test(token)) return fail("NotFound");
     const hash = await hashInviteToken(token);
     const inv = await ctx.db.query("deskInvites").withIndex("by_hash", (q) => q.eq("tokenHash", hash)).first();
-    if (!inv || inv.status !== "pending" || expired(inv, Date.now())) return fail("NotFound");
-    const email = typeof ident.email === "string" ? cleanEmail(ident.email) : null;
-    if (email && email !== inv.email) return fail("AccessDenied");
     const ws = await currentDemo(ctx);
-    if (!ws) return fail("NotFound");
+    if (!inv || !ws || !(await usable(ctx, inv, ws))) return fail("NotFound");
+    // Bound to the invited address: the sign-in must carry that email (and not say it is unverified). No email claim fails closed.
+    const email = typeof ident.email === "string" ? cleanEmail(ident.email) : null;
+    if (!email || email !== inv.email || ident.emailVerified === false) return fail("AccessDenied");
     await applyInvite(ctx, inv, ident.subject, ws);
     if (!ident.name) await nameFromInvite(ctx, ident.subject, inv.name);
     return { id: ws._id as string, name: ws.name, ownerId: ws.ownerId, role: inv.role };
@@ -183,10 +212,10 @@ export const acceptInvite = mutation({
 
 /** T4, called from desk:joinDemo: an open invite for the verified sign-in email, if any. */
 export async function inviteForEmail(ctx: MutationCtx, rawEmail: unknown, emailVerified: unknown, ws: Doc<"workspaces">) {
-  if (emailVerified === false) return null;
+  if (emailVerified !== true) return null; // only a sign-in that says the email is verified
   const email = cleanEmail(rawEmail);
   if (!email) return null;
-  const now = Date.now();
-  const rows = await ctx.db.query("deskInvites").withIndex("by_email", (q) => q.eq("email", email)).collect();
-  return rows.find((i) => i.workspaceId === ws._id && i.status === "pending" && !expired(i, now)) ?? null;
+  const rows = await ctx.db.query("deskInvites").withIndex("by_email", (q) => q.eq("email", email)).order("desc").take(20);
+  for (const i of rows) if (await usable(ctx, i, ws)) return i;
+  return null;
 }

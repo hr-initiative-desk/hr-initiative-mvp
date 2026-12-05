@@ -105,7 +105,8 @@ async function ownProposal(ctx: MutationCtx, me: string, raw: string) {
 async function upsertUser(ctx: MutationCtx, subject: string, name: string) {
   const u = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", subject)).first();
   if (!u) await ctx.db.insert("users", { subject, name });
-  else if (u.name !== name) await ctx.db.patch(u._id, { name });
+  // A bare subject (no name claim) never replaces a real name, such as the one an invite gave.
+  else if (u.name !== name && name !== subject) await ctx.db.patch(u._id, { name });
 }
 
 export const joinDemo = mutation({

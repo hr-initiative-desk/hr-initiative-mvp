@@ -52,8 +52,9 @@ export default defineSchema({
     // Closed by finish (once), and for propose_items spent by propose (once), so neither can be replayed.
     closed: v.optional(v.boolean()), spent: v.optional(v.boolean()), clientKey: v.optional(v.string()) })
     .index("by_user_ws", ["userId", "workspaceId"]),
-  // Team invites from Settings (convex/team.ts). Owner only. The token is stored only as its SHA-256 hash; `link` is the
-  // provider's sign-up link, shown to owners so they can paste it into a chat. Role and title only: never a note or a score.
+  // Team invites from Settings (convex/team.ts). Owner only. Lookup is by the token's SHA-256 hash. `link` (owners only, while
+  // pending) is the sign-up link to paste into a chat; it carries the token, so it is cleared once the invite is used, revoked or fails.
+  // Role and title only: never a note or a score.
   deskInvites: defineTable({
     workspaceId: v.id("workspaces"), email: v.string(), name: v.string(), role: v.union(v.literal("owner"), v.literal("member")), title: v.union(v.string(), v.null()),
     tokenHash: v.string(), status: v.union(v.literal("pending"), v.literal("accepted"), v.literal("revoked"), v.literal("failed")),

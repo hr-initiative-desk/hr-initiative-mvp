@@ -140,10 +140,65 @@ describe("T3 accept", () => {
 
   it("never demotes, and signed-out callers are refused", async () => {
     const t = newT(); await desk(t);
-    const inv = await start(t, ANA, { email: "ana@example.com", role: "member" });
+    await m(t, ANA, "admin:setRole", { userId: "ben", role: "owner" });
+    const inv = await start(t, BEN, { email: "ana@example.com", role: "member" });
     await m(t, ANA, "team:acceptInvite", { token: inv.token });
     expect(await roleOf(t, "ana")).toBe("owner");
     expect(await codeOf(m(t, null, "team:acceptInvite", { token: inv.token }))).toBe("AccessDenied");
+  });
+
+  it("an owner cannot invite their own email", async () => {
+    const t = newT(); await desk(t);
+    expect(await codeOf(start(t, ANA, { email: "ANA@example.com", role: "owner" }))).toBe("Invalid");
+  });
+
+  it("fails closed when the sign-in has no email claim, or says it is unverified", async () => {
+    const t = newT(); await desk(t);
+    const inv = await start(t, ANA, { role: "owner" });
+    expect(await codeOf(m(t, { subject: "noemail", name: "X" }, "team:acceptInvite", { token: inv.token }))).toBe("AccessDenied");
+    expect(await codeOf(m(t, { ...NEW, emailVerified: false }, "team:acceptInvite", { token: inv.token }))).toBe("AccessDenied");
+    expect(await roleOf(t, "noemail")).toBeNull();
+  });
+
+  it("an invite from a desk that was reset does not work on the new desk", async () => {
+    const t = newT(); await desk(t);
+    const inv = await start(t, ANA, { role: "owner" });
+    const cur = (await q(t, ANA, "demo:currentDesk")) as { workspaceId: string };
+    await m(t, ANA, "demo:resetDesk", { expected: cur.workspaceId });
+    expect(await codeOf(m(t, NEW, "team:acceptInvite", { token: inv.token }))).toBe("NotFound");
+  });
+
+  it("a demoted owner's open invites stop working (no way back in through an invite to themself)", async () => {
+    const t = newT(); await desk(t);
+    await m(t, ANA, "admin:setRole", { userId: "ben", role: "owner" });
+    const alias = { subject: "ben2", name: "Ben Alt", email: "ben.alt@example.com", emailVerified: true };
+    const inv = await start(t, BEN, { email: "ben.alt@example.com", role: "owner" });
+    await m(t, ANA, "admin:setRole", { userId: "ben", role: "member" });
+    expect(await codeOf(m(t, alias, "team:acceptInvite", { token: inv.token }))).toBe("NotFound");
+    await m(t, alias, "desk:joinDemo");
+    expect(await roleOf(t, "ben2")).toBe("member");
+  });
+
+  it("never ties an existing profile with the same name to the new account", async () => {
+    const t = newT(); await desk(t);
+    const ws = (await q(t, ANA, "demo:currentDesk")) as { workspaceId: string };
+    await m(t, ANA, "desk:upsertProfile", { workspaceId: ws.workspaceId, profile: { name: "Nia Brooks", title: "Payroll lead", areas: [], startDate: null } });
+    const inv = await start(t, ANA);
+    await m(t, NEW, "team:acceptInvite", { token: inv.token });
+    const profiles = await t.run(async (ctx) => (await ctx.db.query("workspaces").first())!.profiles ?? []);
+    const mine = profiles.filter((p) => p.name === "Nia Brooks");
+    expect(mine).toHaveLength(1);
+    expect(mine[0].title).toBe("Payroll lead");
+    expect(mine[0].userId ?? null).toBeNull();
+  });
+
+  it("an invited name survives the next visit when the sign-in has no name", async () => {
+    const t = newT(); await desk(t);
+    const inv = await start(t, ANA);
+    await m(t, NEW, "team:acceptInvite", { token: inv.token });
+    await m(t, NEW, "desk:joinDemo");
+    const users = await t.run((ctx) => ctx.db.query("users").collect());
+    expect(users.find((u) => u.subject === "new")?.name).toBe("Nia Brooks");
   });
 });
 
@@ -172,10 +227,11 @@ describe("T5 audit log", () => {
     const t = newT(); await desk(t);
     const a = await start(t, ANA);
     await m(t, ANA, "team:attachInvite", { id: a.id, clerkId: "inv_2abc", link: "https://accounts.example.com/sign-up?__clerk_ticket=x", emailed: true });
+    expect(JSON.stringify(await q(t, ANA, "team:listInvites"))).toContain("__clerk_ticket");
     await m(t, ANA, "team:restartInvite", { id: a.id });
     await m(t, ANA, "team:revokeInvite", { id: a.id });
     const rows = await audit(t);
-    expect(rows.map((r) => r.action)).toEqual(["invite.create", "invite.resend", "invite.revoke"]);
+    expect(rows.map((r) => r.action)).toEqual(["invite.create", "invite.attach", "invite.resend", "invite.revoke"]);
     const text = JSON.stringify(rows);
     expect(text).not.toContain("nia@");
     expect(text).not.toContain("Nia");
@@ -189,8 +245,12 @@ describe("T6 attach", () => {
     const a = await start(t, ANA);
     expect(await codeOf(m(t, ANA, "team:attachInvite", { id: a.id, clerkId: null, link: "javascript:alert(1)", emailed: false }))).toBe("Invalid");
     expect(await codeOf(m(t, ANA, "team:attachInvite", { id: a.id, clerkId: "x y", link: "https://ok.example/a", emailed: false }))).toBe("Invalid");
+    expect(await codeOf(m(t, ANA, "team:attachInvite", { id: a.id, clerkId: null, link: "https://evil.example/login", emailed: false }))).toBe("Invalid");
+    expect(await codeOf(m(t, ANA, "team:attachInvite", { id: a.id, clerkId: null, link: `https://evil.example/?invite=inv_${"B".repeat(43)}`, emailed: false }))).toBe("Invalid");
+    expect(await codeOf(m(t, ANA, "team:attachInvite", { id: a.id, clerkId: null, link: `https://desk.example/?invite=${a.token}`, emailed: false }))).toBeNull();
     expect(await codeOf(m(t, ANA, "team:attachInvite", { id: "garbage", clerkId: null, link: "https://ok.example/a", emailed: false }))).toBe("NotFound");
+    await m(t, ANA, "team:revokeInvite", { id: a.id });
     const list = (await q(t, ANA, "team:listInvites")) as Array<{ link: string | null }>;
-    expect(list[0].link).toBeNull();
+    expect(list[0].link).toBeNull(); // closed invites never show their link
   });
 });

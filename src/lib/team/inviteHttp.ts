@@ -72,8 +72,10 @@ export async function handleInvite(raw: unknown, d: Deps): Promise<Out> {
         return await send(d, s);
       }
       const r = (await d.convex.mutation("team:revokeInvite", { id: b.id })) as { clerkId: string | null };
-      if (r.clerkId) await d.provider.revoke(r.clerkId).catch(() => undefined);
-      return { status: 200, body: { id: b.id, revoked: true } };
+      // The desk link is dead at once. If the provider could not cancel its sign-up ticket, say so: that ticket could still create an account.
+      let providerOk = true;
+      if (r.clerkId) await d.provider.revoke(r.clerkId).catch(() => { providerOk = false; });
+      return { status: 200, body: { id: b.id, revoked: true, providerOk } };
     }
     return { status: 400, body: { error: "Invalid" } };
   } catch (e) {

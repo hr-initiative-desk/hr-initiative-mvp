@@ -57,12 +57,13 @@ export default function InvitePanel({ api, deskName, from }: { api: InviteApi; d
     setEmail(""); setName(""); setTitle(""); setRole("member");
     await load().catch(() => undefined);
   };
-  const act = async (key: string, fn: () => Promise<{ ok: boolean; error?: string; id?: string; link?: string }>, ok: string) => {
+  const act = async (key: string, fn: () => Promise<{ ok: boolean; error?: string; id?: string; link?: string; providerOk?: boolean }>, ok: string) => {
     if (busy) return;
     setBusy(key);
     const r = await fn();
     setBusy(null); setAsking(null);
-    if (r.ok) { if (r.id && r.link) setFresh({ id: r.id, link: r.link }); desk.say({ tone: "ok", text: ok }); }
+    if (r.ok && r.providerOk === false) desk.say({ tone: "warn", text: c.revokePartial });
+    else if (r.ok) { if (r.id && r.link) setFresh({ id: r.id, link: r.link }); desk.say({ tone: "ok", text: ok }); }
     else desk.say({ tone: "warn", text: c.errors[r.error ?? "other"] ?? c.errors.other });
     await load().catch(() => undefined);
   };
@@ -80,7 +81,7 @@ export default function InvitePanel({ api, deskName, from }: { api: InviteApi; d
     <Panel title={c.title} icon={UserPlus} id="invite" meta={open ? `${open} ${c.pending.toLowerCase()}` : undefined}>
       <p className="max-w-[62ch] text-ink-body">{c.body}</p>
       {api.demo ? <p className="mt-2 rounded-lg border border-line bg-stone px-3 py-2 text-sm text-muted">{c.guestNote}</p> : null}
-      <form className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2" aria-label={c.title} onSubmit={(e) => { e.preventDefault(); void send(); }}>
+      <form className="mt-4 grid grid-cols-1 items-start gap-3 sm:grid-cols-2" aria-label={c.title} onSubmit={(e) => { e.preventDefault(); void send(); }}>
         <Field label={c.email} hint={c.emailHint}><input className={fieldClass} type="email" required autoComplete="off" inputMode="email" maxLength={MAX_EMAIL} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" /></Field>
         <Field label={c.name}><input className={fieldClass} required autoComplete="off" maxLength={MAX_INVITE_NAME} value={name} onChange={(e) => setName(e.target.value)} placeholder="Nia Brooks" /></Field>
         <Field label={c.role}>
@@ -110,28 +111,24 @@ export default function InvitePanel({ api, deskName, from }: { api: InviteApi; d
                     {status(i)}
                     <Chip tone={i.role === "owner" ? "laurel" : "neutral"}>{i.role === "owner" ? copy.settings.owner : copy.settings.member}</Chip>
                     {i.title ? <span>{i.title}</span> : null}
-                    {i.status === "pending" ? <Chip>{i.emailed ? c.emailed : c.notEmailed}</Chip> : null}
+                    {i.status === "pending" ? <Chip>{api.demo ? c.preview : i.emailed ? c.emailed : c.notEmailed}</Chip> : null}
                     <span>{i.status === "accepted" && i.acceptedAt ? c.joinedOn(day(i.acceptedAt)) : live ? c.expires(day(i.expiresAt)) : c.sentOn(day(i.createdAt))}</span>
                   </>}
-                  actions={i.status === "accepted" || i.status === "revoked" ? undefined : asking === i.id ? (
-                    <div className="flex flex-wrap items-center justify-end gap-2" role="group" aria-label={c.revokeAsk}>
+                >
+                  {i.status === "accepted" || i.status === "revoked" ? null : asking === i.id ? (
+                    <div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label={c.revokeAsk}>
                       <span className="text-sm font-semibold text-ink">{c.revokeAsk}</span>
                       <Button size="sm" variant="primary" icon={XCircle} disabled={busy !== null} onClick={() => act(`revoke:${i.id}`, () => api.revoke(i.id), c.revokedDone)}>{c.revokeGo}</Button>
                       <Button size="sm" onClick={() => setAsking(null)}>{c.cancel}</Button>
                     </div>
                   ) : (
-                    <div className="flex flex-wrap items-center justify-end gap-2">
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      {live && link ? <CopyButton id={`msg-${i.id}`} text={msgFor(i, link)} label={c.copyMsg} icon={ClipboardCopy} /> : null}
+                      {live && link ? <CopyButton id={`link-${i.id}`} text={link} label={c.copyLink} icon={Link2} /> : null}
                       <Button size="sm" icon={RotateCw} disabled={busy !== null} onClick={() => act(`resend:${i.id}`, () => api.resend(i.id), c.resent)}>{c.resend}</Button>
                       <Button size="sm" icon={XCircle} disabled={busy !== null} onClick={() => setAsking(i.id)}>{c.revoke}</Button>
                     </div>
                   )}
-                >
-                  {live && link ? (
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      <CopyButton id={`msg-${i.id}`} text={msgFor(i, link)} label={c.copyMsg} icon={ClipboardCopy} />
-                      <CopyButton id={`link-${i.id}`} text={link} label={c.copyLink} icon={Link2} />
-                    </div>
-                  ) : null}
                 </Row>
               );
             })}

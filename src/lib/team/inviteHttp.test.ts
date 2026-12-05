@@ -63,6 +63,12 @@ describe("handleInvite", () => {
     await handleInvite({ op: "revoke", id: "abc123" }, f.d);
     expect(f.provider).toEqual(["revoke:inv_old", "create:false:https://desk.example/?invite=inv_NEW", "revoke:inv_old"]);
   });
+  it("a provider that fails to revoke is reported, not hidden", async () => {
+    const f = fakes();
+    f.d.provider.revoke = async () => { throw new Error("down"); };
+    const r = await handleInvite({ op: "revoke", id: "abc123" }, f.d);
+    expect(r.body).toMatchObject({ revoked: true, providerOk: false });
+  });
   it("maps Convex refusals to HTTP codes and never calls the provider", async () => {
     for (const [code, status] of [["AccessDenied", 403], ["RateLimited", 429], ["Invalid", 400], ["Conflict", 409]] as const) {
       const f = fakes({ convexErr: code });

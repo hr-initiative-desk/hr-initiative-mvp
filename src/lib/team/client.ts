@@ -10,7 +10,8 @@ export type InviteApi = {
   list(): Promise<InviteView[]>;
   send(i: InviteInput): Promise<SendResult>;
   resend(id: string): Promise<SendResult>;
-  revoke(id: string): Promise<{ ok: true } | { ok: false; error: string }>;
+  /** providerOk false: the desk link is dead, but the sign-in provider did not confirm it cancelled its own sign-up ticket. */
+  revoke(id: string): Promise<{ ok: true; providerOk: boolean } | { ok: false; error: string }>;
 };
 
 async function post(body: Record<string, unknown>): Promise<Record<string, unknown> & { _status: number }> {
@@ -31,7 +32,7 @@ export function liveInvites(list: () => Promise<InviteView[]>): InviteApi {
     list,
     send: async (i) => asSend(await post({ op: "create", ...i })),
     resend: async (id) => asSend(await post({ op: "resend", id })),
-    revoke: async (id) => { const j = await post({ op: "revoke", id }); return j._status === 200 ? { ok: true } : { ok: false, error: typeof j.error === "string" ? j.error : "other" }; },
+    revoke: async (id) => { const j = await post({ op: "revoke", id }); return j._status === 200 ? { ok: true, providerOk: j.providerOk !== false } : { ok: false, error: typeof j.error === "string" ? j.error : "other" }; },
   };
 }
 
@@ -62,6 +63,6 @@ export function guestInvites(storage: Storage | undefined, origin: string): Invi
       write(all);
       return { ok: true, id, link: v.link!, emailed: false, existing: false };
     },
-    revoke: async (id) => { const all = read(); const v = all.find((x) => x.id === id); if (v) { v.status = "revoked"; v.link = null; } write(all); return { ok: true }; },
+    revoke: async (id) => { const all = read(); const v = all.find((x) => x.id === id); if (v) { v.status = "revoked"; v.link = null; } write(all); return { ok: true, providerOk: true }; },
   };
 }
