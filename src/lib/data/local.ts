@@ -1,6 +1,6 @@
 // Local adapter: in-memory, optionally persisted to a Storage (localStorage in the browser). Enforces Repo rules in code.
 import type { Repo } from "./repo";
-import { projectName, rolesOf, sourceOf } from "./projects";
+import { projectName, rolesOf, sourceIdOf, sourceOf } from "./projects";
 import { cleanAreas, isArea } from "./areas";
 import { cleanProfile, cleanProfiles, upsertProfile } from "@/lib/people/profiles";
 import { AccessDenied, Conflict, MAX_PROJECT, NotFound, type Item, type ItemEvent, type Meeting, type StoredProposal, type UserId, type Workspace } from "./types";
@@ -112,7 +112,7 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
         if (prior) return clone(prior);
       }
       const project = projectName(input.project);
-      const m: Meeting = { id: id(), workspaceId, createdBy: actor, title: input.title, notes: input.notes, meetingDate: input.meetingDate ?? null, createdAt: now(), project, source: sourceOf(ck) };
+      const m: Meeting = { id: id(), workspaceId, createdBy: actor, title: input.title, notes: input.notes, meetingDate: input.meetingDate ?? null, createdAt: now(), project, source: sourceOf(ck), sourceId: sourceIdOf(ck) };
       s.meetings.push(m);
       if (slot) s.meetingKeys[slot] = m.id;
       save();
@@ -165,6 +165,13 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
       if (p.status === "rejected") return;
       if (p.status !== "open") throw new Conflict("Proposal is not open");
       p.status = "rejected";
+      save();
+    },
+    async reopenProposal(actor, proposalId) {
+      const p = ownProposal(actor, proposalId);
+      if (p.status === "open") return;
+      if (p.status !== "rejected") throw new Conflict("Proposal is not rejected");
+      p.status = "open";
       save();
     },
     async listItems(actor, workspaceId) {

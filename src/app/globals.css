@@ -319,6 +319,31 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
 .guide-flash { opacity: 0; animation: guide-flash 1.6s ease-in-out .3s 1; }
 @media (prefers-reduced-motion: reduce) { .guide-tap, .guide-hand, .guide-flash { animation: none; } .guide-tap { opacity: 0; } }
 
+/* Document studio (src/components/desk/Documents.tsx): fields arrive one by one, the paper's parts land in reading order, the
+   approval stamp presses down, and the skeleton breathes while the card is read. All off under reduced motion. */
+@keyframes doc-stamp { 0% { opacity: 0; transform: rotate(-8deg) scale(1.8); } 60% { opacity: 1; transform: rotate(-8deg) scale(.94); } 100% { transform: rotate(-8deg) scale(1); } }
+@keyframes doc-breathe { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  dialog.docstudio[open] { animation: fadein .2s ease-out; }
+  dialog.docstudio .doc-field, #documents .doc-row { animation: fadein .32s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 45ms); }
+  dialog.docstudio .doc-paper [data-part] { animation: paper-in .38s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 55ms); }
+  dialog.docstudio .doc-stamp { animation: doc-stamp .5s cubic-bezier(.2,.7,.2,1) both; }
+  dialog.docstudio .doc-skel { animation: doc-breathe 1.2s ease-in-out infinite; animation-delay: calc(var(--i, 0) * 90ms); }
+  #documents .doc-row button:hover .doc-thumb { transform: rotate(-4deg); }
+  #documents .doc-thumb { transition: transform 200ms ease-out; }
+}
+/* Print: with the studio open, only the paper prints. Blanks keep their [Label] so nothing reads as filled. */
+@media print {
+  body:has(dialog.docstudio[open]) > :not(dialog.docstudio) { display: none !important; }
+  dialog.docstudio[open] { position: static; display: block; width: auto; height: auto; max-height: none; overflow: visible; border: 0; box-shadow: none; background: #fff; }
+  dialog.docstudio::backdrop { display: none; }
+  dialog.docstudio [data-noprint] { display: none !important; }
+  dialog.docstudio .doc-desk { padding: 0; background: #fff; overflow: visible; }
+  dialog.docstudio .doc-desk, dialog.docstudio .doc-desk * { animation: none !important; }
+  dialog.docstudio > div > .grid { display: block; overflow: visible; }
+  dialog.docstudio .doc-paper { max-width: none; border: 0; box-shadow: none; padding: 0; }
+  dialog.docstudio .doc-fill { background: none; text-decoration: none; }
+}
 /* Landing (src/components/shell/Landing.tsx): the thing a click was about gets a post-it fill and a full hairline
    that fade after a few seconds. No side stripe, no lift. Under reduced motion it stays still and simply clears. */
 @keyframes land-glow {

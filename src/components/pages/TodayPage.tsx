@@ -12,6 +12,7 @@ import BriefPanel from "@/components/desk/BriefPanel";
 import { WelcomeBanner } from "@/components/desk/Tour";
 import DeskPanel from "@/components/desk/DeskPanel";
 import FollowupsPanel from "@/components/desk/FollowupsPanel";
+import DocumentsPanel from "@/components/desk/Documents";
 import { useNow } from "@/components/desk/useNow";
 import { ProjectPicker, ProjectsPanel } from "@/components/desk/Projects";
 import { NO_PROJECT, inProject, proposalProject } from "@/lib/projects/summary";
@@ -60,6 +61,7 @@ export default function TodayPage() {
         <div className="flex flex-col gap-5">
           {now && !empty ? <DeskPanel now={now} /> : null}
           {now && !empty ? <FollowupsPanel now={now} /> : null}
+          {now && !empty ? <DocumentsPanel /> : null}
           <Panel title={copy.today.waiting} icon={Check} meta={desk.loaded ? copy.today.waitingCount(proposals.length) : undefined} id="waiting">
             {proposals.length === 0 ? <DeskEmpty>{copy.today.waitingEmpty}</DeskEmpty> : (
               <Rows label={copy.today.waiting}>

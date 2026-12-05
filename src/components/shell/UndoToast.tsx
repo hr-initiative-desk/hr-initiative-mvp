@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { RotateCcw, X } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
+import type { Back } from "@/components/desk/DeskProvider";
 import type { ItemEvent } from "@/lib/data/types";
 import { toast } from "@/ui/copy/toast";
 
@@ -16,10 +17,12 @@ export default function UndoToast() {
   const desk = useDesk();
   const n = desk.notice;
   // Keyed by event, so a new change starts a fresh timer and a toast that vanished under the pointer cannot stay paused.
-  return n?.undo ? <Toast key={n.undo.id} text={n.text} ev={n.undo} /> : null;
+  if (n?.undo) return <Toast key={n.undo.id} text={n.text} ev={n.undo} />;
+  // Any other one-click reversal (a reject, a skipped meeting, a clear) uses the same toast with its own put-back.
+  return n?.back ? <Toast key={n.back.id} text={n.text} back={n.back} /> : null;
 }
 
-function Toast({ text, ev }: { text: string; ev: ItemEvent }) {
+function Toast({ text, ev, back }: { text: string; ev?: ItemEvent; back?: Back }) {
   const desk = useDesk();
   const [paused, setPaused] = useState(false);
   const say = useRef(desk.say);
@@ -31,7 +34,15 @@ function Toast({ text, ev }: { text: string; ev: ItemEvent }) {
     return () => clearTimeout(t);
   }, [paused]);
 
-  const busy = desk.pending.has(`i:${ev.itemId}`);
+  const lock = ev ? `i:${ev.itemId}` : back?.lock;
+  const busy = lock ? desk.pending.has(lock) : false;
+  const run = () => {
+    if (ev) { void desk.undo(ev); return; }
+    if (!back) return;
+    // The put-back answers with its own notice; clear this toast first so Undo cannot be pressed twice.
+    desk.say(null);
+    void back.run();
+  };
   return (
     <div
       onPointerEnter={(e) => { if (e.pointerType !== "touch") setPaused(true); }}
@@ -42,7 +53,7 @@ function Toast({ text, ev }: { text: string; ev: ItemEvent }) {
     >
       <span className="min-w-0 flex-1">{text}</span>
       <button
-        onClick={() => void desk.undo(ev)}
+        onClick={run}
         disabled={busy}
         aria-label={toast.undoLabel(text)}
         className="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[#D9B45E] px-3 font-semibold text-[#D9B45E] transition-colors duration-150 hover:bg-rail-2 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45"
