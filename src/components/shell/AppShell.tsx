@@ -115,6 +115,25 @@ export default function AppShell({ children }: { children: ReactNode }) {
     </div>
   );
 
+  const footer = (
+    <footer aria-label={legal.nav.label} className="mt-12 flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-4 text-sm">
+      {([["/welcome", legal.nav.about], ["/privacy", legal.nav.privacy], ["/terms", legal.nav.terms], ["/feedback", legal.nav.feedback]] as const).map(([href, label]) => (
+        <Link key={href} href={href} aria-current={path.startsWith(href) ? "page" : undefined} className="font-semibold text-muted underline-offset-2 hover:text-ink hover:underline">{label}</Link>
+      ))}
+    </footer>
+  );
+
+  // The landing page stands on its own, without the rail.
+  if (path === "/welcome") {
+    return (
+      <>
+        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-raised focus:px-3 focus:py-2 focus:text-ink">{copy.skipToContent}</a>
+        {children}
+        <div className="mx-auto w-full max-w-[1240px] px-[max(4vw,16px)] pb-10">{footer}</div>
+      </>
+    );
+  }
+
   const who = desk.personName ?? (guest ? `${desk.actor.name}, ${copy.nav.guestName}` : "");
 
   return (
@@ -188,11 +207,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
               <button onClick={() => setView("full")} className="cursor-pointer font-semibold text-ink underline underline-offset-2 hover:text-laurel-ink">{viewCopy.hintAction}</button>
             </p> : null}
             {children}
-            <footer aria-label={legal.nav.label} className="mt-12 flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-4 text-sm">
-              {([["/privacy", legal.nav.privacy], ["/terms", legal.nav.terms], ["/feedback", legal.nav.feedback]] as const).map(([href, label]) => (
-                <Link key={href} href={href} aria-current={path.startsWith(href) ? "page" : undefined} className="font-semibold text-muted underline-offset-2 hover:text-ink hover:underline">{label}</Link>
-              ))}
-            </footer>
+            {footer}
           </main>
           <ItemDrawer />
           <TourOverlay />
