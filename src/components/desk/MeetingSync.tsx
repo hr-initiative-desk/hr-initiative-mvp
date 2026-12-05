@@ -30,6 +30,8 @@ export type SourceView = { id: ConnectorId; name: string; status: SourceStatus; 
 type SyncState = {
   /** False when the server has no secret for sealing tokens; sample mode still works. */
   liveReady: boolean;
+  /** False until this browser's saved sources and the server's sign-ins have both been read. */
+  checked: boolean;
   sources: SourceView[];
   connect(id: ConnectorId): void;
   sample(id: ConnectorId): void;
@@ -55,8 +57,14 @@ const blank = (): Saved => ({ mode: "off", paused: false, since: new Date(Date.n
 /** What a card shows before this desk's sources are loaded (no clock read, so the page can prerender). */
 const OFF: Saved = { mode: "off", paused: false, since: "", lastSyncAt: null, seen: [], log: [], problem: null, found: [], autoRead: false };
 const storeKey = (ws: string) => `hrid-sources-v1:${ws}`;
+// A pause belongs to the person, not the desk: a fresh desk (Start a fresh desk) starts with the same sources paused.
+const PAUSED_KEY = "hrid-sources-paused-v1";
+function readPaused(): Set<string> {
+  try { return new Set(JSON.parse(localStorage.getItem(PAUSED_KEY) ?? "[]") as string[]); } catch { return new Set(); }
+}
 function readSaved(ws: string): Record<ConnectorId, Saved> {
-  const base = { granola: blank(), tactiq: blank() };
+  const paused = readPaused();
+  const base = { granola: { ...blank(), paused: paused.has("granola") }, tactiq: { ...blank(), paused: paused.has("tactiq") } };
   try {
     const got = { ...base, ...(JSON.parse(localStorage.getItem(storeKey(ws)) ?? "{}") as Partial<Record<ConnectorId, Saved>>) };
     for (const id of CONNECTOR_IDS) got[id] = unstick(got[id]);
@@ -114,7 +122,10 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     const next = { ...cur, [id]: patch(cur[id]) };
     savedRef.current = next;
     setSaved(next);
-    try { localStorage.setItem(storeKey(ws), JSON.stringify(next)); } catch { /* private mode: kept in memory */ }
+    try {
+      localStorage.setItem(storeKey(ws), JSON.stringify(next));
+      localStorage.setItem(PAUSED_KEY, JSON.stringify(CONNECTOR_IDS.filter((x) => next[x].paused)));
+    } catch { /* private mode: kept in memory */ }
   }, [ws]);
 
   // Load this desk's sources, then ask the server which ones this browser has signed in to.
@@ -134,7 +145,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     if (!serverOn || !savedRef.current) return;
     for (const id of CONNECTOR_IDS) {
       const s = savedRef.current[id];
-      if (serverOn.has(id) && s.mode !== "live") queueMicrotask(() => write(id, (x) => ({ ...blank(), log: x.log, seen: x.seen, mode: "live" })));
+      if (serverOn.has(id) && s.mode !== "live") queueMicrotask(() => write(id, (x) => ({ ...blank(), log: x.log, seen: x.seen, paused: x.paused, mode: "live" })));
       if (!serverOn.has(id) && s.mode === "live") queueMicrotask(() => write(id, (x) => ({ ...x, mode: "off", problem: null })));
     }
   }, [serverOn, write]);
@@ -271,6 +282,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<SyncState>(() => ({
     liveReady,
+    checked: saved !== null && serverOn !== null,
     sources: CONNECTOR_IDS.map((id) => {
       const s = saved?.[id] ?? OFF;
       return { id, name: c.names[id], status: statusOf(s, busy.has(id) || id in reading), lastSyncAt: s.lastSyncAt, log: s.log, mode: s.mode, paused: s.paused, found: s.found ?? [], autoRead: Boolean(s.autoRead), reading: reading[id] ?? 0 };
@@ -289,7 +301,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       setServerOn((on) => { const n = new Set(on); n.delete(id); return n; });
       write(id, (s) => ({ ...s, mode: "off", paused: false, problem: null, found: [] }));
     },
-  }), [liveReady, saved, busy, reading, pull, read, write]);
+  }), [liveReady, saved, serverOn, busy, reading, pull, read, write]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -4,7 +4,13 @@
 // Guest mode runs on the local adapter (browser storage) with a "Viewing as" switch, so judges never need to sign in.
 // Live mode runs on Convex as the signed-in Clerk user; the server enforces the sealed lane, the client only displays it.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { canGraduate } from "@/lib/trust/ledger";
+import type { Entry as AiEntry } from "@/lib/ai/activity";
+import { writeAiLog } from "@/components/desk/aiLog";
+import { trust as trustCopy } from "@/ui/copy/trust";
+import { topicOnly } from "@/lib/sensitivity/topicOnly";
 import { copy } from "@/ui/copy";
+import { toast } from "@/ui/copy/toast";
 import { createLocalRepo } from "@/lib/data/local";
 import type { Repo } from "@/lib/data/repo";
 import { loadDemo } from "@/lib/demo/load";
@@ -20,8 +26,9 @@ const DATA_KEY = "hrid-data-v1";
 const META_KEY = "hrid-desk-v1";
 type Meta = { workspaceId: string; shared: string[] };
 export type Who = "you" | "colleague";
-export type Notice = { tone: "ok" | "warn"; text: string } | null;
-export type Edits = { title?: string; ownerName?: string | null; dueDate?: string | null };
+/** `undo` makes the notice a toast with an Undo button for that event (a move or a seal). */
+export type Notice = { tone: "ok" | "warn"; text: string; undo?: ItemEvent } | null;
+export type Edits = { title?: string; ownerName?: string | null; dueDate?: string | null; hrFunction?: string };
 export type Member = { userId: string; name: string };
 export type Ingest = { key: string; title: string; notes: string; date: string | null };
 export type IngestResult = { ok: true; found: number; sealed: number } | { ok: false; why: string };
@@ -125,14 +132,29 @@ export type DeskState = {
   say(n: Notice): void;
 
   readNotes(): Promise<boolean>;
+  /** Where this person's AI activity log is kept (desk and person). */
+  aiScope: string;
+  loaded: boolean;
+  logAi(e: Omit<AiEntry, "id" | "at">): void;
   /** A meeting pulled by a connected source (Granola, Tactiq): read into proposals with the same reader, net and grounding. */
   ingest(m: Ingest): Promise<IngestResult>;
   addHand(h: HandInput): Promise<boolean>;
-  approve(p: StoredProposal, edits?: Edits): Promise<unknown>;
-  reject(p: StoredProposal): Promise<unknown>;
+  approve(p: StoredProposal, edits?: Edits): Promise<boolean>;
+  /** Topic-only seals: approves, then unseals the new card (the creator's own unseal, written to its history). */
+  approveShared(p: StoredProposal, edits?: Edits): Promise<unknown>;
+  reject(p: StoredProposal): Promise<boolean>;
   approveAll(): Promise<unknown>;
+  /** A person's quick yes on a checked list (earned autonomy). Each card is still accepted one by one through the same rules. */
+  approveMany(ps: StoredProposal[]): Promise<boolean>;
   /** Rejects every open proposal that a meeting source (Granola, Tactiq) brought in. Nothing is deleted: rejected proposals stay on record. */
   clearSourced(): Promise<unknown>;
+  /** This desk's custom areas (the nine built-in ones are always there). */
+  areas: string[];
+  /** The viewer's role on this desk: owners create areas and can change any card's area. */
+  role: "owner" | "member" | null;
+  setAreas(list: string[]): Promise<boolean>;
+  /** Moves a card to another area; written to history and undoable. */
+  setArea(i: Item, area: string): Promise<boolean>;
   /** Resolves true only when the change was saved (false on a conflict, a refusal, or a click while the card is busy). */
   move(i: Item, to: ItemStatus): Promise<boolean>;
   toggleSeal(i: Item): Promise<unknown>;
@@ -186,7 +208,11 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
 
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [proposals, setProposals] = useState<StoredProposal[]>([]);
+  const [areas, setAreasState] = useState<string[]>([]);
+  const [role, setRole] = useState<"owner" | "member" | null>(null);
   const [items, setItems] = useState<Item[]>([]);
+  // False until the first snapshot lands, so panels never read an empty desk as "nothing here".
+  const [loaded, setLoaded] = useState(false);
   // A card that leaves the viewer's board (sealed, unshared) closes the drawer for good, so it never reopens on its own.
   if (openId && !items.some((i) => i.id === openId)) setOpenId(null);
   const [history, setHistory] = useState<Record<string, ItemEvent[]>>({});
@@ -205,14 +231,16 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     return () => { alive = false; };
   }, [live, joining]);
 
-  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: Item[]; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[] };
+  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: Item[]; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[]; ar: string[]; role: "owner" | "member" | null };
   const load = useCallback(async (): Promise<Snap | null> => {
     if (!repo || !meta) return null;
-    const [ms, ps, is, sh] = await Promise.all([
+    const [ms, ps, is, sh, ar, role] = await Promise.all([
       repo.listMeetings(actor.id, meta.workspaceId),
       repo.listProposals(actor.id, meta.workspaceId, { status: "open" }),
       repo.listItems(actor.id, meta.workspaceId),
       repo.boardShareable(actor.id, meta.workspaceId),
+      repo.listAreas(actor.id, meta.workspaceId).catch(() => [] as string[]),
+      repo.myRole(actor.id, meta.workspaceId).catch(() => null),
     ]);
     const evs: Record<string, ItemEvent | undefined> = {};
     const all: Record<string, ItemEvent[]> = {};
@@ -225,11 +253,12 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       if (list.some((e) => e.action === "invited")) inv.add(i.id);
     });
     const [mem, pend] = live ? await Promise.all([live.listMembers(), live.myInvites()]) : [[], []];
-    return { ms, ps, is, evs, all, sh, inv, mem, pend };
+    return { ms, ps, is, evs, all, sh, inv, mem, pend, ar, role };
   }, [repo, meta, actor.id, live]);
   const apply = useCallback((s: Snap | null) => {
     if (!s) return;
-    setMeetings(s.ms); setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setHistory(s.all); setShareable(s.sh.length); setShareableItems(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend);
+    setLoaded(true);
+    setMeetings(s.ms); setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setHistory(s.all); setShareable(s.sh.length); setShareableItems(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend); setAreasState(s.ar); setRole(s.role);
   }, []);
   const refresh = useCallback(async () => apply(await load()), [apply, load]);
 
@@ -286,6 +315,17 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     return saved;
   }, [refresh]);
 
+  // A reversible change: save it, then offer Undo for exactly the event this call wrote, as a toast. The event must be new
+  // (not in the snapshot taken before), by this viewer, of the expected kind and with the expected result; a no-op or a
+  // colleague's change never gets an Undo button.
+  const undoable = (i: Item, run: () => Promise<unknown>, text: string, wrote: (e: ItemEvent) => boolean) => act(async () => {
+    const list = () => repo!.listEvents(actor.id, i.id).catch(() => [] as ItemEvent[]);
+    const before = new Set((await list()).map((e) => e.id));
+    await run();
+    const ev = (await list()).filter((e) => !before.has(e.id) && e.actor === actor.id && wrote(e)).pop();
+    if (ev) setNotice({ tone: "ok", text, undo: ev });
+  }, undefined, `i:${i.id}`);
+
   // Counts are made from what this viewer can read; the clock only matters for "overdue", so a day boundary is close enough.
   const [day, setDay] = useState<string | null>(null);
   useEffect(() => {
@@ -299,12 +339,17 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   const picked = project !== null && projects.some((p) => p.key === project) ? project : null;
   const pickedName = picked && picked !== NO_PROJECT ? picked : "";
 
+  const aiScope = `${meta?.workspaceId ?? "none"}:${actor.id}`;
+  const logAi = (e: Omit<AiEntry, "id" | "at">) => writeAiLog(aiScope, e);
+
   const readNotes = async (): Promise<boolean> => {
     if (!repo || !meta || inFlight.current.has("read")) return false;
     inFlight.current.add("read");
     setBusy(true); setNotice(null);
     const { notes, title, date } = draft;
     const proj = draft.project.trim() || pickedName;
+    const t0 = Date.now();
+    let logged = false;
     try {
       const sig = JSON.stringify([notes, title, date, proj]);
       if (!readKey.current || readKey.current.sig !== sig) readKey.current = { sig, key: newKey() };
@@ -314,14 +359,16 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ notes, reader, simulate: outage ? "outage" : undefined, meetingDate: date || null, knownPeople: live ? members.map((m) => m.name) : [DEMO_USERS.you.name, DEMO_USERS.colleague.name] }),
       });
-      const out = (await res.json()) as ExtractResult & { reader?: Reader; requested?: Reader; fellBack?: boolean };
+      const out = (await res.json()) as ExtractResult & { reader?: Reader; requested?: Reader; fellBack?: boolean; guestLimited?: boolean };
       if (!out.ok) {
+        logAi({ kind: "read", ok: false, ms: Date.now() - t0, by: null, fellBack: false }); logged = true;
         if (out.code === "no_answer") setHandOpen(true);
         setNotice({ tone: "warn", text: outage ? copy.desk.outageNotice : out.message });
         return false;
       }
       const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: title || out.meeting.title || copy.regions.paste.title, notes, meetingDate: date || null, clientKey, project: proj || null });
-      await repo.saveProposals(actor.id, meeting.id, out.proposals);
+      const saved = await repo.saveProposals(actor.id, meeting.id, out.proposals);
+      logAi({ kind: "read", ok: true, ms: Date.now() - t0, ...readMeta(out, saved) }); logged = true;
       const by = out.reader === "claude" ? copy.desk.readerClaude : out.reader === "openai" ? copy.desk.readerOpenai : copy.ai.localMode;
       const from = out.requested === "openai" ? "OpenAI" : "Claude";
       readKey.current = null; // saved: the next press is a new reading
@@ -331,6 +378,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       await refresh();
       return true;
     } catch {
+      if (!logged) logAi({ kind: "read", ok: false, ms: Date.now() - t0, by: null, fellBack: false });
       setNotice({ tone: "warn", text: copy.desk.networkError });
       return false;
     } finally { setBusy(false); inFlight.current.delete("read"); }
@@ -339,20 +387,24 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   const ingest = async (m: Ingest): Promise<IngestResult> => {
     if (!repo || !meta) return { ok: false, why: "not_ready" };
     const notes = live ? m.notes : m.notes.slice(0, GUEST_INGEST_MAX);
+    const t0 = Date.now();
+    let logged = false;
     try {
       const res = await fetch("/api/extract", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ notes, reader, meetingDate: m.date, knownPeople: live ? members.map((x) => x.name) : [DEMO_USERS.you.name, DEMO_USERS.colleague.name] }),
       });
-      const out = (await res.json()) as ExtractResult;
-      if (!out.ok) return { ok: false, why: out.message };
+      const out = (await res.json()) as ExtractResult & { reader?: Reader; requested?: Reader; fellBack?: boolean; guestLimited?: boolean };
+      if (!out.ok) { logAi({ kind: "sync", ok: false, ms: Date.now() - t0, by: null, fellBack: false }); logged = true; return { ok: false, why: out.message }; }
       // The key is the source's own meeting id, so a second sync of the same meeting reuses the first one (R11).
       const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: m.title || out.meeting.title || copy.regions.paste.title, notes, meetingDate: m.date, clientKey: m.key, project: null });
-      await repo.saveProposals(actor.id, meeting.id, out.proposals).catch(() => { /* already read once */ });
+      const saved = await repo.saveProposals(actor.id, meeting.id, out.proposals).catch(() => [] as StoredProposal[]); // already read once
+      logAi({ kind: "sync", ok: true, ms: Date.now() - t0, ...readMeta(out, saved) }); logged = true;
       await refresh();
       return { ok: true, found: out.proposals.length, sealed: out.proposals.filter((p) => p.sensitivity.level === "sealed").length };
     } catch {
+      if (!logged) logAi({ kind: "sync", ok: false, ms: Date.now() - t0, by: null, fellBack: false });
       return { ok: false, why: copy.desk.networkError };
     }
   };
@@ -422,13 +474,33 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     loadSample: () => setDraftState({ notes: SEED_MEETING.notes, title: SEED_MEETING.title, date: SEED_MEETING.meetingDate, project: copy.projects.sampleProject }),
     readers, reader, setReader, outage, setOutage, handOpen, setHandOpen,
     busy, pending, notice, say: setNotice,
-    readNotes, ingest, addHand,
+    readNotes, ingest, addHand, aiScope, logAi, loaded,
     approve: (p, edits) => act(() => repo!.acceptProposal(actor.id, p.id, edits), copy.desk.approvedToast, `p:${p.id}`),
+    approveShared: (p, edits) => act(async () => {
+      // Checked again here with the final text: if the edits name someone, the card stays sealed.
+      const item = await repo!.acceptProposal(actor.id, p.id, edits);
+      if (item.sealed && topicOnly(p.data, { title: edits?.title, ownerName: edits?.ownerName })) await repo!.setSealed(actor.id, item.id, false);
+    }, copy.desk.approvedShared, `p:${p.id}`),
     reject: (p) => act(() => repo!.rejectProposal(actor.id, p.id), copy.desk.rejectedToast, `p:${p.id}`),
     approveAll: async () => {
-      const standard = proposals.filter((p) => p.data.sensitivity.level !== "sealed");
+      // Same gate as the quick yes: sealed work and anything about one person get a one-by-one look.
+      const standard = proposals.filter((p) => canGraduate(p.data));
       if (!repo || !standard.length) return;
-      await act(async () => { for (const p of standard) await repo.acceptProposal(actor.id, p.id); }, copy.desk.approvedMany(standard.length), "approve-all");
+      let done = 0;
+      await act(async () => {
+        try { for (const p of standard) { await repo.acceptProposal(actor.id, p.id); done++; } }
+        catch (e) { throw new Error(`${trustCopy.partial(done, standard.length)} ${e instanceof Error ? e.message : String(e)}`); }
+      }, copy.desk.approvedMany(standard.length), "approve-all");
+    },
+    approveMany: async (asked) => {
+      // Checked again here, whoever calls: sealed or one-person work never goes through a quick yes.
+      const ps = asked.filter((p) => canGraduate(p.data));
+      if (!repo || !ps.length) return false;
+      let done = 0;
+      return act(async () => {
+        try { for (const p of ps) { await repo.acceptProposal(actor.id, p.id); done++; } }
+        catch (e) { throw new Error(`${trustCopy.partial(done, ps.length)} ${e instanceof Error ? e.message : String(e)}`); }
+      }, copy.desk.approvedMany(ps.length), "approve-quick");
     },
     clearSourced: async () => {
       const from = new Set(meetings.filter((m) => m.source).map((m) => m.id));
@@ -438,7 +510,10 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
         for (let i = 0; i < mine.length; i += 10) await Promise.all(mine.slice(i, i + 10).map((p) => repo.rejectProposal(actor.id, p.id)));
       }, copy.sources.cleared(mine.length), "clear-sourced");
     },
-    move: (i, to) => act(() => repo!.moveItem(actor.id, i.id, to, { expected: i.status }), undefined, `i:${i.id}`),
+    areas, role,
+    setAreas: (list) => act(async () => { if (meta) setAreasState(await repo!.setAreas(actor.id, meta.workspaceId, list)); }, copy.areas.saved, "areas"),
+    setArea: (i, area) => act(() => repo!.setArea(actor.id, i.id, area), undefined, `i:${i.id}`),
+    move: (i, to) => undoable(i, () => repo!.moveItem(actor.id, i.id, to, { expected: i.status }), toast.moved(to === "done" ? copy.lanes.done : to === "in_progress" ? copy.lanes.inProgress : copy.lanes.open), (e) => e.action === "moved" && e.after?.status === to),
     link: (i, waitsOn) => act(async () => {
       try { await repo!.setWaitsOn(actor.id, i.id, waitsOn); }
       catch (e) { if (e instanceof Conflict || e instanceof AccessDenied || e instanceof NotFound) throw new Error(copy.waits.refused); throw e; }
@@ -446,14 +521,14 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     toggleSeal: (i) => {
       // Sealing takes the item out of the brief at once, before the server round trip.
       if (!i.sealed) setShareableItems((prev) => prev.filter((x) => x.id !== i.id));
-      return act(() => repo!.setSealed(actor.id, i.id, !i.sealed), undefined, `i:${i.id}`);
+      return undoable(i, () => repo!.setSealed(actor.id, i.id, !i.sealed), i.sealed ? toast.unsealed : toast.sealed, (e) => e.action === (i.sealed ? "unsealed" : "sealed") && e.after?.sealed === !i.sealed);
     },
     share: (i, userId) => act(async () => {
       await repo!.inviteToItem(actor.id, i.id, userId);
       if (!live && meta) saveMeta({ ...meta, shared: [...meta.shared, i.id] });
     }, live ? copy.desk.sharedToast(nameOf(userId)) : undefined),
     acceptInvite: (itemId) => act(() => repo!.acceptInvite(actor.id, itemId)),
-    undo: (ev) => act(() => repo!.undoEvent(actor.id, ev.id), undefined, `i:${ev.itemId}`),
+    undo: (ev) => act(() => repo!.undoEvent(actor.id, ev.id), toast.undone, `i:${ev.itemId}`),
     reset: async () => {
       try { localStorage.removeItem(DATA_KEY); localStorage.removeItem(META_KEY); } catch { /* demo only */ }
       const b = await boot();
@@ -464,6 +539,19 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   };
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/** Counts for the AI activity log: which reader answered and what it made. Never text. */
+function readMeta(out: { proposals: { sensitivity: { level: string }; flags: unknown[] }[]; reader?: Reader; requested?: Reader; fellBack?: boolean; guestLimited?: boolean }, saved: StoredProposal[]) {
+  return {
+    by: out.reader === "claude" || out.reader === "openai" || out.reader === "local" ? out.reader : null,
+    // A fallback is any answer from the built-in reader when a model was asked for (outage, guest limit or refusal).
+    fellBack: out.fellBack === true || out.guestLimited === true || (!!out.requested && out.requested !== "local" && out.reader === "local"),
+    found: out.proposals.length,
+    sealed: out.proposals.filter((p) => p.sensitivity.level === "sealed").length,
+    flagged: out.proposals.filter((p) => p.flags.length > 0).length,
+    proposalIds: saved.map((p) => p.id),
+  };
 }
 
 /** True when the page was opened with ?demo=1. */

@@ -18,15 +18,16 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { Item as ItemSchema } from "../src/lib/extraction/schema";
 import { scanSensitivity } from "../src/lib/sensitivity";
 import { projectName, rolesOf, sourceOf } from "../src/lib/data/projects";
+import { cleanAreas, isArea } from "../src/lib/data/areas";
 import { MAX_PROJECT } from "../src/lib/data/types";
 import { canRead, fail, isMember, load, loadMaybe, memberWorkspace, readableItem, who, whoMaybe } from "./lib/access";
 
 const status = v.union(v.literal("open"), v.literal("in_progress"), v.literal("done"));
 const proposalStatus = v.union(v.literal("open"), v.literal("approved"), v.literal("rejected"));
-const FLAGS = ["owner_not_in_text", "due_not_in_text", "quote_not_found", "date_unresolved", "sealed_by_net", "rasci_dropped"] as const;
+const FLAGS = ["owner_not_in_text", "due_not_in_text", "quote_not_found", "date_unresolved", "sealed_by_net", "rasci_dropped", "review_meeting"] as const;
 const ProposalSchema = ItemSchema.extend({ flags: z.array(z.enum(FLAGS)) }).strict();
 const ITEM_FIELDS = ["title", "status", "ownerName", "dueDate", "sealed"] as const;
-const UNDO_FIELDS = [...ITEM_FIELDS, "waitsOn"] as const;
+const UNDO_FIELDS = [...ITEM_FIELDS, "waitsOn", "hrFunction"] as const;
 type ItemField = (typeof UNDO_FIELDS)[number];
 const now = () => new Date().toISOString();
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -224,7 +225,7 @@ export const listProposals = query({
 });
 
 export const acceptProposal = mutation({
-  args: { proposalId: v.string(), edits: v.optional(v.object({ title: v.optional(v.string()), ownerName: v.optional(v.union(v.string(), v.null())), dueDate: v.optional(v.union(v.string(), v.null())) })) },
+  args: { proposalId: v.string(), edits: v.optional(v.object({ title: v.optional(v.string()), ownerName: v.optional(v.union(v.string(), v.null())), dueDate: v.optional(v.union(v.string(), v.null())), hrFunction: v.optional(v.string()) })) },
   handler: async (ctx, { proposalId, edits = {} }) => {
     const me = await who(ctx);
     const p = await ownProposal(ctx, me, proposalId);
@@ -236,6 +237,7 @@ export const acceptProposal = mutation({
     if (p.status !== "open") return fail("Conflict");
     const d = ProposalSchema.parse(p.data);
     if (tooLong(edits.title, 200) || tooLong(edits.ownerName, MAX.name) || (edits.dueDate != null && !ISO_DATE.test(edits.dueDate))) return fail("AccessDenied");
+    if (edits.hrFunction !== undefined && !isArea(edits.hrFunction, (await ctx.db.get(p.workspaceId))?.areas ?? [])) return fail("AccessDenied");
     const title = edits.title ?? d.title;
     const ownerName = edits.ownerName !== undefined ? edits.ownerName : d.owner.name;
     // C4: edited text is scanned again (title and owner); a hit seals the item.
@@ -244,7 +246,7 @@ export const acceptProposal = mutation({
       workspaceId: p.workspaceId, createdBy: me, proposalId: p._id, title, detail: d.detail, status: "open",
       ownerName,
       dueDate: edits.dueDate !== undefined ? edits.dueDate : d.due.date,
-      hrFunction: d.hr_function, sealed, sourceQuote: d.source_quote,
+      hrFunction: edits.hrFunction ?? d.hr_function, sealed, sourceQuote: d.source_quote,
       // R16: the meeting's project and the proposal's RASCI names travel with the item.
       project: (await ctx.db.get(p.meetingId))?.project ?? null, roles: rolesOf(d.rasci),
     });
@@ -342,6 +344,60 @@ export const setWaitsOn = mutation({
     return itemFor(ctx, me, (await ctx.db.get(i._id))!);
   },
 });
+// R18 Areas: see src/lib/data/repo.ts.
+async function roleIn(ctx: MutationCtx, me: string, wsId: Id<"workspaces">) {
+  return (await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", wsId).eq("userId", me)).first())?.role ?? null;
+}
+
+export const myRole = query({
+  args: { workspaceId: v.string() },
+  handler: async (ctx, { workspaceId }) => {
+    const me = await whoMaybe(ctx);
+    const ws = me ? await loadMaybe(ctx, "workspaces", workspaceId) : null;
+    if (!me || !ws) return null;
+    return (await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", ws._id).eq("userId", me)).first())?.role ?? null;
+  },
+});
+export const setArea = mutation({
+  args: { itemId: v.string(), area: v.string() },
+  handler: async (ctx, { itemId, area }) => {
+    const me = await who(ctx);
+    const i = await readableItem(ctx, me, itemId);
+    if (i.createdBy !== me && (await roleIn(ctx, me, i.workspaceId)) !== "owner") return fail("AccessDenied");
+    if (!isArea(area, (await ctx.db.get(i.workspaceId))?.areas ?? [])) return fail("AccessDenied");
+    if (i.hrFunction === area) return itemFor(ctx, me, i);
+    const before = pick(i, ["hrFunction"]);
+    await ctx.db.patch(i._id, { hrFunction: area });
+    const after = (await ctx.db.get(i._id))!;
+    await log(ctx, { itemId: i._id, actor: me, action: "area", before, after: pick(after, ["hrFunction"]) });
+    return itemFor(ctx, me, after);
+  },
+});
+
+export const listAreas = query({
+  args: { workspaceId: v.string() },
+  handler: async (ctx, { workspaceId }) => {
+    const me = await whoMaybe(ctx);
+    const ws = me ? await loadMaybe(ctx, "workspaces", workspaceId) : null;
+    if (!me || !ws || !(await isMember(ctx, me, ws._id))) return [];
+    return ws.areas ?? [];
+  },
+});
+
+export const setAreas = mutation({
+  args: { workspaceId: v.string(), areas: v.array(v.string()) },
+  handler: async (ctx, { workspaceId, areas }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    if ((await roleIn(ctx, me, ws._id)) !== "owner") return fail("AccessDenied");
+    if (ws.archivedAt !== undefined) return fail("Conflict");
+    if (areas.length > 100 || areas.some((a) => a.length > 200)) return fail("AccessDenied");
+    const clean = cleanAreas(areas);
+    await ctx.db.patch(ws._id, { areas: clean });
+    return clean;
+  },
+});
+
 export const inviteToItem = mutation({
   args: { itemId: v.string(), userId: v.string() },
   handler: async (ctx, { itemId, userId }) => {

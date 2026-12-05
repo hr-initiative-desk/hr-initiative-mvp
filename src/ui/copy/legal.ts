@@ -4,7 +4,7 @@ export const REPO = "https://github.com/hr-initiative-desk/hr-initiative-mvp";
 export const legal = {
   updated: "December 5, 2026",
   back: "Back to the desk",
-  nav: { privacy: "Privacy", terms: "Terms", feedback: "Feedback", label: "About this demo" },
+  nav: { about: "About", privacy: "Privacy", terms: "Terms", feedback: "Feedback", label: "About this demo" },
   privacy: {
     title: "Privacy",
     lede: "HR Initiative Desk is a hackathon demo. This page says plainly where your words go. The short version: sealed work stays sealed, the demo data is fictional, and nothing here scores or ranks a person.",

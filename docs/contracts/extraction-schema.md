@@ -30,7 +30,7 @@ const Item = z.object({
   sensitivity: z.object({
     level: z.enum(["standard", "sealed"]),
     categories: z.array(z.enum([
-      "individual_employee", "pay", "discipline", "medical", "leave", "investigation",
+      "individual_employee", "pay", "discipline", "medical", "leave", "investigation", "performance",
     ])),
     reason: z.string().max(160),               // why, in plain words; never a judgment of the person
   }),

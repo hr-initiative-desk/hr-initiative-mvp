@@ -4,9 +4,9 @@
 // and the viewer controls. On a phone the rail becomes a top bar. Pages render inside <main>.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { legal } from "@/ui/copy/legal";
-import { Compass, Inbox, KanbanSquare, Moon, Radio, RotateCcw, Settings, Sparkles, Sun, SunMedium, Users } from "lucide-react";
+import { Compass, Inbox, KanbanSquare, LayoutGrid, LayoutList, Moon, Radio, RotateCcw, Search, Settings, Sparkles, Sun, SunMedium, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import AuthControls from "@/components/AuthControls";
@@ -16,6 +16,11 @@ import { TourOverlay, startTour } from "@/components/desk/Tour";
 import { backendMode } from "@/lib/config";
 import { useMode } from "@/components/shell/useMode";
 import { copy } from "@/ui/copy";
+import CommandPalette, { openPalette } from "@/components/shell/CommandPalette";
+import UndoToast from "@/components/shell/UndoToast";
+import { useView } from "@/components/shell/useView";
+import { view as viewCopy } from "@/ui/copy/view";
+import { palette } from "@/ui/copy/palette";
 
 type NavKey = "today" | "intake" | "work" | "people" | "room";
 const NAV: { key: NavKey; href: string; icon: LucideIcon }[] = [
@@ -31,6 +36,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const desk = useDesk();
   const [mode, toggleMode] = useMode();
+  const [view, setView] = useView();
+  // Motion is for changes, not for the first paint: arm it once the desk has settled.
+  useEffect(() => { const t = setTimeout(() => document.documentElement.setAttribute("data-ready", ""), 1200); return () => clearTimeout(t); }, []);
   const current = NAV.find((n) => (n.href === "/" ? path === "/" : path.startsWith(n.href)))?.key;
   const waiting = desk.proposals.length;
   const guest = desk.mode === "guest";
@@ -76,6 +84,24 @@ export default function AppShell({ children }: { children: ReactNode }) {
     </div>
   ) : null;
 
+  const density = (
+    <div>
+      <p className="mb-1.5 px-2.5 text-[13px] text-on-rail-muted">{viewCopy.label}</p>
+      <div role="group" aria-label={viewCopy.label} className="grid grid-cols-2 rounded-lg border border-[#2E3239] bg-rail-2 p-[3px]">
+        {(["simple", "full"] as const).map((v) => (
+          <button
+            key={v}
+            aria-pressed={view === null ? undefined : view === v}
+            onClick={() => setView(v)}
+            className={`min-h-9 cursor-pointer rounded-md border px-2 text-sm font-semibold transition-colors duration-150 ${view === v ? "border-rail-line bg-rail-sel text-[#F2EEE6]" : "border-transparent text-on-rail-muted hover:text-on-rail"}`}
+          >
+            {v === "simple" ? viewCopy.simple : viewCopy.full}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
   const railBtn = "inline-flex min-h-[38px] flex-1 items-center justify-center gap-2 rounded-lg border border-[#2E3239] text-sm text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45";
   const tools = (
     <div className="flex flex-wrap gap-2">
@@ -88,6 +114,25 @@ export default function AppShell({ children }: { children: ReactNode }) {
       {guest ? <button className={`${railBtn} basis-full`} disabled={desk.demoBusy} onClick={() => desk.loadDemo()}><Sparkles size={16} aria-hidden />{desk.demoBusy ? copy.demo.loading : copy.demo.load}</button> : null}
     </div>
   );
+
+  const footer = (
+    <footer aria-label={legal.nav.label} className="mt-12 flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-4 text-sm">
+      {([["/welcome", legal.nav.about], ["/privacy", legal.nav.privacy], ["/terms", legal.nav.terms], ["/feedback", legal.nav.feedback]] as const).map(([href, label]) => (
+        <Link key={href} href={href} aria-current={path.startsWith(href) ? "page" : undefined} className="font-semibold text-muted underline-offset-2 hover:text-ink hover:underline">{label}</Link>
+      ))}
+    </footer>
+  );
+
+  // The landing page stands on its own, without the rail.
+  if (path === "/welcome") {
+    return (
+      <>
+        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-raised focus:px-3 focus:py-2 focus:text-ink">{copy.skipToContent}</a>
+        {children}
+        <div className="mx-auto w-full max-w-[1240px] px-[max(4vw,16px)] pb-10">{footer}</div>
+      </>
+    );
+  }
 
   const who = desk.personName ?? (guest ? `${desk.actor.name}, ${copy.nav.guestName}` : "");
 
@@ -103,9 +148,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <p className="font-display text-lg font-bold leading-tight tracking-[0.01em] text-[#D9B45E]">{copy.appName}</p>
             {who ? <p className="mt-1 text-[13px] font-medium text-on-rail-muted">{who}</p> : null}
           </div>
+          <button onClick={openPalette} title={palette.open} aria-keyshortcuts="Control+K Meta+K" className="flex min-h-[38px] w-full cursor-pointer items-center gap-2.5 rounded-lg border border-[#2E3239] px-2.5 text-sm text-on-rail-muted transition-colors duration-150 hover:bg-rail-2 hover:text-on-rail active:bg-rail-sel">
+            <Search size={16} aria-hidden />{palette.railButton}<kbd aria-hidden className="ml-auto rounded border border-[#3A3D44] px-1.5 font-sans text-xs">{palette.railKey}</kbd>
+          </button>
           {nav(false)}
           <RailProjects />
           <div className="mt-auto flex flex-col gap-2.5">
+            {density}
             {viewer}
             {tools}
             <div className="flex items-center justify-between gap-2 px-1">
@@ -122,6 +171,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <div className="flex items-center justify-between gap-2">
             <p className="font-display text-base font-bold text-[#D9B45E]">{copy.appName}</p>
             <div className="flex items-center gap-2">
+              <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel" onClick={openPalette} aria-label={palette.open}><Search size={16} aria-hidden /></button>
+              <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel" onClick={() => setView(view === "full" ? "simple" : "full")} aria-label={viewCopy.fullToggle} aria-pressed={view === "full"}>{view === "full" ? <LayoutList size={16} aria-hidden /> : <LayoutGrid size={16} aria-hidden />}</button>
               <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45" onClick={startTour} data-tour-start aria-label={copy.tour.buttonLabel}><Compass size={16} aria-hidden /></button>
               <Link href="/settings" aria-label={copy.settings.nav} aria-current={path.startsWith("/settings") ? "page" : undefined} className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45"><Settings size={16} aria-hidden /></Link>
               <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45" onClick={toggleMode} aria-label={mode === "dark" ? copy.theme.toggleToLight : copy.theme.toggleToDark}>
@@ -145,19 +196,23 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <div className="min-w-0">
           <main id="main" className="mx-auto w-full max-w-[1800px] px-[max(3vw,16px)] pb-16 pt-[clamp(20px,3vw,40px)]">
             <p role="status" aria-live="polite" className="empty:hidden">
-              {desk.notice ? (
+              {desk.notice && !desk.notice.undo ? (
                 <span className={`mb-4 block rounded-lg border px-3 py-2 text-sm text-ink ${desk.notice.tone === "ok" ? "border-laurel/40 bg-laurel-soft" : "border-porphyry-line bg-porphyry-soft"}`}>{desk.notice.text}</span>
               ) : null}
+              {/* An undoable change speaks here too, so screen readers hear it once; the toast below carries the button. */}
+              {desk.notice?.undo ? <span className="sr-only">{desk.notice.text}</span> : null}
             </p>
+            {["/", "/intake", "/work"].includes(path) ? <p data-simple-only className="mb-4 flex flex-wrap items-center gap-x-2 text-sm text-muted">
+              {viewCopy.hint}
+              <button onClick={() => setView("full")} className="cursor-pointer font-semibold text-ink underline underline-offset-2 hover:text-laurel-ink">{viewCopy.hintAction}</button>
+            </p> : null}
             {children}
-            <footer aria-label={legal.nav.label} className="mt-12 flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-4 text-sm">
-              {([["/privacy", legal.nav.privacy], ["/terms", legal.nav.terms], ["/feedback", legal.nav.feedback]] as const).map(([href, label]) => (
-                <Link key={href} href={href} aria-current={path.startsWith(href) ? "page" : undefined} className="font-semibold text-muted underline-offset-2 hover:text-ink hover:underline">{label}</Link>
-              ))}
-            </footer>
+            {footer}
           </main>
           <ItemDrawer />
           <TourOverlay />
+          <CommandPalette />
+          <UndoToast />
         </div>
       </div>
     </>

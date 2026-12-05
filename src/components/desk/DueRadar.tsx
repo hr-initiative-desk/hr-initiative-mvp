@@ -3,10 +3,11 @@
 // Intake: the due radar from the Version 3 mockup. Open cards and waiting proposals in rings by when they are due.
 // Filled dots are complete, dashed ones still miss an owner or a date. Dots are numbered to match the list under the
 // drawing, which is the accessible version (cards open the drawer). Sealed work never gets a dot (src/lib/radar).
+import { DeskEmpty } from "@/components/desk/DeskEmpty";
 import { Radar } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { useNow } from "@/components/desk/useNow";
-import { Empty, Panel } from "@/ui/kit";
+import { Panel } from "@/ui/kit";
 import { RINGS, radarPoints, type RadarInput, type RadarPoint } from "@/lib/radar/radar";
 import { shortDate } from "@/ui/format";
 import { inProject, proposalProject } from "@/lib/projects/summary";
@@ -29,7 +30,7 @@ export default function DueRadar() {
   return (
     <Panel title={copy.radar.title} icon={Radar} id="radar">
       <p className="-mt-1 mb-2 text-sm text-muted">{copy.radar.note}</p>
-      {!now ? null : pts.length === 0 ? <Empty>{copy.radar.empty}</Empty> : (
+      {!now ? null : pts.length === 0 ? <DeskEmpty>{copy.radar.empty}</DeskEmpty> : (
         <>
           {/* The drawing is a picture of the list below, so screen readers get the list and skip the drawing. */}
           <svg viewBox={`${-V} ${-V} ${2 * V} ${2 * V}`} className="mx-auto block h-auto w-full max-w-[420px]" aria-hidden>

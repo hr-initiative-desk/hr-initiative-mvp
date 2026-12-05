@@ -2,9 +2,10 @@
 
 // Projects: the rail list, the Today panel and the page picker. Picking a project focuses Today, Intake, Work and People on it.
 // Every count comes from items this viewer can already read, so a colleague never sees sealed work counted.
+import { DeskEmpty } from "@/components/desk/DeskEmpty";
 import { Clock, FolderKanban, User } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
-import { Chip, Empty, Panel, Progress } from "@/ui/kit";
+import { Chip, Panel, Progress, ProgressRing } from "@/ui/kit";
 import type { ProjectSummary } from "@/lib/projects/summary";
 import { copy } from "@/ui/copy";
 
@@ -73,7 +74,7 @@ export function ProjectsPanel() {
   const desk = useDesk();
   return (
     <Panel title={copy.projects.panel} icon={FolderKanban} id="projects">
-      {desk.projects.length === 0 ? <Empty>{copy.projects.empty}</Empty> : (
+      {desk.projects.length === 0 ? <DeskEmpty>{copy.projects.empty}</DeskEmpty> : (
         <ul className="divide-y divide-line">
           {desk.projects.map((p) => {
             const on = desk.project === p.key;
@@ -82,24 +83,27 @@ export function ProjectsPanel() {
                 <button
                   onClick={() => desk.setProject(on ? null : p.key)}
                   aria-pressed={on}
-                  className={`-mx-2 block w-[calc(100%+1rem)] rounded-lg border px-2 py-3 text-left transition-colors ${on ? "border-laurel/40 bg-laurel-soft" : "border-transparent hover:border-line hover:bg-stone active:bg-stone-2"} cursor-pointer`}
+                  className={`-mx-2 grid w-[calc(100%+1rem)] grid-cols-[44px_minmax(0,1fr)] items-center gap-3 rounded-lg border px-2 py-3 text-left transition-colors ${on ? "border-laurel/40 bg-laurel-soft" : "border-transparent hover:border-line hover:bg-stone active:bg-stone-2"} cursor-pointer`}
                 >
-                  <span className="flex items-baseline justify-between gap-3">
-                    <span className="flex min-w-0 items-center gap-2 font-semibold text-ink"><ProjectDot p={p} /><span className="truncate">{projectLabel(p)}</span></span>
-                    <span className="shrink-0 text-sm tabular-nums text-muted">{copy.projects.doneOf(p.done, p.total)}</span>
-                  </span>
-                  <Progress
-                    label={copy.projects.progressLabel(projectLabel(p), p.done, p.inProgress, p.open)}
-                    total={p.total || 1}
-                    parts={[{ value: p.done, color: mark(p) }, { value: p.inProgress, color: mix(p, 55) }, { value: p.open, color: mix(p, 22) }]}
-                  />
-                  {p.waiting || p.overdue || p.noOwner ? (
-                    <span className="mt-2 flex flex-wrap gap-1.5">
-                      {p.waiting ? <Chip>{copy.projects.needYes(p.waiting)}</Chip> : null}
-                      {p.overdue ? <Chip tone="danger" icon={Clock}>{copy.projects.overdue(p.overdue)}</Chip> : null}
-                      {p.noOwner ? <Chip tone="warn" icon={User}>{copy.projects.noOwner(p.noOwner)}</Chip> : null}
+                  <ProgressRing total={p.total} arcs={[{ value: p.done, color: mark(p) }, { value: p.inProgress, color: mix(p, 55) }]} />
+                  <span className="block min-w-0">
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="flex min-w-0 items-center gap-2 font-semibold text-ink"><ProjectDot p={p} /><span className="truncate">{projectLabel(p)}</span></span>
+                      <span className="shrink-0 text-sm tabular-nums text-muted">{copy.projects.doneOf(p.done, p.total)}</span>
                     </span>
-                  ) : null}
+                    <Progress
+                      label={copy.projects.progressLabel(projectLabel(p), p.done, p.inProgress, p.open)}
+                      total={p.total || 1}
+                      parts={[{ value: p.done, color: mark(p) }, { value: p.inProgress, color: mix(p, 55) }, { value: p.open, color: mix(p, 22) }]}
+                    />
+                    {p.waiting || p.overdue || p.noOwner ? (
+                      <span className="mt-2 flex flex-wrap gap-1.5">
+                        {p.waiting ? <Chip>{copy.projects.needYes(p.waiting)}</Chip> : null}
+                        {p.overdue ? <Chip tone="danger" icon={Clock}>{copy.projects.overdue(p.overdue)}</Chip> : null}
+                        {p.noOwner ? <Chip tone="warn" icon={User}>{copy.projects.noOwner(p.noOwner)}</Chip> : null}
+                      </span>
+                    ) : null}
+                  </span>
                 </button>
               </li>
             );

@@ -3,6 +3,7 @@
 // The ledger for one item: every change, newest first. Undo is a new line, never an erase.
 import { copy } from "@/ui/copy";
 import type { ItemEvent, ItemStatus } from "@/lib/data/types";
+import { areaName } from "@/ui/kit";
 
 const lane = (s: ItemStatus | undefined) => (s === "in_progress" ? copy.lanes.inProgress : s === "done" ? copy.lanes.done : copy.lanes.open);
 
@@ -15,6 +16,7 @@ export function eventText(e: ItemEvent): string {
     case "undo": return copy.events.undo;
     case "invited": return copy.events.invited;
     case "linked": return copy.events.linked(Boolean(e.after?.waitsOn));
+    case "area": return copy.events.area(areaName(e.after?.hrFunction ?? ""));
   }
 }
 

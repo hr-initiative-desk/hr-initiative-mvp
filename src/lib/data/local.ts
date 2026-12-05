@@ -1,6 +1,7 @@
 // Local adapter: in-memory, optionally persisted to a Storage (localStorage in the browser). Enforces Repo rules in code.
 import type { Repo } from "./repo";
 import { projectName, rolesOf, sourceOf } from "./projects";
+import { cleanAreas, isArea } from "./areas";
 import { AccessDenied, Conflict, MAX_PROJECT, NotFound, type Item, type ItemEvent, type Meeting, type StoredProposal, type UserId, type Workspace } from "./types";
 
 export type KV = { getItem(k: string): string | null; setItem(k: string, v: string): void };
@@ -38,6 +39,8 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
   const save = () => { if (opts.storage) opts.storage.setItem(key, JSON.stringify(s)); };
 
   const isMember = (u: UserId, ws: string) => s.members.some((m) => m.workspaceId === ws && m.userId === u);
+  const roleOf = (u: UserId, ws: string) => s.members.find((m) => m.workspaceId === ws && m.userId === u)?.role ?? null;
+  const areasOf = (ws: string) => s.workspaces.find((w) => w.id === ws)?.areas ?? [];
   const requireMember = (u: UserId, ws: string) => { if (!s.workspaces.some((w) => w.id === ws) || !isMember(u, ws)) throw new AccessDenied(); };
   const canRead = (u: UserId, i: Item) =>
     isMember(u, i.workspaceId) && (!i.sealed || i.createdBy === u || s.invites.some((v) => v.itemId === i.id && v.userId === u && v.acceptedAt !== null));
@@ -140,12 +143,13 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
       }
       if (p.status !== "open") throw new Conflict("Proposal is not open");
       const d = p.data;
+      if (edits.hrFunction !== undefined && !isArea(edits.hrFunction, areasOf(p.workspaceId))) throw new AccessDenied("Unknown area");
       const item: Item = {
         id: id(), workspaceId: p.workspaceId, createdBy: actor, proposalId: p.id,
         title: edits.title ?? d.title, detail: d.detail, status: "open",
         ownerName: edits.ownerName !== undefined ? edits.ownerName : d.owner.name,
         dueDate: edits.dueDate !== undefined ? edits.dueDate : d.due.date,
-        hrFunction: d.hr_function, sealed: d.sensitivity.level === "sealed", sourceQuote: d.source_quote,
+        hrFunction: edits.hrFunction ?? d.hr_function, sealed: d.sensitivity.level === "sealed", sourceQuote: d.source_quote,
         project: s.meetings.find((m) => m.id === p.meetingId)?.project ?? null,
         roles: rolesOf(d.rasci),
       };
@@ -244,6 +248,32 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
       log({ itemId: i.id, actor, action: "undo", before, after: pick(i, fields), undoes: e.id });
       save();
       return out(actor, i);
+    },
+    async setArea(actor, itemId, area) {
+      const i = readable(actor, itemId);
+      if (i.createdBy !== actor && roleOf(actor, i.workspaceId) !== "owner") throw new AccessDenied("Only the creator or an owner can change the area");
+      if (!isArea(area, areasOf(i.workspaceId))) throw new AccessDenied("Unknown area");
+      if (i.hrFunction === area) return out(actor, i);
+      const before = pick(i, ["hrFunction"]);
+      i.hrFunction = area;
+      log({ itemId, actor, action: "area", before, after: pick(i, ["hrFunction"]) });
+      save();
+      return out(actor, i);
+    },
+    async myRole(actor, workspaceId) {
+      return roleOf(actor, workspaceId);
+    },
+    async listAreas(actor, workspaceId) {
+      if (!isMember(actor, workspaceId)) return [];
+      return [...areasOf(workspaceId)];
+    },
+    async setAreas(actor, workspaceId, areas) {
+      requireMember(actor, workspaceId);
+      if (roleOf(actor, workspaceId) !== "owner") throw new AccessDenied("Only owners create areas");
+      const ws = s.workspaces.find((w) => w.id === workspaceId)!;
+      ws.areas = cleanAreas(areas);
+      save();
+      return [...ws.areas];
     },
     async boardShareable(actor, workspaceId) {
       if (!isMember(actor, workspaceId)) return [];

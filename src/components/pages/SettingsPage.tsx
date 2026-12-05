@@ -8,17 +8,23 @@ import { useDesk, type DeskInfo, type DeskPerson } from "@/components/desk/DeskP
 import { Button, Chip, Empty, Field, PageHeader, Panel, Row, Rows, fieldClass } from "@/ui/kit";
 import { Conflict } from "@/lib/data/types";
 import MeetingSources from "@/components/desk/MeetingSources";
+import AreasPanel from "@/components/desk/AreasPanel";
+import AiActivity from "@/components/desk/AiActivity";
 import { errorCode } from "@/lib/data/convex";
 import { copy } from "@/ui/copy";
 
 const c = copy.settings;
 const READER_NAMES = copy.desk.readerNames;
+/** Which demo fact gets the sealed chip, by its text, so reordering the list cannot move the lock. */
+const SEALED_FACT = c.demoInside.findIndex((t) => t.includes("sealed"));
 
 export default function SettingsPage() {
   const desk = useDesk();
   const admin = desk.live?.admin ?? null;
   const [info, setInfo] = useState<DeskInfo | null>(null);
   const [people, setPeople] = useState<DeskPerson[]>([]);
+  // The last owner cannot step down (admin:setRole refuses it), so that button is not offered.
+  const ownerCount = people.filter((p) => p.role === "owner").length;
   const [name, setName] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -48,10 +54,11 @@ export default function SettingsPage() {
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="flex min-w-0 flex-col gap-5">
           <MeetingSources />
+          <AreasPanel />
           <Panel title={c.demoTitle} icon={Sparkles} id="demo" meta={info ? c.generation(info.generation) : undefined}>
             <p className="max-w-[62ch] text-ink-body">{c.demoBody}</p>
             <ul className="mt-3 flex flex-wrap gap-2" aria-label={c.demoTitle}>
-              {c.demoInside.map((t, i) => <li key={t}><Chip tone={i === 1 ? "seal" : "neutral"} icon={i === 1 ? Lock : undefined}>{t}</Chip></li>)}
+              {c.demoInside.map((t, i) => <li key={t}><Chip tone={i === SEALED_FACT ? "seal" : "neutral"} icon={i === SEALED_FACT ? Lock : undefined}>{t}</Chip></li>)}
             </ul>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <Button variant="primary" icon={Sparkles} disabled={desk.demoBusy || !desk.repo} onClick={() => desk.loadDemo()}>{desk.demoBusy ? copy.demo.loading : copy.demo.load}</Button>
@@ -93,7 +100,7 @@ export default function SettingsPage() {
                         key={p.userId}
                         title={<span className="flex items-center gap-2"><UserRound size={16} aria-hidden className="text-muted" />{p.name}{p.you ? <span className="font-normal text-muted">({c.you})</span> : null}</span>}
                         meta={<Chip tone={p.role === "owner" ? "laurel" : "neutral"}>{p.role === "owner" ? c.owner : c.member}</Chip>}
-                        actions={owner ? (
+                        actions={owner && !(p.role === "owner" && ownerCount === 1) ? (
                           <Button size="sm" disabled={busy !== null} onClick={() => run(`role:${p.userId}`, () => admin.setRole(p.userId, p.role === "owner" ? "member" : "owner"), c.roleSaved)}>
                             {p.role === "owner" ? c.makeMember : c.makeOwner}
                           </Button>
@@ -124,6 +131,8 @@ export default function SettingsPage() {
             </ul>
             <p className="mt-4 rounded-lg border border-line bg-stone px-3 py-2 text-sm text-muted">{c.shareable(desk.shareable, visible)}</p>
           </Panel>
+
+          <AiActivity />
 
           <Panel title={c.sessionTitle} icon={UserRound} id="session">
             <p className="text-ink-body">

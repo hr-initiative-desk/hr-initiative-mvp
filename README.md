@@ -33,14 +33,17 @@ It is **not** for scoring or evaluating employees. Ever.
 
 ## What's on the desk today
 
-- **Today:** projects at a glance, what is waiting for your approval, gaps that need a person, and a Monday brief built from shareable work only. The brief is never sent; you copy it and send it yourself.
-- **Ask the desk:** plain questions like "what is due this week" or "bottlenecks". No AI call, nothing leaves the browser, and sealed cards are never read.
-- **Intake:** paste notes, review proposals, and a due radar of open work.
-- **Work:** the board, a pressure map (how soon work is due against how many people it names) and the top three this week.
+- **Today:** a ring per project that draws its progress, what is waiting for your approval, gaps that need a person, and a Monday brief built from shareable work only. The brief is never sent; you copy it and send it yourself.
+- **Desk agent:** give it a goal ("clear the bottlenecks"). It reads the shareable board with its own tools, plans next steps and drafts check-ins. Every step waits for your yes; it never changes a card or sends a message on its own.
+- **Ask the desk:** plain questions like "what is due this week", typed or by voice. Answers come from shareable cards only, sealed cards are never read, and the desk voice can read the answer aloud.
+- **Meeting sources:** connect Granola or Tactiq once (over their MCP servers, signed in as you). The desk lists new meetings every five minutes; you tick the ones worth reading. Nothing is read without your pick unless you turn auto-read on.
+- **Intake:** paste notes or import a file (Tactiq, Granola, captions, Markdown), review proposals, and a due radar of open work. After five clean approvals in an HR area, the desk offers a quick yes for that area; sealed and personal items always stay one at a time.
+- **Work:** the board, a calmer card view, a pressure map (how soon work is due against how many people it names) and the top three this week. Every card keeps its source sentence, its HR area and what it waits on.
 - **People:** an accountability web showing who carries what by role. The number is a count of cards, never a rating.
 - **View as a colleague:** switch viewers and the sealed work disappears on every page. It is filtered where the data is read, not hidden on screen.
-- **Guided tour:** a two minute walk through every page.
-- **Meeting room:** typed notes today, sent straight to the desk. Signed in, the room is live audio with one mic per person and every line tagged by name; guests get the notes-only room with browser dictation.
+- **Settings:** HR areas (nine built in, add your own), team roles, and "What the AI did": every AI call with what it caught and what people decided, counts only.
+- **Everywhere:** Ctrl K (Cmd K on a Mac) to search and jump, Simple and Full views, a two minute guided tour, and a landing page at `/welcome`.
+- **Meeting room:** signed in, live audio with one mic per person and every line tagged by name; guests get the notes-only room with browser dictation. Send the notes to the desk in one click.
 
 ## Red lines (enforced in the code and the tests)
 
@@ -69,7 +72,7 @@ If something looks off, open Settings, reset the demo, then load the demo desk a
 | AI | OpenAI reads on the live demo; Anthropic Claude works too when a key is set | Structured output, then code checks that blank any owner or date the notes don't support. If the AI fails, a built-in reader takes over, and your notes are never lost. Notes are never rerouted to a vendor you didn't pick. |
 | Live audio | LiveKit | One mic track per person, so every line is credited to the right speaker. Live for signed-in users; the notes-only room is the guest fallback. |
 
-**Quality checks:** safety rules are written as tests first, then the code is made to pass. Every feature gets a fresh code review. The suite had 574 passing tests on Dec 5, an accessibility sweep found 0 violations across 36 scans, and the end-to-end demo flow runs twice in a row at laptop and phone width.
+**Quality checks:** safety rules are written as tests first, then the code is made to pass. Every feature gets a fresh code review. The suite had 803 passing tests on Dec 5, an accessibility sweep found 0 violations across 52 scans (light and dark, laptop and phone), the end-to-end demo flow (60 checks) runs twice in a row at laptop and phone width, and an eval runner (`npm run eval`) scores the reader against fixtures with a CI ratchet.
 
 ## Run it locally
 
@@ -92,10 +95,11 @@ It runs the typecheck, lint, the no-long-dash check and the tests. CI runs the s
 
 ## Project docs
 
+- `docs/product/`: the team brief and the PRD (standalone HTML)
 - `docs/PLAN.md`: the plan and the three founding decisions
 - `docs/contracts/`: the sealed lane and extraction rules
 - `docs/CHANGELOG.md`: what shipped, in order
-- `docs/DEMO_SCRIPT.md`: the 5 minute demo
+- `docs/DEMO_SCRIPT.md`: the 5 minute demo, with reset steps
 - `CONTRIBUTING.md`: how to add to the project
 
 ## Team

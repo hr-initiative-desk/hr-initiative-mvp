@@ -1,0 +1,58 @@
+"use client";
+
+// "What the AI did": each AI call this person made, which reader answered, what the sensitivity net caught,
+// and what people did with the proposals since (live from the desk). Counts only, never text.
+import { Bot, FileText, RefreshCcw, TriangleAlert } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { useDesk } from "@/components/desk/DeskProvider";
+import { useAiLog } from "@/components/desk/aiLog";
+import { outcomes, totals, type Kind } from "@/lib/ai/activity";
+import { Chip, Empty, Panel } from "@/ui/kit";
+import { clock } from "@/ui/format";
+import { aiActivity as c } from "@/ui/copy/aiActivity";
+
+const ICON: Record<Kind, LucideIcon> = { read: FileText, sync: RefreshCcw, agent: Bot };
+
+export default function AiActivity({ limit = 8 }: { limit?: number }) {
+  const desk = useDesk();
+  const log = useAiLog(desk.aiScope);
+  const waiting = new Set(desk.proposals.map((p) => p.id));
+  const onBoard = new Set(desk.items.map((i) => i.proposalId).filter((x): x is string => !!x));
+  const t = totals(log);
+  return (
+    <Panel title={c.title} icon={Bot} id="ai-activity" meta={log.length ? c.calls(t.calls) : undefined}>
+      <p className="mb-3 text-sm text-muted">{c.intro}{log.length ? ` ${c.totals(t.sealed, t.fellBack)}` : ""}</p>
+      {log.length === 0 ? <Empty>{c.empty}</Empty> : (
+        <ol className="grid gap-2">
+          {log.slice(0, limit).map((e) => {
+            const Icon = e.ok ? ICON[e.kind] : TriangleAlert;
+            const o = outcomes(e, waiting, onBoard);
+            const said = desk.loaded ? c.outcome(o.onBoard, o.waiting, o.gone) : "";
+            return (
+              <li key={e.id} className="grid grid-cols-[36px_minmax(0,1fr)] gap-3 rounded-lg border border-line bg-raised px-3 py-2.5">
+                <span className={`inline-flex size-9 items-center justify-center rounded-lg border border-line ${e.ok ? "bg-stone text-ink-body" : "bg-warn-soft text-warn"}`}><Icon size={18} aria-hidden /></span>
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-baseline gap-x-2 text-ink">
+                    <span className="font-semibold">{c.kind[e.kind]}</span>
+                    {e.by ? <span className="text-sm text-muted">{c.with(c.by[e.by])}</span> : null}
+                    <span className="ml-auto text-xs text-muted"><time dateTime={e.at}>{clock(e.at)}</time>, {c.seconds(e.ms)}</span>
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {!e.ok ? <Chip tone="warn">{c.failed}</Chip> : null}
+                    {e.fellBack ? <Chip tone="warn">{c.fellBack}</Chip> : null}
+                    {e.found !== undefined ? <Chip>{c.found(e.found)}</Chip> : null}
+                    {e.sealed ? <Chip tone="seal">{c.sealed(e.sealed)}</Chip> : null}
+                    {e.flagged ? <Chip tone="warn">{c.flagged(e.flagged)}</Chip> : null}
+                    {e.steps !== undefined ? <Chip>{c.steps(e.steps)}</Chip> : null}
+                  </div>
+                  {said ? <p className="mt-1.5 text-sm text-ink-body">{said}</p> : null}
+                  {e.kind === "agent" && e.ok ? <p className="mt-1.5 text-sm text-ink-body">{c.agentNote}</p> : null}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </Panel>
+  );
+}

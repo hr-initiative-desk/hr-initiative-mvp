@@ -41,7 +41,11 @@ One meeting moves through five stations:
 4. **Approve:** a person reviews every proposal, fills the blanks and approves.
 5. **Board:** approved items land on the board. Every move is logged and can be undone.
 
-Around that flow: a Today page with a Monday brief that never reads sealed work, Ask the desk for plain questions, a pressure map and top three for the week, an accountability web (counts of cards, never ratings), and a guided tour.
+Around that flow:
+- **Live meeting sources:** the desk connects to Granola and Tactiq over their MCP servers, signed in as the user, lists new meetings every five minutes, and reads only the ones the person ticks.
+- **A desk agent:** give it a goal ("clear the bottlenecks"). It reads the shareable board with its own tools, plans next steps and drafts check-ins, and every step waits for a person's yes.
+- **Earned autonomy:** after five clean approvals in an HR area, the desk offers a quick yes for that area. Sealed and personal items always stay one at a time, and two rejections switch it off.
+- **Ask the desk by voice**, a Monday brief that never reads sealed work, a pressure map and top three for the week, an accountability web (counts of cards, never ratings), "What the AI did" (every AI call and what people decided), Ctrl K search, and a guided tour.
 
 ## What makes it different
 
@@ -52,7 +56,7 @@ Around that flow: a Today page with a Monday brief that never reads sealed work,
 
 ## How we built it
 
-Next.js on Vercel, Convex for live data and the sealed rule in every query, Clerk for sign in with an open guest demo, Anthropic Claude for reading (OpenAI optional, with a built-in reader as the fallback), and LiveKit for the live audio room [confirm status Sat night: live, or in progress]. Safety rules were written as tests first. Every feature got a fresh code review. [Test count from the last BUILD_LOG row] tests passing, 0 accessibility violations in the axe sweep, and the demo flow runs end to end at laptop and phone width.
+Next.js on Vercel, Convex for live data and the sealed rule in every query, Clerk for sign in with an open guest demo, OpenAI reading on the live demo (Anthropic Claude works too when a key is set, with a free built-in reader as the fallback), ElevenLabs for the desk voice, Granola and Tactiq over MCP, and LiveKit for the live audio room (live for signed-in users). Safety rules were written as tests first. Every feature got a fresh code review. 803 tests passing on Dec 5 [update at freeze], 0 accessibility violations across 52 axe scans, an eval runner with a CI ratchet, and the 60 check demo flow runs end to end at laptop and phone width.
 
 ## How judges should test it
 
@@ -60,6 +64,7 @@ Next.js on Vercel, Convex for live data and the sealed rule in every query, Cler
 2. On **Intake**, load the sample notes and read them. Look for the blank owner, the source sentence and the sealed proposal.
 3. Approve an item, then move a card on **Work** and undo it.
 4. On **People**, switch "Viewing as" to a colleague. The sealed work is gone everywhere.
+5. Back on **Today**, switch back to You and press **Clear the bottlenecks** in the Desk agent. Approve a step or copy a check-in draft.
 
 All data in the demo is fictional.
 
@@ -71,7 +76,7 @@ All data in the demo is fictional.
 
 ## What's next
 
-Imports from Otter, Fireflies and Fathom; HR playbooks and an HR calendar; voice answers from the desk; and a multi-client mode for HR consultants.
+Otter, Fireflies and Fathom as meeting sources; the quick yes and AI activity record kept on the server so they follow a person across browsers; HR playbooks and an HR calendar; and a multi-client mode for HR consultants.
 
 ## Market and business model
 

@@ -47,6 +47,10 @@ export function createConvexRepo(t: Transport): Repo {
     acceptInvite: async (a, itemId) => { await m(a, "acceptInvite", { itemId }); },
     listEvents: (a, itemId) => q<ItemEvent[]>(a, "listEvents", { itemId }),
     undoEvent: (a, eventId) => m<Item>(a, "undoEvent", { eventId }),
+    setArea: (a, itemId, area) => m<Item>(a, "setArea", { itemId, area }),
+    listAreas: (a, workspaceId) => q<string[]>(a, "listAreas", { workspaceId }),
+    setAreas: (a, workspaceId, areas) => m<string[]>(a, "setAreas", { workspaceId, areas }),
+    myRole: (a, workspaceId) => q<"owner" | "member" | null>(a, "myRole", { workspaceId }),
     boardShareable: (a, workspaceId) => q<Item[]>(a, "boardShareable", { workspaceId }),
   };
 }

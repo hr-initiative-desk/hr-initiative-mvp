@@ -2,9 +2,10 @@
 
 // People: the accountability web from the Version 3 mockup. People on the left, open cards on the right, one line per role.
 // Built from readable items only (src/lib/people/web.ts), so a colleague never sees sealed cards. Counts are of cards, never a rating.
+import { DeskEmpty } from "@/components/desk/DeskEmpty";
 import { useState } from "react";
 import { Lock, Network } from "lucide-react";
-import { Empty, Panel } from "@/ui/kit";
+import { Panel } from "@/ui/kit";
 import { buildWeb, ROLE_ORDER, type WebRole } from "@/lib/people/web";
 import type { Item } from "@/lib/data/types";
 import { copy } from "@/ui/copy";
@@ -47,7 +48,7 @@ export default function AccountabilityWeb({ items }: { items: Item[] }) {
       <ul className="mb-4 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted" aria-label={copy.people.web}>
         {ROLE_ORDER.map((r) => <li key={r} className="flex items-center gap-1.5"><Swatch role={r} />{copy.people.webRoles[r]}</li>)}
       </ul>
-      {web.links.length === 0 ? <Empty>{items.some((i) => i.status !== "done") ? copy.people.webNoNames : copy.people.webEmpty}</Empty> : (
+      {web.links.length === 0 ? <DeskEmpty>{items.some((i) => i.status !== "done") ? copy.people.webNoNames : copy.people.webEmpty}</DeskEmpty> : (
         <>
           {/* Drawn web (tablet and up). The lines are decoration for the lists beside them, which carry the same facts as text. */}
           <div className="hidden grid-cols-[minmax(0,11rem)_minmax(3rem,1fr)_minmax(0,15rem)] sm:grid" style={{ height }}>

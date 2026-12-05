@@ -1,7 +1,14 @@
 "use client";
 
 // Intake: bring in a meeting, read it, and approve what belongs on the board.
-import { CheckCheck, Eye, FileText, ListChecks } from "lucide-react";
+import { DeskEmpty } from "@/components/desk/DeskEmpty";
+import { CheckCheck, ChevronLeft, ChevronRight, Eye, FileText, ListChecks } from "lucide-react";
+import { useState } from "react";
+import { stack as stackCopy } from "@/ui/copy/stack";
+import { useTrust } from "@/components/desk/useTrust";
+import { QuickYes, TrustOffer, areaName } from "@/components/desk/QuickYes";
+import { canGraduate, quickEligible } from "@/lib/trust/ledger";
+import { trust as trustCopy } from "@/ui/copy/trust";
 import { useDesk } from "@/components/desk/DeskProvider";
 import ProposalCard from "@/components/desk/ProposalCard";
 import HandItem from "@/components/desk/HandItem";
@@ -11,7 +18,7 @@ import MeetingSources from "@/components/desk/MeetingSources";
 import { ProjectPicker, projectLabel } from "@/components/desk/Projects";
 import { NO_PROJECT, proposalProject } from "@/lib/projects/summary";
 import { MAX_PROJECT } from "@/lib/data/types";
-import { Button, Empty, Field, PageHeader, Panel, Stat, fieldClass } from "@/ui/kit";
+import { Button, Field, PageHeader, Panel, Stat, fieldClass } from "@/ui/kit";
 import type { Reader } from "@/lib/ai/select";
 import { copy } from "@/ui/copy";
 
@@ -20,7 +27,20 @@ export default function IntakePage() {
   const { draft } = desk;
   const imp = useImport();
   const proposals = desk.project === null ? desk.proposals : desk.proposals.filter((p) => proposalProject(p, desk.meetings) === desk.project);
-  const standard = proposals.filter((p) => p.data.sensitivity.level !== "sealed");
+  // Earned autonomy: proposals in areas the person trusts wait in a checked list; the rest are reviewed one by one.
+  const tr = useTrust();
+  // "Review this one on its own" sends a quick-list proposal back to the full card, with Edit and Reject.
+  const [pulled, setPulled] = useState<Set<string>>(new Set());
+  const quick = proposals.filter((p) => !pulled.has(p.id) && quickEligible(p.data, tr.ledger));
+  const each = proposals.filter((p) => !quick.includes(p));
+  const decided = async (p: (typeof proposals)[number], ok: Promise<boolean>, outcome: "clean" | "edited" | "rejected") => {
+    const forKey = tr.key;
+    if (await ok && tr.note(p, outcome, forKey)) desk.say({ tone: "warn", text: trustCopy.dropped(areaName(p.data.hr_function)) });
+  };
+  // Phone stack: which proposal is showing. Approving or rejecting one shrinks the list, so clamp.
+  const [stackAt, setAt] = useState(0);
+  const at = Math.max(0, Math.min(stackAt, each.length - 1));
+  const standard = proposals.filter((p) => canGraduate(p.data));
   const stats = {
     actions: proposals.length,
     owner: proposals.filter((p) => !p.data.owner.name).length,
@@ -85,6 +105,7 @@ export default function IntakePage() {
             </label>
             <HandItem open={desk.handOpen} onToggle={desk.setHandOpen} onAdd={desk.addHand} busy={desk.busy} />
           </Panel>
+          <div data-advanced className="contents">
           <Panel title={copy.intake.stats} icon={ListChecks}>
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               <Stat value={stats.actions} label={copy.intake.statActions} />
@@ -94,6 +115,7 @@ export default function IntakePage() {
             </div>
           </Panel>
           <div className="max-xl:order-last"><DueRadar /></div>
+          </div>
         </div>
         <Panel
           title={copy.intake.needsYes}
@@ -107,21 +129,35 @@ export default function IntakePage() {
               <Button icon={CheckCheck} size="sm" disabled={desk.pending.has("approve-all")} onClick={() => desk.approveAll()}>{copy.desk.approveAll(standard.length)}</Button>
             </div>
           ) : null}
-          {proposals.length === 0 ? (
-            <Empty>{desk.viewerIsColleague ? copy.desk.colleagueProposals : copy.regions.review.empty}</Empty>
+          <TrustOffer tr={tr} />
+          <QuickYes tr={tr} list={quick} onReview={(id) => { setPulled((s) => new Set(s).add(id)); setAt(0); }} />
+          {each.length === 0 ? (
+            proposals.length ? null : <DeskEmpty>{desk.viewerIsColleague ? copy.desk.colleagueProposals : copy.regions.review.empty}</DeskEmpty>
           ) : (
+            <>
+            {each.length > 1 ? (
+              <div role="group" aria-label={stackCopy.label} className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-line bg-stone px-2 py-1.5 sm:hidden">
+                <button className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg border border-line bg-raised text-ink transition-colors duration-150 hover:bg-stone-2 disabled:pointer-events-none disabled:opacity-45" aria-label={stackCopy.prev} disabled={at === 0} onClick={() => setAt(at - 1)}><ChevronLeft size={18} aria-hidden /></button>
+                <p aria-live="polite" className="text-sm font-semibold text-ink">{stackCopy.position(at + 1, each.length)}</p>
+                <button className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg border border-line bg-raised text-ink transition-colors duration-150 hover:bg-stone-2 disabled:pointer-events-none disabled:opacity-45" aria-label={stackCopy.next} disabled={at >= each.length - 1} onClick={() => setAt(at + 1)}><ChevronRight size={18} aria-hidden /></button>
+              </div>
+            ) : null}
             <ol className="flex flex-col">
-              {proposals.map((p, k) => (
+              {each.map((p, k) => (
                 <ProposalCard
                   key={p.id}
+                  stack={k === at ? "current" : "hidden"}
                   n={k + 1}
                   p={p}
+                  areas={desk.areas}
                   busy={desk.pending.has(`p:${p.id}`) || desk.pending.has("approve-all")}
-                  onApprove={(edits) => desk.approve(p, edits)}
-                  onReject={() => desk.reject(p)}
+                  onApprove={(edits) => decided(p, desk.approve(p, edits), edits ? "edited" : "clean")}
+                  onReject={() => decided(p, desk.reject(p), "rejected")}
+                  onApproveShared={(edits) => desk.approveShared(p, edits)}
                 />
               ))}
             </ol>
+            </>
           )}
         </Panel>
       </div>

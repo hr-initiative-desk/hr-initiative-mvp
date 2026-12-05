@@ -103,3 +103,68 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - "Clear from sources" rejects every open proposal a source brought in (rejected, not deleted; approved cards stay).
 - Meetings now carry `source` (from the idempotency key), so the desk can tell pulled meetings from pasted ones.
 - Why: the first live sync read every meeting from the last 7 days and flooded Needs your yes with over 100 proposals.
+
+## Command palette and keyboard shortcuts (2026-12-05)
+- Ctrl K or Cmd K opens a palette: run a command (tour, shortcuts, sample meeting, demo desk, theme, review waiting proposals), jump to a page, open any card in the drawer, or find a person. Search ranks prefix, word, substring, keyword (owner, project, source line) and fuzzy matches, in that order (`src/lib/palette/rank.ts`, tested).
+- `?` shows the shortcuts sheet; `g` then t, i, w, p, r or s jumps to a page. Single keys never fire while typing in a field.
+- Native `<dialog>`: focus trap, Escape and backdrop for free; combobox and listbox roles with `aria-activedescendant`.
+- Sealed work stays sealed: the palette reads only `desk.items`, which holds only cards the viewer may read. The palette never approves: "Review waiting proposals" only opens Intake. Shortcuts pause while the card drawer or another modal is open; "Read the sample meeting" hides when a draft has notes; people show by name only, with no counts.
+- Copy in `src/ui/copy/palette.ts`. Pattern from solo-recruit-os and the Builder Journal, rebuilt with no new dependency.
+## Areas you can change and add (2026-12-05)
+- The HR function tag is now called an area in the UI. Change it from Edit on a proposal, or from the card drawer on the board (written to history, undoable).
+- Settings has an Areas panel: the nine built-in areas plus up to 20 of the desk's own, shared by the whole desk. Removing one keeps the cards already in it.
+- The reader still picks from the nine built-in areas; custom ones are set by people.
+- Repo rule R18 (setArea, listAreas, setAreas, acceptProposal edits.hrFunction), tested on both adapters. Convex schema: workspaces.areas (optional).
+
+## Undo toast, error and not-found pages (2026-12-05)
+- Moving a card or sealing and unsealing one now shows a toast with **Undo** at the bottom of the screen. It lasts 10 seconds and pauses while hovered or focused. Undo appends an "undo" event, so the history keeps both steps (R9, R15). Agent moves get the same toast. Pattern from Talent Brand Studio's Toasts.
+- `not-found.tsx` keeps unknown links inside the app frame with a way back and a search button; `error.tsx` keeps a page crash inside that page and says nothing on the board changed; `global-error.tsx` covers a failed root layout.
+- Copy in `src/ui/copy/toast.ts` and `src/ui/copy/errors.ts`.
+## Smarter locks and area roles (2026-12-05)
+- Net terms-v4: a "performance" category (90-day review, performance review, probation, not meeting expectations). Everyday phrases are skipped by a short SAFE_PHRASES list ("raise a concern", "raising awareness", "warning about rate limits"); "raise" and "warning" about a person still seal.
+- Review meetings (post-pass rule 3b): when the notes are a performance review, every item from that meeting is sealed with flag review_meeting. Known limit: the server net does not rerun 3b, so the flag is trusted from the reader; only the creator is affected and can unseal on the board anyway.
+- Approve as shared: a proposal the net sealed for a topic word, naming no one but its owner, can be approved and unsealed in one step. Checked again against edits. Never offered for review meetings, model seals or missing quotes.
+- Area roles (Mo, Dec 5): the reader picks the area; the card's creator or a desk owner changes it; only owners add or remove areas. Repo adds myRole.
+- Prompt extract-v2 adds performance to the sealed topics.
+
+## Simple and Full view (2026-12-05)
+- A "How much to show" switch in the rail (an icon toggle on phones). Simple, the default on a first visit, tucks away Ask the desk, the board at a glance and the Monday brief on Today, the stats and due radar on Intake, and Top three and history on Work. The desk agent, waiting proposals, gaps and projects always show.
+- Pure CSS (`data-view` on `<html>`, `[data-advanced]` panels), restored before first paint, so nothing flashes. A one-line hint with "Show everything" sits above Today, Intake and Work in Simple view. Starting the tour switches to Full, since it visits every panel.
+- Copy in `src/ui/copy/view.ts`.
+
+## Card view and landing motion (2026-12-05)
+- Work gets a third view, **Cards**, beside Board and Pressure map: one calm grid in groups (Past due, Needs an owner or a date, Due this week, Later, Done), same cards and actions as the board. Order comes only from each card's own due date and gaps (`src/lib/cards/order.ts`, tested), never from who owns it.
+- Sealed cards keep a porphyry hairline wherever they show, so the sealed lane stays visibly different outside the board too.
+- Motion that says what changed: a card fades up 6 px when it lands (approved, moved, undone), 280 ms, off under reduced motion. CSS `@starting-style`, no library.
+- Card view review fixes: due groups use the local day (same as the rest of the app), sealed cards sit in their own lane group, and the fade-up only plays for cards that arrive after the page settles.
+- Landing page at /welcome: what the desk does in one line, a short looping demo of notes becoming approved cards (pause button, still under reduced motion), three steps, the three promises, and "Try the demo". It sits outside the app frame; the footer gains an About link.
+- Intake on a phone shows proposals one at a time, with a Previous and Next bar and "Proposal 2 of 5". Approving or rejecting moves to the next one. Wider screens keep the full list.
+- Earned autonomy (the quick yes), after solo-recruit-os trust graduation: five clean one-by-one approvals in an HR area earn an offer; once a person turns it on, that area's proposals with an owner, a date and no grounding flag gather in a checked list with one "Approve N checked" button. Each row shows its source quote and can go back to the full card. One click turns an area off; two rejections while on turn it off by itself. Sealed proposals and anything about one person never graduate (checked in the list and again in approveMany). Kept per desk and per person in this browser.
+- AI activity ("What the AI did", on Settings and in the palette), after Builder Journal's ai-activity: each AI call this person made (read, sync, agent plan) with the reader that answered, any fallback, proposals made, how many the sensitivity net sealed and how many were flagged, and what people did with them since (approved, waiting, turned down), worked out live. Counts and opaque ids only, never text. Kept per desk and per person in this browser.
+- Color contrast checks, after Talent Brand Studio: a test reads the real color tokens in globals.css and checks every text and state pair the desk paints (ink and muted on each surface, status inks on their tints, the rail, all nine HR area chips, focus ring and area marks) against WCAG 2.2 AA in light and dark. It also fails if the two copies of the dark palette drift apart or dark mode misses a color. All 50 pairs pass in both modes today.
+- "Approve N standard" on Intake now uses the same gate as the quick yes: sealed proposals and ones that name a sensitive matter about a person are left for a one-by-one look. A failed batch says how many went through.
+- Motion that says what changed: numbers on Intake stats, Today's HR area counts and the Work columns count to their new value (600 ms, eased), and progress bars glide to their new share. Screen readers get the final number at once; nothing moves under reduced motion.
+
+## Ways to contribute (2026-12-05)
+- PRD section 19 and a CONTRIBUTING pointer: a task menu teammates can do with their own AI and hand in without GitHub. Docs only; no product code touched.
+
+## Project rings and demo script (2026-12-05)
+- Today, Projects: each project has a ring that draws itself on load (done, then in progress, end to end like the bar) with the done share counting up in the middle. It glides when work moves and is still under reduced motion. Geometry in `src/ui/kit/ring.ts` (tested), component `ProgressRing` in the kit. `CountUp` takes an optional `from`.
+- `docs/DEMO_SCRIPT.md` rewritten for the app as it is today, with reset steps for a guest window and the signed-in desk (PR 70).
+- Checked: `npm run verify` (799 tests), `a11y:live` on a local production build (0 violations), screenshots at 390, 1280 and 2560 px in the project files (`hrid-build/dec5/ring/`).
+
+## Signed-in walk fixes (2026-12-05)
+- Found on a read-only walk of the live signed-in desk. While a signed-in desk loads, its panels said "Nothing here yet" and Meeting sources said "Not connected" for a second or two. Panels now show a quiet loading line until the first snapshot lands (`DeskEmpty`, kit `Pending`), and sources show "Checking your meeting sources" until the saved state and the server's sign-ins are both read.
+- Settings, Team: the only owner no longer sees "Make member" (the server already refused it).
+- Settings, Demo desk: the lock and sealed color sat on "15 cards on the board"; they now sit on "2 sealed cards".
+- Checked: `npm run verify`, `e2e:live` 60/60 and `a11y:live` 0 violations on a local production build.
+- Code lane added to the contributor menu (tests, copy, fixtures, a11y fix, translation) with off-limits paths.
+
+
+## Shorter titles from the built-in reader (2026-12-05)
+- The free built-in reader now titles a proposal with the action, not the whole sentence: "Two recruiter seats are open. Marcus Lee will post both roles by December 12" becomes "Post both roles". It drops a trailing due date (the date has its own field), turns "it" into what it points at, never cuts a word in half (80 characters), keeps the whole sentence when the action alone is under three words, and never turns a negation into a command. The source quote is unchanged, and the sensitivity net still reads the whole quote.
+- Fresh-context review: no high findings; the negation case it found is fixed with a test.
+- Found while resetting the signed-in desk for the demo: Start a fresh desk switched paused Granola and Tactiq back to live, so new real meetings could be listed mid demo. A pause now belongs to the person (kept per browser across desks), and going live never clears it. Today's summary line and the Waiting count wait for the desk to load instead of saying "0 projects".
+
+## Docs brought up to date (2026-12-05)
+- README "What's on the desk today" lists every shipped feature (desk agent, voice, Granola and Tactiq pick list, areas, cards, quick yes, AI activity, Ctrl K, /welcome) and the current checks (803 tests, 52 axe scans, eval runner). SUBMISSION fills the stack and test lines and drops voice from "What's next" (it shipped). PRD v2.2: the status map runs through PR 73 (49 built, 8 roadmap).
