@@ -8,7 +8,7 @@ import { Clock, Link2, Lock, User, X } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import ItemHistory from "@/components/desk/ItemHistory";
 import { ProjectDot, projectLabel } from "@/components/desk/Projects";
-import { Button, Chip, FunctionChip, Quote } from "@/ui/kit";
+import { AreaSelect, Button, Chip, Field, Quote } from "@/ui/kit";
 import { projectOf } from "@/lib/projects/summary";
 import { ROLE_ORDER } from "@/lib/people/web";
 import { shortDate } from "@/ui/format";
@@ -59,11 +59,13 @@ export default function ItemDrawer() {
           </div>
           {proj ? <p className="-mt-2 flex items-center gap-1.5 text-sm text-muted"><ProjectDot p={proj} />{projectLabel(proj)}</p> : null}
           <div className="flex flex-wrap gap-1.5">
-            <FunctionChip fn={item.hrFunction} />
             <Chip tone={item.sealed ? "seal" : "neutral"}>{laneName(item.status)}</Chip>
             {item.ownerName ? <Chip icon={User}>{item.ownerName}</Chip> : <Chip tone="warn" icon={User}>{copy.desk.ownerBlank}</Chip>}
             {item.dueDate ? <Chip icon={Clock}>{copy.desk.dueOn(shortDate(item.dueDate)!)}</Chip> : <Chip tone="warn" icon={Clock}>{copy.desk.dueBlank}</Chip>}
           </div>
+          <Field label={copy.areas.label}>
+            <AreaSelect id="drawer-area" value={item.hrFunction} custom={desk.areas} disabled={desk.pending.has(`i:${item.id}`)} onChange={(v) => { void desk.setArea(item, v); }} />
+          </Field>
           {item.sealed ? <p className="rounded-lg border border-porphyry-line bg-porphyry-soft px-3 py-2 text-sm text-ink">{copy.drawer.sealedNote}</p> : null}
           {item.detail ? <p className="text-[15px] text-ink-body">{item.detail}</p> : null}
           <section aria-labelledby="drawer-source">

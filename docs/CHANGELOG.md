@@ -110,6 +110,11 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Native `<dialog>`: focus trap, Escape and backdrop for free; combobox and listbox roles with `aria-activedescendant`.
 - Sealed work stays sealed: the palette reads only `desk.items`, which holds only cards the viewer may read. The palette never approves: "Review waiting proposals" only opens Intake. Shortcuts pause while the card drawer or another modal is open; "Read the sample meeting" hides when a draft has notes; people show by name only, with no counts.
 - Copy in `src/ui/copy/palette.ts`. Pattern from solo-recruit-os and the Builder Journal, rebuilt with no new dependency.
+## Areas you can change and add (2026-12-05)
+- The HR function tag is now called an area in the UI. Change it from Edit on a proposal, or from the card drawer on the board (written to history, undoable).
+- Settings has an Areas panel: the nine built-in areas plus up to 20 of the desk's own, shared by the whole desk. Removing one keeps the cards already in it.
+- The reader still picks from the nine built-in areas; custom ones are set by people.
+- Repo rule R18 (setArea, listAreas, setAreas, acceptProposal edits.hrFunction), tested on both adapters. Convex schema: workspaces.areas (optional).
 
 ## Undo toast, error and not-found pages (2026-12-05)
 - Moving a card or sealing and unsealing one now shows a toast with **Undo** at the bottom of the screen. It lasts 10 seconds and pauses while hovered or focused. Undo appends an "undo" event, so the history keeps both steps (R9, R15). Agent moves get the same toast. Pattern from Talent Brand Studio's Toasts.
