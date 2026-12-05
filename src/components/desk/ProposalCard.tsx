@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Check, Clock, Lock, Pencil, User, X } from "lucide-react";
 import { copy } from "@/ui/copy";
 import type { StoredProposal } from "@/lib/data/types";
-import { Button, Chip, Field, FunctionChip, Quote, fieldClass } from "@/ui/kit";
+import { AreaSelect, Button, Chip, Field, FunctionChip, Quote, fieldClass } from "@/ui/kit";
 import { shortDate } from "@/ui/format";
 import type { Edits } from "./DeskProvider";
 
@@ -13,14 +13,15 @@ export type { Edits };
 
 const TOPIC: Record<string, string> = { individual_employee: "One person", pay: "Pay", discipline: "Discipline", medical: "Medical", leave: "Leave", investigation: "Investigation" };
 
-export default function ProposalCard({ p, n, busy, onApprove, onReject }: {
-  p: StoredProposal; n?: number; busy: boolean; onApprove: (edits?: Edits) => void; onReject: () => void;
+export default function ProposalCard({ p, n, busy, onApprove, onReject, areas = [] }: {
+  p: StoredProposal; n?: number; busy: boolean; onApprove: (edits?: Edits) => void; onReject: () => void; areas?: readonly string[];
 }) {
   const d = p.data;
   const sealed = d.sensitivity.level === "sealed";
   const [title, setTitle] = useState(d.title);
   const [owner, setOwner] = useState(d.owner.name ?? "");
   const [due, setDue] = useState(d.due.date ?? "");
+  const [area, setArea] = useState(d.hr_function as string);
   const [editing, setEditing] = useState(false);
 
   const edits = (): Edits | undefined => {
@@ -28,6 +29,7 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject }: {
     if (title.trim() && title.trim() !== d.title) e.title = title.trim();
     if ((owner.trim() || null) !== d.owner.name) e.ownerName = owner.trim() || null;
     if ((due || null) !== d.due.date) e.dueDate = due || null;
+    if (area !== d.hr_function) e.hrFunction = area;
     return Object.keys(e).length ? e : undefined;
   };
   const r = d.rasci;
@@ -46,7 +48,7 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject }: {
           <Field label={copy.desk.titleLabel}><input value={title} maxLength={90} onChange={(e) => setTitle(e.target.value)} className={fieldClass} /></Field>
         ) : <h3 className="text-[17px] font-bold leading-snug text-ink">{title}</h3>}
         <div className="flex flex-wrap gap-1.5">
-          <FunctionChip fn={d.hr_function} />
+          <FunctionChip fn={area} />
           {sealed ? <Chip tone="seal" icon={Lock}>{topics ? copy.desk.sealedTopics(topics) : copy.desk.sealedBadge}</Chip> : null}
           {owner ? <Chip icon={User}>{owner}</Chip> : <Chip tone="warn" icon={User}>{copy.desk.ownerBlank}</Chip>}
           {due ? <Chip icon={Clock}>{copy.desk.dueOn(shortDate(due) ?? due)}</Chip> : <Chip tone="warn" icon={Clock}>{copy.desk.dueBlank}</Chip>}
@@ -54,6 +56,7 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject }: {
         {sealed ? <p className="text-sm text-porphyry">{d.flags.includes("sealed_by_net") ? copy.desk.netReason : d.sensitivity.reason}</p> : null}
         {editing ? (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <Field label={copy.areas.label}><AreaSelect id={`${id}-area`} value={area} custom={areas} onChange={setArea} /></Field>
             <Field label={copy.desk.owner}><input id={`${id}-owner`} value={owner} maxLength={80} placeholder={copy.desk.noOwner} onChange={(e) => setOwner(e.target.value)} className={fieldClass} /></Field>
             <Field label={copy.desk.due} hint={!d.due.date && d.due.raw ? copy.desk.dueSaid(d.due.raw) : undefined}><input id={`${id}-due`} type="date" value={due} onChange={(e) => setDue(e.target.value)} className={fieldClass} /></Field>
           </div>

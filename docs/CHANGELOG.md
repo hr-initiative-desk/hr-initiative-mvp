@@ -103,3 +103,9 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - "Clear from sources" rejects every open proposal a source brought in (rejected, not deleted; approved cards stay).
 - Meetings now carry `source` (from the idempotency key), so the desk can tell pulled meetings from pasted ones.
 - Why: the first live sync read every meeting from the last 7 days and flooded Needs your yes with over 100 proposals.
+
+## Areas you can change and add (2026-12-05)
+- The HR function tag is now called an area in the UI. Change it from Edit on a proposal, or from the card drawer on the board (written to history, undoable).
+- Settings has an Areas panel: the nine built-in areas plus up to 20 of the desk's own, shared by the whole desk. Removing one keeps the cards already in it.
+- The reader still picks from the nine built-in areas; custom ones are set by people.
+- Repo rule R18 (setArea, listAreas, setAreas, acceptProposal edits.hrFunction), tested on both adapters. Convex schema: workspaces.areas (optional).
