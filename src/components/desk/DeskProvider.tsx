@@ -4,6 +4,8 @@
 // Guest mode runs on the local adapter (browser storage) with a "Viewing as" switch, so judges never need to sign in.
 // Live mode runs on Convex as the signed-in Clerk user; the server enforces the sealed lane, the client only displays it.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { canGraduate } from "@/lib/trust/ledger";
+import { trust as trustCopy } from "@/ui/copy/trust";
 import { topicOnly } from "@/lib/sensitivity/topicOnly";
 import { copy } from "@/ui/copy";
 import { toast } from "@/ui/copy/toast";
@@ -131,11 +133,13 @@ export type DeskState = {
   /** A meeting pulled by a connected source (Granola, Tactiq): read into proposals with the same reader, net and grounding. */
   ingest(m: Ingest): Promise<IngestResult>;
   addHand(h: HandInput): Promise<boolean>;
-  approve(p: StoredProposal, edits?: Edits): Promise<unknown>;
+  approve(p: StoredProposal, edits?: Edits): Promise<boolean>;
   /** Topic-only seals: approves, then unseals the new card (the creator's own unseal, written to its history). */
   approveShared(p: StoredProposal, edits?: Edits): Promise<unknown>;
-  reject(p: StoredProposal): Promise<unknown>;
+  reject(p: StoredProposal): Promise<boolean>;
   approveAll(): Promise<unknown>;
+  /** A person's quick yes on a checked list (earned autonomy). Each card is still accepted one by one through the same rules. */
+  approveMany(ps: StoredProposal[]): Promise<boolean>;
   /** Rejects every open proposal that a meeting source (Granola, Tactiq) brought in. Nothing is deleted: rejected proposals stay on record. */
   clearSourced(): Promise<unknown>;
   /** This desk's custom areas (the nine built-in ones are always there). */
@@ -461,6 +465,16 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       const standard = proposals.filter((p) => p.data.sensitivity.level !== "sealed");
       if (!repo || !standard.length) return;
       await act(async () => { for (const p of standard) await repo.acceptProposal(actor.id, p.id); }, copy.desk.approvedMany(standard.length), "approve-all");
+    },
+    approveMany: async (asked) => {
+      // Checked again here, whoever calls: sealed or one-person work never goes through a quick yes.
+      const ps = asked.filter((p) => canGraduate(p.data));
+      if (!repo || !ps.length) return false;
+      let done = 0;
+      return act(async () => {
+        try { for (const p of ps) { await repo.acceptProposal(actor.id, p.id); done++; } }
+        catch (e) { throw new Error(`${trustCopy.partial(done, ps.length)} ${e instanceof Error ? e.message : String(e)}`); }
+      }, copy.desk.approvedMany(ps.length), "approve-quick");
     },
     clearSourced: async () => {
       const from = new Set(meetings.filter((m) => m.source).map((m) => m.id));
