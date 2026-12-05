@@ -2,6 +2,7 @@
 
 // The agentic dial, beside the Guide switch: Suggest, Fill in, Line up. Each stop says its name in words;
 // the chosen one is an AI-blue fill inside a full hairline. Rules: src/lib/agentic/level.ts.
+import type React from "react";
 import { Sparkles } from "lucide-react";
 import { LEVELS } from "@/lib/agentic/level";
 import { agentic as a } from "@/ui/copy/agentic";
@@ -9,12 +10,19 @@ import { useAgentic } from "./useAgentic";
 
 export function AgenticDial({ compact = false }: { compact?: boolean }) {
   const { level, setLevel } = useAgentic();
-  const move = (dir: 1 | -1) => {
-    const k = LEVELS.indexOf(level) + dir;
-    if (k >= 0 && k < LEVELS.length) {
-      setLevel(LEVELS[k]);
-      queueMicrotask(() => document.querySelector<HTMLButtonElement>(`[data-agentic="${LEVELS[k]}"]`)?.focus());
-    }
+  // Radio pattern: arrows move and wrap, Home and End jump; focus follows the choice inside this dial only
+  // (the phone header and the desktop bar each have one).
+  const go = (k: number, box: HTMLElement) => {
+    const next = LEVELS[(k + LEVELS.length) % LEVELS.length];
+    setLevel(next);
+    queueMicrotask(() => box.querySelector<HTMLButtonElement>(`[data-agentic="${next}"]`)?.focus());
+  };
+  const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const k = LEVELS.indexOf(level);
+    const to = e.key === "ArrowRight" || e.key === "ArrowDown" ? k + 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? k - 1 : e.key === "Home" ? 0 : e.key === "End" ? LEVELS.length - 1 : null;
+    if (to === null) return;
+    e.preventDefault();
+    go(to, e.currentTarget);
   };
   return (
     <div className="flex items-center gap-2" data-guide="agentic" title={a.rule}>
@@ -22,7 +30,7 @@ export function AgenticDial({ compact = false }: { compact?: boolean }) {
         <Sparkles size={16} aria-hidden className={compact ? "" : "text-ai-mark"} />{a.label}
       </span>
       <div role="radiogroup" aria-label={a.groupLabel} className={`inline-flex rounded-lg border p-0.5 ${compact ? "border-[#2E3239] bg-rail" : "border-line-strong bg-stone"}`}
-        onKeyDown={(e) => { if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); move(1); } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); move(-1); } }}>
+        onKeyDown={onKey}>
         {LEVELS.map((l) => {
           const on = l === level;
           return (

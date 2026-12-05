@@ -46,17 +46,22 @@ export default function IntakePage() {
   const now = useNow();
   const today = now ? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}` : null;
   const meetingDate = new Map(desk.meetings.map((m) => [m.id, m.meetingDate]));
-  const fills = new Map<string, Fill>(proposals.map((p) => [p.id, today ? fillFor(p.data, { level, profiles: desk.profiles, meetingDate: meetingDate.get(p.meetingId), today }) : {}]));
+  const fills = new Map<string, Fill>(proposals.map((p) => [p.id, today ? fillFor({ ...p.data, hr_function: (picks[p.id]?.area ?? p.data.hr_function) as typeof p.data.hr_function }, { level, profiles: desk.profiles, meetingDate: meetingDate.get(p.meetingId), today }) : {}]));
   const shown = (p: (typeof proposals)[number]) => {
     const f = fills.get(p.id) ?? {}, k = picks[p.id] ?? {};
     return { owner: k.owner ?? p.data.owner.name ?? f.owner?.name ?? "", due: k.due ?? p.data.due.date ?? f.due?.date ?? "" };
   };
   const editsFor = (p: (typeof proposals)[number]): Edits | undefined => {
-    const v = shown(p), e: Edits = {};
+    const v = shown(p), k = picks[p.id] ?? {}, e: Edits = {};
+    if (k.title?.trim() && k.title.trim() !== p.data.title) e.title = k.title.trim();
+    if (k.area && k.area !== p.data.hr_function) e.hrFunction = k.area;
     if ((v.owner.trim() || null) !== p.data.owner.name) e.ownerName = v.owner.trim() || null;
     if ((v.due || null) !== p.data.due.date) e.dueDate = v.due || null;
     return Object.keys(e).length ? e : undefined;
   };
+  const forget = (id: string) => setPicks((x) => { if (!(id in x)) return x; const { [id]: _gone, ...rest } = x; void _gone; return rest; });
+  // How many AI-filled owners and dates a batch approve would save: said on the button's line, since a phone shows one card at a time.
+  const aiCount = (list: typeof proposals) => list.reduce((n, p) => { const f = fills.get(p.id) ?? {}, k = picks[p.id] ?? {}; return n + (f.owner && k.owner === undefined && !p.data.owner.name ? 1 : 0) + (f.due && k.due === undefined && !p.data.due.date ? 1 : 0); }, 0);
   const readyIds = new Set(level === "lineup" ? proposals.filter((p) => { const v = shown(p); return isReady(p.data, v.owner, v.due); }).map((p) => p.id) : []);
   // At "Line up", ready cards wait first; otherwise the order the notes gave.
   const each = proposals.filter((p) => !quick.includes(p)).sort((a, b) => Number(readyIds.has(b.id)) - Number(readyIds.has(a.id)));
@@ -175,8 +180,8 @@ export default function IntakePage() {
               ) : null}
               {standard.length > 1 ? (
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm text-muted">{copy.desk.approveAllNote}</p>
-                  <Button icon={CheckCheck} size="sm" disabled={desk.pending.has("approve-all") || desk.pending.has("approve-quick")} onClick={() => desk.approveAll(editsFor)}>{copy.desk.approveAll(standard.length)}</Button>
+                  <p className="text-sm text-muted">{copy.desk.approveAllNote}{aiCount(standard) ? <span className="mt-0.5 block text-ai-ink">{ac.allIncludes(aiCount(standard))}</span> : null}</p>
+                  <Button icon={CheckCheck} size="sm" disabled={desk.pending.has("approve-all") || desk.pending.has("approve-quick")} onClick={() => desk.approveMany(standard, editsFor)}>{copy.desk.approveAll(standard.length)}</Button>
                 </div>
               ) : null}
             </div>
@@ -209,8 +214,8 @@ export default function IntakePage() {
                   picks={picks[p.id]}
                   onPick={(field, value) => setPicks((x) => ({ ...x, [p.id]: { ...x[p.id], [field]: value } }))}
                   ready={readyIds.has(p.id)}
-                  onApprove={(edits, byHand) => decided(p, desk.approve(p, edits), (byHand ?? !!edits) ? "edited" : "clean")}
-                  onReject={() => decided(p, desk.reject(p), "rejected")}
+                  onApprove={(edits) => { forget(p.id); return decided(p, desk.approve(p, edits), edits ? "edited" : "clean"); }}
+                  onReject={() => { forget(p.id); return decided(p, desk.reject(p), "rejected"); }}
                   onApproveShared={(edits) => desk.approveShared(p, edits)}
                 />
               ))}

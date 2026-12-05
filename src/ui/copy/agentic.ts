@@ -25,6 +25,8 @@ export const agentic = {
     : w.kind === "soon" ? `notes said "${w.raw}", so ${days} working days out`
     : `notes said "${w.raw}", which has no exact date, so ${days} working days out`,
   kept: "Not assigned until you approve.",
+  changed: (was: string) => `changed by you (the desk filled ${was})`,
+  allIncludes: (n: number) => (n === 1 ? "Includes 1 AI-filled owner or date. Check it on its card first." : `Includes ${n} AI-filled owners and dates. Check them on their cards first.`),
   ready: "Ready",
   readyHint: "Owner and date set, nothing flagged, not sealed. Still waits for your yes.",
   approveReady: (n: number) => (n === 1 ? "Approve the 1 ready card" : `Approve the ${n} ready cards`),

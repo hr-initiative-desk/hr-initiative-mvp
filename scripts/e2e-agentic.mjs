@@ -115,8 +115,16 @@ for (const [w, h, tag] of [[1280, 800, "1280"], [2560, 1440, "27in"], [390, 844,
   const options = await o.locator('[data-ai="owner"] select option').allTextContents();
   const want = options.find((x) => x !== "No owner" && x !== (options[0])) ?? options[0];
   await o.locator('[data-ai="owner"] select').selectOption({ label: want });
-  check("Change: a picked owner is no longer marked AI filled", (await o.locator('[data-ai="owner"]').count()) === 0);
-  check("Change: the picked owner shows on the card", (await o.getByText(want, { exact: true }).count()) > 0, want);
+  check("Change: the control stays open and says the person changed it", /changed by you/.test(await o.locator('[data-ai="owner"]').textContent()));
+  check("Change: the picked owner is the one selected", (await o.locator('[data-ai="owner"] select').inputValue()) === want, want);
+  // Keyboard: arrows move the dial and focus follows, inside the visible dial.
+  await dial("fill").focus();
+  await page.keyboard.press("ArrowRight");
+  await page.waitForTimeout(150);
+  check("dial: arrow key moves the choice and focus", await page.evaluate(() => document.activeElement?.getAttribute("data-agentic") === "lineup"));
+  await page.keyboard.press("ArrowLeft");
+  await page.waitForTimeout(150);
+  check("Approve all: says how many AI fills it saves", (await page.getByText(/Includes \d+ AI-filled|Includes 1 AI-filled/).count()) > 0);
 
   // Approve the changed card: the board item carries the picked owner.
   await o.getByRole("button", { name: "Approve", exact: true }).click();
