@@ -18,6 +18,7 @@ Updated Sat Dec 5, 2026, 9 AM ET (corrected after the PR 36 refresh).
 - Done by Mo: Clerk is invite-only, `CONVEX_DEPLOY_KEY` is scoped to Production, OpenAI is the live reader (`OPENAI_API_KEY`, `OPENAI_MODEL`), LiveKit keys are in Vercel. No `ANTHROPIC_API_KEY` is needed.
 - Branch protection on `main`: approved by Mo Dec 5; being set up.
 - Next (team PR plan, Sat Dec 5): README for judges; eval fixtures in `evals/fixtures/`; an eval runner; the real Claude check; the signed-in check; the LiveKit room with notes-only as the fallback; review leftovers (`myInvites` after a reset, M4); this update. All PRs merged by about 8 PM; freeze Saturday night; submit Sun Dec 6, 9:30 AM ET.
+- Mockup: `mockup/hr-desk.html` (Version 3) and `mockup/room-preview.html` are kept in the repo for reference (PR 3). The live app is the build; the mockup is the design target and is not loaded by it.
 
 ## History
 
@@ -56,3 +57,12 @@ Updated Sat Dec 5, 2026, 9 AM ET (corrected after the PR 36 refresh).
 - Run: `npm run dev`, then `npm run video:build`. Output goes to `media/video/.work/intro.mp4`, which git ignores.
 - NOT RUN: a teammate rebuilding it on another machine; the audio has only been checked by measurement, so a person should watch it with sound.
 - Look at first: `docs/VIDEO.md`.
+
+### 2026-12-04, G1 to G1c mockup
+- Done: one HTML mockup in four pages grouped by job: Today (desk agent, waiting for you, projects, bottlenecks), Intake (file drop, Granola and Tactiq import, paste, due radar, approval queue), Work (top three, board or pressure map, history with undo), People and access (accountability web, sealed work, view as a colleague proof).
+- Design bar: Mo rejected the first versions as "AI slop" (colored top bars on cards, pill chips, one page per section, a decorative hero). Follow Talent Brand Studio `docs/DESIGN.md`: no one-sided colored edges anywhere, 2 px chips, 12 px cards, 8 px controls, tint plus full hairline for selection, a gliding lens for segmented controls, no gradients, no glass, no eyebrows, Lucide line icons, motion only for change. Group pages by the job, neither one mega page nor one page per section.
+- Checks run: Playwright render at 1280 and 390 px, light and dark, no page errors, scrollWidth equals viewport, a script found no element with a border on fewer than four sides at 2 px or more, colleague view hides sealed items.
+- NOT RUN: contrast audit, impeccable detector, a live Granola or Tactiq call from the page (the import is unverified until Mo clicks it once).
+- Connector findings for the real build: Granola has a REST API (public-api.granola.ai/v1, Bearer key, Business plan or workspace key); Tactiq has no public REST API, so use its MCP over OAuth (summaries need a Team plan) or a Zapier "transcript ready" trigger into our ingest route. Each plan is spend and needs Mo's yes. Imported meetings must pass the sensitivity net before anything is stored.
+- Mockup data lives in localStorage key `hrid-g1c-v1`; imported meetings live only in memory.
+- Turns used: about 79 of 900.
