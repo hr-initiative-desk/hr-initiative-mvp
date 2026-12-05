@@ -7,6 +7,7 @@ import ProposalCard from "@/components/desk/ProposalCard";
 import HandItem from "@/components/desk/HandItem";
 import { ProjectPicker, projectLabel } from "@/components/desk/Projects";
 import { NO_PROJECT, proposalProject } from "@/lib/projects/summary";
+import { MAX_PROJECT } from "@/lib/data/types";
 import { Button, Empty, Field, PageHeader, Panel, Stat, fieldClass } from "@/ui/kit";
 import type { Reader } from "@/lib/ai/select";
 import { copy } from "@/ui/copy";
@@ -36,7 +37,7 @@ export default function IntakePage() {
               <Field label={copy.projects.field} hint={copy.projects.fieldHint}>
                 <input
                   value={draft.project}
-                  maxLength={80}
+                  maxLength={MAX_PROJECT}
                   list="hrid-projects"
                   placeholder={desk.project && desk.project !== NO_PROJECT ? desk.project : ""}
                   onChange={(e) => desk.setDraft({ project: e.target.value })}

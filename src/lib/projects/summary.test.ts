@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { NO_PROJECT, inProject, isOverdue, summarize } from "./summary";
+import { NO_PROJECT, colorOf, inProject, isOverdue, summarize } from "./summary";
 import type { Item, Meeting, StoredProposal } from "@/lib/data/types";
 import { proposal } from "@/lib/data/contract";
 
@@ -23,13 +23,18 @@ describe("project summaries", () => {
     const b = s[1];
     expect(b).toMatchObject({ total: 3, done: 1, inProgress: 1, open: 1, noOwner: 1, overdue: 1, waiting: 1 });
     expect(s[2].key).toBe(NO_PROJECT);
-    expect(new Set(s.slice(0, 2).map((x) => x.color)).size).toBe(2);
   });
 
   it("leaves sealed work out when asked, items and proposals alike", () => {
     const sealedP = prop({ data: proposal({ sensitivity: { level: "sealed", categories: ["medical"], reason: "r" } }) });
     const s = summarize([it_({ project: "Benefits", sealed: true })], [sealedP], meetings, now, { includeSealed: false });
     expect(s).toEqual([]);
+  });
+
+  it("colors come from the name: the same for every viewer, distinct across the demo projects", () => {
+    const names = ["Open enrollment 2027", "Year-end reviews", "Handbook refresh", "Benefits vendor RFP", "Q1 hiring and onboarding"];
+    expect(new Set(names.map(colorOf)).size).toBe(5);
+    expect(colorOf("Open enrollment 2027")).toBe(colorOf("Open enrollment 2027"));
   });
 
   it("a done item is never overdue", () => {

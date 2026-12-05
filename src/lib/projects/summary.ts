@@ -8,6 +8,13 @@ export const NO_PROJECT = "\u0000none";
 /** Project colors reuse the workstream marks, the same way the Version 3 mockup does. */
 const PALETTE = ["--w-tr-mark", "--w-pd-mark", "--w-ex-mark", "--w-er-mark", "--w-ta-mark", "--w-py-mark"] as const;
 
+/** A project's color comes from its name, so it is the same for every viewer and never shifts when another project appears. */
+export function colorOf(name: string): string {
+  let h = 7;
+  for (const ch of name) h = (h * 31 + ch.codePointAt(0)!) >>> 0;
+  return PALETTE[h % PALETTE.length];
+}
+
 export type ProjectSummary = {
   key: string;
   name: string | null;
@@ -62,7 +69,7 @@ export function summarize(items: Item[], proposals: StoredProposal[], meetings: 
     get(proposalProject(p, meetings)).waiting++;
   }
   const list = [...by.values()].sort((a, b) => (a.name === null ? 1 : b.name === null ? -1 : 0));
-  list.forEach((s, k) => { s.color = s.name === null ? "--muted" : PALETTE[k % PALETTE.length]; });
+  for (const s of list) s.color = s.name === null ? "--muted" : colorOf(s.name);
   return list;
 }
 

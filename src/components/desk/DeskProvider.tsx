@@ -267,12 +267,25 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     }
   }, [refresh]);
 
+  // Counts are made from what this viewer can read; the clock only matters for "overdue", so a day boundary is close enough.
+  const [day, setDay] = useState<string | null>(null);
+  useEffect(() => {
+    const tick = () => setDay(new Date().toDateString());
+    queueMicrotask(tick);
+    const t = setInterval(tick, 60_000);
+    return () => clearInterval(t);
+  }, []);
+  const projects = useMemo(() => (day ? summarize(items, proposals, meetings, new Date(day)) : []), [items, proposals, meetings, day]);
+  // A picked project that no longer exists (after a reset or a switch of viewer) falls back to every project.
+  const picked = project !== null && projects.some((p) => p.key === project) ? project : null;
+  const pickedName = picked && picked !== NO_PROJECT ? picked : "";
+
   const readNotes = async (): Promise<boolean> => {
     if (!repo || !meta || inFlight.current.has("read")) return false;
     inFlight.current.add("read");
     setBusy(true); setNotice(null);
     const { notes, title, date } = draft;
-    const proj = draft.project.trim() || (project && project !== NO_PROJECT ? project : "");
+    const proj = draft.project.trim() || pickedName;
     try {
       const sig = JSON.stringify([notes, title, date, proj]);
       if (!readKey.current || readKey.current.sig !== sig) readKey.current = { sig, key: newKey() };
@@ -309,7 +322,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     inFlight.current.add("hand"); setBusy(true);
     try {
       const proposal = handProposal(h);
-      const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: proposal.title, notes: handNotes(h), meetingDate: null, clientKey: newKey(), project: project && project !== NO_PROJECT ? project : copy.projects.handDefault });
+      const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: proposal.title, notes: handNotes(h), meetingDate: null, clientKey: newKey(), project: pickedName || copy.projects.handDefault });
       await repo.saveProposals(actor.id, meeting.id, [proposal]);
       setNotice({ tone: "ok", text: copy.hand.added });
       await refresh();
@@ -354,17 +367,6 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     queueMicrotask(() => { void loadDemoNow(); });
   }, [live, repo, meta, loadDemoNow]);
 
-  // Counts are made from what this viewer can read; the clock only matters for "overdue", so a day boundary is close enough.
-  const [day, setDay] = useState<string | null>(null);
-  useEffect(() => {
-    const tick = () => setDay(new Date().toDateString());
-    queueMicrotask(tick);
-    const t = setInterval(tick, 60_000);
-    return () => clearInterval(t);
-  }, []);
-  const projects = useMemo(() => (day ? summarize(items, proposals, meetings, new Date(day)) : []), [items, proposals, meetings, day]);
-  // A picked project that no longer exists (after a reset or a switch of viewer) falls back to every project.
-  const picked = project !== null && projects.some((p) => p.key === project) ? project : null;
 
   const value: DeskState = {
     mode: live ? "live" : joining ? "joining" : repo ? "guest" : "loading",

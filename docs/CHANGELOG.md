@@ -20,3 +20,9 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 ## Settings and admin (2026-12-04)
 - New Settings page (`/settings`, a link in the rail and a gear on phones), grouped by job: Demo desk (load, guest reset, owner-only "Start a fresh desk" with an inline confirm), Team (desk name, people and roles), AI and privacy (readers on this server, the desk's AI rules, how many visible cards may go into a summary), This session.
 - Convex `admin:setRole`, `admin:renameDesk` (owners of the current desk only; a desk always keeps an owner) and `admin:deskPeople` (names and roles only, no counts or scores). Contract A1 to A4 in `convex/admin.ts`, 24 tests written first by a Test Author subagent.
+
+## Projects (2026-12-05)
+- The demo desk now holds five fictional HR projects, each read from its own meeting through the real post-pass: 15 cards, 2 sealed, 6 proposals waiting. Desks loaded before keep their first meeting and gain the four new ones.
+- Meetings and items carry an optional `project` (R16). Items also keep the RASCI names from their proposal as `roles`. A blank project stays null (shown as "Other work"); it never borrows the creator-only meeting title, and a name the sensitivity net flags is dropped.
+- Projects in the rail with open counts, a Projects panel on Today (progress and gaps per project), and a project picker on Today, Intake, Work and People. Picking a project focuses every page on it. Colors come from the project name, so every viewer sees the same color.
+- Fresh review: 1 high fixed (meeting title could leak as a project name, now null plus a contract test), 1 medium fixed (a vanished project was still applied to new readings), lows fixed except old demo desks keeping their first meeting without a project (start a fresh desk to fix).

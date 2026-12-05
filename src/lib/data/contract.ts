@@ -802,11 +802,23 @@ export function repoContract(label: string, make: () => Repo): void {
       expect((await repo.getItem(OWNER, item.id)).project).toBe("Open enrollment 2027");
     });
 
-    it("a blank project falls back to the meeting title", async () => {
+    it("a blank project stays null and never borrows the creator-only meeting title", async () => {
       const repo = make();
       const ws = await repo.createWorkspace(OWNER, "W");
-      expect((await repo.saveMeeting(OWNER, ws.id, { title: "Handbook review", notes: "n" })).project).toBe("Handbook review");
-      expect((await repo.saveMeeting(OWNER, ws.id, { title: "Second", notes: "n", project: "   " })).project).toBe("Second");
+      await repo.addMember(OWNER, ws.id, COLLEAGUE);
+      const m = await repo.saveMeeting(OWNER, ws.id, { title: "Dana Reyes 1:1 private notes", notes: "n" });
+      expect(m.project).toBeNull();
+      expect((await repo.saveMeeting(OWNER, ws.id, { title: "Second", notes: "n", project: "   " })).project).toBeNull();
+      const [p] = await repo.saveProposals(OWNER, m.id, [proposal()]);
+      await repo.acceptProposal(OWNER, p.id);
+      expect(JSON.stringify(await repo.listItems(COLLEAGUE, ws.id))).not.toContain("private notes");
+      expect(JSON.stringify(await repo.boardShareable(OWNER, ws.id))).not.toContain("private notes");
+    });
+
+    it("a project name the sensitivity net flags is not stored", async () => {
+      const repo = make();
+      const ws = await repo.createWorkspace(OWNER, "W");
+      expect((await repo.saveMeeting(OWNER, ws.id, { title: "t", notes: "n", project: "Lee medical leave plan" })).project).toBeNull();
     });
 
     it("a project name over 80 characters is refused", async () => {

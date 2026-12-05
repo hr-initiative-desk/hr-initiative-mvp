@@ -145,7 +145,7 @@ export const saveMeeting = mutation({
       const prior = await ctx.db.query("meetings").withIndex("by_ws_creator_key", (q) => q.eq("workspaceId", ws._id).eq("createdBy", me).eq("clientKey", clientKey)).first();
       if (prior) return meetingOut(prior);
     }
-    const id = await ctx.db.insert("meetings", { workspaceId: ws._id, createdBy: me, title, notes, meetingDate: meetingDate ?? null, createdAt: now(), project: projectName(project, title), ...(clientKey !== undefined ? { clientKey } : {}) });
+    const id = await ctx.db.insert("meetings", { workspaceId: ws._id, createdBy: me, title, notes, meetingDate: meetingDate ?? null, createdAt: now(), project: projectName(project), ...(clientKey !== undefined ? { clientKey } : {}) });
     return meetingOut((await ctx.db.get(id))!);
   },
 });

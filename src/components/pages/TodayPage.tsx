@@ -9,12 +9,12 @@ import { useDesk } from "@/components/desk/DeskProvider";
 import BriefPanel from "@/components/desk/BriefPanel";
 import { ProjectPicker, ProjectsPanel } from "@/components/desk/Projects";
 import { NO_PROJECT, inProject, proposalProject } from "@/lib/projects/summary";
-
-const projectName = (k: string) => (k === NO_PROJECT ? copy.projects.none : k);
 import { Button, Chip, Empty, FN_MARK, FunctionChip, PageHeader, Panel, Progress, Row, Rows, isFn } from "@/ui/kit";
 import { greeting, todayLabel } from "@/lib/greeting/greeting";
 import { daysUntil, shortDate } from "@/ui/format";
 import { copy } from "@/ui/copy";
+
+const projectName = (k: string) => (k === NO_PROJECT ? copy.projects.none : k);
 
 function useNow() {
   const [now, setNow] = useState<Date | null>(null);

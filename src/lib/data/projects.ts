@@ -1,10 +1,15 @@
 // R16 helpers shared by every adapter (local and Convex), so projects and roles follow one rule.
 import { MAX_PROJECT } from "./types";
+import { scanSensitivity } from "@/lib/sensitivity";
 
-/** R16: a trimmed project name; blank falls back to the meeting title. */
-export const projectName = (project: string | null | undefined, title: string): string | null => {
-  const p = (project ?? "").trim();
-  return (p || title.trim()).slice(0, MAX_PROJECT) || null;
+/**
+ * R16: a trimmed project name, or null. Meetings are creator only, so the meeting title is never used as a fallback
+ * (project names are seen by everyone on the desk). A name the sensitivity net flags is dropped, not stored.
+ */
+export const projectName = (project: string | null | undefined): string | null => {
+  const p = (project ?? "").trim().slice(0, MAX_PROJECT);
+  if (!p) return null;
+  return scanSensitivity(p).categories.length ? null : p;
 };
 /** R16: RASCI names only (no basis), each list copied. */
 export const rolesOf = (r: { responsible: string | null; approve: string | null; consult: string[]; support: string[]; inform: string[] } | undefined | null) =>

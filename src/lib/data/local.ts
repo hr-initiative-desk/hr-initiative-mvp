@@ -79,7 +79,7 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
         const prior = s.meetings.find((x) => x.id === s.meetingKeys![slot]);
         if (prior) return clone(prior);
       }
-      const project = projectName(input.project, input.title);
+      const project = projectName(input.project);
       const m: Meeting = { id: id(), workspaceId, createdBy: actor, title: input.title, notes: input.notes, meetingDate: input.meetingDate ?? null, createdAt: now(), project };
       s.meetings.push(m);
       if (slot) s.meetingKeys[slot] = m.id;
