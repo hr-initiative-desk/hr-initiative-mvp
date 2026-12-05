@@ -178,3 +178,8 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Guest "Viewing as: A colleague" is kept for the browser tab (sessionStorage `hrid-viewer-v1`), so a refresh mid demo no longer flips back to "You" and makes the sealed cards look like they came back. A new visit or a new tab still starts as "You". Reset demo and Load the demo desk still switch to "You". Signed-in desks never read it.
 - `src/lib/viewer/stored.ts` with tests first (watched to fail); `npm run verify` green (808 tests). Checked by hand on `npm run dev`: colleague, refresh, still colleague; You, refresh, still You.
 - Found in the Task 2 judge walkthrough by Akbari (Group 40).
+
+## Progress board (Dec 5)
+- PRD section 2.1 "Progress board": per item status, up to 2 owners, linked PRs and commits. Reads GitHub live (cached 5 minutes) plus `docs/product/ASSIGNMENTS.json`; shows the last published snapshot if GitHub is unreachable.
+- Claim an item by asking Claude, or by tagging a PR title, PR body or commit with `[item:ID]`. A merged tagged PR marks the item done.
+- `npm run check:assignments` (part of verify) enforces the 2 owner limit.

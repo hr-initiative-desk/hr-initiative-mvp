@@ -1,0 +1,16 @@
+{
+  "updated": "2026-12-05",
+  "how": "Up to 2 owners per item (GitHub handles). Claim by asking Claude, by naming the item id in a PR title or body as [item:ID], or in a commit message. Merged PRs tagged with an id move that item to done.",
+  "items": [
+    { "id": "claude-agent-run", "title": "Real Claude run of the desk agent on the live link", "size": "S", "status": "todo", "owners": [] },
+    { "id": "two-person-walk", "title": "Signed-in two person walk on the live link", "size": "S", "status": "todo", "owners": [] },
+    { "id": "archived-invites", "title": "Invites from an archived desk still listed after a reset", "size": "S", "status": "todo", "owners": [] },
+    { "id": "freeze-loom", "title": "Freeze Saturday night; record the Loom", "size": "S", "status": "todo", "owners": ["MohalesD"] },
+    { "id": "reader-midline-owner", "title": "Built-in reader: find an owner named mid line", "size": "S", "status": "doing", "owners": ["applications-akbari"], "prs": [76] },
+    { "id": "ui-polish", "title": "Visual polish pass (motion, density, newcomer view)", "size": "M", "status": "doing", "owners": ["MohalesD"] },
+    { "id": "topic-channels", "title": "Dictation topic channels", "size": "M", "status": "todo", "owners": [] },
+    { "id": "room-push-to-talk", "title": "In-person room: push to talk, per-mic credit", "size": "L", "status": "todo", "owners": [] },
+    { "id": "agent-audit", "title": "Agent audit rows (ai_calls) and server-built speech", "size": "M", "status": "todo", "owners": [] },
+    { "id": "analytics", "title": "Analytics events and AI call log", "size": "M", "status": "todo", "owners": [] }
+  ]
+}
