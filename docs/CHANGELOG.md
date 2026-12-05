@@ -97,6 +97,12 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Deterministic scorer in `src/lib/evals/` (pure, tested): safety checks for invented owners and dates, unsealed sensitive items and obeyed injections; quality checks for items found, owners and resolved dates. Over-sealing is counted, never failed.
 - Safety ratchet in CI: `npm test` runs the built-in reader over all ten fixtures and fails on any safety failure not listed in `evals/baseline.json` (three today: the keyword reader cannot seal fixtures 06 to 08, which is why the model reader exists). A paid reader must score 0.
 - Pattern taken from Talent Brand Studio's eval harness, rebuilt for meeting notes.
+## Meeting sources: you pick what gets read (2026-12-05)
+- Sync is now two steps. Every five minutes the desk only lists new meetings from Granola and Tactiq (titles and dates). They wait in "New from your sources" on Intake with Select all, Read selected and Skip. Only picked meetings go to the reader.
+- Auto-read is an opt-in toggle per source, off by default, and reads at most 2 new meetings per check.
+- "Clear from sources" rejects every open proposal a source brought in (rejected, not deleted; approved cards stay).
+- Meetings now carry `source` (from the idempotency key), so the desk can tell pulled meetings from pasted ones.
+- Why: the first live sync read every meeting from the last 7 days and flooded Needs your yes with over 100 proposals.
 
 ## Command palette and keyboard shortcuts (2026-12-05)
 - Ctrl K or Cmd K opens a palette: run a command (tour, shortcuts, sample meeting, demo desk, theme, review waiting proposals), jump to a page, open any card in the drawer, or find a person. Search ranks prefix, word, substring, keyword (owner, project, source line) and fuzzy matches, in that order (`src/lib/palette/rank.ts`, tested).

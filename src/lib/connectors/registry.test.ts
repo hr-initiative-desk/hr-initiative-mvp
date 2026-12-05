@@ -112,3 +112,25 @@ describe("set-aside meetings", () => {
     expect(unstick(s).seen).toEqual(["a"]);
   });
 });
+
+describe("the pick list", () => {
+  const base: Saved = { mode: "live", paused: false, since: "", lastSyncAt: null, problem: null, seen: ["done"], log: [], found: [] };
+  const ref = (externalId: string, date: string | null) => ({ externalId, title: externalId, date, url: null });
+  it("lists new meetings newest first, never twice and never one already read or skipped", async () => {
+    const { addFound } = await import("@/components/desk/MeetingSync");
+    const a = addFound(base, [ref("old", "2026-12-01"), ref("done", "2026-12-05"), ref("new", "2026-12-04")]);
+    expect(a.found!.map((f) => f.externalId)).toEqual(["new", "old"]);
+    const b = addFound(a, [ref("new", "2026-12-04"), ref("newer", "2026-12-05")]);
+    expect(b.found!.map((f) => f.externalId)).toEqual(["newer", "new", "old"]);
+    expect(addFound(b, [ref("old", null)])).toBe(b);
+  });
+  it("takes read or skipped meetings off the list for good, and reads nothing by default", async () => {
+    const { addFound, markDone, unstick } = await import("@/components/desk/MeetingSync");
+    const s = markDone(addFound(base, [ref("x", "2026-12-05"), ref("y", "2026-12-04")]), ["x"]);
+    expect(s.found!.map((f) => f.externalId)).toEqual(["y"]);
+    expect(s.seen).toContain("x");
+    expect(unstick(s).seen).toContain("x");
+    expect(addFound(s, [ref("x", "2026-12-05")]).found!.map((f) => f.externalId)).toEqual(["y"]);
+    expect(base.autoRead).toBeFalsy();
+  });
+});
