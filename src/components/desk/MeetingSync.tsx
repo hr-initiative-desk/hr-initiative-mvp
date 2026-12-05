@@ -14,8 +14,8 @@ const c = copy.sources;
 export const SYNC_EVERY_MS = 5 * 60_000;
 const LOOKBACK_MS = 7 * 86_400_000;
 const LOG_MAX = 8;
-/** Meetings read per request; the reader takes 20 to 40 seconds each, so a pick is read in batches. */
-export const READ_BATCH = 3;
+/** Meetings read per request. One at a time: the reader takes 20 to 40 seconds each, so one request stays inside the server time limit and the progress bar moves per meeting. */
+export const READ_BATCH = 1;
 /** With auto-read on, at most this many meetings are read per check, so one busy day never floods "Needs your yes". */
 export const AUTO_READ_MAX = 2;
 
@@ -29,7 +29,10 @@ export type Saved = { mode: "off" | "live" | "sample"; paused: boolean; since: s
 /** How many skipped meetings are kept to put back; the oldest fall off (they stay in seen, so they are not listed again). */
 export const SKIPPED_MAX = 100;
 export const MAX_TRIES = 3;
-export type SourceView = { id: ConnectorId; name: string; status: SourceStatus; lastSyncAt: string | null; log: LogRow[]; mode: Saved["mode"]; paused: boolean; found: Found[]; skipped: Found[]; autoRead: boolean; reading: number };
+/** Where a read of picked meetings is. Two steps per meeting: fetch it from the source, then read it for commitments.
+ *  stageAt is when the current step began, so the bar can creep forward while a slow step runs. */
+export type ReadProgress = { total: number; done: number; stage: "fetch" | "read"; title: string; stageAt: number; cancelling: boolean };
+export type SourceView = { id: ConnectorId; name: string; status: SourceStatus; lastSyncAt: string | null; log: LogRow[]; mode: Saved["mode"]; paused: boolean; found: Found[]; skipped: Found[]; autoRead: boolean; reading: number; progress: ReadProgress | null };
 
 type SyncState = {
   /** False when the server has no secret for sealing tokens; sample mode still works. */
@@ -43,6 +46,8 @@ type SyncState = {
   syncNow(id: ConnectorId): Promise<void>;
   /** Reads the picked meetings into proposals. */
   read(id: ConnectorId, externalIds: string[]): Promise<void>;
+  /** Stops a read in progress. Meetings already read stay read; the rest stay on the list. */
+  cancelRead(id: ConnectorId): void;
   /** Sets picked meetings aside without reading them. They move to "Skipped", where Restore puts them back; an Undo toast follows. */
   skip(picks: { id: ConnectorId; ids: string[] }[]): void;
   /** Puts skipped meetings back on the pick list. */
@@ -193,7 +198,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     }
   }, [serverOn, write]);
 
-  const [reading, setReading] = useState<Record<string, number>>({});
+  const [progress, setProgress] = useState<Record<string, ReadProgress>>({});
+  const aborts = useRef<Record<string, AbortController>>({});
   const logRow = (row: LogRow) => (x: Saved): Saved => ({ ...x, log: [row, ...x.log.filter((r) => r.externalId !== row.externalId)].slice(0, LOG_MAX) });
 
   const fail = useCallback((id: ConnectorId, code: string | undefined, quiet: boolean) => {
@@ -202,19 +208,24 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     if (!quiet) deskRef.current.say({ tone: "warn", text: problem === "reconnect" ? c.reconnectNote(c.names[id]) : c.down(c.names[id]) });
   }, [write]);
 
-  // Step 2: read the meetings the person picked, a few per request, each into proposals. Done ones leave the list.
+  // Step 2: read the meetings the person picked, one at a time, each into proposals. Done ones leave the list.
+  // Each meeting is two steps (fetch it, read it) and the person sees which one, with a Cancel that stops at once.
   const read = useCallback(async (id: ConnectorId, externalIds: string[]) => {
     const s = savedRef.current?.[id];
-    if (!s || s.mode === "off" || !deskRef.current.repo) return;
+    if (!s || s.mode === "off" || !deskRef.current.repo || aborts.current[id]) return;
     const picked = (s.found ?? []).filter((f) => externalIds.includes(f.externalId));
     if (!picked.length) return;
     const name = c.names[id];
+    const ctl = new AbortController();
+    aborts.current[id] = ctl;
     let read = 0;
-    let left = picked.length;
-    setReading((r) => ({ ...r, [id]: left }));
+    let stopped = false;
+    const step = (done: number, stage: ReadProgress["stage"], title: string) => setProgress((p) => ({ ...p, [id]: { total: picked.length, done, stage, title, stageAt: Date.now(), cancelling: ctl.signal.aborted } }));
     try {
       for (let i = 0; i < picked.length; i += READ_BATCH) {
+        if (ctl.signal.aborted) { stopped = true; break; }
         const batch = picked.slice(i, i + READ_BATCH);
+        step(i, "fetch", batch[0].title);
         let meetings: SyncedMeeting[] = [];
         let waiting: string[] = [];
         let failed: string[] = [];
@@ -222,7 +233,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
           const all = sampleMeetings(id);
           meetings = batch.map((b) => all.find((m) => m.externalId === b.externalId)).filter((m): m is SyncedMeeting => !!m);
         } else {
-          const res = await fetch(`/api/connectors/${id}/sync`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refs: batch.map(({ externalId, title, date, url }) => ({ externalId, title, date, url })) }), signal: AbortSignal.timeout(75_000) });
+          const res = await fetch(`/api/connectors/${id}/sync`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refs: batch.map(({ externalId, title, date, url }) => ({ externalId, title, date, url })) }), signal: AbortSignal.any([ctl.signal, AbortSignal.timeout(75_000)]) });
           const out = (await res.json()) as { ok: boolean; code?: string; meetings?: SyncedMeeting[]; waiting?: string[]; failed?: string[] };
           if (!out.ok) { fail(id, out.code, false); return; }
           meetings = out.meetings ?? []; waiting = out.waiting ?? []; failed = out.failed ?? [];
@@ -232,21 +243,26 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         note(waiting, "empty");
         note(failed, "failed");
         for (const m of meetings) {
-          const r = await deskRef.current.ingest({ key: `${id}:${m.externalId}`, title: m.title, notes: m.text, date: m.date });
+          if (ctl.signal.aborted) { stopped = true; break; }
+          step(i, "read", m.title);
+          const r = await deskRef.current.ingest({ key: `${id}:${m.externalId}`, title: m.title, notes: m.text, date: m.date, signal: ctl.signal });
+          if (!r.ok && ctl.signal.aborted) { stopped = true; break; }
           const row: LogRow = { externalId: m.externalId, title: m.title, date: m.date, at, url: m.url, result: r.ok ? "proposed" : "failed", ...(r.ok ? { found: r.found, sealed: r.sealed } : {}) };
           write(id, (x) => logRow(row)(r.ok ? markDone(x, [m.externalId]) : x));
           if (!r.ok) note([m.externalId], "failed");
           if (r.ok) read += 1;
         }
-        left -= batch.length;
-        setReading((r) => ({ ...r, [id]: Math.max(0, left) }));
+        if (stopped) break;
+        step(i + batch.length, "fetch", "");
       }
       write(id, (x) => ({ ...x, problem: null }));
-      deskRef.current.say(read ? { tone: "ok", text: c.pulled(name, read) } : { tone: "warn", text: c.nothingRead(name) });
+      deskRef.current.say(stopped ? { tone: "ok", text: c.readStopped(read) } : read ? { tone: "ok", text: c.pulled(name, read) } : { tone: "warn", text: c.nothingRead(name) });
     } catch {
-      fail(id, undefined, false);
+      if (ctl.signal.aborted) deskRef.current.say({ tone: "ok", text: c.readStopped(read) });
+      else fail(id, undefined, false);
     } finally {
-      setReading((r) => { const n = { ...r }; delete n[id]; return n; });
+      delete aborts.current[id];
+      setProgress((p) => { const n = { ...p }; delete n[id]; return n; });
     }
   }, [fail, write]);
 
@@ -333,7 +349,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     checked: saved !== null && serverOn !== null,
     sources: CONNECTOR_IDS.map((id) => {
       const s = saved?.[id] ?? OFF;
-      return { id, name: c.names[id], status: statusOf(s, busy.has(id) || id in reading), lastSyncAt: s.lastSyncAt, log: s.log, mode: s.mode, paused: s.paused, found: s.found ?? [], skipped: s.skipped ?? [], autoRead: Boolean(s.autoRead), reading: reading[id] ?? 0 };
+      return { id, name: c.names[id], status: statusOf(s, busy.has(id) || id in progress), lastSyncAt: s.lastSyncAt, log: s.log, mode: s.mode, paused: s.paused, found: s.found ?? [], skipped: s.skipped ?? [], autoRead: Boolean(s.autoRead), reading: progress[id] ? progress[id].total - progress[id].done : 0, progress: progress[id] ?? null };
     }),
     // A full page load on purpose: the server answers with a redirect to the source's own sign-in page.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
@@ -341,6 +357,12 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     sample: (id) => { write(id, (s) => ({ ...s, mode: "sample", paused: false, problem: null })); queueMicrotask(() => { void pull(id, false); }); },
     syncNow: (id) => pull(id, false),
     read,
+    cancelRead: (id) => {
+      const ctl = aborts.current[id];
+      if (!ctl) return;
+      ctl.abort();
+      setProgress((p) => (p[id] ? { ...p, [id]: { ...p[id], cancelling: true } } : p));
+    },
     skip: (picks) => {
       const groups = picks.filter((g) => g.ids.length);
       if (!groups.length) return;
@@ -360,7 +382,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       setServerOn((on) => { const n = new Set(on); n.delete(id); return n; });
       write(id, (s) => ({ ...s, mode: "off", paused: false, problem: null, found: [] }));
     },
-  }), [liveReady, saved, serverOn, busy, reading, pull, read, write]);
+  }), [liveReady, saved, serverOn, busy, progress, pull, read, write]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
