@@ -17,12 +17,12 @@ async function run(browser, width) {
   page.on("request", (r) => { if (r.url().endsWith("/api/agent")) sent = r.postData() ?? ""; });
   page.on("response", async (r) => { if (r.url().endsWith("/api/agent")) got = await r.text().catch(() => ""); });
   await page.goto(`${BASE}/?demo=1`, { waitUntil: "networkidle" });
-  await page.locator("#agent-title").waitFor({ timeout: 30_000 });
+  await page.locator("#ask-title").waitFor({ timeout: 30_000 });
   const t0 = Date.now();
   await page.getByRole("button", { name: "Clear the bottlenecks" }).click();
   await page.locator("[data-testid=agent-run]").waitFor({ timeout: 90_000 });
   const ms = Date.now() - t0;
-  const by = await page.locator("[data-testid=agent-run]").getByText(/AI-drafted plan|Built-in planner/).innerText();
+  const by = await page.locator("[data-testid=desk-turn]").getByText(/AI-drafted plan|Built-in planner/).innerText();
   check(`${tag}: the agent plans`, true, `${by}, ${ms} ms`);
   const steps = await page.locator("[data-testid=agent-run] ol li").count();
   check(`${tag}: it shows the tool steps it took`, steps >= 1, `${steps}`);
@@ -31,9 +31,9 @@ async function run(browser, width) {
   check(`${tag}: it proposes steps or drafts`, actions + drafts >= 1, `${actions} steps, ${drafts} drafts`);
   check(`${tag}: the request carried no sealed card`, sent.length > 0 && !SEALED.test(sent));
   check(`${tag}: the answer names no sealed category`, !SEALED.test(got));
-  if (SHOTS) await page.locator("#agent-title").scrollIntoViewIfNeeded().then(() => page.screenshot({ path: `${SHOTS}/agent-${width}.png`, fullPage: false }));
+  if (SHOTS) await page.locator("#ask-title").scrollIntoViewIfNeeded().then(() => page.screenshot({ path: `${SHOTS}/agent-${width}.png`, fullPage: false }));
   if (actions) {
-    await page.locator("[data-testid=agent-action]").first().getByRole("button", { name: "Approve" }).click();
+    await page.locator("[data-testid=agent-action]").first().getByRole("button", { name: /^Approve the step/ }).click();
     await page.locator("[data-testid=agent-action]").first().getByText("Done").waitFor({ timeout: 10_000 }).then(() => check(`${tag}: approving a step applies it`, true)).catch(() => check(`${tag}: approving a step applies it`, false));
   }
   check(`${tag}: no page errors`, errors.length === 0, errors[0]);

@@ -113,7 +113,19 @@ export function useListen(onFinal: (text: string) => void) {
   useEffect(() => { finalRef.current = onFinal; }, [onFinal]);
   useEffect(() => () => { const r = rec.current; if (r) { r.onresult = r.onend = r.onerror = null; r.abort?.(); } }, []);
 
+  const heardRef = useRef("");
+  useEffect(() => { heardRef.current = heard; }, [heard]);
   const stop = useCallback(() => { rec.current?.stop(); }, []);
+  /** Stops listening without asking anything, and hands back what was heard so far (so a half-said question can be finished by hand). */
+  const cancel = useCallback((): string => {
+    const r = rec.current;
+    const said = heardRef.current;
+    if (!r) return "";
+    r.onresult = r.onend = r.onerror = null;
+    if (r.abort) r.abort(); else r.stop();
+    rec.current = null; setListening(false); setHeard("");
+    return said;
+  }, []);
   const start = useCallback(() => {
     if (rec.current) return; // already listening: a double click never starts a second recognizer
     const Ctor = recCtor();
@@ -144,5 +156,5 @@ export function useListen(onFinal: (text: string) => void) {
     try { r.start(); setListening(true); } catch { rec.current = null; setNote(copy.voice.noMic); }
   }, []);
 
-  return { listening, heard, note, start, stop };
+  return { listening, heard, note, start, stop, cancel };
 }
