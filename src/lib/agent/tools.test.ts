@@ -27,6 +27,24 @@ describe("agent tools", () => {
     expect(projectStatus(board, {}, T).find((p) => p.project === "Open enrollment")).toMatchObject({ total: 3, done: 1, overdue: 1, noOwner: 1 });
     expect(workFor(board, { name: "dana" }, T).map((c) => c.ref)).toEqual(["c1", "c3"]);
   });
+  it("spells out the card a blocked card waits on, so the model never guesses", () => {
+    expect(listCards(board, { blocked: true }, T)[0]).toMatchObject({ ref: "c3", waitsOn: "c1", waitsOnTitle: "Card c1", waitsOnStatus: "open" });
+    expect(listCards(board, { noOwner: true }, T)[0]).not.toHaveProperty("waitsOnTitle");
+  });
+  it("never spells out a sealed card a shareable card waits on", () => {
+    const b = cleanBoard([card("c1", { title: "Process FMLA paperwork" }), card("c2", { waitsOn: "c1" })]);
+    const got = listCards(b, {}, T);
+    expect(got.map((c) => c.ref)).toEqual(["c2"]);
+    expect(got[0]).not.toHaveProperty("waitsOnTitle");
+    expect(workFor(b, { name: "dana" }, T)[0]).not.toHaveProperty("waitsOnTitle");
+  });
+  it("never proposes relinking a card that already waits on another", () => {
+    const f = checkFinish({ summary: "", drafts: [], actions: [
+      { kind: "link", ref: "c3", waitsOn: "c2", why: "Make the blocker explicit" },
+      { kind: "link", ref: "c2", waitsOn: "c1", why: "It needs the first card" },
+    ] }, board);
+    expect(f.finish.actions.map((a) => a.ref)).toEqual(["c2"]);
+  });
   it("rejects bad arguments and unknown tools without throwing", () => {
     expect(runTool("list_cards", { dueWithinDays: "soon" }, board, T)).toEqual({ error: "bad arguments" });
     expect(runTool("delete_everything", {}, board, T)).toMatchObject({ error: expect.stringContaining("unknown") });
