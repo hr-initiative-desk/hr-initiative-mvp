@@ -21,6 +21,8 @@ const INVITE_KEY = "hrid-invite-token";
 function stashInviteToken() {
   if (typeof window === "undefined") return;
   const url = new URL(window.location.href);
+  // A Clerk invite ticket must reach the sign-up form, or the person lands on the guest demo (links sent before /join existed).
+  if (url.searchParams.has("__clerk_ticket") && url.pathname !== "/join") { window.location.replace(`/join${url.search}`); return; }
   const t = url.searchParams.get("invite");
   if (!t) return;
   url.searchParams.delete("invite");

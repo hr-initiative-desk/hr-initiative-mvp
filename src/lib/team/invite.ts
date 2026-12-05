@@ -60,9 +60,10 @@ export async function hashInviteToken(token: string): Promise<string> {
   return Array.from(new Uint8Array(buf), (x) => x.toString(16).padStart(2, "0")).join("");
 }
 
-/** The landing link after sign-up: the app root with the token, which the desk accepts once the person is signed in. */
+/** Where an invite lands: /join, which opens sign-up (Clerk adds its ticket) or sign-in; the desk accepts the token after that. */
+export const JOIN_PATH = "/join";
 export function landingUrl(origin: string, token: string): string {
-  return `${origin.replace(/\/+$/, "")}/?invite=${encodeURIComponent(token)}`;
+  return `${origin.replace(/\/+$/, "")}${JOIN_PATH}?invite=${encodeURIComponent(token)}`;
 }
 
 /** A short message to paste into WhatsApp or a text, for when email lands in spam. */

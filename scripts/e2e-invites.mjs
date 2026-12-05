@@ -42,7 +42,7 @@ for (const [w, h, tag] of [[1280, 900, "1280"], [390, 844, "390"]]) {
   await p.waitForTimeout(400);
   await panel.getByRole("button", { name: "Copy WhatsApp message" }).first().click();
   const clip = await p.evaluate(() => navigator.clipboard.readText());
-  ok(clip.startsWith("Hi Ben") && clip.includes("/?invite=inv_"), "whatsapp message copied");
+  ok(clip.startsWith("Hi Ben") && clip.includes("/join?invite=inv_"), "whatsapp message copied");
   ok(!/[–—]/.test(clip), "no dashes in message");
   await panel.screenshot({ path: `${out}/two-invites-${tag}.png` });
   await panel.getByRole("button", { name: "Revoke" }).first().click();
@@ -63,6 +63,22 @@ for (const [w, h, tag] of [[1280, 900, "1280"], [390, 844, "390"]]) {
   await p.evaluate(() => sessionStorage.setItem("hrid-viewer-v1", "colleague"));
   await p.reload({ waitUntil: "networkidle" });
   ok(await p.locator("section[aria-labelledby='invite-title']").count() === 0, "colleague (non-owner) sees no invite panel");
+  await ctx.close();
+}
+// Invite landing: /join shows the sign-up panel; an emailed Clerk link to "/" (sent before /join existed) forwards there.
+{
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
+  const p = await ctx.newPage();
+  await p.goto(`${base}/join`, { waitUntil: "networkidle" });
+  ok(await p.locator("[data-join]").count() === 1, "join page renders");
+  const guestOnly = (await p.locator("[data-join]").innerText()).includes("guest demo");
+  await p.screenshot({ path: `${out}/join-390.png`, fullPage: true });
+  const tok = "inv_" + "a".repeat(43);
+  await p.goto(`${base}/?__clerk_ticket=t_test&__clerk_status=sign_up&invite=${tok}`, { waitUntil: "networkidle" });
+  await p.waitForTimeout(2500);
+  const u = new URL(p.url());
+  ok(guestOnly || (u.pathname === "/join" && u.searchParams.get("__clerk_ticket") === "t_test"), `old emailed link forwards to /join (got ${u.pathname}${guestOnly ? ", guest build" : ""})`);
+  ok(guestOnly || !u.searchParams.has("invite"), "invite token leaves the address bar");
   await ctx.close();
 }
 await b.close();
