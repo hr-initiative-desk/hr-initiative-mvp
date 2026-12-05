@@ -225,3 +225,6 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Card drawer: a Follow up section drafts the same nudge for one card. Cmd+K: "Draft follow-ups for late work". Desk agent: new read-only `follow_ups` tool (prompt `agent-v4`); the built-in planner drafts one note per commitment for follow-up goals; agent drafts now show the notes quote and an Open in mail button. Cards whose notes trip the net are left off the agent board.
 - Never: sealed cards, cards whose notes touch private matters (held, with a count), per-person counts or rankings, sending without a click.
 - Checks: rules tests (21), route tests (5), agent tool tests (2 new), `npm run e2e:followups` (new), a11y sweep scans an approved follow-up and the drawer section, contrast unchanged. Fresh-context review: 2 high, 6 medium fixed (prompt file bundled for Vercel, approved text frozen, stale AI drafts after an owner change, flagged quotes on the agent board, sealed titles in the overnight list, empty-board snapshot on a viewer switch, Run it now keeping the morning list, focus after Approve).
+
+## Follow-ups: no repeated subject line (2026-12-05)
+- An AI draft that repeats "Subject: ..." as its first line has that line dropped (seen on live with OpenAI in Chat mode); the subject keeps its own field.

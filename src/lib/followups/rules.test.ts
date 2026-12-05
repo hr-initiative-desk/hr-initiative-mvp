@@ -120,6 +120,11 @@ describe("AI drafts are checked", () => {
     expect(r.draft.text).not.toMatch(/[\u2014\u2013]/);
   });
 
+  it("drops a subject line the model repeated inside the text", () => {
+    const r = acceptDraft({ subject: "Reminder", text: `Subject: Reminder\n\nHi Sam, checking in. "${c.quote}"` }, c, "warm", "chat", owners);
+    expect(r.draft.text.startsWith("Hi Sam")).toBe(true);
+  });
+
   it("an empty answer falls back", () => {
     expect(acceptDraft({ text: "  " }, c, "warm", "chat", owners).fellBack).toBe(true);
   });
