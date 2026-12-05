@@ -127,8 +127,13 @@
       "id": "judge-walkthrough",
       "title": "Judge's-eye walkthrough with a bug report (task 2)",
       "size": "S",
-      "status": "todo",
-      "owners": []
+      "status": "doing",
+      "owners": [
+        "applications-akbari"
+      ],
+      "prs": [
+        94
+      ]
     },
     {
       "n": 15,
@@ -265,6 +270,19 @@
       "size": "S",
       "status": "todo",
       "owners": []
+    },
+    {
+      "n": 32,
+      "id": "double-click-move",
+      "title": "A double click on a move arrow moves one card (walkthrough finding 8)",
+      "size": "S",
+      "status": "doing",
+      "owners": [
+        "applications-akbari"
+      ],
+      "prs": [
+        95
+      ]
     }
   ]
 }
