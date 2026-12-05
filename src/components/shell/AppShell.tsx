@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { legal } from "@/ui/copy/legal";
-import { Compass, Inbox, KanbanSquare, Moon, Radio, RotateCcw, Search, Settings, Sparkles, Sun, SunMedium, Users } from "lucide-react";
+import { Compass, Inbox, KanbanSquare, LayoutGrid, LayoutList, Moon, Radio, RotateCcw, Search, Settings, Sparkles, Sun, SunMedium, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import AuthControls from "@/components/AuthControls";
@@ -18,6 +18,8 @@ import { useMode } from "@/components/shell/useMode";
 import { copy } from "@/ui/copy";
 import CommandPalette, { openPalette } from "@/components/shell/CommandPalette";
 import UndoToast from "@/components/shell/UndoToast";
+import { useView } from "@/components/shell/useView";
+import { view as viewCopy } from "@/ui/copy/view";
 import { palette } from "@/ui/copy/palette";
 
 type NavKey = "today" | "intake" | "work" | "people" | "room";
@@ -34,6 +36,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const desk = useDesk();
   const [mode, toggleMode] = useMode();
+  const [view, setView] = useView();
   const current = NAV.find((n) => (n.href === "/" ? path === "/" : path.startsWith(n.href)))?.key;
   const waiting = desk.proposals.length;
   const guest = desk.mode === "guest";
@@ -79,6 +82,25 @@ export default function AppShell({ children }: { children: ReactNode }) {
     </div>
   ) : null;
 
+  const density = (
+    <div>
+      <p className="mb-1.5 px-2.5 text-[13px] text-on-rail-muted">{viewCopy.label}</p>
+      <div role="radiogroup" aria-label={viewCopy.label} className="grid grid-cols-2 rounded-lg border border-[#2E3239] bg-rail-2 p-[3px]">
+        {(["simple", "full"] as const).map((v) => (
+          <button
+            key={v}
+            role="radio"
+            aria-checked={(view ?? "simple") === v}
+            onClick={() => setView(v)}
+            className={`min-h-9 cursor-pointer rounded-md border px-2 text-sm font-semibold transition-colors duration-150 ${(view ?? "simple") === v ? "border-rail-line bg-rail-sel text-[#F2EEE6]" : "border-transparent text-on-rail-muted hover:text-on-rail"}`}
+          >
+            {v === "simple" ? viewCopy.simple : viewCopy.full}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
   const railBtn = "inline-flex min-h-[38px] flex-1 items-center justify-center gap-2 rounded-lg border border-[#2E3239] text-sm text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45";
   const tools = (
     <div className="flex flex-wrap gap-2">
@@ -112,6 +134,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           {nav(false)}
           <RailProjects />
           <div className="mt-auto flex flex-col gap-2.5">
+            {density}
             {viewer}
             {tools}
             <div className="flex items-center justify-between gap-2 px-1">
@@ -129,6 +152,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <p className="font-display text-base font-bold text-[#D9B45E]">{copy.appName}</p>
             <div className="flex items-center gap-2">
               <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel" onClick={openPalette} aria-label={palette.open}><Search size={16} aria-hidden /></button>
+              <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel" onClick={() => setView(view === "full" ? "simple" : "full")} aria-label={view === "full" ? viewCopy.toSimple : viewCopy.toFull} aria-pressed={view === "full"}>{view === "full" ? <LayoutList size={16} aria-hidden /> : <LayoutGrid size={16} aria-hidden />}</button>
               <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45" onClick={startTour} data-tour-start aria-label={copy.tour.buttonLabel}><Compass size={16} aria-hidden /></button>
               <Link href="/settings" aria-label={copy.settings.nav} aria-current={path.startsWith("/settings") ? "page" : undefined} className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45"><Settings size={16} aria-hidden /></Link>
               <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45" onClick={toggleMode} aria-label={mode === "dark" ? copy.theme.toggleToLight : copy.theme.toggleToDark}>
@@ -158,6 +182,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
               {/* An undoable change speaks here too, so screen readers hear it once; the toast below carries the button. */}
               {desk.notice?.undo ? <span className="sr-only">{desk.notice.text}</span> : null}
             </p>
+            {["/", "/intake", "/work"].includes(path) ? <p data-simple-only className="mb-4 flex flex-wrap items-center gap-x-2 text-sm text-muted">
+              {viewCopy.hint}
+              <button onClick={() => setView("full")} className="cursor-pointer font-semibold text-ink underline underline-offset-2 hover:text-laurel-ink">{viewCopy.hintAction}</button>
+            </p> : null}
             {children}
             <footer aria-label={legal.nav.label} className="mt-12 flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-4 text-sm">
               {([["/privacy", legal.nav.privacy], ["/terms", legal.nav.terms], ["/feedback", legal.nav.feedback]] as const).map(([href, label]) => (

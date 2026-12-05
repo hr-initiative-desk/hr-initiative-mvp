@@ -144,7 +144,7 @@ export default function WorkPage() {
           </div>
         </Panel>
       ) : null}
-      <TopThree items={items} />
+      <div data-advanced className="contents"><TopThree items={items} /></div>
       <ViewToggle view={view} onView={setView} />
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         {view === "map" ? <div className="min-w-0"><PressureMap items={items} /></div> : (
@@ -168,6 +168,7 @@ export default function WorkPage() {
           })}
         </section>
         )}
+        <div data-advanced className="contents">
         <Panel title={copy.work.history} icon={History} id="history">
           {events.length === 0 ? <Empty>{copy.work.historyEmpty}</Empty> : (
             <ol className="flex flex-col">
@@ -186,6 +187,7 @@ export default function WorkPage() {
             </ol>
           )}
         </Panel>
+        </div>
       </div>
     </>
   );

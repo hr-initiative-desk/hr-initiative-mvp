@@ -120,3 +120,8 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Moving a card or sealing and unsealing one now shows a toast with **Undo** at the bottom of the screen. It lasts 10 seconds and pauses while hovered or focused. Undo appends an "undo" event, so the history keeps both steps (R9, R15). Agent moves get the same toast. Pattern from Talent Brand Studio's Toasts.
 - `not-found.tsx` keeps unknown links inside the app frame with a way back and a search button; `error.tsx` keeps a page crash inside that page and says nothing on the board changed; `global-error.tsx` covers a failed root layout.
 - Copy in `src/ui/copy/toast.ts` and `src/ui/copy/errors.ts`.
+
+## Simple and Full view (2026-12-05)
+- A "How much to show" switch in the rail (an icon toggle on phones). Simple, the default on a first visit, tucks away Ask the desk, the board at a glance and the Monday brief on Today, the stats and due radar on Intake, and Top three and history on Work. The desk agent, waiting proposals, gaps and projects always show.
+- Pure CSS (`data-view` on `<html>`, `[data-advanced]` panels), restored before first paint, so nothing flashes. A one-line hint with "Show everything" sits above Today, Intake and Work in Simple view. Starting the tour switches to Full, since it visits every panel.
+- Copy in `src/ui/copy/view.ts`.

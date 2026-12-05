@@ -11,6 +11,7 @@ import { useDesk } from "@/components/desk/DeskProvider";
 import { Button } from "@/ui/kit";
 import { TOUR_SEEN_KEY, TOUR_STEPS } from "@/lib/tour/steps";
 import { copy } from "@/ui/copy";
+import { setView } from "@/components/shell/useView";
 
 type State = { on: boolean; k: number; seen: boolean };
 let state: State = { on: false, k: 0, seen: true };
@@ -30,7 +31,8 @@ const subscribe = (f: () => void) => {
 const SERVER: State = { on: false, k: 0, seen: true };
 const markSeen = () => { try { window.localStorage.setItem(TOUR_SEEN_KEY, "1"); } catch { /* private mode: the banner just comes back */ } };
 
-export const startTour = () => { markSeen(); emit({ on: true, k: 0, seen: true }); };
+// The tour visits every panel, so it switches to the Full view first.
+export const startTour = () => { setView("full"); markSeen(); emit({ on: true, k: 0, seen: true }); };
 export const skipTour = () => { markSeen(); emit({ seen: true }); };
 const endTour = () => {
   emit({ on: false });

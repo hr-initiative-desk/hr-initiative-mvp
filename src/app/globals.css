@@ -227,3 +227,7 @@ body {
 @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 dialog.drawer[open] { animation: drawer-in .22s ease-out; }
 @media (prefers-reduced-motion: reduce) { dialog.drawer[open] { animation: none; } }
+
+/* Simple view (the default): panels marked data-advanced step aside until the person picks Full. */
+:root:not([data-view="full"]) [data-advanced] { display: none; }
+:root[data-view="full"] [data-simple-only] { display: none; }
