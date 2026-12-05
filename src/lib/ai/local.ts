@@ -88,15 +88,50 @@ const NOT_NAMES = new Set([
 ]);
 const isLabel = (w: string) => w.split(" ").some((x) => NOT_NAMES.has(x));
 
-/** The clause that holds the commitment, with "I'll" or "I will" turned into a plain task title ("I'll finish the FAQ" -> "Finish the FAQ"). */
-function taskTitle(s: string): string {
-  const clauses = s.split(/,\s+/);
-  const own = clauses.find((c) => /\b(I'll|I will)\b/.test(c));
-  if (own) {
-    const t = own.replace(/^.*?\b(?:I'll|I will)\s+/, "").replace(/[.!?]+$/, "");
-    return t.charAt(0).toUpperCase() + t.slice(1);
-  }
-  return s.replace(/^[-*]\s*/, "").replace(/[.!?]+$/, "");
+const MONTH_OR_DAY = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Monday|Tuesday|Wednesday|Thursday|Friday|end of (?:day|week|month))";
+const TRAILING_DUE = new RegExp(`\\s+(?:by|before|due)\\s+(?:the\\s+|next\\s+)?${MONTH_OR_DAY}\\b[^,;]*$`, "i");
+const TITLE_MAX = 80;
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** "sends" -> "send", "fixes" -> "fix"; "owns the guide" becomes "deliver the guide". */
+const baseVerb = (v: string) => (v === "owns" ? "deliver" : /(?:sh|ch|x|ss)es$/.test(v) ? v.slice(0, -2) : v.slice(0, -1));
+
+/** Cut at a word boundary, never mid-word. */
+function fit(t: string): string {
+  if (t.length <= TITLE_MAX) return t;
+  const cut = t.slice(0, TITLE_MAX + 1);
+  return cut.slice(0, cut.lastIndexOf(" ")).replace(/[,;:]+$/, "");
+}
+
+/**
+ * The clause that holds the commitment, as a plain task title. The due date is shown on its own, so a trailing
+ * "by December 8" is dropped from the title (the quote keeps every word).
+ * "I'll finish the FAQ" -> "Finish the FAQ"; "Kit is old; Priya Shah will update the kit" -> "Update the kit";
+ * "Someone should ask IT for a plan" -> "Ask IT for a plan".
+ */
+export function taskTitle(s: string): string {
+  const clauses = s.replace(/[.!?]+$/, "").split(/[,;]\s+|(?<=[a-z0-9])\.\s+(?=[A-Z])/);
+  const own = clauses.find((c) => /\b(I'll|I will|I can)\b/.test(c));
+  const named = clauses.find((c) => /^(?:[A-Z][a-z]+ ){1,2}(?:will|should|needs to|is going to)\s+[a-z]/.test(c));
+  const anyone = clauses.find((c) => /^(?:someone|somebody|we)\s+(?:should|needs? to|will|must)\s+[a-z]/i.test(c));
+  // "Dana Ortiz sends it": a present-tense verb after a name, made plain ("Send it").
+  const doing = clauses.map((c) => c.match(/^(?:[A-Z][a-z]+ ){1,2}([a-z]{3,}s)\s+(.+)$/)).find((m) => m && !/^(?:is|was|has|does)$/.test(m[1]));
+  let t: string;
+  if (own) t = own.replace(/^.*?\b(?:I'll|I will|I can)\s+/, "");
+  else if (named) t = named.replace(/^(?:[A-Z][a-z]+ ){1,2}(?:will|should|needs to|is going to)\s+/, "");
+  else if (doing) t = `${baseVerb(doing[1])} ${doing[2]}`;
+  else if (anyone) t = anyone.replace(/^(?:someone|somebody|we)\s+(?:should|needs? to|will|must)\s+/i, "");
+  else t = s.replace(/^[-*]\s*/, "").replace(/[.!?]+$/, "");
+  // "it" points back at the clause before ("Reminder email goes out Monday. Dana sends it" -> "Send the reminder email").
+  const before = clauses[0].match(/^(.+?)\s+(?:goes|go|is|are|has|have|needs?|was|were|stays?)\b/)?.[1];
+  if (before && clauses.length > 1 && /^\w+ (?:it|them)\b/.test(t)) t = t.replace(/\b(?:it|them)\b/, `the ${before.charAt(0).toLowerCase()}${before.slice(1)}`);
+  const trimmed = t.replace(TRAILING_DUE, "").trim();
+  // "Jordan will pick one" -> "Pick one" says too little on a card, so a short result keeps the whole sentence.
+  const whole = s.replace(/^[-*]\s*/, "").replace(/[.!?]+$/, "");
+  const words = trimmed.split(/\s+/).length;
+  // A negated action ("Marcus will not post the roles") is not a task to do, so the sentence stays whole.
+  const negated = /^(?:not|never|no longer)\b/i.test(trimmed);
+  return cap(fit(words >= 3 && !negated ? trimmed : whole));
 }
 
 export function localExtract(
@@ -137,8 +172,7 @@ export function localExtract(
       }
       const extra = s.match(DUE_EXTRA);
       const due = s.match(DUE) ?? (extra ? [extra[1] ? `by ${extra[1]}` : extra[2]] : null) ?? s.match(BARE_DAY);
-      const title0 = taskTitle(s.replace(/^[-*]\s*/, "").replace(/^[A-Za-z0-9 ]{2,20}:\s+/, "")).slice(0, 90);
-      const title = title0.trim();
+      const title = taskTitle(s.replace(/^[-*]\s*/, "").replace(/^[A-Za-z0-9 ]{2,20}:\s+/, ""));
       if (!/[A-Za-z]/.test(title)) continue;
       items.push({
         temp_id: `i${items.length + 1}`,
