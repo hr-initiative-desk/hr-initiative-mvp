@@ -79,7 +79,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const tools = (
     <div className="flex flex-wrap gap-2">
       <button className={`${railBtn} basis-full`} onClick={startTour} data-tour-start title={copy.tour.buttonLabel}><Compass size={16} aria-hidden />{copy.tour.button}</button>
-      <button className={railBtn} onClick={toggleMode} aria-label={mode === "dark" ? copy.theme.toggleToLight : copy.theme.toggleToDark}>
+      <button className={railBtn} onClick={toggleMode} aria-label={copy.theme.railLabel(mode === "dark" ? copy.theme.toggleToLight : copy.theme.toggleToDark)}>
         {mode === "dark" ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}{copy.nav.theme}
       </button>
       <Link href="/settings" aria-current={path.startsWith("/settings") ? "page" : undefined} className={`${railBtn} no-underline ${path.startsWith("/settings") ? "border-rail-line bg-rail-sel text-on-rail" : ""}`}><Settings size={16} aria-hidden />{copy.settings.nav}</Link>

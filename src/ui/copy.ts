@@ -67,6 +67,8 @@ export const copy = {
   theme: {
     toggleToDark: "Switch to dark mode",
     toggleToLight: "Switch to light mode",
+    // The visible word comes first so the spoken name matches what is on screen.
+    railLabel: (action: string) => `Theme: ${action.toLowerCase()}`,
     labelLight: "Light",
     labelDark: "Dark",
   },

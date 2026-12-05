@@ -51,3 +51,7 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Today shows a welcome banner until the tour is started or skipped once (remembered in this browser). The Tour button sits in the rail and in the phone top bar.
 - The tour's words make no promise the desk does not keep: tested to never mention scores or ranks, and to say Ask the desk never reads sealed items.
 - Fresh review (Sonnet): 1 high fixed (tour keys no longer act while typing, in pickers or with the card drawer open); mediums fixed (a nav link mid-tour ends the tour instead of pulling you back; focus returns to the visible Tour button).
+
+## Accessibility sweep (2026-12-05)
+- New `npm run a11y:live [-- url]`: axe-core on every page, light and dark, at 1280 and 390 px, plus the pressure map, an open card drawer and a tour stop. Exits 1 on any violation.
+- First run on live found one rule (spoken name did not match visible text) on the rail theme button and the radar list. Fixed; the sweep now reports 0 violations across 48 scans. Color contrast passes in both modes.
