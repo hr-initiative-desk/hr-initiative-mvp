@@ -428,7 +428,7 @@ export const copy = {
   },
   viz: {
     enlarge: "Enlarge",
-    enlargeLabel: (what: string) => `Open a larger ${what} with filters, search and zoom`,
+    enlargeLabel: (what: string) => `Enlarge the ${what}, with filters, search and zoom`,
     close: "Close",
     drawingLabel: (what: string, n: number) => `${what}: ${n === 1 ? "1 item" : `${n} items`}. Each dot is a button; focus one for its details, press Enter to open it.`,
     touchHint: "Tap a dot for its details, tap it again to open it.",

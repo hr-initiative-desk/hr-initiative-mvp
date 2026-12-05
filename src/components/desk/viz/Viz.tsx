@@ -60,6 +60,7 @@ export function VizDot({ n, k, x, y, r, ctx, bind }: { n: VizNode; k: number; x:
   const holds = ctx.holds.get(n.id) ?? 0;
   const live = s !== "hidden";
   return (
+    <>
     <g transform={`translate(${x} ${y})`} {...(live ? bind(n, k) : { "aria-hidden": true })}
       className={`viz-dot ${live ? "cursor-pointer" : "pointer-events-none"}`}
       style={{ opacity: s === "hidden" ? 0.07 : s === "dim" ? 0.28 : 1, transition: "opacity .2s ease" }}>
@@ -72,16 +73,22 @@ export function VizDot({ n, k, x, y, r, ctx, bind }: { n: VizNode; k: number; x:
         {s !== "blocks" && s !== "waits" && s !== "self" && !late && !n.complete ? <circle r={r + 4.5} fill="none" stroke="var(--warn)" strokeWidth={1.5} strokeDasharray="2.5 2.5" /> : null}
         <circle r={r} fill={filled ? m : "var(--raised)"} stroke={m} strokeWidth={2.5} strokeDasharray={filled ? undefined : "3 2.5"} />
         <text y={4} textAnchor="middle" aria-hidden className={`pointer-events-none select-none text-[11px] font-semibold ${filled ? "fill-[var(--raised)]" : "fill-ink"}`}>{k + 1}</text>
-        {holds ? (
-          <g transform={`translate(${r * 0.78} ${-r * 0.78})`} aria-hidden>
-            <rect x={-1} y={-8} width={holds > 9 ? 18 : 14} height={14} rx={2} fill="var(--danger)" stroke="var(--raised)" strokeWidth={1.5} />
-            <text x={holds > 9 ? 8 : 6} y={3} textAnchor="middle" className="pointer-events-none fill-[var(--raised)] text-[9.5px] font-bold">{holds}</text>
-          </g>
-        ) : null}
         {/* Focus: a 2 px ring, shown only for keyboard focus (globals: .viz-dot:focus-visible .viz-focus). */}
         <circle className="viz-focus" r={r + 9} fill="none" stroke="var(--laurel)" strokeWidth={2} />
       </g>
     </g>
+    {/* The holds-up badge sits outside the button so its digit never joins the dot's visible name; the label says it in words. */}
+    {holds ? (
+      <g transform={`translate(${x} ${y})`} aria-hidden className="pointer-events-none" style={{ opacity: s === "hidden" ? 0.07 : s === "dim" ? 0.28 : 1, transition: "opacity .2s ease" }}>
+        <g className="motion-safe:animate-[radar-in_.35s_ease-out_both]" style={{ animationDelay: `${Math.min(k * 40, 700) + 150}ms` }}>
+          <g transform={`translate(${r * 0.78} ${-r * 0.78})`}>
+            <rect x={-1} y={-8} width={holds > 9 ? 18 : 14} height={14} rx={2} fill="var(--danger)" stroke="var(--raised)" strokeWidth={1.5} />
+            <text x={holds > 9 ? 8 : 6} y={3} textAnchor="middle" className="pointer-events-none fill-[var(--raised)] text-[9.5px] font-bold">{holds}</text>
+          </g>
+        </g>
+      </g>
+    ) : null}
+    </>
   );
 }
 

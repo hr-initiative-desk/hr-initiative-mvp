@@ -58,7 +58,7 @@ for (const mode of ["light", "dark"]) {
     await page.locator("section[aria-labelledby=pressure-map-title] [data-viz-dot]").first().focus();
     await page.waitForTimeout(400);
     await scan(page, `${mode} ${width} pressure map tooltip`);
-    await page.getByRole("button", { name: /Open a larger pressure map/ }).click();
+    await page.getByRole("button", { name: /Enlarge the pressure map/ }).click();
     await page.waitForTimeout(800);
     await scan(page, `${mode} ${width} pressure map enlarged`);
     await page.keyboard.press("Escape");
@@ -69,7 +69,7 @@ for (const mode of ["light", "dark"]) {
     await page.locator("section[aria-labelledby=radar-title] [data-viz-dot]").first().focus();
     await page.waitForTimeout(400);
     await scan(page, `${mode} ${width} due radar tooltip`);
-    await page.getByRole("button", { name: /Open a larger due radar/ }).click();
+    await page.getByRole("button", { name: /Enlarge the due radar/ }).click();
     await page.waitForTimeout(800);
     await scan(page, `${mode} ${width} due radar enlarged`);
     await page.keyboard.press("Escape");
