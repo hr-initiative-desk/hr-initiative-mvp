@@ -38,7 +38,7 @@ It is **not** for scoring or evaluating employees. Ever.
 - **People:** an accountability web showing who carries what by role. The number is a count of cards, never a rating.
 - **View as a colleague:** switch viewers and the sealed work disappears on every page. It is filtered where the data is read, not hidden on screen.
 - **Guided tour:** a two minute walk through every page.
-- **Meeting room:** typed notes today, sent straight to the desk. Live audio with per-person transcripts is in progress.
+- **Meeting room:** typed notes today, sent straight to the desk. Signed in, the room is live audio with one mic per person and every line tagged by name; guests get the notes-only room with browser dictation.
 
 ## Red lines (enforced in the code and the tests)
 
@@ -64,10 +64,10 @@ If something looks off, open Settings, reset the demo, then load the demo desk a
 | App | Next.js on Vercel | One deploy. Server routes keep API keys off the browser. |
 | Data | Convex | Live updates to every open browser. The sealed rule is enforced in every query from the signed-in identity. |
 | Sign in | Clerk | Real identities, so sealing has an owner. Guests never hit a sign-in wall. |
-| AI | Anthropic Claude by default, OpenAI as an option | Structured output, then code checks that blank any owner or date the notes don't support. If the AI fails, a built-in reader takes over, and your notes are never lost. Notes are never rerouted to a vendor you didn't pick. |
-| Live audio | LiveKit | One mic track per person, so every line is credited to the right speaker. In progress; the notes-only room is the fallback. |
+| AI | OpenAI reads on the live demo; Anthropic Claude works too when a key is set | Structured output, then code checks that blank any owner or date the notes don't support. If the AI fails, a built-in reader takes over, and your notes are never lost. Notes are never rerouted to a vendor you didn't pick. |
+| Live audio | LiveKit | One mic track per person, so every line is credited to the right speaker. Live for signed-in users; the notes-only room is the guest fallback. |
 
-**Quality checks:** safety rules are written as tests first, then the code is made to pass. Every feature gets a fresh code review. The suite had 455 passing tests at the last build log entry, an accessibility sweep found 0 violations across 36 scans, and the end-to-end demo flow runs twice in a row at laptop and phone width.
+**Quality checks:** safety rules are written as tests first, then the code is made to pass. Every feature gets a fresh code review. The suite had 483 passing tests on Dec 5, an accessibility sweep found 0 violations across 36 scans, and the end-to-end demo flow runs twice in a row at laptop and phone width.
 
 ## Run it locally
 
