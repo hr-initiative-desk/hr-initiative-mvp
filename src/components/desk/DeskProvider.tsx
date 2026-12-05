@@ -5,6 +5,8 @@
 // Live mode runs on Convex as the signed-in Clerk user; the server enforces the sealed lane, the client only displays it.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { canGraduate } from "@/lib/trust/ledger";
+import type { Entry as AiEntry } from "@/lib/ai/activity";
+import { writeAiLog } from "@/components/desk/aiLog";
 import { trust as trustCopy } from "@/ui/copy/trust";
 import { topicOnly } from "@/lib/sensitivity/topicOnly";
 import { copy } from "@/ui/copy";
@@ -130,6 +132,10 @@ export type DeskState = {
   say(n: Notice): void;
 
   readNotes(): Promise<boolean>;
+  /** Where this person's AI activity log is kept (desk and person). */
+  aiScope: string;
+  loaded: boolean;
+  logAi(e: Omit<AiEntry, "id" | "at">): void;
   /** A meeting pulled by a connected source (Granola, Tactiq): read into proposals with the same reader, net and grounding. */
   ingest(m: Ingest): Promise<IngestResult>;
   addHand(h: HandInput): Promise<boolean>;
@@ -205,6 +211,8 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   const [areas, setAreasState] = useState<string[]>([]);
   const [role, setRole] = useState<"owner" | "member" | null>(null);
   const [items, setItems] = useState<Item[]>([]);
+  // False until the first snapshot lands, so panels never read an empty desk as "nothing here".
+  const [loaded, setLoaded] = useState(false);
   // A card that leaves the viewer's board (sealed, unshared) closes the drawer for good, so it never reopens on its own.
   if (openId && !items.some((i) => i.id === openId)) setOpenId(null);
   const [history, setHistory] = useState<Record<string, ItemEvent[]>>({});
@@ -249,6 +257,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   }, [repo, meta, actor.id, live]);
   const apply = useCallback((s: Snap | null) => {
     if (!s) return;
+    setLoaded(true);
     setMeetings(s.ms); setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setHistory(s.all); setShareable(s.sh.length); setShareableItems(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend); setAreasState(s.ar); setRole(s.role);
   }, []);
   const refresh = useCallback(async () => apply(await load()), [apply, load]);
@@ -330,12 +339,17 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   const picked = project !== null && projects.some((p) => p.key === project) ? project : null;
   const pickedName = picked && picked !== NO_PROJECT ? picked : "";
 
+  const aiScope = `${meta?.workspaceId ?? "none"}:${actor.id}`;
+  const logAi = (e: Omit<AiEntry, "id" | "at">) => writeAiLog(aiScope, e);
+
   const readNotes = async (): Promise<boolean> => {
     if (!repo || !meta || inFlight.current.has("read")) return false;
     inFlight.current.add("read");
     setBusy(true); setNotice(null);
     const { notes, title, date } = draft;
     const proj = draft.project.trim() || pickedName;
+    const t0 = Date.now();
+    let logged = false;
     try {
       const sig = JSON.stringify([notes, title, date, proj]);
       if (!readKey.current || readKey.current.sig !== sig) readKey.current = { sig, key: newKey() };
@@ -345,14 +359,16 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ notes, reader, simulate: outage ? "outage" : undefined, meetingDate: date || null, knownPeople: live ? members.map((m) => m.name) : [DEMO_USERS.you.name, DEMO_USERS.colleague.name] }),
       });
-      const out = (await res.json()) as ExtractResult & { reader?: Reader; requested?: Reader; fellBack?: boolean };
+      const out = (await res.json()) as ExtractResult & { reader?: Reader; requested?: Reader; fellBack?: boolean; guestLimited?: boolean };
       if (!out.ok) {
+        logAi({ kind: "read", ok: false, ms: Date.now() - t0, by: null, fellBack: false }); logged = true;
         if (out.code === "no_answer") setHandOpen(true);
         setNotice({ tone: "warn", text: outage ? copy.desk.outageNotice : out.message });
         return false;
       }
       const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: title || out.meeting.title || copy.regions.paste.title, notes, meetingDate: date || null, clientKey, project: proj || null });
-      await repo.saveProposals(actor.id, meeting.id, out.proposals);
+      const saved = await repo.saveProposals(actor.id, meeting.id, out.proposals);
+      logAi({ kind: "read", ok: true, ms: Date.now() - t0, ...readMeta(out, saved) }); logged = true;
       const by = out.reader === "claude" ? copy.desk.readerClaude : out.reader === "openai" ? copy.desk.readerOpenai : copy.ai.localMode;
       const from = out.requested === "openai" ? "OpenAI" : "Claude";
       readKey.current = null; // saved: the next press is a new reading
@@ -362,6 +378,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       await refresh();
       return true;
     } catch {
+      if (!logged) logAi({ kind: "read", ok: false, ms: Date.now() - t0, by: null, fellBack: false });
       setNotice({ tone: "warn", text: copy.desk.networkError });
       return false;
     } finally { setBusy(false); inFlight.current.delete("read"); }
@@ -370,20 +387,24 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   const ingest = async (m: Ingest): Promise<IngestResult> => {
     if (!repo || !meta) return { ok: false, why: "not_ready" };
     const notes = live ? m.notes : m.notes.slice(0, GUEST_INGEST_MAX);
+    const t0 = Date.now();
+    let logged = false;
     try {
       const res = await fetch("/api/extract", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ notes, reader, meetingDate: m.date, knownPeople: live ? members.map((x) => x.name) : [DEMO_USERS.you.name, DEMO_USERS.colleague.name] }),
       });
-      const out = (await res.json()) as ExtractResult;
-      if (!out.ok) return { ok: false, why: out.message };
+      const out = (await res.json()) as ExtractResult & { reader?: Reader; requested?: Reader; fellBack?: boolean; guestLimited?: boolean };
+      if (!out.ok) { logAi({ kind: "sync", ok: false, ms: Date.now() - t0, by: null, fellBack: false }); logged = true; return { ok: false, why: out.message }; }
       // The key is the source's own meeting id, so a second sync of the same meeting reuses the first one (R11).
       const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: m.title || out.meeting.title || copy.regions.paste.title, notes, meetingDate: m.date, clientKey: m.key, project: null });
-      await repo.saveProposals(actor.id, meeting.id, out.proposals).catch(() => { /* already read once */ });
+      const saved = await repo.saveProposals(actor.id, meeting.id, out.proposals).catch(() => [] as StoredProposal[]); // already read once
+      logAi({ kind: "sync", ok: true, ms: Date.now() - t0, ...readMeta(out, saved) }); logged = true;
       await refresh();
       return { ok: true, found: out.proposals.length, sealed: out.proposals.filter((p) => p.sensitivity.level === "sealed").length };
     } catch {
+      if (!logged) logAi({ kind: "sync", ok: false, ms: Date.now() - t0, by: null, fellBack: false });
       return { ok: false, why: copy.desk.networkError };
     }
   };
@@ -453,7 +474,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     loadSample: () => setDraftState({ notes: SEED_MEETING.notes, title: SEED_MEETING.title, date: SEED_MEETING.meetingDate, project: copy.projects.sampleProject }),
     readers, reader, setReader, outage, setOutage, handOpen, setHandOpen,
     busy, pending, notice, say: setNotice,
-    readNotes, ingest, addHand,
+    readNotes, ingest, addHand, aiScope, logAi, loaded,
     approve: (p, edits) => act(() => repo!.acceptProposal(actor.id, p.id, edits), copy.desk.approvedToast, `p:${p.id}`),
     approveShared: (p, edits) => act(async () => {
       // Checked again here with the final text: if the edits name someone, the card stays sealed.
@@ -513,6 +534,19 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   };
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/** Counts for the AI activity log: which reader answered and what it made. Never text. */
+function readMeta(out: { proposals: { sensitivity: { level: string }; flags: unknown[] }[]; reader?: Reader; requested?: Reader; fellBack?: boolean; guestLimited?: boolean }, saved: StoredProposal[]) {
+  return {
+    by: out.reader === "claude" || out.reader === "openai" || out.reader === "local" ? out.reader : null,
+    // A fallback is any answer from the built-in reader when a model was asked for (outage, guest limit or refusal).
+    fellBack: out.fellBack === true || out.guestLimited === true || (!!out.requested && out.requested !== "local" && out.reader === "local"),
+    found: out.proposals.length,
+    sealed: out.proposals.filter((p) => p.sensitivity.level === "sealed").length,
+    flagged: out.proposals.filter((p) => p.flags.length > 0).length,
+    proposalIds: saved.map((p) => p.id),
+  };
 }
 
 /** True when the page was opened with ?demo=1. */

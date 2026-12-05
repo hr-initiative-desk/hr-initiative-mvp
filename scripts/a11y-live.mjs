@@ -31,6 +31,15 @@ for (const mode of ["light", "dark"]) {
       await scan(page, `${mode} ${width} ${path}`);
     }
     // States a page load does not show.
+    // AI activity: read the sample meeting so the log has a row, then scan Settings.
+    await page.goto(`${BASE}/intake`);
+    await page.waitForTimeout(1200);
+    await page.getByRole("button", { name: "Load sample notes" }).click();
+    await page.getByRole("button", { name: "Read the notes" }).click();
+    await page.waitForTimeout(3000);
+    await page.goto(`${BASE}/settings`);
+    await page.waitForTimeout(1500);
+    await scan(page, `${mode} ${width} AI activity`);
     // Earned autonomy: a full clean streak in Total rewards shows the offer, then the quick yes list.
     await page.evaluate(() => { const m = JSON.parse(localStorage.getItem("hrid-desk-v1")); localStorage.setItem(`hrid-trust-v1:${m.workspaceId}:demo-you`, JSON.stringify({ TR: { outcomes: Array(5).fill("clean"), on: false, strikes: 0 } })); });
     await page.goto(`${BASE}/intake`);
