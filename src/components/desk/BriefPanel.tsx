@@ -4,6 +4,7 @@
 // On Today it is a front-page teaser (masthead, lead headline, three numbers); "Open the full brief" unfolds the broadsheet.
 import { DeskEmpty } from "@/components/desk/DeskEmpty";
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { BookOpen, ClipboardCopy, Newspaper, Printer, Square, Volume2 } from "lucide-react";
 import { useVoice } from "@/components/desk/useVoice";
 import { briefSpeech } from "@/lib/voice/script";
@@ -12,7 +13,9 @@ import Broadsheet, { storyFacts, TONE } from "@/components/desk/Broadsheet";
 import { briefText } from "@/lib/brief/brief";
 import { buildEdition } from "@/lib/brief/edition";
 import { todayLabel } from "@/lib/greeting/greeting";
-import { Button, Chip, CountUp, Panel } from "@/ui/kit";
+import BriefStats from "@/components/desk/BriefStats";
+import type { BriefFilter } from "@/lib/brief/filter";
+import { Button, Chip, Panel } from "@/ui/kit";
 import { copy } from "@/ui/copy";
 
 const p = copy.brief.paper;
@@ -27,7 +30,9 @@ export default function BriefPanel({ now }: { now: Date }) {
   const brief = edition.brief;
   const date = todayLabel(now);
   const any = edition.total > 0;
-  const pick = (k: string) => edition.numbers.find((n) => n.key === k)?.value ?? 0;
+  const router = useRouter();
+  // A tapped number opens Work showing exactly the cards it counted: every project, that status, the paper closed.
+  const go = (k: BriefFilter) => { desk.setProject(null); desk.setWorkFilter(k); setOpen(false); router.push("/work"); };
 
   // The same three controls sit on the card and on the paper, so the voice and the copy note are shared.
   const actions = (where: "card" | "paper") => (
@@ -69,21 +74,14 @@ export default function BriefPanel({ now }: { now: Date }) {
                 <p className="mt-1.5 text-sm text-ink-body">{storyFacts(edition.lead)}</p>
               </div>
             ) : null}
-            <dl className="mt-3 grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-line bg-line">
-              {(["overdue", "dueThisWeek", "noOwner"] as const).map((k) => (
-                <div key={k} className="flex flex-col-reverse items-center bg-raised px-1 py-2 text-center">
-                  <dt className="text-xs font-semibold text-muted">{p.stat[k]}</dt>
-                  <dd className={`font-display text-2xl leading-none font-bold tabular-nums ${k === "overdue" && pick(k) > 0 ? "text-danger" : "text-ink"}`}><CountUp value={pick(k)} /></dd>
-                </div>
-              ))}
-            </dl>
+            <BriefStats numbers={edition.numbers} keys={["overdue", "dueThisWeek", "noOwner"]} size="sm" onPick={go} label={p.numbers} className="mt-3 grid-cols-3" />
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Button variant="primary" size="sm" icon={BookOpen} onClick={() => setOpen(true)} aria-haspopup="dialog">{p.open}</Button>
             {open ? null : actions("card")}
           </div>
           <p className="mt-3 text-xs text-muted">{copy.brief.note}</p>
-          <Broadsheet open={open} onClose={() => setOpen(false)} edition={edition} dateLabel={date} actions={actions("paper")} />
+          <Broadsheet open={open} onClose={() => setOpen(false)} edition={edition} dateLabel={date} actions={actions("paper")} onPick={go} />
         </>
       )}
     </Panel>
