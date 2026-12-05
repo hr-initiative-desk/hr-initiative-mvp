@@ -35,6 +35,10 @@ export default function AccountabilityWeb({ items }: { items: Item[] }) {
   const yPerson = (k: number) => (height - web.people.length * ROW) / 2 + k * ROW + ROW / 2;
   const yCard = (k: number) => (height - web.cards.length * ROW) / 2 + k * ROW + ROW / 2;
   const lit = (person: string) => !on || person === on;
+  const rolesText = (id: string) => ROLE_ORDER.map((r) => {
+    const names = web.links.filter((l) => l.card === id && l.role === r).map((l) => l.person);
+    return names.length ? copy.people.webList(copy.people.webRoles[r], names.join(", ")) : null;
+  }).filter(Boolean).join(". ");
   const cardLit = (id: string) => !on || web.links.some((l) => l.person === on && l.card === id);
 
   return (
@@ -43,7 +47,7 @@ export default function AccountabilityWeb({ items }: { items: Item[] }) {
       <ul className="mb-4 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted" aria-label={copy.people.web}>
         {ROLE_ORDER.map((r) => <li key={r} className="flex items-center gap-1.5"><Swatch role={r} />{copy.people.webRoles[r]}</li>)}
       </ul>
-      {web.links.length === 0 ? <Empty>{copy.people.webEmpty}</Empty> : (
+      {web.links.length === 0 ? <Empty>{items.some((i) => i.status !== "done") ? copy.people.webNoNames : copy.people.webEmpty}</Empty> : (
         <>
           {/* Drawn web (tablet and up). The lines are decoration for the lists beside them, which carry the same facts as text. */}
           <div className="hidden grid-cols-[minmax(0,11rem)_minmax(3rem,1fr)_minmax(0,15rem)] sm:grid" style={{ height }}>
@@ -54,10 +58,11 @@ export default function AccountabilityWeb({ items }: { items: Item[] }) {
                     onClick={() => setFocus(on === p.name ? null : p.name)}
                     aria-pressed={on === p.name}
                     title={copy.people.webTrace(p.name)}
-                    className={`flex min-h-9 items-center gap-2 rounded-lg border px-2 text-right text-sm transition-colors ${on === p.name ? "border-laurel/40 bg-laurel-soft font-semibold text-ink" : "border-transparent text-ink hover:bg-stone"} ${on && on !== p.name ? "opacity-50" : ""}`}
+                    className={`flex min-h-9 items-center gap-2 rounded-lg border px-2 text-right text-sm transition-colors ${on === p.name ? "border-laurel/40 bg-laurel-soft font-semibold text-ink" : "border-transparent hover:bg-stone"} ${on && on !== p.name ? "text-muted" : "text-ink"}`}
                   >
                     <span className="truncate">{p.name}</span>
-                    <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-laurel text-xs font-semibold tabular-nums text-laurel-ink" aria-label={copy.people.webCards(p.cards)}>{p.cards}</span>
+                    <span aria-hidden className="inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-laurel text-xs font-semibold tabular-nums text-laurel-ink">{p.cards}</span>
+                    <span className="sr-only">, {copy.people.webCards(p.cards)}</span>
                   </button>
                 </li>
               ))}
@@ -85,10 +90,12 @@ export default function AccountabilityWeb({ items }: { items: Item[] }) {
             </svg>
             <ul className="relative">
               {web.cards.map((c, k) => (
-                <li key={c.id} className={`absolute left-0 flex w-full items-center gap-2 transition-opacity motion-reduce:transition-none ${cardLit(c.id) ? "" : "opacity-30"}`} style={{ top: yCard(k) - ROW / 2, height: ROW }}>
-                  <span aria-hidden className={`size-3 shrink-0 rounded-[2px] ${c.sealed ? "bg-porphyry" : "bg-laurel"}`} />
-                  <span className={`line-clamp-2 text-sm leading-snug ${c.sealed ? "text-porphyry" : "text-ink"}`}>
+                <li key={c.id} className="absolute left-0 flex w-full items-center gap-2" style={{ top: yCard(k) - ROW / 2, height: ROW }}>
+                  <span aria-hidden className={`size-3 shrink-0 rounded-[2px] transition-opacity motion-reduce:transition-none ${c.sealed ? "bg-porphyry" : "bg-laurel"} ${cardLit(c.id) ? "" : "opacity-25"}`} />
+                  <span className={`line-clamp-2 text-sm leading-snug ${!cardLit(c.id) ? "text-muted" : c.sealed ? "text-porphyry" : "text-ink"}`}>
                     {c.sealed ? <><Lock size={12} aria-hidden className="mr-1 inline align-[-1px]" /><span className="sr-only">{copy.people.webSealed}: </span></> : null}{c.title}
+                    {/* The lines are drawn, so the roles are also given as text for screen readers. */}
+                    <span className="sr-only">. {rolesText(c.id)}</span>
                   </span>
                 </li>
               ))}

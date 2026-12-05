@@ -232,6 +232,7 @@ export const copy = {
     web: "Accountability web",
     webNote: "Who is named on each open card, and how, from the meeting notes. Tap a person to trace their work. Lines show roles, never a rating.",
     webEmpty: "Approve cards to see who is named on them.",
+    webNoNames: "No one is named on the open cards yet.",
     webTrace: (name: string) => `Trace ${name}'s cards`,
     webClear: "Show everyone",
     webCards: (n: number) => (n === 1 ? "1 card" : `${n} cards`),

@@ -31,6 +31,14 @@ describe("accountability web", () => {
     expect(w.people.map((p) => p.name)).toEqual(["Dana"]);
   });
 
+  it("treats spacing and case variants of a name as one person", () => {
+    const w = buildWeb([
+      { ...base, id: "a", roles: roles({ responsible: "Dana Reyes" }) },
+      { ...base, id: "b", roles: roles({ responsible: "dana  reyes" }) },
+    ]);
+    expect(w.people).toEqual([{ name: "Dana Reyes", cards: 2 }]);
+  });
+
   it("carries no score, rating or rank of anyone", () => {
     const w = buildWeb([{ ...base, id: "a", roles: roles({ responsible: "Dana" }) }]);
     expect(JSON.stringify(w).toLowerCase()).not.toMatch(/score|rating|rank|load/);

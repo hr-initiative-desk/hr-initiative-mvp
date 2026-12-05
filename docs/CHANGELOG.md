@@ -34,3 +34,4 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 
 ## Accountability web (2026-12-05)
 - People: the mockup's accountability web. People on the left, open cards on the right, one line per role (Responsible, Approves, Supporting, Consulted, Informed) from the RASCI names kept on each card. Tap a person to trace their cards. The badge is a count of cards, never a rating. Built only from cards the viewer can read, so a colleague never sees sealed cards. On a phone it becomes a list with the same facts.
+- Fresh review (Sonnet): 0 high; medium fixed (roles as screen reader text at every width); lows fixed (count in the button name, dimming by color not opacity, name spacing and case, empty state wording).

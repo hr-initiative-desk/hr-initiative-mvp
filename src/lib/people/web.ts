@@ -10,12 +10,15 @@ export type Web = { people: { name: string; cards: number }[]; cards: Item[]; li
 export function buildWeb(items: Item[]): Web {
   const cards = items.filter((i) => i.status !== "done");
   const links: WebLink[] = [];
+  // One person per spelling: "dana  reyes" and "Dana Reyes" are the same name; the first spelling seen is shown.
+  const display = new Map<string, string>();
+  const canon = (n: string) => { const t = n.replace(/\s+/g, " ").trim(); const k = t.toLowerCase(); if (!display.has(k)) display.set(k, t); return display.get(k)!; };
   for (const i of cards) {
     const r = i.roles ?? { responsible: i.ownerName, approve: null, consult: [], support: [], inform: [] };
     const named: Record<WebRole, (string | null)[]> = { responsible: [r.responsible], approve: [r.approve], support: r.support, consult: r.consult, inform: r.inform };
     const seen = new Set<string>();
     for (const role of ROLE_ORDER) for (const n of named[role]) {
-      const name = n?.trim();
+      const name = n ? canon(n) : "";
       if (!name || seen.has(name)) continue;
       seen.add(name);
       links.push({ person: name, card: i.id, role });
