@@ -168,3 +168,6 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 
 ## Docs brought up to date (2026-12-05)
 - README "What's on the desk today" lists every shipped feature (desk agent, voice, Granola and Tactiq pick list, areas, cards, quick yes, AI activity, Ctrl K, /welcome) and the current checks (803 tests, 52 axe scans, eval runner). SUBMISSION fills the stack and test lines and drops voice from "What's next" (it shipped). PRD v2.2: the status map runs through PR 73 (49 built, 8 roadmap).
+
+## Desk agent reads the real blocker (2026-12-05)
+- Found on the live demo walk: asked to "clear the bottlenecks", the OpenAI planner said one blocked card waited on the wrong card and proposed relinking it. Tools now spell out the card each blocked card waits on (title and status, from the cleaned shareable board only), `checkFinish` drops any link on a card that already waits on one, and the prompt says waits-on is a fact to read, never guess (agent-v3). Fresh-context review: clean; its suggested sealed-card test is added.
