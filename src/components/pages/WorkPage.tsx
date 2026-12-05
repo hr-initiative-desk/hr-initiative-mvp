@@ -50,7 +50,7 @@ function ItemCard({ i, dnd }: { i: Item; dnd?: DnD }) {
   const canDrag = !!dnd && !i.sealed && !busy;
   const others = desk.live ? desk.members.filter((m) => m.userId !== desk.actor.id) : [{ userId: desk.other.id, name: desk.other.name }];
   return (
-    <li data-testid="item" data-land={i.id} data-land-name={i.title} data-dragging={dnd?.dragging === i.id || dnd?.held?.id === i.id ? "" : undefined}
+    <li data-testid="item" data-guide="card" data-land={i.id} data-land-name={i.title} data-dragging={dnd?.dragging === i.id || dnd?.held?.id === i.id ? "" : undefined}
       draggable={canDrag || undefined} onDragStart={canDrag ? (e) => dnd!.start(i, e) : undefined} onDragEnd={canDrag ? dnd!.end : undefined}
       className={`rounded-xl border bg-raised p-3.5 shadow-1 ${i.sealed ? "border-porphyry-line" : "border-line"} ${canDrag ? "cursor-grab active:cursor-grabbing" : ""} ${dnd?.dragging === i.id ? "opacity-50" : ""} ${dnd?.held?.id === i.id ? "ring-2 ring-laurel ring-offset-2 ring-offset-stone" : ""}`}>
       <p className="flex items-start gap-1.5 font-semibold leading-snug text-ink">
@@ -61,7 +61,7 @@ function ItemCard({ i, dnd }: { i: Item; dnd?: DnD }) {
             <GripVertical size={16} aria-hidden />
           </button>
         ) : null}
-        <button onClick={() => desk.openItem(i.id)} title={copy.drawer.open(i.title)} className="cursor-pointer text-left underline-offset-2 hover:underline hover:text-laurel-ink">{i.title}</button>
+        <button data-guide={i.sealed ? undefined : "card-open"} onClick={() => desk.openItem(i.id)} title={copy.drawer.open(i.title)} className="cursor-pointer text-left underline-offset-2 hover:underline hover:text-laurel-ink">{i.title}</button>
       </p>
       {proj ? <p className="mt-1 flex items-center gap-1.5 text-xs text-muted"><ProjectDot p={proj} />{projectLabel(proj)}</p> : null}
       <div className="mt-2 flex flex-wrap gap-1.5">
@@ -79,7 +79,7 @@ function ItemCard({ i, dnd }: { i: Item; dnd?: DnD }) {
       </div>
       {mine ? (
         <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line pt-2">
-          <Button size="sm" variant="ghost" icon={i.sealed ? LockOpen : Lock} disabled={busy} onClick={() => desk.toggleSeal(i)}>{i.sealed ? copy.desk.unseal : copy.desk.seal}</Button>
+          <Button data-guide={i.sealed ? undefined : "seal"} size="sm" variant="ghost" icon={i.sealed ? LockOpen : Lock} disabled={busy} onClick={() => desk.toggleSeal(i)}>{i.sealed ? copy.desk.unseal : copy.desk.seal}</Button>
           {i.sealed && !shared && others.length ? (
             desk.live ? (
               <span className="inline-flex items-center gap-1">

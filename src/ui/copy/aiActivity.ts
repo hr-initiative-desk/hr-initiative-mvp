@@ -3,7 +3,7 @@ export const aiActivity = {
   title: "What the AI did",
   intro: "Every time the desk asked an AI for help, and what people did with the answer. Counts only: no notes or names are kept here. Kept in this browser.",
   empty: "Nothing yet. Read a meeting on Intake, sync one, or ask the desk agent, and it shows up here.",
-  kind: { read: "Read meeting notes", sync: "Read a synced meeting", agent: "Planned board moves" } as Record<string, string>,
+  kind: { read: "Read meeting notes", sync: "Read a synced meeting", agent: "Planned board moves", followup: "Wrote follow-up drafts" } as Record<string, string>,
   by: { claude: "Claude", openai: "OpenAI", local: "the built-in reader" } as Record<string, string>,
   with: (who: string) => `with ${who}`,
   failed: "Did not finish",
@@ -19,6 +19,8 @@ export const aiActivity = {
     if (gone) parts.push(`${gone} turned down`);
     return parts.length ? `People since: ${parts.join(", ")}.` : "";
   },
+  drafts: (n: number) => (n === 1 ? "1 draft" : `${n} drafts`),
+  followupNote: "Drafts only. A person approves, copies or opens each one and sends it themselves.",
   agentNote: "The agent only suggests. A person presses each step.",
   calls: (n: number) => (n === 1 ? "1 call" : `${n} calls`),
   totals: (sealed: number, fellBack: number) => `So far: ${sealed} sealed by the net, ${fellBack} ${fellBack === 1 ? "fallback" : "fallbacks"}.`,

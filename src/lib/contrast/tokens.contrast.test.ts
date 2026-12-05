@@ -20,6 +20,7 @@ const dark = { ...light, ...readTokens(pickedDarkSrc) };
 const TEXT = 4.5;
 const UI = 3;
 const AREAS = ["ta", "on", "tr", "py", "pd", "er", "ex", "ops", "off"] as const;
+const ROLES = ["r", "a", "s", "c", "i"] as const;
 
 // [foreground, background, minimum]. Each pair is one the app paints (found by scanning className strings).
 const PAIRS: Array<[string, string, number]> = [
@@ -53,6 +54,9 @@ const PAIRS: Array<[string, string, number]> = [
   ["laurel", "surface", UI],
   ["laurel", "raised", UI],
   ...AREAS.map((a): [string, string, number] => [`w-${a}-mark`, "raised", UI]),
+  // Accountability roles: the RACI letter chips (ink on tint) and the web's lines (mark on the panel).
+  ...ROLES.map((r): [string, string, number] => [`role-${r}-ink`, `role-${r}`, TEXT]),
+  ...ROLES.map((r): [string, string, number] => [`role-${r}-mark`, "raised", UI]),
 ];
 
 describe.each([

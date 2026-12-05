@@ -61,7 +61,7 @@ export default function AskPanel({ now }: { now: Date }) {
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
         <label htmlFor="ask-in" className="sr-only">{copy.ask.label}</label>
         <input id="ask-in" value={listen.listening ? listen.heard : q} onChange={(e) => setQ(e.target.value)} placeholder={listen.listening ? copy.voice.listening : copy.ask.placeholder} readOnly={listen.listening} autoComplete="off" maxLength={200} className={`${fieldClass} min-w-0 flex-1`} />
-        <Button icon={listen.listening ? Square : Mic} onClick={listen.listening ? listen.stop : listen.start} data-state={listen.listening ? "listening" : "off"} title={copy.voice.micPrivacy}
+        <Button data-guide="mic" icon={listen.listening ? Square : Mic} onClick={listen.listening ? listen.stop : listen.start} data-state={listen.listening ? "listening" : "off"} title={copy.voice.micPrivacy}
           className={listen.listening ? LIVE : undefined} aria-label={listen.listening ? copy.voice.talkStop : copy.voice.talk}>
           <span className="hidden sm:inline">{listen.listening ? copy.voice.talkStop : copy.voice.talk}</span>
         </Button>

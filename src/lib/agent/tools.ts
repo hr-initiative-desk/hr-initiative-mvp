@@ -40,6 +40,7 @@ export const ListArgs = z.object({
 });
 export const ProjectArgs = z.object({ project: z.string().optional() });
 export const PersonArgs = z.object({ name: z.string().max(80) });
+export const FollowArgs = z.object({ withinDays: z.number().int().min(0).max(14).optional() });
 
 /** What a tool hands the model: the card, days left, and the card it waits on spelled out, so the model reads the real blocker
  *  instead of guessing which ref is which. */
@@ -80,6 +81,16 @@ export function workFor(board: AgentCard[], a: z.infer<typeof PersonArgs>, today
   return board.filter((c) => c.status !== "done" && (c.owner ?? "").toLowerCase().includes(n)).map((c) => view(c, today, byRef));
 }
 
+/** Commitments to follow up: open work with an owner and a date that is late or due within `withinDays` (3 by default).
+ *  Ordered by date, never grouped or counted per person. */
+export function followUps(board: AgentCard[], a: z.infer<typeof FollowArgs>, today: string) {
+  const within = a.withinDays ?? 3;
+  const byRef = new Map(board.map((c) => [c.ref, c]));
+  return board.filter((c) => c.status !== "done" && !!c.owner && !!c.due && daysTo(c.due, today) <= within)
+    .sort((x, y) => daysTo(x.due!, today) - daysTo(y.due!, today) || x.title.localeCompare(y.title))
+    .slice(0, 12).map((c) => view(c, today, byRef));
+}
+
 /* ---------- What the agent may propose ---------- */
 // A plain union (anyOf in JSON Schema): both vendors accept it in tool arguments, unlike oneOf.
 export const Action = z.union([
@@ -98,10 +109,10 @@ export const Finish = z.object({
 export type Finish = z.infer<typeof Finish>;
 
 /** Phrases that judge a person instead of describing work. The agent talks about cards, never about how someone is doing. */
-const JUDGING = /\b(lazy|underperform\w*|incompetent|unreliable|bad at|poor(?:ly)? perform\w*|(?:falling|fallen|is|are|so) behind|dropping the ball|needs? to (?:improve|step up)|step up|worst|best performer|(?:his|her|their) fault|to blame|not pulling)\b/i;
+export const JUDGING = /\b(lazy|underperform\w*|incompetent|unreliable|bad at|poor(?:ly)? perform\w*|(?:falling|fallen|is|are|so) behind|dropping the ball|needs? to (?:improve|step up)|step up|worst|best performer|(?:his|her|their) fault|to blame|not pulling)\b/i;
 /** A person named next to a comparison or a tally of work reads as a ranking, even with no judging word. */
-const COMPARE = /\b(most|least|more than|fewer than|less than|only one|the only|none of|all of the|ahead of|compared)\b/i;
-const URLISH = /(https?:\/\/|www\.|\S+@\S+\.\S+|\b[a-z0-9-]+\.(?:com|net|org|io|co|ai)\b)/i;
+export const COMPARE = /\b(most|least|more than|fewer than|less than|only one|the only|none of|all of the|ahead of|compared)\b/i;
+export const URLISH = /(https?:\/\/|www\.|\S+@\S+\.\S+|\b[a-z0-9-]+\.(?:com|net|org|io|co|ai)\b)/i;
 
 /** Model text is read by people: swap card refs for the card's title, and no dashes (house rule). A ref the board does not know is cut. */
 export function tidyText(t: string, byRef: Map<string, AgentCard>): string {
@@ -173,6 +184,7 @@ export const TOOLS = [
   { name: "list_cards", description: "List cards on the shareable board, filtered. Use flags to find overdue work, cards with no owner or date, blocked cards (waiting on an open card), work due soon, or a project's cards. Returns at most 25.", schema: ListArgs },
   { name: "project_status", description: "Counts per project: total, done, in progress, overdue, no owner. Omit project for all.", schema: ProjectArgs },
   { name: "work_for", description: "Open cards a person is named owner on. A list of work, never a judgment of the person.", schema: PersonArgs },
+  { name: "follow_ups", description: "Commitments worth a kind follow-up: open cards with an owner and a date that is late or due within withinDays (default 3). Ordered by date. Use it before drafting check-ins; each draft is about one card's work.", schema: FollowArgs },
   { name: "finish", description: "End the run. Give a short spoken summary (2 to 4 sentences), up to 6 proposed actions on cards (move status, link a card that waits on nothing yet to the card it should wait on, or open a card for the person to look at) and up to 4 draft messages the person can copy and send. Every action and draft is only a proposal for a person to approve.", schema: Finish },
 ] as const;
 
@@ -180,5 +192,6 @@ export function runTool(name: string, args: unknown, board: AgentCard[], today: 
   if (name === "list_cards") { const a = ListArgs.safeParse(args ?? {}); return a.success ? listCards(board, a.data, today) : { error: "bad arguments" }; }
   if (name === "project_status") { const a = ProjectArgs.safeParse(args ?? {}); return a.success ? projectStatus(board, a.data, today) : { error: "bad arguments" }; }
   if (name === "work_for") { const a = PersonArgs.safeParse(args ?? {}); return a.success ? workFor(board, a.data, today) : { error: "bad arguments" }; }
+  if (name === "follow_ups") { const a = FollowArgs.safeParse(args ?? {}); return a.success ? followUps(board, a.data, today) : { error: "bad arguments" }; }
   return { error: `unknown tool ${name}` };
 }

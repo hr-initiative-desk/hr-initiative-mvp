@@ -1,12 +1,13 @@
 "use client";
 
-// People and access: who carries what (a count, never a rating), and who can read sealed work.
+// People and access: the team (profiles that drive owner suggestions), who carries what (a count, never a rating), and who can read sealed work.
 import { DeskEmpty } from "@/components/desk/DeskEmpty";
 import { Eye, EyeOff, Lock, Users } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { Button, FN_MARK, PageHeader, Panel, isFn } from "@/ui/kit";
 import { ProjectPicker } from "@/components/desk/Projects";
 import AccountabilityWeb from "@/components/desk/AccountabilityWeb";
+import TeamPanel from "@/components/desk/TeamPanel";
 import { inProject } from "@/lib/projects/summary";
 import { copy } from "@/ui/copy";
 
@@ -27,6 +28,7 @@ export default function PeoplePage() {
       <PageHeader title={copy.people.title} subtitle={copy.people.subtitle} actions={<ProjectPicker />} />
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]">
         <div className="flex min-w-0 flex-col gap-5">
+        <TeamPanel items={items} />
         <AccountabilityWeb items={items} />
         <Panel title={copy.people.load} icon={Users} id="load">
           <p className="mb-3 text-sm text-muted">{copy.people.loadNote}</p>

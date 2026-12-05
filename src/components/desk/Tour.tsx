@@ -34,6 +34,8 @@ const markSeen = () => { try { window.localStorage.setItem(TOUR_SEEN_KEY, "1"); 
 // The tour visits every panel, so it switches to the Full view first.
 export const startTour = () => { setView("full"); markSeen(); emit({ on: true, k: 0, seen: true }); };
 export const skipTour = () => { markSeen(); emit({ seen: true }); };
+/** Guide mode takes over the screen: it closes a running tour first so the two never overlap. */
+export const stopTour = () => { if (state.on) emit({ on: false }); };
 const endTour = () => {
   emit({ on: false });
   const btn = [...document.querySelectorAll<HTMLElement>("[data-tour-start]")].find((b) => b.getClientRects().length > 0);

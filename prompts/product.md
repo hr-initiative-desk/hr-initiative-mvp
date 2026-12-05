@@ -1,4 +1,4 @@
-version: product-v2.1 (2026-12-05)
+version: product-v2.4 (2026-12-05)
 
 The product brief for HR Initiative Desk, written as a prompt for Claude Code and for teammates. Part 1 is the current brief and changes as the product changes. Part 2 is the original kickoff prompt, trimmed to the product ask (personal framing removed). Keep both in step with `docs/PLAN.md` and `docs/DECISIONS.md`.
 
@@ -21,12 +21,17 @@ Why it wins: other entries ship a Kanban board with AI subtasks. This one shows 
 - Must-have flow: Intake (paste or load sample notes, read, review proposals with flagged blanks, sealed badge, RASCI, approve or reject), Work board with a sealed lane, history and undo.
 - Trust proof: "View as a colleague" on People shows zero sealed rows, filtered where the data is read.
 - Should-have done: Monday brief from shareable items only.
-- Beyond the brief: Today page with "Ask the desk", People (accountability web, counts never ratings), Work pressure map, Live room (typed or dictated lines, AI punctuation tidy as a proposal, send to desk), Settings and admin, guided tour, simulated AI outage with notes kept.
+- People profiles (R19): title, the areas each person owns, start date and an avatar chip; owners edit them on People. When the notes name no owner, Intake suggests one from area or title only, with its reason, and a person still clicks Use and approves (never workload, tenure or anything a person did). Fixtures: `evals/fixtures/owner-suggestions.md`.
+- Beyond the brief: Today page with "Ask the desk", People (accountability web with a second RACI table view, counts never ratings), Work pressure map, Live room (typed or dictated lines, AI punctuation tidy as a proposal, send to desk), Settings and admin, guided tour, simulated AI outage with notes kept.
+- Desk as an MCP server (`/api/mcp`, `docs/MCP.md`): Claude or any MCP client reads shared cards (never sealed) with source quotes and proposes new work that waits for a person's yes; keys are made, tested and revoked in Settings; calls are logged with counts only.
+- Follow-up agent: on Today, the drawer, Cmd+K and the desk agent's `follow_ups` tool. Drafts a kind nudge for each late or soon due commitment on the shareable board, to the card's owner only, quoting its notes, about the work and never the person. Drafts wait for a person's Approve, then Copy or Open in mail; nothing sends. The overnight desk runs once a day on the first visit (built-in writer, no AI spend) and lists what changed. Cards whose notes trip the net are left out.
 - Judging needs: guest demo with no sign-in at `/?demo=1` with a seeded open enrollment meeting that has a sealed item, live link https://hr-initiative-mvp.vercel.app/, calm errors and a fallback reader when the AI fails.
 
 ## Not built yet
+- OAuth sign-in for the MCP server, so Claude on the web and ChatGPT can connect without pasting a key.
 - Should-have: approve by magic link for a guest approver (planned as run G8 in `docs/PLAN.md`).
 - Speaker credited live audio in the room depends on LiveKit keys on the live link.
+- Planned, owned by Mo: Success metrics and admin insights, an owner-only Settings panel with desk-level time to completion, tasks completed, estimated time saved and agent assists. Aggregate only, never per person, sealed work excluded. Spec: `docs/product/PRD.html` section 13.1.
 
 ## Out of scope
 Playbook library, HR calendar, jurisdiction overlay, multi-client mode, living docs.
@@ -56,3 +61,4 @@ Decide with me before writing code: (1) stack, defaulting to Next.js on Vercel p
 | product-v1 | 2026-12-04 | Original kickoff prompt (Part 2) |
 | product-v2 | 2026-12-05 | Added Part 1, the current brief: Convex, Clerk and LiveKit stack, what is built, magic link still open |
 | product-v2.1 | 2026-12-05 | Part 2 trimmed to the product ask: removed the personal framing from the end of the kickoff prompt |
+| product-v2.2 | 2026-12-05 | Planned: success metrics and admin insights panel (PRD section 13.1) |

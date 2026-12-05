@@ -7,6 +7,8 @@ import { useEffect, useRef } from "react";
 import { Clock, Link2, Lock, User, X } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import ItemHistory from "@/components/desk/ItemHistory";
+import { DrawerFollowup } from "@/components/desk/FollowupsPanel";
+import { useNow } from "@/components/desk/useNow";
 import { ProjectDot, projectLabel } from "@/components/desk/Projects";
 import { AreaSelect, Button, Chip, Field, Quote } from "@/ui/kit";
 import { projectOf } from "@/lib/projects/summary";
@@ -20,6 +22,7 @@ const laneName = (s: string) => (s === "in_progress" ? copy.lanes.inProgress : s
 export default function ItemDrawer() {
   const desk = useDesk();
   const ref = useRef<HTMLDialogElement>(null);
+  const now = useNow();
   const item = desk.openId ? desk.items.find((i) => i.id === desk.openId) : undefined;
 
   useEffect(() => {
@@ -73,6 +76,7 @@ export default function ItemDrawer() {
             <Quote>{item.sourceQuote}</Quote>
             <p className="mt-1.5 text-xs text-muted">{copy.drawer.sourceNote}</p>
           </section>
+          {!item.sealed ? <DrawerFollowup item={item} now={now} /> : null}
           {named.length ? (
             <section aria-labelledby="drawer-roles">
               <h3 id="drawer-roles" className="mb-1.5 text-sm font-semibold text-muted">{copy.drawer.roles}</h3>
