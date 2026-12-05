@@ -58,3 +58,7 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 
 ## Demo script (2026-12-05)
 - Demo script for the Loom: `docs/DEMO_SCRIPT.md` (5 minutes, guest path on the live link, setup and fallbacks). Backup screenshots of each station from live in the project files.
+
+## Safety net terms-v3 (2026-12-05)
+- Added common HR terms the net missed, each with a test. Medical: injury, injured, workers comp, drug test, drug screen. Leave: maternity, paternity. Pay: severance, back pay, pay increase, pay adjustment. Discipline: demotion, demoted. Investigation: grievance, discrimination, bullying, hostile work environment.
+- Not added, by design: words used in the eval fixtures 06 to 08, so those still test the AI without help from the net. Layoffs, immigration and background checks have no matching category yet; adding one is a schema change for Mo to decide.
