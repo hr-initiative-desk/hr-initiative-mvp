@@ -4,6 +4,8 @@
 
 **Live demo (no sign in, all fictional data):** https://hr-initiative-mvp.vercel.app/?demo=1
 
+**Watch the 80 second intro:** [media/hr-initiative-desk-intro.mp4](https://github.com/hr-initiative-desk/hr-initiative-mvp/blob/main/media/hr-initiative-desk-intro.mp4) (plays in the browser, narrated, fictional data only).
+
 Built for the Outskill hackathon, Task Management App track.
 
 ## The problem
@@ -67,7 +69,7 @@ If something looks off, open Settings, reset the demo, then load the demo desk a
 | AI | OpenAI reads on the live demo; Anthropic Claude works too when a key is set | Structured output, then code checks that blank any owner or date the notes don't support. If the AI fails, a built-in reader takes over, and your notes are never lost. Notes are never rerouted to a vendor you didn't pick. |
 | Live audio | LiveKit | One mic track per person, so every line is credited to the right speaker. Live for signed-in users; the notes-only room is the guest fallback. |
 
-**Quality checks:** safety rules are written as tests first, then the code is made to pass. Every feature gets a fresh code review. The suite had 483 passing tests on Dec 5, an accessibility sweep found 0 violations across 36 scans, and the end-to-end demo flow runs twice in a row at laptop and phone width.
+**Quality checks:** safety rules are written as tests first, then the code is made to pass. Every feature gets a fresh code review. The suite had 574 passing tests on Dec 5, an accessibility sweep found 0 violations across 36 scans, and the end-to-end demo flow runs twice in a row at laptop and phone width.
 
 ## Run it locally
 
