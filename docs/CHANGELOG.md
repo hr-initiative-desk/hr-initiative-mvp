@@ -202,3 +202,13 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 
 ## Progress board: roadmap and contribution tasks (Dec 5)
 - Board grows to 31 items: Loom, eval run, deck, voiceover and the Ways to Contribute menu (tasks 1 to 15, C1 to C5). No item cap. Item 8 claimed earlier; Loom owner MohalesD.
+
+## Radar and pressure map you can read and touch (2026-12-05)
+- One shared frame for the Due radar (Intake) and the Pressure map (Work): `src/components/desk/viz/Viz.tsx`, pure logic in `src/lib/viz/nodes.ts` (tested).
+- Point at or focus a dot for a tooltip: title, area, status, owner, due, what it waits on, what it holds up, people named, and why it sits where it does. Click opens the card drawer (a dashed proposal goes to Intake). Touch: first tap shows the details with an Open button, second tap opens. Keyboard: Tab to a dot, Enter opens.
+- A visible key names every mark (card, needs your yes, missing owner or date, past its date, holds up others, waits-on line) and every area color. Radar rings are tinted and labeled with counts; pressure map quadrants are tinted with name, rule and count. Card dots are a soft area tint with a dark ink number, so every number passes contrast.
+- Blast radius: the dot you point at lights up the cards that wait on it (down the chain) and what it waits on, with lines, and a panel next to the drawing counts them and the people reached. Reach is a count of named people, never a rating.
+- Enlarge opens a full-screen view with search, area, owner and status filters, zoom, and "Show only its blast radius".
+- Sealed work still never becomes a dot, a line, a count or a name. The list under each drawing stays as the accessible version and lights its dot on hover.
+- `npm run a11y:live` now also scans both tooltips and both enlarged views.
+- Fresh review (Sonnet subagent): no red-line issues; fixed Escape closing the whole enlarged view, the drawing losing its size after an empty filter, a stranded "only" mode, a noisy live region, and a double tap needed after touch.

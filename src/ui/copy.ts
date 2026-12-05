@@ -452,6 +452,7 @@ export const copy = {
       waitsOn: "Waits on",
       holds: "Holds up",
       people: "People named",
+      peopleList: (names: string[]) => (names.length ? `${names.length}: ${names.slice(0, 4).join(", ")}${names.length > 4 ? ", and more" : ""}` : "None yet"),
       why: "Why here",
       open: "Open card",
       toIntake: "Go to Intake",

@@ -18,6 +18,9 @@ import { copy } from "@/ui/copy";
 const V = copy.viz;
 export const MARK: Record<string, string> = { TA: "--w-ta-mark", ON: "--w-on-mark", TR: "--w-tr-mark", PY: "--w-py-mark", PD: "--w-pd-mark", ER: "--w-er-mark", EX: "--w-ex-mark", OPS: "--w-ops-mark", OFF: "--w-off-mark" };
 export const markOf = (fn: string) => `var(${MARK[fn] ?? "--muted"})`;
+/** Soft tint and its dark ink for an area: the number on a card dot sits on these, so it always passes contrast. */
+export const tintOf = (fn: string) => (MARK[fn] ? `var(${MARK[fn].replace("-mark", "")})` : "var(--stone)");
+export const inkOf = (fn: string) => (MARK[fn] ? `var(${MARK[fn].replace("-mark", "-ink")})` : "var(--ink)");
 const ZOOMS = [1, 1.25, 1.5, 2] as const;
 
 export type DotState = "self" | "blocks" | "waits" | "dim" | "hidden" | "normal";
@@ -71,8 +74,8 @@ export function VizDot({ n, k, x, y, r, ctx, bind }: { n: VizNode; k: number; x:
         {s === "waits" ? <circle r={r + 6} fill="var(--laurel-soft)" stroke="var(--laurel)" strokeWidth={1.5} strokeDasharray="3 2" /> : null}
         {s !== "blocks" && s !== "waits" && s !== "self" && late ? <circle r={r + 4.5} fill="none" stroke="var(--danger)" strokeWidth={2} /> : null}
         {s !== "blocks" && s !== "waits" && s !== "self" && !late && !n.complete ? <circle r={r + 4.5} fill="none" stroke="var(--warn)" strokeWidth={1.5} strokeDasharray="2.5 2.5" /> : null}
-        <circle r={r} fill={filled ? m : "var(--raised)"} stroke={m} strokeWidth={2.5} strokeDasharray={filled ? undefined : "3 2.5"} />
-        <text y={4} textAnchor="middle" aria-hidden className={`pointer-events-none select-none text-[11px] font-semibold ${filled ? "fill-[var(--raised)]" : "fill-ink"}`}>{k + 1}</text>
+        <circle r={r} fill={filled ? tintOf(n.fn) : "var(--raised)"} stroke={m} strokeWidth={filled ? 3 : 2.5} strokeDasharray={filled ? undefined : "3 2.5"} />
+        <text y={4} textAnchor="middle" aria-hidden className="pointer-events-none select-none text-[11px] font-bold" style={{ fill: filled ? inkOf(n.fn) : "var(--ink)" }}>{k + 1}</text>
         {/* Focus: a 2 px ring, shown only for keyboard focus (globals: .viz-dot:focus-visible .viz-focus). */}
         <circle className="viz-focus" r={r + 9} fill="none" stroke="var(--laurel)" strokeWidth={2} />
       </g>
@@ -229,7 +232,7 @@ function VizBody(p: Props & { now: Date; expanded: boolean }) {
   const focusId = hot ?? (tip?.pinned ? tip.id : null);
   const blast = useMemo(() => blastOf(p.nodes, focusId), [p.nodes, focusId]);
   const lastBlast = useMemo(() => blastOf(p.nodes, last), [p.nodes, last]);
-  const onlySet = useMemo(() => (only && last ? new Set([last, ...lastBlast.blocks, ...lastBlast.waitsOn]) : null), [only, last, lastBlast]);
+  const onlySet = useMemo(() => (only && last && byId.has(last) ? new Set([last, ...lastBlast.blocks, ...lastBlast.waitsOn]) : null), [only, last, lastBlast, byId]);
   const shown = useCallback((n: VizNode) => (!p.expanded || matches(n, filter, p.now)) && (!onlySet || onlySet.has(n.id)), [p.expanded, filter, p.now, onlySet]);
 
   const ctx: VizCtx = {
@@ -281,8 +284,9 @@ function VizBody(p: Props & { now: Date; expanded: boolean }) {
       goTo(n);
     },
     onKeyDown: (e: KeyboardEvent) => {
+      ptr.current = "mouse";
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); goTo(n); }
-      if (e.key === "Escape" && tip) { e.stopPropagation(); setTip(null); }
+      if (e.key === "Escape" && tip) { e.preventDefault(); e.stopPropagation(); setTip(null); }
     },
   });
 
@@ -332,10 +336,11 @@ function VizBody(p: Props & { now: Date; expanded: boolean }) {
   }
   return (
     <div className="flex flex-col gap-4">
-      <Toolbar nodes={p.nodes} filter={filter} setFilter={setFilter} zoom={zoom} setZoom={setZoom} count={visible.length} />
+      <Toolbar nodes={p.nodes} filter={filter} setFilter={(f) => { setFilter(f); if (!isFiltered(f)) setOnly(false); }} zoom={zoom} setZoom={setZoom} count={visible.length} />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0">
-          {visible.length ? drawing : <p className="rounded-xl border border-line bg-raised p-6 text-sm text-muted">{V.tools.none}</p>}
+          {visible.length ? null : <p className="mb-3 rounded-xl border border-line bg-raised p-4 text-sm text-muted">{V.tools.none}</p>}
+          {drawing}
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           {blastBox}
@@ -376,7 +381,7 @@ function VizTip({ n, k, tip, width, now, why, holds, byId, onOpen }: { n: VizNod
         {row(V.tip.due, V.due(days, shortDate(n.dueDate)))}
         {w ? row(V.tip.waitsOn, w.title) : null}
         {holds ? row(V.tip.holds, V.cards(holds)) : null}
-        {row(V.tip.people, n.people.length ? `${n.people.length}: ${n.people.slice(0, 4).join(", ")}${n.people.length > 4 ? ", ..." : ""}` : "0")}
+        {row(V.tip.people, V.tip.peopleList(n.people))}
       </dl>
       <p className="mt-2.5 rounded-lg bg-stone px-2.5 py-1.5 text-xs text-ink-body"><span className="font-semibold">{V.tip.why}: </span>{why}</p>
       {tip.pinned ? (
@@ -397,7 +402,7 @@ function VizKey({ nodes, extra }: { nodes: VizNode[]; extra?: ReactNode }) {
     <div className="rounded-xl border border-line bg-stone/50 p-3.5">
       <h3 className="text-sm font-semibold text-ink">{V.legend}</h3>
       <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-ink-body">
-        {item(<Swatch><circle r={7} fill="var(--muted)" stroke="var(--muted)" strokeWidth={2} /></Swatch>, V.marks.card)}
+        {item(<Swatch><circle r={7} fill="var(--stone-2)" stroke="var(--muted)" strokeWidth={2.5} /></Swatch>, V.marks.card)}
         {item(<Swatch><circle r={7} fill="var(--raised)" stroke="var(--muted)" strokeWidth={2} strokeDasharray="3 2.5" /></Swatch>, V.marks.proposal)}
         {item(<Swatch><circle r={10} fill="none" stroke="var(--warn)" strokeWidth={1.5} strokeDasharray="2.5 2.5" /><circle r={6} fill="var(--muted)" /></Swatch>, V.marks.gap)}
         {item(<Swatch><circle r={10} fill="none" stroke="var(--danger)" strokeWidth={2} /><circle r={6} fill="var(--muted)" /></Swatch>, V.marks.late)}
@@ -442,7 +447,7 @@ function BlastPanel({ sel, k, blast, byId, numberOf, only, setOnly, onClear, onO
     </div>
   ) : null;
   return (
-    <div className="rounded-xl border border-line bg-raised p-3.5" aria-live="polite">
+    <div className="rounded-xl border border-line bg-raised p-3.5">
       <div className="flex items-center gap-2">
         <Crosshair size={16} aria-hidden className="text-muted" />
         <h3 className="text-sm font-semibold text-ink">{B.title}</h3>
@@ -505,7 +510,7 @@ function VizList({ groups, byId, numberOf, shown, now, holds, hot, onHot, onOpen
                 const body = (
                   <>
                     <span className="grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold tabular-nums"
-                      style={n.kind === "card" ? { background: markOf(n.fn), color: "var(--raised)" } : { border: `2px dashed ${markOf(n.fn)}`, color: "var(--ink)" }}>{k + 1}</span>
+                      style={n.kind === "card" ? { background: tintOf(n.fn), color: inkOf(n.fn), border: `2px solid ${markOf(n.fn)}` } : { border: `2px dashed ${markOf(n.fn)}`, color: "var(--ink)" }}>{k + 1}</span>
                     <span className="min-w-0 flex-1 truncate">{n.title}</span>
                     {h ? <Chip tone="danger" className="!px-1.5 !text-[11px] !leading-[18px]">{V.blast.holds(h)}</Chip> : null}
                     <span className={`shrink-0 text-xs ${late ? "font-semibold text-danger" : "text-muted"}`}>
