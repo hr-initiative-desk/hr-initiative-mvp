@@ -56,7 +56,7 @@ function LiveDeskProvider({ children }: { children: ReactNode }) {
       myInvites: () => transport.query("", "desk:myInvites", {}) as Promise<{ itemId: string; from: string }[]>,
       connect: {
         tokens: () => transport.query("", "mcp:myTokens", { workspaceId }) as Promise<McpToken[]>,
-        create: async (label, scope, token) => { await transport.mutation("", "mcp:createToken", { workspaceId, label, scope, token }); },
+        create: async (label, scope, token) => ((await transport.mutation("", "mcp:createToken", { workspaceId, label, scope, token })) as { id: string }).id,
         revoke: async (tokenId) => { await transport.mutation("", "mcp:revokeToken", { tokenId }); },
         calls: () => transport.query("", "mcp:myCalls", { workspaceId }) as Promise<McpCall[]>,
       },

@@ -6,6 +6,7 @@ import path from "node:path";
 import { CONVEX_URL } from "@/lib/config";
 import { deskUrl, handle, json, type Deps } from "@/lib/mcp/http";
 import { convexBackend } from "@/lib/mcp/convexBackend";
+import { mcp as m } from "@/ui/copy/mcp";
 
 export const maxDuration = 300;
 
@@ -17,5 +18,5 @@ const deps: Deps = {
 
 export async function POST(req: Request) { return handle(req, deps); }
 // Stateless server: no standalone SSE stream and no sessions to end.
-export async function GET() { return json(405, { error: "Use POST" }, { allow: "POST" }); }
-export async function DELETE() { return json(405, { error: "Use POST" }, { allow: "POST" }); }
+export async function GET() { return json(405, { error: m.http.usePost }, { allow: "POST" }); }
+export async function DELETE() { return json(405, { error: m.http.usePost }, { allow: "POST" }); }

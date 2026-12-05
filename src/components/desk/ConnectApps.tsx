@@ -35,6 +35,7 @@ export default function ConnectApps() {
   const [label, setLabel] = useState("");
   const [scope, setScope] = useState<Scope>("read");
   const [fresh, setFresh] = useState<string | null>(null);
+  const [freshId, setFreshId] = useState<string | null>(null);
   const [how, setHow] = useState<How>("claudeDesktop");
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -57,7 +58,7 @@ export default function ConnectApps() {
     setBusy("create"); setTest(null);
     const token = newToken();
     try {
-      await api.create(label.trim() || c.namePlaceholder, scope, token);
+      setFreshId(await api.create(label.trim() || c.namePlaceholder, scope, token));
       setFresh(token); setLabel("");
       desk.say({ tone: "ok", text: c.made });
     } catch (e) { desk.say({ tone: "warn", text: errorCode(e) === "Conflict" ? c.tooMany : c.failed }); }
@@ -66,7 +67,7 @@ export default function ConnectApps() {
   const revoke = async (id: string) => {
     if (!api || busy) return;
     setBusy(`revoke:${id}`);
-    try { await api.revoke(id); desk.say({ tone: "ok", text: c.revoked }); }
+    try { await api.revoke(id); if (id === freshId) { setFresh(null); setTest(null); } desk.say({ tone: "ok", text: c.revoked }); }
     catch { desk.say({ tone: "warn", text: c.failed }); }
     finally { setBusy(null); setConfirm(null); await load().catch(() => undefined); }
   };

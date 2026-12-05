@@ -14,7 +14,7 @@ export function convexBackend(c: Caller, systemPrompt: () => Promise<string>): B
   const m = <T>(name: string, args: Record<string, unknown>) => cx.mutation(makeFunctionReference<"mutation">(`mcp:${name}`), { token: c.token, ...args }) as Promise<T>;
   return {
     check: () => q<boolean>("check", {}),
-    begin: (tool) => m<BeginOk | BeginFail>("begin", { tool }),
+    begin: (tool, clientKey) => m<BeginOk | BeginFail>("begin", clientKey === undefined ? { tool } : { tool, clientKey }),
     propose: (a) => m<ProposeOut>("propose", { ...a }),
     finish: async (callId, ok, count) => { await m("finish", { callId, ok, count }); },
     extract: async (input) => {

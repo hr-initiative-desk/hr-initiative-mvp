@@ -33,7 +33,7 @@ describe.skipIf(!process.env.MCP_INSPECTOR)("MCP Inspector against the desk", ()
     await tr.mutation(COLLEAGUE, "mcp:createToken", { workspaceId: w.ws.id, label: "Inspector RO", scope: "read", token: RO });
     const backend = (token: string): Backend => ({
       check: () => t.query(makeFunctionReference<"query">("mcp:check"), { token }) as Promise<boolean>,
-      begin: (tool) => t.mutation(makeFunctionReference<"mutation">("mcp:begin"), { token, tool }) as never,
+      begin: (tool, clientKey) => t.mutation(makeFunctionReference<"mutation">("mcp:begin"), clientKey === undefined ? { token, tool } : { token, tool, clientKey }) as never,
       propose: (a) => t.mutation(makeFunctionReference<"mutation">("mcp:propose"), { token, ...a }) as never,
       finish: async (callId, ok, count) => { await t.mutation(makeFunctionReference<"mutation">("mcp:finish"), { token, callId, ok, count }); },
       extract: (input) => readWithFallback(input, [{ name: "local", provider: localProvider }], ""),

@@ -2,8 +2,10 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { allow } from "@/lib/rateLimit";
 import { buildServer, type Backend } from "./server";
+import { mcp as m } from "@/ui/copy/mcp";
 
-export const MAX_BODY = 64_000;
+// Notes can be 30,000 characters; escaped or non-Latin text takes more bytes, so the body cap matches /api/extract.
+export const MAX_BODY = 200_000;
 export type Caller = { token: string; convexUrl: string };
 
 export const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
@@ -29,17 +31,20 @@ export function deskUrl(req: Request): string {
 
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
-  if (!allow(`mcp-ip:${ip}`, 120, 60_000)) return rpcError(429, "Too many requests");
+  if (!allow(`mcp-ip:${ip}`, 120, 60_000)) return rpcError(429, m.http.tooMany);
   const challenge = { "www-authenticate": `Bearer realm="hr-initiative-desk", error="invalid_token"` };
   const token = bearer(req);
-  if (!token) return rpcError(401, "Missing or malformed token. Create one in the desk: Settings, Connect Claude or ChatGPT.", challenge);
-  if (!allow(`mcp-token:${token.slice(0, 12)}`, 120, 60_000)) return rpcError(429, "Too many requests");
+  if (!token) return rpcError(401, m.http.noToken, challenge);
+  if (!allow(`mcp-token:${token.slice(0, 12)}`, 120, 60_000)) return rpcError(429, m.http.tooMany);
   const caller = deps.caller(token);
-  if (!caller) return rpcError(503, "The desk is not configured on this server.");
+  if (!caller) return rpcError(503, m.http.notConfigured);
   const backend = deps.backend(caller);
-  if (!(await backend.check().catch(() => false))) return rpcError(401, "This token is not valid or was revoked.", challenge);
+  // Only a definite "no" is a 401; an outage must not look like a revoked key (clients would start a new sign-in).
+  let live: boolean;
+  try { live = await backend.check(); } catch { return rpcError(503, m.http.unavailable); }
+  if (!live) return rpcError(401, m.http.badToken, challenge);
   const len = Number(req.headers.get("content-length") ?? 0);
-  if (len > MAX_BODY) return rpcError(413, "Request too large");
+  if (len > MAX_BODY) return rpcError(413, m.http.tooLarge);
   const server = buildServer(backend, { deskUrl: deps.deskUrl(req) });
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true, maxRequestBodySize: MAX_BODY });
   await server.connect(transport);

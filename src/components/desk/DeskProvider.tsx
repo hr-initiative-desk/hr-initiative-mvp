@@ -54,7 +54,7 @@ export type McpToken = { id: string; label: string; scope: "read" | "propose"; p
 export type McpCall = { id: string; tool: string; ok: boolean; count: number; at: string; app: string };
 export type DeskConnect = {
   tokens(): Promise<McpToken[]>;
-  create(label: string, scope: "read" | "propose", token: string): Promise<void>;
+  create(label: string, scope: "read" | "propose", token: string): Promise<string>;
   revoke(id: string): Promise<void>;
   calls(): Promise<McpCall[]>;
 };

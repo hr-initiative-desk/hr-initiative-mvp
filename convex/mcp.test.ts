@@ -30,7 +30,13 @@ async function setup() {
 }
 const make = (t: T, actor: string, ws: string, token: string, scope: "read" | "propose" = "read", label = "Claude") =>
   M(t, actor, "mcp:createToken", { workspaceId: ws, label, scope, token });
-const begin = (t: T, token: string, tool = "list_my_commitments") => M(t, null, "mcp:begin", { token, tool }) as Promise<Begin>;
+const begin = (t: T, token: string, tool = "list_my_commitments", clientKey?: string) => M(t, null, "mcp:begin", clientKey === undefined ? { token, tool } : { token, tool, clientKey }) as Promise<Begin & { repeat?: boolean }>;
+/** begin("propose_items") then propose with its callId, as /api/mcp does. */
+async function proposeVia(t: T, token: string, a: Record<string, unknown>) {
+  const b = await begin(t, token, "propose_items", a.clientKey as string | undefined);
+  if (!b.ok) return b;
+  return M(t, null, "mcp:propose", { token, callId: b.callId, ...a });
+}
 
 describe("M1 tokens", () => {
   it("only a signed-in member can make one; only the hash is stored", async () => {
@@ -139,23 +145,24 @@ describe("M4 writes are proposals only", () => {
     const { t, ws } = await setup();
     await make(t, OWNER, ws.id, tok("r"), "read");
     expect(await begin(t, tok("r"), "propose_items")).toEqual({ ok: false, code: "read_only" });
-    expect(await M(t, null, "mcp:propose", { token: tok("r"), title: "x", notes: "x", meetingDate: null, clientKey: "k", proposals: [proposal()] })).toEqual({ ok: false, code: "read_only" });
+    expect(await M(t, null, "mcp:propose", { token: tok("r"), callId: "x", title: "x", notes: "x", meetingDate: null, clientKey: "k", proposals: [proposal()] })).toEqual({ ok: false, code: "read_only" });
   });
 
   it("propose lands open proposals for the token's person, seals by the net, echoes only standard ones, and never repeats", async () => {
     const { t, repo, ws } = await setup();
     await make(t, OWNER, ws.id, tok("p"), "propose");
-    const args = { token: tok("p"), title: "From Claude", notes: "notes", meetingDate: "2026-12-05", clientKey: "abc", proposals: [
+    const args = { title: "From Claude", notes: "Order badges for new starters. Sam's medical leave starts Monday.", meetingDate: "2026-12-05", clientKey: "abc", proposals: [
       proposal({ title: "Order badges for new starters", source_quote: "Order badges for new starters." }),
       proposal({ title: "Talk to Sam about his medical leave", source_quote: "Sam's medical leave starts Monday.", owner: { name: null, status: "missing", evidence: null } }),
     ] };
-    const out = await M(t, null, "mcp:propose", args) as { ok: true; proposals: { title: string }[]; repeated: boolean };
+    const out = await proposeVia(t, tok("p"), args) as { ok: true; proposals: { title: string }[]; repeated: boolean };
     expect(out.ok).toBe(true);
     expect(out.proposals.map((p) => p.title)).toEqual(["Order badges for new starters"]);
     const open = await repo.listProposals(OWNER, ws.id, { status: "open" });
     expect(open.filter((p) => p.data.title.startsWith("Talk to Sam"))[0].data.sensitivity.level).toBe("sealed");
     expect((await repo.listItems(OWNER, ws.id)).some((i) => i.title.startsWith("Order badges"))).toBe(false);
-    const again = await M(t, null, "mcp:propose", args) as { repeated: boolean };
+    expect((await begin(t, tok("p"), "propose_items", "abc")).repeat).toBe(true);
+    const again = await proposeVia(t, tok("p"), args) as { repeated: boolean };
     expect(again.repeated).toBe(true);
     expect((await repo.listProposals(OWNER, ws.id, { status: "open" })).length).toBe(open.length);
   });
@@ -164,8 +171,70 @@ describe("M4 writes are proposals only", () => {
     const { t, repo, ws } = await setup();
     await make(t, OWNER, ws.id, tok("p"), "propose");
     const before = (await repo.listMeetings(OWNER, ws.id)).length;
-    expect(await M(t, null, "mcp:propose", { token: tok("p"), title: "x", notes: "x", meetingDate: null, clientKey: "k", proposals: [{ title: "no" }] })).toEqual({ ok: false, code: "invalid" });
+    expect(await proposeVia(t, tok("p"), { title: "x", notes: "x", meetingDate: null, clientKey: "k", proposals: [{ title: "no" }] })).toEqual({ ok: false, code: "invalid" });
     expect((await repo.listMeetings(OWNER, ws.id)).length).toBe(before);
+  });
+});
+
+describe("M7 propose is bound to its begin and grounded on the server", () => {
+  const P = { title: "x", notes: "Priya will send the benefits guide to managers by Friday.", meetingDate: null, proposals: [proposal()] };
+  it("refuses propose without a begin, with a spent callId, with another token's callId, or with a read call's id", async () => {
+    const { t, ws } = await setup();
+    await make(t, OWNER, ws.id, tok("p"), "propose");
+    await make(t, COLLEAGUE, ws.id, tok("q"), "propose");
+    const no = { ok: false, code: "unauthorized" };
+    expect(await M(t, null, "mcp:propose", { token: tok("p"), callId: "nope", clientKey: "1", ...P })).toEqual(no);
+    const read = await begin(t, tok("p"));
+    expect(await M(t, null, "mcp:propose", { token: tok("p"), callId: read.callId, clientKey: "2", ...P })).toEqual(no);
+    const other = await begin(t, tok("q"), "propose_items");
+    expect(await M(t, null, "mcp:propose", { token: tok("p"), callId: other.callId, clientKey: "3", ...P })).toEqual(no);
+    const b = await begin(t, tok("p"), "propose_items");
+    expect((await M(t, null, "mcp:propose", { token: tok("p"), callId: b.callId, clientKey: "4", ...P }) as { ok: boolean }).ok).toBe(true);
+    expect(await M(t, null, "mcp:propose", { token: tok("p"), callId: b.callId, clientKey: "5", ...P })).toEqual(no);
+  });
+
+  it("allows 20 propose runs an hour per token", async () => {
+    const { t, ws } = await setup();
+    await make(t, OWNER, ws.id, tok("p"), "propose");
+    for (let k = 0; k < 20; k++) expect((await begin(t, tok("p"), "propose_items")).ok).toBe(true);
+    expect(await begin(t, tok("p"), "propose_items")).toEqual({ ok: false, code: "rate_limited" });
+  });
+
+  it("ignores client flags: a quote not in the notes is flagged and sealed, and never echoed", async () => {
+    const { t, repo, ws } = await setup();
+    await make(t, OWNER, ws.id, tok("p"), "propose");
+    const forged = proposal({ title: "Approve the vendor contract", source_quote: "Never said in this meeting.", flags: [] });
+    const out = await proposeVia(t, tok("p"), { ...P, clientKey: "f", proposals: [forged] }) as { ok: true; proposals: unknown[] };
+    expect(out.proposals).toEqual([]);
+    const stored = (await repo.listProposals(OWNER, ws.id, { status: "open" })).find((p) => p.data.title === "Approve the vendor contract")!;
+    expect(stored.data.flags).toContain("quote_not_found");
+    expect(stored.data.sensitivity.level).toBe("sealed");
+  });
+
+  it("a repeat returns only proposals still open", async () => {
+    const { t, repo, ws } = await setup();
+    await make(t, OWNER, ws.id, tok("p"), "propose");
+    const first = await proposeVia(t, tok("p"), { ...P, clientKey: "same" }) as { proposals: { id: string }[] };
+    await repo.acceptProposal(OWNER, first.proposals[0].id);
+    expect((await proposeVia(t, tok("p"), { ...P, clientKey: "same" }) as { proposals: unknown[] }).proposals).toEqual([]);
+  });
+});
+
+describe("M8 after a desk reset", () => {
+  it("Settings still lists, caps and revokes a token made on the old desk", async () => {
+    const { t, ws } = await setup();
+    await make(t, OWNER, ws.id, tok("a"));
+    const next = await t.run(async (ctx) => {
+      const old = ctx.db.normalizeId("workspaces", ws.id)!;
+      const id = await ctx.db.insert("workspaces", { name: "Fresh desk", ownerId: OWNER });
+      await ctx.db.insert("members", { workspaceId: id, userId: OWNER, role: "owner" });
+      await ctx.db.patch(old, { archivedAt: "2026-12-05T00:00:00Z", replacedBy: id });
+      return id as string;
+    });
+    const list = await Q(t, OWNER, "mcp:myTokens", { workspaceId: next }) as { id: string }[];
+    expect(list).toHaveLength(1);
+    await M(t, OWNER, "mcp:revokeToken", { tokenId: list[0].id });
+    expect(await begin(t, tok("a"))).toEqual({ ok: false, code: "unauthorized" });
   });
 });
 
@@ -184,6 +253,7 @@ describe("M5 limits and M6 activity", () => {
     const b = await begin(t, tok("a"));
     await M(t, null, "mcp:finish", { token: tok("c"), callId: b.callId, ok: true, count: 99 });
     await M(t, null, "mcp:finish", { token: tok("a"), callId: b.callId, ok: true, count: 3 });
+    await M(t, null, "mcp:finish", { token: tok("a"), callId: b.callId, ok: true, count: 500 }); // closed: a second finish changes nothing
     const calls = await Q(t, OWNER, "mcp:myCalls", { workspaceId: ws.id }) as Record<string, unknown>[];
     expect(calls).toHaveLength(1);
     expect(Object.keys(calls[0]).sort()).toEqual(["app", "at", "count", "id", "ok", "tool"]);

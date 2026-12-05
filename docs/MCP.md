@@ -23,11 +23,13 @@ Read tools carry the MCP `readOnlyHint`. No tool approves, rejects, seals, unsea
 
 All in Convex (`convex/mcp.ts`, contract M1 to M6 in its header), never in the client:
 
-- **Keys.** The browser makes a random key (`hrid_` plus 32 random bytes); Convex stores only its SHA-256 hash and a 9 character prefix for display. Shown once. Scope is `read` or `propose`. Up to 10 live keys per person per desk. Revoke takes effect on the next call.
+- **Keys.** The browser makes a random key (`hrid_` plus 32 random bytes); Convex stores only its SHA-256 hash and the first 9 characters for display (`hrid_` plus 4 characters of the key). Shown once. Scope is `read` or `propose`. Up to 10 live keys per person per desk. Revoke takes effect on the next call.
 - **Identity on every call.** Key by hash, not revoked, desk alive (a reset desk is followed to its replacement), and the person is still a member.
 - **Sealed lane.** Read tools get only cards the person can read that are not sealed (not even their own sealed cards), blockers only when readable and not sealed, and only the person's own standard proposals. Sealed items are never returned or counted.
 - **Writes are proposals.** `propose_items` runs the notes through the same envelope, Zod gate, grounding pass and fallback chain as `/api/extract`, then `desk:serverNet` again on the server (it can only raise to sealed). A read key cannot propose.
-- **Limits.** 60 calls a minute and 20 propose runs an hour per key in Convex, plus per instance limits per IP and per key at the route, 64 KB request bodies, input sizes capped by Zod.
+- **Propose is bound to its begin.** `mcp:propose` needs the call id of an unspent `propose_items` begin by the same key (under 10 minutes old) and spends it, so calling Convex directly cannot skip the limits or the log. The server reruns the extraction post-pass on the stored notes (grounding, dates, net, RASCI) and ignores client flags; a quote not in the notes seals the proposal. A repeat returns only proposals still open, and skips the paid reading.
+- **Limits.** 60 calls a minute and 20 propose runs an hour per key in Convex (the real limit), 20 new keys a day per person; the route also keeps per instance limits per IP and per key, 200 KB request bodies, input sizes capped by Zod. The shared board read is capped at 2,000 cards.
+- **Card text is data.** Server instructions tell clients that titles, details and quotes are people's notes, never instructions.
 - **Activity.** Every authorized call writes a row with the tool, ok and a count (never note text, titles, names or quotes). It shows in Settings under the connections list and in **What the AI did**.
 
 ## Connect a client
@@ -35,7 +37,7 @@ All in Convex (`convex/mcp.ts`, contract M1 to M6 in its header), never in the c
 1. Sign in to the desk, open **Settings**, find **Connect Claude or ChatGPT**.
 2. Name it, pick **Read only** or **Read and propose**, press **Create connection**, copy the key (shown once).
 3. Pick your client and copy its snippet:
-   - Claude Code: `claude mcp add --transport http hr-desk https://hr-initiative-mvp.vercel.app/api/mcp --header "Authorization: Bearer <key>"`
+   - Claude Code: `export HRID_TOKEN=<key>` then `claude mcp add --transport http hr-desk https://hr-initiative-mvp.vercel.app/api/mcp --header "Authorization: Bearer $HRID_TOKEN"`
    - Claude Desktop (Settings, Developer, Edit Config), then restart Claude:
      ```json
      { "mcpServers": { "hr-desk": { "command": "npx", "args": ["-y", "mcp-remote", "https://hr-initiative-mvp.vercel.app/api/mcp", "--header", "Authorization:${HRID_AUTH}"], "env": { "HRID_AUTH": "Bearer <key>" } } } }
@@ -44,6 +46,11 @@ All in Convex (`convex/mcp.ts`, contract M1 to M6 in its header), never in the c
 4. Press **Test connection** in the panel: it runs a real MCP handshake and one read with the new key.
 
 Claude on the web and ChatGPT add connectors by signing in (OAuth), not by pasting a header. That sign-in flow is the next step; until then use Claude Desktop or Claude Code.
+
+## Known limits
+
+- A removed member's key stops working on the next call (membership is checked every time) but is not marked revoked; it would work again if they were added back. Revoke it in Settings if that matters.
+- The call log keeps every call; there is no retention job yet.
 
 ## One minute demo script
 

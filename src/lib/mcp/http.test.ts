@@ -24,7 +24,7 @@ function fake() {
       if (token !== GOOD && token !== READ) return { ok: false, code: "unauthorized" };
       if (tool === "propose_items" && token === READ) return { ok: false, code: "read_only" };
       log.push({ tool });
-      return { ok: true, callId: String(log.length - 1), me: "Mo", desk: "People team", scope: token === GOOD ? "propose" : "read", items: ITEMS, proposals: [{ id: "p1", title: "Book room", owner: null, due: null }], people: ["Mo"] };
+      return { ok: true, callId: String(log.length - 1), me: "Mo", desk: "People team", scope: token === GOOD ? "propose" : "read", items: ITEMS, proposals: [{ id: "p1", title: "Book room", owner: null, due: null }], people: ["Mo"], repeat: false };
     },
     propose: async (a) => { proposed.push(a); return { ok: true, proposals: [{ id: "p2", title: "Order badges", owner: "Priya", due: null }], repeated: false }; },
     finish: async (id, ok, count) => { Object.assign(log[Number(id)], { ok, count }); },

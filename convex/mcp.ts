@@ -14,19 +14,27 @@
 //    person, each passed through desk:serverNet (Zod gate and sensitivity net, which can only raise to sealed). Nothing here can
 //    approve, reject, seal, unseal, move, invite, link or send. Read-only tokens cannot propose.
 // M5 Limits. 60 calls a minute per token, and 20 proposals runs an hour per token. Inputs are size capped.
-// M6 Activity. begin writes one mcpCalls row per authorized call (tool, ok, count, time); finish fills in ok and the count. No text.
+// M6 Activity. begin writes one mcpCalls row per authorized call (tool, ok, count, time); finish fills in ok and the count, once. No text.
+// M7 Propose is bound to its begin: it needs the callId of an unspent propose_items begin by the same token, under 10 minutes old,
+//    and spends it, so the hourly limit and the call log cannot be skipped by calling propose directly. The notes are run through
+//    the extraction post-pass again on the server (grounding, dates, net, RASCI), so client flags are never trusted and a quote that
+//    is not in the notes seals the proposal. A repeat returns only proposals that are still open and standard.
+// M8 After a desk reset a token follows the desk (M2), and Settings lists, caps and revokes it on the new desk.
+// M9 Bounded work: the shared board is read once per call with sealed rows dropped before any further read; at most 20 new tokens a day.
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { canRead, fail, isMember, loadMaybe, who, whoMaybe } from "./lib/access";
+import { fail, isMember, loadMaybe, who, whoMaybe } from "./lib/access";
 import { serverNet } from "./desk";
 import { projectName } from "../src/lib/data/projects";
+import { postPass } from "../src/lib/extraction/postpass";
+import { Item as ItemSchema } from "../src/lib/extraction/schema";
 
 export const TOOLS = ["list_my_commitments", "get_item", "search_board", "whats_waiting_on_me", "propose_items", "monday_brief"] as const;
 const tool = v.union(...TOOLS.map((t) => v.literal(t)));
 const scope = v.union(v.literal("read"), v.literal("propose"));
 const TOKEN = /^hrid_[A-Za-z0-9_-]{43}$/;
-const LIMIT = { perMinute: 60, proposesPerHour: 20, tokensPerDesk: 10, label: 60, notes: 30_000, title: 120, proposals: 40, calls: 30 };
+const LIMIT = { perMinute: 60, proposesPerHour: 20, tokensPerDesk: 10, tokensPerDay: 20, label: 60, notes: 30_000, title: 120, proposals: 40, calls: 30, items: 2_000, openProposals: 500, callAgeMs: 600_000 };
 const now = () => new Date().toISOString();
 
 export async function hashToken(token: string): Promise<string> {
@@ -56,6 +64,14 @@ async function byToken(ctx: QueryCtx, raw: string): Promise<Auth> {
 
 // ---- Settings: create, list, revoke (signed in with Clerk) ----
 
+/** M8: the caller's tokens whose desk is now `wsId`, including tokens made on a desk that was reset into it. */
+async function tokensOn(ctx: QueryCtx, me: string, wsId: Id<"workspaces">) {
+  const rows = await ctx.db.query("mcpTokens").withIndex("by_user", (q) => q.eq("userId", me)).collect();
+  const out: Doc<"mcpTokens">[] = [];
+  for (const t of rows) if (t.revokedAt === null && (t.workspaceId === wsId || (await liveDesk(ctx, t.workspaceId))?._id === wsId)) out.push(t);
+  return { live: out, madeToday: rows.filter((t) => Date.parse(t.createdAt) > Date.now() - 86_400_000).length };
+}
+
 export const createToken = mutation({
   args: { workspaceId: v.string(), label: v.string(), scope, token: v.string() },
   handler: async (ctx, a) => {
@@ -64,8 +80,8 @@ export const createToken = mutation({
     if (!ws || ws.archivedAt !== undefined || !(await isMember(ctx, me, ws._id))) return fail("AccessDenied");
     if (!TOKEN.test(a.token) || a.label.length > 200) return fail("AccessDenied");
     const label = cleanLabel(a.label) || "Connected app";
-    const live = (await ctx.db.query("mcpTokens").withIndex("by_user_ws", (q) => q.eq("userId", me).eq("workspaceId", ws._id)).collect()).filter((t) => t.revokedAt === null);
-    if (live.length >= LIMIT.tokensPerDesk) return fail("Conflict");
+    const { live, madeToday } = await tokensOn(ctx, me, ws._id);
+    if (live.length >= LIMIT.tokensPerDesk || madeToday >= LIMIT.tokensPerDay) return fail("Conflict");
     const hash = await hashToken(a.token);
     if (await ctx.db.query("mcpTokens").withIndex("by_hash", (q) => q.eq("hash", hash)).first()) return fail("Conflict");
     const id = await ctx.db.insert("mcpTokens", {
@@ -84,8 +100,7 @@ export const myTokens = query({
     const me = await whoMaybe(ctx);
     const ws = me ? await loadMaybe(ctx, "workspaces", workspaceId) : null;
     if (!me || !ws || !(await isMember(ctx, me, ws._id))) return [];
-    const rows = await ctx.db.query("mcpTokens").withIndex("by_user_ws", (q) => q.eq("userId", me).eq("workspaceId", ws._id)).collect();
-    return rows.filter((t) => t.revokedAt === null).map(tokenOut).reverse();
+    return (await tokensOn(ctx, me, ws._id)).live.map(tokenOut).reverse();
   },
 });
 
@@ -122,19 +137,17 @@ export type SharedItem = {
 };
 export type OpenProposal = { id: string; title: string; owner: string | null; due: string | null };
 
+/** M3 and M9. The caller's membership was checked once in byToken; for an unsealed card in that desk, canRead is exactly membership,
+ *  so sealed rows are dropped first and nothing else is read per card. A blocker shows only when it is an unsealed card on the same desk. */
 async function sharedBoard(ctx: QueryCtx, me: string, wsId: Id<"workspaces">) {
-  const rows = await ctx.db.query("items").withIndex("by_ws", (q) => q.eq("workspaceId", wsId)).collect();
+  const rows = (await ctx.db.query("items").withIndex("by_ws", (q) => q.eq("workspaceId", wsId)).take(LIMIT.items)).filter((i) => i.sealed === false);
+  const shared = new Map(rows.map((i) => [i._id as string, i]));
   const items: SharedItem[] = [];
   for (const i of rows) {
-    if (i.sealed !== false || !(await canRead(ctx, me, i))) continue;
-    let waitsOn: string | null = null;
-    if (typeof i.waitsOn === "string") {
-      const b = await loadMaybe(ctx, "items", i.waitsOn);
-      if (b && b.sealed === false && b.workspaceId === wsId && (await canRead(ctx, me, b))) waitsOn = b._id as string;
-    }
+    const waitsOn = typeof i.waitsOn === "string" && shared.has(i.waitsOn) ? i.waitsOn : null;
     items.push({ id: i._id as string, title: i.title, detail: i.detail, status: i.status, owner: i.ownerName, due: i.dueDate, area: i.hrFunction, project: i.project ?? null, quote: i.sourceQuote, waitsOn, createdByMe: i.createdBy === me });
   }
-  const props = await ctx.db.query("proposals").withIndex("by_ws_creator", (q) => q.eq("workspaceId", wsId).eq("createdBy", me)).collect();
+  const props = (await ctx.db.query("proposals").withIndex("by_ws_creator", (q) => q.eq("workspaceId", wsId).eq("createdBy", me)).order("desc").take(LIMIT.openProposals * 4)).reverse();
   const proposals: OpenProposal[] = [];
   for (const p of props) {
     const d = p.data as { title?: unknown; sensitivity?: { level?: unknown }; owner?: { name?: unknown }; due?: { date?: unknown } } | null;
@@ -146,8 +159,8 @@ async function sharedBoard(ctx: QueryCtx, me: string, wsId: Id<"workspaces">) {
 
 /** M2, M5, M6: check the token, charge the limits, open the call row, and for read tools hand back the shared board. */
 export const begin = mutation({
-  args: { token: v.string(), tool },
-  handler: async (ctx, { token, tool: name }) => {
+  args: { token: v.string(), tool, clientKey: v.optional(v.string()) },
+  handler: async (ctx, { token, tool: name, clientKey }) => {
     const auth = await byToken(ctx, token);
     if (!auth.ok) return auth;
     const { token: t, ws } = auth;
@@ -161,42 +174,69 @@ export const begin = mutation({
       if (hour.hourProposes > LIMIT.proposesPerHour) return { ok: false as const, code: "rate_limited" as const };
     }
     await ctx.db.patch(t._id, { ...minute, ...hour, lastUsedAt: now() });
-    const callId = await ctx.db.insert("mcpCalls", { tokenId: t._id, userId: t.userId, workspaceId: ws._id, tool: name, ok: false, count: 0, at: now() });
+    if (clientKey !== undefined && (name !== "propose_items" || clientKey.length > 100)) return { ok: false as const, code: "unauthorized" as const };
+    const callId = await ctx.db.insert("mcpCalls", { tokenId: t._id, userId: t.userId, workspaceId: ws._id, tool: name, ok: false, count: 0, at: now(), ...(clientKey !== undefined ? { clientKey } : {}) });
     const person = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", t.userId)).first();
     const base = { ok: true as const, callId: callId as string, me: person?.name ?? null, desk: ws.name, scope: t.scope };
     if (name === "propose_items") {
       const people = await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", ws._id)).collect();
       const names: string[] = [];
       for (const m of people.slice(0, 200)) { const u = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", m.userId)).first(); if (u) names.push(u.name); }
-      return { ...base, items: [] as SharedItem[], proposals: [] as OpenProposal[], people: names };
+      // A repeat (same clientKey) skips the paid reading: propose returns what the first call stored.
+      const repeat = clientKey !== undefined && (await priorMeeting(ctx, t, ws._id, clientKey)) !== null;
+      return { ...base, items: [] as SharedItem[], proposals: [] as OpenProposal[], people: names, repeat };
     }
-    return { ...base, ...(await sharedBoard(ctx, t.userId, ws._id)), people: [] as string[] };
+    return { ...base, ...(await sharedBoard(ctx, t.userId, ws._id)), people: [] as string[], repeat: false };
   },
 });
 
-/** M4: the token's person proposes. Lands in "Needs your yes"; a person approves or turns it down in the desk. */
+const meetingKey = (t: Doc<"mcpTokens">, clientKey: string) => `mcp:${t._id}:${clientKey}`;
+const priorMeeting = (ctx: QueryCtx, t: Doc<"mcpTokens">, wsId: Id<"workspaces">, clientKey: string) =>
+  ctx.db.query("meetings").withIndex("by_ws_creator_key", (q) => q.eq("workspaceId", wsId).eq("createdBy", t.userId).eq("clientKey", meetingKey(t, clientKey))).first();
+const RawItem = ItemSchema.passthrough();
+
+/** M4 and M7: the token's person proposes, once per propose_items begin. Lands in "Needs your yes"; a person approves it in the desk. */
 export const propose = mutation({
-  args: { token: v.string(), title: v.string(), notes: v.string(), meetingDate: v.union(v.string(), v.null()), clientKey: v.string(), proposals: v.array(v.any()) },
+  args: { token: v.string(), callId: v.string(), title: v.string(), notes: v.string(), meetingDate: v.union(v.string(), v.null()), clientKey: v.string(), proposals: v.array(v.any()) },
   handler: async (ctx, a) => {
     const auth = await byToken(ctx, a.token);
     if (!auth.ok) return auth;
     const { token: t, ws } = auth;
     if (t.scope !== "propose") return { ok: false as const, code: "read_only" as const };
+    const call = await loadMaybe(ctx, "mcpCalls", a.callId);
+    if (!call || call.tokenId !== t._id || call.tool !== "propose_items" || call.spent || call.closed || Date.now() - Date.parse(call.at) > LIMIT.callAgeMs) {
+      return { ok: false as const, code: "unauthorized" as const };
+    }
     if (a.title.length > LIMIT.title || a.notes.length > LIMIT.notes || a.clientKey.length > 100 || a.proposals.length > LIMIT.proposals || (a.meetingDate !== null && !/^\d{4}-\d{2}-\d{2}$/.test(a.meetingDate))) {
       return { ok: false as const, code: "invalid" as const };
     }
+    await ctx.db.patch(call._id, { spent: true });
     const me = t.userId;
-    const key = `mcp:${t._id}:${a.clientKey}`;
-    const prior = await ctx.db.query("meetings").withIndex("by_ws_creator_key", (q) => q.eq("workspaceId", ws._id).eq("createdBy", me).eq("clientKey", key)).first();
+    const prior = await priorMeeting(ctx, t, ws._id, a.clientKey);
     let made: Doc<"proposals">[] = [];
-    if (prior) made = await ctx.db.query("proposals").withIndex("by_meeting", (q) => q.eq("meetingId", prior._id)).collect();
+    if (prior) made = (await ctx.db.query("proposals").withIndex("by_meeting", (q) => q.eq("meetingId", prior._id)).collect()).filter((p) => p.status === "open");
     else {
+      // M7: the server runs the post-pass itself on the notes it stores. Client flags are dropped; grounding, dates, net and RASCI are redone.
+      const items = [];
+      for (const raw of a.proposals) {
+        const parsed = RawItem.safeParse(raw);
+        if (!parsed.success) return { ok: false as const, code: "invalid" as const };
+        const { flags: _drop, ...item } = parsed.data as typeof parsed.data & { flags?: unknown };
+        void _drop;
+        items.push(ItemSchema.parse(item));
+      }
+      const people: string[] = [];
+      for (const m of await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", ws._id)).take(200)) {
+        const u = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", m.userId)).first();
+        if (u) people.push(u.name);
+      }
+      const grounded = postPass({ schema_version: "1", meeting: { title: a.title.slice(0, 120), date_stated: null }, items, warnings: [] }, { notes: a.notes, meetingDate: a.meetingDate, knownPeople: people });
       let clean: ReturnType<typeof serverNet>[];
-      try { clean = a.proposals.map(serverNet); } catch { return { ok: false as const, code: "invalid" as const }; }
-      const meetingId = await ctx.db.insert("meetings", { workspaceId: ws._id, createdBy: me, title: a.title.trim() || `From ${t.label}`, notes: a.notes, meetingDate: a.meetingDate, createdAt: now(), clientKey: key, project: projectName(null) });
+      try { clean = grounded.map(serverNet); } catch { return { ok: false as const, code: "invalid" as const }; }
+      const meetingId = await ctx.db.insert("meetings", { workspaceId: ws._id, createdBy: me, title: a.title.trim() || `From ${t.label}`, notes: a.notes, meetingDate: a.meetingDate, createdAt: now(), clientKey: meetingKey(t, a.clientKey), project: projectName(null) });
       for (const data of clean) made.push((await ctx.db.get(await ctx.db.insert("proposals", { meetingId, workspaceId: ws._id, createdBy: me, status: "open", data })))!);
     }
-    // M3: only standard proposals are named or counted back.
+    // M3: only open, standard proposals are named or counted back.
     const shown = made.filter((p) => (p.data as { sensitivity?: { level?: string } }).sensitivity?.level === "standard")
       .map((p) => { const d = p.data as { title: string; owner: { name: string | null }; due: { date: string | null } }; return { id: p._id as string, title: d.title, owner: d.owner.name, due: d.due.date }; });
     return { ok: true as const, proposals: shown, repeated: prior !== null };
@@ -210,8 +250,8 @@ export const finish = mutation({
     const auth = await byToken(ctx, a.token);
     if (!auth.ok) return null;
     const row = await loadMaybe(ctx, "mcpCalls", a.callId);
-    if (!row || row.tokenId !== auth.token._id) return null;
-    await ctx.db.patch(row._id, { ok: a.ok, count: Number.isFinite(a.count) ? Math.max(0, Math.min(1000, Math.floor(a.count))) : 0 });
+    if (!row || row.tokenId !== auth.token._id || row.closed) return null;
+    await ctx.db.patch(row._id, { ok: a.ok, count: Number.isFinite(a.count) ? Math.max(0, Math.min(1000, Math.floor(a.count))) : 0, closed: true });
     return null;
   },
 });
