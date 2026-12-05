@@ -69,3 +69,6 @@ The four steps inside `npm run video:build` are `capture.mjs` (screenshots), `co
 | intro-v2 | 2026-12-04 | 51 s, added the problem, who it is for, live room, roles, no scoring, Monday brief, phone and fallback from the team brief |
 | intro-v3 | 2026-12-04 | 81 s, Kokoro neural voice, slower pacing with pauses, crossfades, loudness normalised. Committed in PR 29 |
 | intro-v3 (compressed) | 2026-12-05 | Same cut re-encoded at 1280x720, H.264 CRF 26, AAC 96k, faststart: 26 MB to 7.4 MB. SSIM 0.986 against the original, same length and audio. The original stays in git history from PR 29 |
+
+## Future vision video
+A second, separate cut: `media/hr-desk-future-vision.mp4`, 31 seconds. A look ahead at HR run by a few people with an AI back office, and how the desk grows into it (Today, Next, Future). It is a vision piece, so the "show only what the app does today" rule above applies only to its Today and Next scenes. Request, script, rules and settings: `prompts/future-video.md`. Rebuild with `npm run video:future`.
