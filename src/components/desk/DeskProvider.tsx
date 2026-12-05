@@ -122,21 +122,22 @@ export type DeskState = {
 
   readNotes(): Promise<boolean>;
   addHand(h: HandInput): Promise<boolean>;
-  approve(p: StoredProposal, edits?: Edits): Promise<void>;
-  reject(p: StoredProposal): Promise<void>;
-  approveAll(): Promise<void>;
-  move(i: Item, to: ItemStatus): Promise<void>;
-  toggleSeal(i: Item): Promise<void>;
+  approve(p: StoredProposal, edits?: Edits): Promise<unknown>;
+  reject(p: StoredProposal): Promise<unknown>;
+  approveAll(): Promise<unknown>;
+  /** Resolves true only when the change was saved (false on a conflict, a refusal, or a click while the card is busy). */
+  move(i: Item, to: ItemStatus): Promise<boolean>;
+  toggleSeal(i: Item): Promise<unknown>;
   /** R17: this card waits on another (null clears). The server checks loops and the sealed lane. */
-  link(i: Item, waitsOn: string | null): Promise<void>;
-  share(i: Item, userId: string): Promise<void>;
-  acceptInvite(itemId: string): Promise<void>;
-  undo(ev: ItemEvent): Promise<void>;
-  reset(): Promise<void>;
+  link(i: Item, waitsOn: string | null): Promise<boolean>;
+  share(i: Item, userId: string): Promise<unknown>;
+  acceptInvite(itemId: string): Promise<unknown>;
+  undo(ev: ItemEvent): Promise<unknown>;
+  reset(): Promise<unknown>;
   /** Fill this desk with the fictional demo (src/lib/demo). Safe to call twice. */
-  loadDemo(): Promise<void>;
+  loadDemo(): Promise<unknown>;
   demoBusy: boolean;
-  refresh(): Promise<void>;
+  refresh(): Promise<unknown>;
 };
 
 const Ctx = createContext<DeskState | null>(null);
@@ -261,18 +262,20 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
 
   const saveMeta = (m: Meta) => { setMeta(m); try { localStorage.setItem(META_KEY, JSON.stringify(m)); } catch { /* demo only */ } };
 
-  const act = useCallback(async (fn: () => Promise<unknown>, ok?: string, lock?: string) => {
+  const act = useCallback(async (fn: () => Promise<unknown>, ok?: string, lock?: string): Promise<boolean> => {
     if (lock) {
-      if (inFlight.current.has(lock)) return;
+      if (inFlight.current.has(lock)) return false;
       inFlight.current.add(lock); setPending(new Set(inFlight.current));
     }
-    try { await fn(); if (ok) setNotice({ tone: "ok", text: ok }); }
+    let saved = false;
+    try { await fn(); saved = true; if (ok) setNotice({ tone: "ok", text: ok }); }
     catch (e) { setNotice({ tone: "warn", text: e instanceof Conflict ? copy.desk.conflict : e instanceof Error ? e.message : String(e) }); }
     finally {
       // Release only after the board shows the new state, so a fast second click never sends a stale expected status.
       await refresh().catch(() => { /* next poll retries */ });
       if (lock) { inFlight.current.delete(lock); setPending(new Set(inFlight.current)); }
     }
+    return saved;
   }, [refresh]);
 
   // Counts are made from what this viewer can read; the clock only matters for "overdue", so a day boundary is close enough.
