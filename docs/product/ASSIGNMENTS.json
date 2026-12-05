@@ -537,6 +537,30 @@
       "prs": [
         133
       ]
+    },
+    {
+      "n": 51,
+      "id": "brief-email",
+      "title": "Weekly Monday brief email, owner opt in (PR 136)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        136
+      ]
+    },
+    {
+      "n": 52,
+      "id": "phone-tap-targets",
+      "title": "Phone tap targets at 44 px, 404 tab title (PR 138)",
+      "size": "S",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        138
+      ]
     }
   ]
 }
