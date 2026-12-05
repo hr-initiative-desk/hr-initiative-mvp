@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { legal } from "@/ui/copy/legal";
 import { Compass, Inbox, KanbanSquare, Moon, Radio, RotateCcw, Settings, Sparkles, Sun, SunMedium, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
@@ -149,6 +150,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
               ) : null}
             </p>
             {children}
+            <footer aria-label={legal.nav.label} className="mt-12 flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-4 text-sm">
+              {([["/privacy", legal.nav.privacy], ["/terms", legal.nav.terms], ["/feedback", legal.nav.feedback]] as const).map(([href, label]) => (
+                <Link key={href} href={href} aria-current={path.startsWith(href) ? "page" : undefined} className="font-semibold text-muted underline-offset-2 hover:text-ink hover:underline">{label}</Link>
+              ))}
+            </footer>
           </main>
           <ItemDrawer />
           <TourOverlay />
