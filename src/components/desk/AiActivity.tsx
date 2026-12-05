@@ -2,14 +2,16 @@
 
 // "What the AI did": each AI call this person made, which reader answered, what the sensitivity net caught,
 // and what people did with the proposals since (live from the desk). Counts only, never text.
-import { Bot, FileText, MailCheck, RefreshCcw, TriangleAlert } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Bot, FileText, MailCheck, Plug, RefreshCcw, TriangleAlert } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useDesk } from "@/components/desk/DeskProvider";
+import { useDesk, type McpCall } from "@/components/desk/DeskProvider";
 import { useAiLog } from "@/components/desk/aiLog";
 import { outcomes, totals, type Kind } from "@/lib/ai/activity";
 import { Chip, Empty, Panel } from "@/ui/kit";
 import { clock } from "@/ui/format";
 import { aiActivity as c } from "@/ui/copy/aiActivity";
+import { connect as cc } from "@/ui/copy/connect";
 
 const ICON: Record<Kind, LucideIcon> = { read: FileText, sync: RefreshCcw, agent: Bot, followup: MailCheck };
 
@@ -19,12 +21,38 @@ export default function AiActivity({ limit = 8 }: { limit?: number }) {
   const waiting = new Set(desk.proposals.map((p) => p.id));
   const onBoard = new Set(desk.items.map((i) => i.proposalId).filter((x): x is string => !!x));
   const t = totals(log);
+  // Calls from connected apps (Claude, ChatGPT) are logged on the server (convex/mcp.ts), counts only, and shown here too.
+  const api = desk.live?.connect ?? null;
+  const [calls, setCalls] = useState<McpCall[]>([]);
+  useEffect(() => {
+    if (!api) return;
+    const pull = () => { void api.calls().then(setCalls, () => undefined); };
+    queueMicrotask(pull);
+    const timer = setInterval(pull, 30_000);
+    return () => clearInterval(timer);
+  }, [api]);
+  type Row = { at: string; local?: (typeof log)[number]; app?: McpCall };
+  const rows: Row[] = [...log.map((e) => ({ at: e.at, local: e })), ...calls.map((k) => ({ at: k.at, app: k }))].sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit);
   return (
-    <Panel title={c.title} icon={Bot} id="ai-activity" meta={log.length ? c.calls(t.calls) : undefined}>
+    <Panel title={c.title} icon={Bot} id="ai-activity" meta={log.length + calls.length ? c.calls(t.calls + calls.length) : undefined}>
       <p className="mb-3 text-sm text-muted">{c.intro}{log.length ? ` ${c.totals(t.sealed, t.fellBack)}` : ""}</p>
-      {log.length === 0 ? <Empty>{c.empty}</Empty> : (
+      {rows.length === 0 ? <Empty>{c.empty}</Empty> : (
         <ol className="grid gap-2">
-          {log.slice(0, limit).map((e) => {
+          {rows.map(({ local: e, app: k }) => {
+            if (k) return (
+              <li key={`app-${k.id}`} className="grid grid-cols-[36px_minmax(0,1fr)] gap-3 rounded-lg border border-line bg-raised px-3 py-2.5">
+                <span className={`inline-flex size-9 items-center justify-center rounded-lg border border-line ${k.ok ? "bg-stone text-ink-body" : "bg-warn-soft text-warn"}`}>{k.ok ? <Plug size={18} aria-hidden /> : <TriangleAlert size={18} aria-hidden />}</span>
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-baseline gap-x-2 text-ink">
+                    <span className="font-semibold">{cc.tool[k.tool] ?? k.tool}</span>
+                    <span className="text-sm text-muted">{cc.by(k.app)}</span>
+                    <span className="ml-auto text-xs text-muted"><time dateTime={k.at}>{clock(k.at)}</time></span>
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">{k.ok ? <Chip>{cc.results(k.count)}</Chip> : <Chip tone="warn">{c.failed}</Chip>}</div>
+                </div>
+              </li>
+            );
+            if (!e) return null;
             const Icon = e.ok ? ICON[e.kind] : TriangleAlert;
             const o = outcomes(e, waiting, onBoard);
             const said = desk.loaded ? c.outcome(o.onBoard, o.waiting, o.gone) : "";

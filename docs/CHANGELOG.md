@@ -213,6 +213,11 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - `npm run a11y:live` now also scans both tooltips and both enlarged views.
 - Fresh review (Sonnet subagent): no red-line issues; fixed Escape closing the whole enlarged view, the drawing losing its size after an empty filter, a stranded "only" mode, a noisy live region, and a double tap needed after touch.
 
+## Desk as an MCP server (2026-12-05)
+- `/api/mcp`: a remote MCP server (Streamable HTTP, stateless) with six tools: list_my_commitments, get_item, search_board, whats_waiting_on_me, monday_brief, propose_items, and the resource `hrid://brief/monday`.
+- Settings, **Connect Claude or ChatGPT**: make a key (read only, or read and propose), shown once with setup snippets for Claude Code, Claude Desktop and other clients, a real **Test connection**, a list with **Revoke**, and recent calls with counts only. Calls also appear in **What the AI did**.
+- Convex `mcp.ts` enforces everything: keys stored as SHA-256 hashes, checked on every call, sealed cards never returned or counted (not even the creator's), proposals only, rate limits, counts-only call log. Docs: `docs/MCP.md`.
+
 ## Follow-up agent and overnight desk (2026-12-05)
 - Today has a Follow-ups panel: every late or soon due (3 days) commitment on the shareable board gets a kind nudge to the card's owner, quoting the notes it came from. Tone (Warm, Brief, Formal) and Email or Chat. Each draft waits for Approve; then Copy, Open in mail (prefilled, no address) and Mark as sent. Approved words are frozen, so a tone switch, an AI rewrite or a reload never changes what was approved. Decisions reset when the owner or date moves.
 - Overnight desk: once a day, on the first visit, it lines up drafts with the built-in writer (no AI spend, nothing sent) and lists what changed since the last visit (date passed, now due soon, done, new). On by default, with a visible On or Off state.
