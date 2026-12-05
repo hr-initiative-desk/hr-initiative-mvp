@@ -3,7 +3,7 @@
 // "What the AI did": each AI call this person made, which reader answered, what the sensitivity net caught,
 // and what people did with the proposals since (live from the desk). Counts only, never text.
 import { useEffect, useState } from "react";
-import { Bot, FileText, Plug, RefreshCcw, TriangleAlert } from "lucide-react";
+import { Bot, FileText, MailCheck, Plug, RefreshCcw, TriangleAlert } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useDesk, type McpCall } from "@/components/desk/DeskProvider";
 import { useAiLog } from "@/components/desk/aiLog";
@@ -13,7 +13,7 @@ import { clock } from "@/ui/format";
 import { aiActivity as c } from "@/ui/copy/aiActivity";
 import { connect as cc } from "@/ui/copy/connect";
 
-const ICON: Record<Kind, LucideIcon> = { read: FileText, sync: RefreshCcw, agent: Bot };
+const ICON: Record<Kind, LucideIcon> = { read: FileText, sync: RefreshCcw, agent: Bot, followup: MailCheck };
 
 export default function AiActivity({ limit = 8 }: { limit?: number }) {
   const desk = useDesk();
@@ -68,13 +68,14 @@ export default function AiActivity({ limit = 8 }: { limit?: number }) {
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {!e.ok ? <Chip tone="warn">{c.failed}</Chip> : null}
                     {e.fellBack ? <Chip tone="warn">{c.fellBack}</Chip> : null}
-                    {e.found !== undefined ? <Chip>{c.found(e.found)}</Chip> : null}
+                    {e.found !== undefined ? <Chip>{e.kind === "followup" ? c.drafts(e.found) : c.found(e.found)}</Chip> : null}
                     {e.sealed ? <Chip tone="seal">{c.sealed(e.sealed)}</Chip> : null}
                     {e.flagged ? <Chip tone="warn">{c.flagged(e.flagged)}</Chip> : null}
                     {e.steps !== undefined ? <Chip>{c.steps(e.steps)}</Chip> : null}
                   </div>
                   {said ? <p className="mt-1.5 text-sm text-ink-body">{said}</p> : null}
                   {e.kind === "agent" && e.ok ? <p className="mt-1.5 text-sm text-ink-body">{c.agentNote}</p> : null}
+                  {e.kind === "followup" && e.ok ? <p className="mt-1.5 text-sm text-ink-body">{c.followupNote}</p> : null}
                 </div>
               </li>
             );
