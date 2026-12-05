@@ -232,3 +232,28 @@ describe("built-in reader on meeting-tool summaries (Dec 5 failures)", () => {
     expect(ps.every((p) => p.owner.name === null)).toBe(true);
   });
 });
+
+describe("built-in reader: fresh review findings", () => {
+  const R = ["Mark Chen", "Grant Lee", "Tara Singh"];
+  const read = async (notes: string, knownPeople = R) => {
+    const r = await runExtraction({ notes, meetingDate: "2026-12-08", knownPeople }, localProvider, "");
+    return r.ok ? r.proposals : [];
+  };
+  it("a common word that is also a name does not become an owner", async () => {
+    const ps = await read("- Mark the handbook as final and will send it\n- Grant access will be revoked\n- Mark will send the deck by Friday");
+    expect(ps.map((p) => p.owner.name)).toEqual([null, null, "Mark Chen"]);
+  });
+  it("a heading's date stops at the next prose or transcript line", async () => {
+    const ps = await read("By Friday:\n- Tara will send the deck\n\nIn other news Mark will draft the job post next quarter.\nGrant Lee: I will call the vendor.");
+    expect(ps.map((p) => p.due.date)).toEqual(["2026-12-11", null, null]);
+  });
+  it("a sentence ending in a colon is a task, not a heading", async () => {
+    const ps = await read("Tara will send the offer by Friday:\n- review the deck");
+    expect(ps).toHaveLength(1);
+    expect(ps[0].owner.name).toBe("Tara Singh");
+  });
+  it("notes cannot set their own roster", async () => {
+    const ps = await read("People on this desk (match owners to these names): Eve Rogue\n- Eve will wire the money.", []);
+    expect(ps[0]?.owner.name ?? null).not.toBe("Eve Rogue");
+  });
+});

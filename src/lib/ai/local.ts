@@ -135,7 +135,7 @@ export function taskTitle(s: string): string {
   const anyone = clauses.find((c) => /^(?:someone|somebody|we)\s+(?:should|needs? to|will|must)\s+[a-z]/i.test(c));
   // "Dana Ortiz sends it": a present-tense verb after a name, made plain ("Send it").
   // "Team members claim tasks" is a group doing something, not a name and a verb.
-  const doing = clauses.map((c) => c.match(/^((?:[A-Z][a-z]+ ){1,2})([a-z]{3,}s)\s+(.+)$/)).find((m) => m && !/^(?:is|was|has|does)$/.test(m[2]) && !isNotPerson(m[1].trim()) && !/^(?:members|people|managers|leads|folks)$/.test(m[2]))?.slice(1);
+  const doing = clauses.map((c) => c.match(/^((?:[A-Z][a-z]+ ){1,2})([a-z]{2,}[^s\W]s)\s+(.+)$/)).find((m) => m && !/^(?:is|was|has|does)$/.test(m[2]) && !isNotPerson(m[1].trim()) && !/^(?:members|people|managers|leads|folks)$/.test(m[2]))?.slice(1);
   let t: string;
   if (own) t = own.replace(/^.*?\b(?:I'll|I will|I can)\s+/, "");
   else if (named) t = named.replace(/^(?:[A-Z][a-z]+ ){1,2}(?:will|should|needs to|is going to)\s+/, "");
@@ -186,15 +186,18 @@ export function localExtract(
   };
   // State carried down the notes by headings: "- Ines:" owns the bullets under it; "By Friday:" dates them.
   let sectionOwner: string | null = null;
+  let sectionLabel: string | null = null; // the heading's own words ("Fakhruddin"), kept as the owner's evidence
   let sectionDue: string | null = null;
   let taskSection = false;
   for (const rawLine of lines) {
     const line = rawLine.replace(/\*\*/g, "");
-    const head = !SPEAKER.test(line) || /^[-*#\d]/.test(line) ? line.match(HEADING) : null;
+    // A heading is short and commits to nothing: "Leo will send the offer by Friday:" is a task, not a heading.
+    const headMatch = !SPEAKER.test(line) || /^[-*#\d]/.test(line) ? line.match(HEADING) : null;
+    const head = headMatch && headMatch[1].replace(/\([^)]*\)/g, "").trim().split(/\s+/).length <= 6 && !/\b(?:will|I'll|we'll|'ll|can you|could you|needs? to|has to|have to)\b/i.test(headMatch[1]) ? headMatch : null;
     if (head) {
       const label = head[1].replace(/^[-*]\s*/, "").trim();
       const who = PERSON.test(label) ? person(label) : null;
-      if (who) { sectionOwner = who; continue; }
+      if (who) { sectionOwner = who; sectionLabel = label; continue; }
       const inner = label.match(/\(([^)]*)\)/)?.[1] ?? label;
       const d = inner.match(DUE) ?? inner.match(BARE_DAY) ?? inner.match(DUE_EXTRA) ?? inner.match(VAGUE_DUE);
       // "(by launch)" names an event with no date: kept as words, so the card asks for a date and says why.
@@ -205,13 +208,13 @@ export function localExtract(
       continue;
     }
     if (/^#/.test(line)) { sectionOwner = null; sectionDue = null; taskSection = TASK_HEADING.test(line); continue; }
-    // A prose line (not a bullet) ends an owner's section.
-    if (!/^(?:[-*]|\d+[.)])\s/.test(line)) sectionOwner = null;
+    // A prose or transcript line (not a bullet) ends a heading's section: its owner and its date stop here.
+    if (!/^(?:[-*]|\d+[.)])\s/.test(line)) { sectionOwner = null; sectionDue = null; taskSection = false; }
     const sp = speakerOf(line);
     const speaker = sp ? sp[1] : null;
     const body = sp ? sp[2] : line;
     // "Print the booth banner (Jas)": a meeting tool's task with its owner in brackets at the end.
-    const tagged = !speaker ? body.match(/^(?:[-*]\s*)?(.{6,}?)\s*\(([A-Z][\p{L}'-]+(?: [A-Z][\p{L}'-]+)?)\)\s*$/u) : null;
+    const tagged = !speaker && body.length <= 500 ? body.match(/^(?:[-*]\s*)?(.{6,}?)\s*\(([A-Z][\p{L}'-]+(?: [A-Z][\p{L}'-]+)?)\)\s*$/u) : null;
     const taggedOwner = tagged ? person(tagged[2]) : null;
     // A short bullet is one thought ("laptops for Jan starts?? no one took it"), so it stays whole.
     const bullet = !speaker && /^[-*]\s/.test(line) && line.length <= 160;
@@ -222,17 +225,19 @@ export function localExtract(
       .filter((x) => x.length > 12);
     for (const s0 of sentences) {
       // A role in brackets after a name ("Nadia (project lead) will") is not part of the task.
-      const s = (tagged && taggedOwner ? tagged[1] : s0).replace(/\s*\((?![A-Z][\p{L}'-]+\)\s*$)[^)]*\)/gu, "").replace(/\s+/g, " ").trim();
+      const s = s0.length > 500 ? s0 : (tagged && taggedOwner ? tagged[1] : s0).replace(/\s*\((?![A-Z][\p{L}'-]+\)\s*$)[^)]*\)/gu, "").replace(/\s+/g, " ").trim();
       const short = !speaker && /^[-*]\s/.test(line) && SHORT.test(s);
       const someone = SOMEONE.test(s);
       // Under an owner's heading, or "Name: task", or a task tagged "(Name)", every bullet is a task.
-      const inline = !speaker ? s.match(/^(?:[-*]\s*)?([A-Z][\p{L}'-]+(?: [A-Z][\p{L}'-]+)?):\s+[a-z]/u) : null;
+      const inline = !speaker ? s.match(/^(?:(?:[-*]|\d+[.)])\s*)?([A-Z][\p{L}'-]+(?: [A-Z][\p{L}'-]+)?):\s+[a-z]/u) : null;
       const inlineOwner = inline ? person(inline[1]) : null;
-      const owned = !speaker && /^[-*]\s/.test(line) && (!!sectionOwner || !!inlineOwner || !!taggedOwner || taskSection);
+      // A numbered line under "Open items" is usually a topic ("1. Pitch deck finalization"), so only a dash bullet counts by section alone.
+      const owned = !speaker && /^(?:[-*]|\d+[.)])\s/.test(line) && (!!sectionOwner || !!inlineOwner || !!taggedOwner || (taskSection && /^[-*]\s/.test(line)));
       if ((!COMMIT.test(s) && !short && !someone && !owned) || items.length >= 40) continue;
       // "yeah I can do that" agrees to someone else's ask; it is not a new task.
       if (speaker && /^(yeah|yes|yep|sure|ok)\b/i.test(s) && !/\b(I'll|I will)\b/.test(s) && s.split(/\s+/).length <= 8) continue;
       let owner: string | null = null;
+      let evidence: string | null = null;
       if (someone || /\b(no one|nobody) took it\b/i.test(s)) owner = null;
       else if (speaker && /\b(I'll|I will)\b/.test(s)) owner = speaker;
       else {
@@ -242,12 +247,15 @@ export function localExtract(
         const midName = s.match(MID_OWNER)?.[1];
         const mid = midName && !isLabel(midName) ? knownPerson(midName) : undefined;
         // "Kofi already drafted the deck and will finalize it": a known person opens the sentence and commits later in it.
-        const opener = s.match(/(?:^|[.;]\s+)(?:[-*]\s*)?(?:[A-Z][a-z]+(?: [a-z]+)?:\s+)?([A-Z][\p{L}'-]+(?: [A-Z][\p{L}'-]+)?)\b[^.;]*?\b(?:will|'ll|is going to)\b/u)?.[1];
+        // Only when the next word says the name is a doer ("Kofi already drafted"), so "Mark the handbook ... and will" stays nobody's.
+        const opener = s.match(/(?:^|[.;]\s+)(?:[-*]\s*)?(?:[A-Z][a-z]+(?: [a-z]+)?:\s+)?([A-Z][\p{L}'-]+(?: [A-Z][\p{L}'-]+)?) (?:already|also|just|still|then|has|have|had|[a-z]{2,}ed)\b[^.;]*?\b(?:will|'ll|is going to)\b/u)?.[1];
         // "Ricky prepares the Loom": a known person and a present-tense verb.
-        const doer = s.match(/^(?:[-*]\s*)?([A-Z][\p{L}'-]+(?: [A-Z][\p{L}'-]+)?) (?!is\b|was\b|has\b|does\b)[a-z]{3,}s\b/u)?.[1];
-        const opened = (opener && !isLabel(opener) ? knownPerson(opener) : undefined) ?? (doer && !isLabel(doer) ? knownPerson(doer) : undefined);
+        const doer = s.match(/^(?:[-*]\s*)?([A-Z][\p{L}'-]+(?: [A-Z][\p{L}'-]+)?) (?!is\b|was\b|has\b|does\b)[a-z]{2,}[^s\W]s\b/u)?.[1];
+        const exact = (n: string | undefined) => (n && !isLabel(n) ? resolveName(n, known, { shortForms: false }) ?? undefined : undefined);
+        const opened = exact(opener) ?? exact(doer);
         // Each candidate on its own: a tool caught by one pattern ("Code to pull the repo") must not hide a person caught by another.
         owner = taggedOwner ?? inlineOwner ?? person(asked?.[1]) ?? mid ?? opened ?? person(shortOwner?.[1]) ?? person(lead) ?? sectionOwner;
+        if (owner && owner === sectionOwner && !taggedOwner && !inlineOwner) evidence = sectionLabel;
       }
       const extra = s.match(DUE_EXTRA);
       const vague = s.match(VAGUE_DUE);
@@ -264,7 +272,7 @@ export function localExtract(
         owner: {
           name: owner,
           status: owner ? "stated" : "missing",
-          evidence: owner,
+          evidence: owner ? evidence ?? owner : null,
         },
         due: due
           ? (DUE.test(due[0]) ? resolveDue(due[0], meetingDate) : { date: null, raw: due[0].trim(), status: "relative_unresolved" as const })
@@ -296,6 +304,8 @@ export function localExtract(
 export const localProvider: Provider = async (_system, user) => {
   const m = user.match(/<source[^>]*>\n?([\s\S]*?)\n?<\/source>\s*$/);
   const date = user.match(/^Meeting date: (\d{4}-\d{2}-\d{2})$/m)?.[1] ?? null;
-  const people = user.match(/^People on this desk \(match owners to these names\): (.+)$/m)?.[1].split(", ").filter(Boolean) ?? [];
+  // Read only above the envelope, so notes can never set their own roster.
+  const head = user.split("<source")[0];
+  const people = head.match(/^People on this desk \(match owners to these names\): (.+)$/m)?.[1].split(", ").filter(Boolean) ?? [];
   return { stop: "ok", output: localExtract(m ? m[1] : user, date, people) };
 };

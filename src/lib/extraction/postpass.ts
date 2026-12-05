@@ -2,7 +2,7 @@
 import { resolveRelative } from "./relative";
 import type { ExtractionT, ItemT } from "./schema";
 import { scanSensitivity } from "@/lib/sensitivity";
-import { isNotPerson, nameInNotes, resolveName } from "./people";
+import { isNotPerson, nameInNotes, resolveName, saidAsDoer } from "./people";
 
 export type Flag = "owner_not_in_text" | "owner_not_person" | "due_not_in_text" | "quote_not_found" | "date_unresolved" | "sealed_by_net" | "rasci_dropped" | "review_meeting";
 
@@ -46,11 +46,16 @@ const hasWords = (hay: string, needle: string) => {
 
 export function postPass(extraction: ExtractionT, ctx: PostPassContext): Proposal[] {
   const notes = norm(ctx.notes);
+  // A connector's "Attendees:" line names everyone, so it grounds no owner by itself: a person must be named where the work is.
+  const ownerNotes = ctx.notes.replace(/^attendees\s*:.*$/gim, "");
   const inNotes = (s: string | null | undefined) => !!s && hasWords(notes, s);
   const quoteInNotes = (s: string) => norm(s).length > 0 && notes.includes(norm(s));
-  const roster = ctx.knownPeople ?? [];
+  // The desk's people plus the meeting's attendees: who a short form in the notes can mean.
+  const attendees = [...ctx.notes.matchAll(/^attendees\s*:(.*)$/gim)].flatMap((m) => m[1].split(/\s*[,;]\s*/)).map((x) => x.trim()).filter(Boolean);
+  const roster = [...(ctx.knownPeople ?? []), ...attendees];
   const known = new Set(roster.map(norm));
-  const toRoster = (n: string) => resolveName(n, roster) ?? n;
+  // A model's "Mo" becomes the roster's "Mohales Deis" only when the notes say "Mo will" (or "Mo:", "Mo to"): see people.ts.
+  const toRoster = (n: string) => resolveName(n, roster, { two: saidAsDoer(n, ownerNotes) }) ?? n;
   const allowedName = (n: string) => !isNotPerson(n) && (inNotes(n) || known.has(norm(n)));
   const reviewMeeting = scanSensitivity(ctx.notes).categories.includes("performance");
   const hasDate = (!!ctx.meetingDate && ISO_DATE.test(ctx.meetingDate)) || Boolean(extraction.meeting.date_stated);
@@ -65,11 +70,11 @@ export function postPass(extraction: ExtractionT, ctx: PostPassContext): Proposa
       flags.push("owner_not_person");
     } else if (item.owner.name !== null) {
       const full = toRoster(item.owner.name);
-      if (full !== item.owner.name && inNotes(item.owner.name)) item.owner = { ...item.owner, name: full, evidence: item.owner.evidence ?? item.owner.name };
+      if (full !== item.owner.name && hasWords(norm(ownerNotes), item.owner.name)) item.owner = { ...item.owner, name: full, evidence: item.owner.evidence ?? item.owner.name };
     }
 
     // 1 Grounding
-    if (item.owner.name !== null && !nameInNotes(item.owner.name, ctx.notes, roster)) {
+    if (item.owner.name !== null && !nameInNotes(item.owner.name, ownerNotes, roster, `${item.source_quote}\n${item.owner.evidence ?? ""}`)) {
       item.owner = { name: null, status: "missing", evidence: null };
       flags.push("owner_not_in_text");
     }

@@ -154,6 +154,7 @@ export const copy = {
     dueQuick: "Pick a due date",
     dueQuickLabel: { today: "Today", tomorrow: "Tomorrow", friday: "Friday", nextFriday: "Next Friday", endOfMonth: "End of month" },
     dueQuickSet: (d: string) => `Due ${d}. It is set when you approve.`,
+    dueClear: "Clear date",
     ownerNamed: "Named in this line",
     ownerNamedRule: "People on this desk whose name appears in the quote. A suggestion only: nothing is assigned until you approve.",
     titleLabel: "Title",

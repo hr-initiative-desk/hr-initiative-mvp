@@ -25,7 +25,8 @@ const NOT_NAME_WORDS = new Set(
   + "there they you she his her its was are has have had will can may use set get let see add make send also just only into from with when what "
   + "who why how each both more most some such than very well open done date dates due owner team note notes action actions item items decision "
   + "decisions update summary overview agenda attendees participants present direction status deliverables immediate short long term next steps "
-  + "today tomorrow friday monday tuesday wednesday thursday saturday sunday week month risk risks").split(" "),
+  + "today tomorrow friday monday tuesday wednesday thursday saturday sunday week month risk risks "
+  + "jan feb mar apr jun jul aug sep sept oct nov dec mon tue tues wed thu thur thurs fri sat sun").split(" "),
 );
 
 const norm = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
@@ -45,7 +46,8 @@ export function isNotPerson(name: string | null | undefined): boolean {
  * then a unique short form (a token of two or more letters that starts the person's first name: "Mo" for "Mohales").
  * Never matches a tool or team word, or a common word that only looks like a name ("The" is not "Theodore").
  */
-export function resolveName(token: string, roster: readonly string[]): string | null {
+export type MatchOpts = { shortForms?: boolean; two?: boolean };
+export function resolveName(token: string, roster: readonly string[], opts: MatchOpts = {}): string | null {
   const t = norm(token);
   if (!t || isNotPerson(t)) return null;
   const people = [...new Set(roster.map((r) => r.replace(/\s+/g, " ").trim()).filter((r) => r && !isNotPerson(r)))];
@@ -58,22 +60,34 @@ export function resolveName(token: string, roster: readonly string[]): string | 
   if (first.length) return one(first);
   const last = people.filter((p) => { const w = norm(p).split(" "); return w.length > 1 && w[w.length - 1] === t; });
   if (last.length) return one(last);
-  if (t.length < 2) return null;
+  // Short forms only where the caller asks, from a word written like a name ("Jas", not "JAS"), three letters or more.
+  // Two letters ("Mo") count only through nameInNotes, where the word must be followed by a commitment.
+  if (opts.shortForms === false || t.length < 2) return null;
+  if (t.length < 3 && !opts.two) return null;
   return one(people.filter((p) => norm(p).split(" ")[0].startsWith(t)));
 }
 
-/** Capitalized words in the original notes (where a name is said), e.g. "Mo", "Jas", "Okonkwo". */
-const nameTokens = (notes: string) => [...notes.matchAll(/(?<![\p{L}\p{N}])\p{Lu}[\p{L}'-]*(?![\p{L}\p{N}])/gu)].map((m) => m[0]);
+/** Words written like a name in the text ("Mo", "Jas", "Okonkwo"; never an all-caps "TA"). */
+const nameTokens = (text: string) => [...new Set([...text.matchAll(/(?<![\p{L}\p{N}])\p{Lu}\p{Ll}[\p{Ll}'-]*(?![\p{L}\p{N}])/gu)].map((m) => m[0]))];
+const escRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** "Mo will", "Mo (lead) will", "Mo:", "Mo to": the notes use this word as a name, right before a commitment. Two-letter short forms need it. */
+export const saidAsDoer = (tok: string, notes: string) =>
+  new RegExp(`(?<![\\p{L}\\p{N}])${escRe(tok)}\\s*(?:\\([^)]{0,30}\\)\\s*)?(?:will\\b|'ll\\b|to\\s|owns\\b|is going to\\b|:)`, "u").test(notes);
 
 /**
- * Is this owner grounded in the notes? Either the name itself is written there, or it is a roster person and some name
- * the notes use resolves to exactly them ("Mo will review" grounds "Mohales Deis" when Mohales is the only Mo... on the roster).
+ * Is this owner grounded? Either the name itself is written in `notes`, or it is a roster person and a name written in `near`
+ * (the item's own quote and evidence, never the whole meeting) resolves to exactly them: "Mo will review" grounds "Mohales Deis"
+ * when he is the only Mo on the roster. A stray "TA" or "Jan" elsewhere in the notes grounds no one.
  */
-export function nameInNotes(name: string, notes: string, roster: readonly string[]): boolean {
+export function nameInNotes(name: string, notes: string, roster: readonly string[], near: string = notes): boolean {
   if (isNotPerson(name)) return false;
   const esc = norm(name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   if (new RegExp(`(?<![\\p{L}\\p{N}])${esc}(?![\\p{L}\\p{N}])`, "u").test(norm(notes))) return true;
   const target = norm(name);
   if (!roster.some((r) => norm(r) === target)) return false;
-  return nameTokens(notes).some((tok) => { const r = resolveName(tok, roster); return r !== null && norm(r) === target; });
+  return nameTokens(near).some((tok) => {
+    if (!new RegExp(`(?<![\\p{L}\\p{N}])${escRe(tok)}(?![\\p{L}\\p{N}])`, "u").test(notes)) return false; // evidence must be real
+    const r = resolveName(tok, roster, { two: tok.length === 2 && saidAsDoer(tok, notes) });
+    return r !== null && norm(r) === target;
+  });
 }

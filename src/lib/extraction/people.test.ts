@@ -12,7 +12,9 @@ describe("who can own a card", () => {
     expect(resolveName("Ricky Garrard", ROSTER)).toBe("Ricky Garrard");
     expect(resolveName("Ricky", ROSTER)).toBe("Ricky Garrard");
     expect(resolveName("Okonkwo", ROSTER)).toBe("Chidi Okonkwo");
-    expect(resolveName("Mo", ROSTER)).toBe("Mohales Deis");
+    expect(resolveName("Mo", ROSTER)).toBeNull(); // two letters: only when the notes say "Mo will"
+    expect(resolveName("Mo", ROSTER, { two: true })).toBe("Mohales Deis");
+    expect(resolveName("Jas", ROSTER, { shortForms: false })).toBeNull();
     expect(resolveName("Jas", ROSTER)).toBe("Jasmine Ito");
     expect(resolveName("Theo", ROSTER)).toBe("Theodore Lam");
   });
@@ -28,5 +30,12 @@ describe("who can own a card", () => {
     expect(nameInNotes("Mohales Deis", "Moving the review to Monday.", ROSTER)).toBe(false);
     expect(nameInNotes("Ricky Garrard", "Someone will record the video.", ROSTER)).toBe(false);
     expect(nameInNotes("Claude", "Claude will fix it.", ROSTER)).toBe(false);
+  });
+  it("review finding: an all-caps word or a word far from the item grounds no one", () => {
+    const roster = ["Tara Singh", "Janet Ruiz", "Mark Chen"];
+    const notes = "Mark the handbook as final. Grant access for the TA pipeline. Someone will update the benefits page.";
+    expect(nameInNotes("Tara Singh", notes, roster, "Someone will update the benefits page.")).toBe(false);
+    expect(nameInNotes("Janet Ruiz", "laptops for Jan starts", roster)).toBe(false); // "Jan" is not said as a doer... and short forms need three letters
+    expect(nameInNotes("Mohales Deis", "Mo will merge. Mo's laptop.", ["Mohales Deis"], "Mo will merge.")).toBe(true);
   });
 });

@@ -29,7 +29,7 @@ const STACK = { none: "", hidden: "max-sm:hidden", current: "max-sm:!border-t-0 
 export function namedInQuote(quote: string, people: readonly string[]): string[] {
   const out: string[] = [];
   for (const m of quote.matchAll(/(?<![\p{L}\p{N}])\p{Lu}[\p{L}'-]+(?: \p{Lu}[\p{L}'-]+)?/gu)) {
-    const hit = resolveName(m[0], people) ?? resolveName(m[0].split(" ")[0], people);
+    const hit = resolveName(m[0], people, { shortForms: false }) ?? resolveName(m[0].split(" ")[0], people, { shortForms: false });
     if (hit && !out.includes(hit)) out.push(hit);
   }
   return out.slice(0, 3);
@@ -99,7 +99,8 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
             ))}
           </div>
         ) : null}
-        {due && due !== (d.due.date ?? "") ? <p className="text-sm text-muted" aria-live="polite">{copy.desk.dueQuickSet(shortDate(due) ?? due)}</p> : null}
+        <p className="text-sm text-muted empty:hidden" aria-live="polite">{due && due !== (d.due.date ?? "") ? copy.desk.dueQuickSet(shortDate(due) ?? due) : ""}</p>
+        {due && due !== (d.due.date ?? "") && !editing ? <div><Button size="sm" variant="ghost" icon={X} disabled={busy} onClick={() => setDue(d.due.date ?? "")}>{copy.desk.dueClear}</Button></div> : null}
         {named.length ? (
           <div data-testid="owner-named" className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm text-ink-body" title={copy.desk.ownerNamedRule}>
             <span className="text-muted">{copy.desk.ownerNamed}:</span>

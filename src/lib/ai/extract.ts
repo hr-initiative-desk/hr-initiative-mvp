@@ -17,7 +17,8 @@ const fail = (code: ExtractFailure["code"], message: string): ExtractFailure => 
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 /** Names travel outside the envelope, so they are flattened to one short line each. */
-const cleanName = (n: string) => n.replace(/[\u0000-\u001f\u007f\u2028\u2029<>]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+// Letters, spaces and . ' - only: no commas (the list is comma separated), no quotes or markup, so a typed "name" cannot carry a sentence.
+const cleanName = (n: string) => n.normalize("NFKC").replace(/[^\p{L}\p{M} .'-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60);
 
 export function buildUserMessage(input: ExtractInput): string {
   const date = input.meetingDate && ISO.test(input.meetingDate) ? input.meetingDate : null;
