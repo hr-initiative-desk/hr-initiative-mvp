@@ -71,26 +71,64 @@ export function resolveDue(
   return { date: null, raw, status: "relative_unresolved" };
 }
 
+const SPEAKER = /^([A-Z][a-z]+(?: [A-Z][a-z]+)?):\s+(.*)$/;
+// Work words for shorthand bullets: "Elena posting", "Jordan owns", "-> Sam to publish", "no one took it", a numeric date.
+const SHORT = /(\b[A-Z][a-z]+ (?:owns|posting|is on it|to [a-z]+)\b|->|\bno one took it\b|\bnobody took it\b|\bby \d{1,2}\/\d{1,2}\b|\bEOW\b|\bneeds? (?:a )?refresh\b)/;
+const SOMEONE = /\b(somebody|someone) should\b/i;
+const DUE_EXTRA = /\b(?:by\s+)?(\d{1,2}\/\d{1,2}|EOW|end of next week|end of (?:the |this )?week|next week|tomorrow|today)\b/i;
+const BARE_DAY = /\b(?:by|on|before)?\s*(monday|tuesday|wednesday|thursday|friday)\b/i;
+const NOT_NAMES = new Set(["I", "So", "Ok", "Okay", "Yeah", "Yes", "No", "Great", "Cool", "Thanks", "Then", "And", "But", "Also", "Q1", "Q2", "Q3", "Q4", "AOB", "HR", "Jan", "Feb", "Dec", "Nov"]);
+
+/** The clause that holds the commitment, with "I'll" or "I will" turned into a plain task title ("I'll finish the FAQ" -> "Finish the FAQ"). */
+function taskTitle(s: string): string {
+  const clauses = s.split(/,\s+/);
+  const own = clauses.find((c) => /\b(I'll|I will)\b/.test(c));
+  if (own) {
+    const t = own.replace(/^.*?\b(?:I'll|I will)\s+/, "").replace(/[.!?]+$/, "");
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  }
+  return s.replace(/^[-*]\s*/, "").replace(/[.!?]+$/, "");
+}
+
 export function localExtract(
   notes: string,
   meetingDate: string | null = null,
 ): ExtractionT {
   const items: ItemT[] = [];
-  for (const line of notes
-    .split(/\n+/)
-    .map((x) => x.trim())
-    .filter(Boolean)) {
-    const sentences = line
-      .split(/(?<=[.!?])\s+/)
+  const lines = notes.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+  // Speakers named in a transcript, so "Jordan, can you" can become "Jordan Kim".
+  const speakers = [...new Set(lines.map((l) => l.match(SPEAKER)?.[1]).filter((x): x is string => !!x))];
+  const fullName = (first: string) => speakers.find((sp) => sp === first || sp.split(" ")[0] === first) ?? first;
+  for (const line of lines) {
+    const sp = line.match(SPEAKER);
+    const speaker = sp ? sp[1] : null;
+    const body = sp ? sp[2] : line;
+    // A short bullet is one thought ("laptops for Jan starts?? no one took it"), so it stays whole.
+    const bullet = !speaker && /^[-*]\s/.test(line) && line.length <= 160;
+    const sentences = (bullet ? [body] : body.split(/(?<=[.!?])\s+/))
       .map((x) => x.trim())
       .filter((x) => x.length > 12);
     for (const s of sentences) {
-      if (!COMMIT.test(s) || items.length >= 40) continue;
-      const due = s.match(DUE);
-      const owner = s.match(OWNER)?.[1] ?? null;
+      const short = !speaker && /^[-*]\s/.test(line) && SHORT.test(s);
+      const someone = SOMEONE.test(s);
+      if ((!COMMIT.test(s) && !short && !someone) || items.length >= 40) continue;
+      // "yeah I can do that" agrees to someone else's ask; it is not a new task.
+      if (speaker && /^(yeah|yes|yep|sure|ok)\b/i.test(s) && !/\b(I'll|I will)\b/.test(s)) continue;
+      let owner: string | null = null;
+      if (someone || /\b(no one|nobody) took it\b/i.test(s)) owner = null;
+      else if (speaker && /\b(I'll|I will)\b/.test(s)) owner = speaker;
+      else {
+        const asked = s.match(/\b([A-Z][a-z]+),\s+(?:can|could|would|will) you\b/);
+        const shortOwner = s.match(/\b([A-Z][a-z]+) (?:owns|posting|is on it|to [a-z]+)\b/);
+        const lead = s.match(OWNER)?.[1];
+        const pick = asked?.[1] ?? shortOwner?.[1] ?? lead ?? null;
+        owner = pick && !NOT_NAMES.has(pick) ? fullName(pick) : null;
+      }
+      const due = s.match(DUE) ?? s.match(DUE_EXTRA) ?? s.match(BARE_DAY);
+      const title = taskTitle(s.replace(/^[-*]\s*/, "").replace(/^[A-Za-z0-9 ]{2,20}:\s+/, "")).slice(0, 90);
       items.push({
         temp_id: `i${items.length + 1}`,
-        title: s.replace(/^[-*]\s*/, "").slice(0, 90),
+        title,
         // The whole line is the quote, so context like "Marcus is on medical leave" reaches the sensitivity net.
         detail: null,
         source_quote: line.slice(0, 400),
@@ -101,7 +139,7 @@ export function localExtract(
           evidence: owner,
         },
         due: due
-          ? resolveDue(due[0], meetingDate)
+          ? (DUE.test(due[0]) ? resolveDue(due[0], meetingDate) : { date: null, raw: due[0].trim(), status: "relative_unresolved" as const })
           : { date: null, raw: null, status: "missing" },
         sensitivity: {
           level: "standard",

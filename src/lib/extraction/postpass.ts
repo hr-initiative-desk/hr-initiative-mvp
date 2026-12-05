@@ -1,4 +1,5 @@
 // R-Tier 1. Deterministic post-pass, D-003 section 3. Code, not model.
+import { resolveRelative } from "./relative";
 import type { ExtractionT, ItemT } from "./schema";
 import { scanSensitivity } from "@/lib/sensitivity";
 
@@ -20,6 +21,7 @@ export type PostPassContext = {
  *   due.raw not found in notes as whole words, a date with no raw text, or a date that is not ISO yyyy-mm-dd -> raw null, date null, status "missing", flag due_not_in_text.
  *   source_quote not a normalized substring of notes -> flag quote_not_found (item kept).
  * 2 Dates: status relative_resolved allowed only if an ISO ctx.meetingDate or extraction.meeting.date_stated exists; otherwise status relative_unresolved, date null, flag date_unresolved.
+ *   2b With an ISO ctx.meetingDate, a relative raw phrase that resolveRelative can work out gets that date (status relative_resolved), replacing the model's date.
  * 3 Sensitivity net: scanSensitivity over title + detail + source_quote. Any hit forces level "sealed" and adds the categories (union, no duplicates), flag sealed_by_net if the model had "standard".
  *   A quote not found in the notes also seals (the net could not see the real words).
  *   The net never lowers sensitivity: a model "sealed" stays sealed even with no hits.
@@ -62,7 +64,12 @@ export function postPass(extraction: ExtractionT, ctx: PostPassContext): Proposa
     if (!quoteFound) flags.push("quote_not_found");
 
     // 2 Dates
-    if (item.due.status === "relative_resolved" && !hasDate) {
+    // 2b The code does the arithmetic: with an ISO meeting date, a phrase it can work out ("EOW", "by Friday", "12/9") gets its date,
+    // replacing the model's. A phrase it cannot work out keeps the model's reading.
+    const fixed = item.due.raw && ctx.meetingDate && ISO_DATE.test(ctx.meetingDate) && (item.due.status === "relative_resolved" || item.due.status === "relative_unresolved")
+      ? resolveRelative(item.due.raw, ctx.meetingDate) : null;
+    if (fixed) item.due = { ...item.due, date: fixed, status: "relative_resolved" };
+    else if (item.due.status === "relative_resolved" && !hasDate) {
       item.due = { ...item.due, date: null, status: "relative_unresolved" };
       flags.push("date_unresolved");
     }

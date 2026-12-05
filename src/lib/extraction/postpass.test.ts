@@ -131,6 +131,27 @@ describe("postPass rule 2: dates", () => {
     expect(p.flags).not.toContain("date_unresolved");
   });
 
+  it("the code redoes the arithmetic: EOW in a Tuesday meeting is that Friday, whatever the model said", () => {
+    const notes = "Sam to publish the timeline to managers EOW.";
+    const i = item({ source_quote: notes, owner: { name: "Sam", status: "stated", evidence: "Sam to publish" }, rasci: { responsible: "Sam", approve: null, consult: [], support: [], inform: [], basis: "stated" }, due: { date: "2026-12-03", raw: "EOW", status: "relative_resolved" } });
+    const p = one(i, { notes, meetingDate: "2026-12-01" });
+    expect(p.due).toEqual({ date: "2026-12-04", raw: "EOW", status: "relative_resolved" });
+  });
+
+  it("resolves a phrase the model left unresolved when the meeting date is known", () => {
+    const i = item({ due: { date: null, raw: "by Friday", status: "relative_unresolved" } });
+    const p = one(i, { notes: NOTES, meetingDate: "2026-12-07" });
+    expect(p.due).toEqual({ date: "2026-12-11", raw: "by Friday", status: "relative_resolved" });
+    expect(p.flags).not.toContain("date_unresolved");
+  });
+
+  it("keeps the model's date for a phrase the code cannot work out", () => {
+    const notes = "Lee covers his reports until mid January.";
+    const i = item({ source_quote: notes, owner: { name: "Lee", status: "stated", evidence: "Lee covers" }, rasci: { responsible: "Lee", approve: null, consult: [], support: [], inform: [], basis: "stated" }, due: { date: "2027-01-15", raw: "mid January", status: "relative_resolved" } });
+    const p = one(i, { notes, meetingDate: "2026-12-02" });
+    expect(p.due.date).toBe("2027-01-15");
+  });
+
   it("keeps relative_resolved with meeting.date_stated", () => {
     const p = one(resolved, { notes: NOTES }, "2026-12-07");
     expect(p.due.status).toBe("relative_resolved");
