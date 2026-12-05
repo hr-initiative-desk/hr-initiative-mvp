@@ -1,4 +1,4 @@
-// R-Tier 1 contract suite for every Repo adapter (rules R1 to R16 in ./repo.ts). Not a test file on its own:
+// R-Tier 1 contract suite for every Repo adapter (rules R1 to R17 in ./repo.ts). Not a test file on its own:
 // each adapter's test file calls repoContract with a factory that returns a fresh, empty repo.
 import { describe, it, expect, beforeEach } from "vitest";
 import type { Repo } from "@/lib/data/repo";
@@ -72,7 +72,7 @@ export async function world(repo: Repo): Promise<World> {
   return { repo, ws, standard, sealed, meetingId: meeting.id };
 }
 
-/** Runs every R1 to R15 contract test against repos built by `make` (each call must return a fresh, empty repo). */
+/** Runs every R1 to R17 contract test against repos built by `make` (each call must return a fresh, empty repo). */
 export function repoContract(label: string, make: () => Repo): void {
   describe(`${label} repo: setup`, () => {
     it("creates a workspace owned by the actor", async () => {
@@ -834,6 +834,344 @@ export function repoContract(label: string, make: () => Repo): void {
       const theirs = await repo.listItems(COLLEAGUE, ws.id);
       expect(JSON.stringify(theirs)).not.toContain(sealed.id);
       expect(JSON.stringify(theirs)).not.toContain("Lee");
+    });
+  });
+
+  describe(`${label}: R17 waits on`, () => {
+    /** Adds standard items (owned by OWNER) to the world's workspace through a fresh meeting. */
+    const moreItems = async (w: World, titles: string[], key = "extra"): Promise<Item[]> => {
+      const m = await w.repo.saveMeeting(OWNER, w.ws.id, { title: `More ${key}`, notes: "n" });
+      const stored = await w.repo.saveProposals(OWNER, m.id, titles.map((title, n) => proposal({ temp_id: `${key}${n}`, title, source_quote: `${title} quote.` })));
+      const out: Item[] = [];
+      for (const p of stored) out.push(await w.repo.acceptProposal(OWNER, p.id));
+      return out;
+    };
+    /** Adds a second sealed item owned by OWNER (nobody invited). */
+    const moreSealed = async (w: World): Promise<Item> => {
+      const m = await w.repo.saveMeeting(OWNER, w.ws.id, { title: "More sealed", notes: "n" });
+      const [p] = await w.repo.saveProposals(OWNER, m.id, [{ ...sealedProposal(), temp_id: "s9", title: "Plan for Dana's return from leave", source_quote: "Dana returns from leave in March." }]);
+      return w.repo.acceptProposal(OWNER, p.id);
+    };
+    const events = (w: World, itemId: string) => w.repo.listEvents(OWNER, itemId);
+    const lastEvent = async (w: World, itemId: string) => { const ev = await events(w, itemId); return ev[ev.length - 1]; };
+    const waitsOnOf = async (repo: Repo, actor: string, itemId: string) => (await repo.getItem(actor, itemId)).waitsOn;
+
+    it("items never linked come out with no blocker", async () => {
+      const w = await world(make());
+      for (const i of await w.repo.listItems(OWNER, w.ws.id)) expect(i.waitsOn ?? null).toBeNull();
+      expect((await w.repo.getItem(OWNER, w.standard.id)).waitsOn ?? null).toBeNull();
+    });
+
+    it("links one item to another, writes one linked event, and every read shows it", async () => {
+      const w = await world(make());
+      const [b] = await moreItems(w, ["Book the benefits fair room"]);
+      const before = await events(w, w.standard.id);
+      const linked = await w.repo.setWaitsOn(OWNER, w.standard.id, b.id);
+      expect(linked.id).toBe(w.standard.id);
+      expect(linked.waitsOn).toBe(b.id);
+      const after = await events(w, w.standard.id);
+      expect(after).toHaveLength(before.length + 1);
+      const e = after[after.length - 1];
+      expect(e.action).toBe("linked");
+      expect(e.actor).toBe(OWNER);
+      expect(e.before).toEqual({ waitsOn: null });
+      expect(e.after).toEqual({ waitsOn: b.id });
+      expect(await waitsOnOf(w.repo, OWNER, w.standard.id)).toBe(b.id);
+      expect(await waitsOnOf(w.repo, COLLEAGUE, w.standard.id)).toBe(b.id);
+      expect((await w.repo.listItems(COLLEAGUE, w.ws.id)).find((i) => i.id === w.standard.id)?.waitsOn).toBe(b.id);
+      expect((await w.repo.boardShareable(OWNER, w.ws.id)).find((i) => i.id === w.standard.id)?.waitsOn).toBe(b.id);
+      expect((await w.repo.getItem(OWNER, b.id)).waitsOn ?? null).toBeNull();
+    });
+
+    it("setting the same blocker again returns the item and writes no event", async () => {
+      const w = await world(make());
+      const [b] = await moreItems(w, ["Book the benefits fair room"]);
+      await w.repo.setWaitsOn(OWNER, w.standard.id, b.id);
+      const before = await events(w, w.standard.id);
+      const same = await w.repo.setWaitsOn(OWNER, w.standard.id, b.id);
+      expect(same.waitsOn).toBe(b.id);
+      expect(await events(w, w.standard.id)).toEqual(before);
+    });
+
+    it("clearing to null on a never-linked item writes no event", async () => {
+      const w = await world(make());
+      const before = await events(w, w.standard.id);
+      const same = await w.repo.setWaitsOn(OWNER, w.standard.id, null);
+      expect(same.waitsOn).toBeNull();
+      expect(await events(w, w.standard.id)).toEqual(before);
+    });
+
+    it("null clears the link with one linked event", async () => {
+      const w = await world(make());
+      const [b] = await moreItems(w, ["Book the benefits fair room"]);
+      await w.repo.setWaitsOn(OWNER, w.standard.id, b.id);
+      const cleared = await w.repo.setWaitsOn(OWNER, w.standard.id, null);
+      expect(cleared.waitsOn).toBeNull();
+      expect(await waitsOnOf(w.repo, OWNER, w.standard.id)).toBeNull();
+      const e = await lastEvent(w, w.standard.id);
+      expect(e.action).toBe("linked");
+      expect(e.before).toEqual({ waitsOn: b.id });
+      expect(e.after).toEqual({ waitsOn: null });
+      expect((await events(w, w.standard.id)).filter((x) => x.action === "linked")).toHaveLength(2);
+    });
+
+    it("changing the blocker records the old and new ids", async () => {
+      const w = await world(make());
+      const [b, c] = await moreItems(w, ["Book the room", "Order the banners"]);
+      await w.repo.setWaitsOn(OWNER, w.standard.id, b.id);
+      const moved = await w.repo.setWaitsOn(OWNER, w.standard.id, c.id);
+      expect(moved.waitsOn).toBe(c.id);
+      const e = await lastEvent(w, w.standard.id);
+      expect(e.before).toEqual({ waitsOn: b.id });
+      expect(e.after).toEqual({ waitsOn: c.id });
+    });
+
+    it("an item cannot wait on itself: Conflict, nothing changes", async () => {
+      const w = await world(make());
+      const before = await events(w, w.standard.id);
+      await rejects(w.repo.setWaitsOn(OWNER, w.standard.id, w.standard.id), Conflict);
+      expect(await events(w, w.standard.id)).toEqual(before);
+      expect((await w.repo.getItem(OWNER, w.standard.id)).waitsOn ?? null).toBeNull();
+    });
+
+    it("a two-item cycle throws Conflict and changes nothing", async () => {
+      const w = await world(make());
+      const [b] = await moreItems(w, ["Book the room"]);
+      await w.repo.setWaitsOn(OWNER, w.standard.id, b.id);
+      const before = await events(w, b.id);
+      await rejects(w.repo.setWaitsOn(COLLEAGUE, b.id, w.standard.id), Conflict);
+      expect((await w.repo.getItem(OWNER, b.id)).waitsOn ?? null).toBeNull();
+      expect(await events(w, b.id)).toEqual(before);
+      expect(await waitsOnOf(w.repo, OWNER, w.standard.id)).toBe(b.id);
+    });
+
+    it("a longer cycle (A to B to C, then C to A) throws Conflict; a chain without a loop is fine", async () => {
+      const w = await world(make());
+      const [b, c, d] = await moreItems(w, ["Book the room", "Order the banners", "Print the guide"]);
+      await w.repo.setWaitsOn(OWNER, w.standard.id, b.id);
+      await w.repo.setWaitsOn(OWNER, b.id, c.id);
+      const before = await events(w, c.id);
+      await rejects(w.repo.setWaitsOn(OWNER, c.id, w.standard.id), Conflict);
+      expect((await w.repo.getItem(OWNER, c.id)).waitsOn ?? null).toBeNull();
+      expect(await events(w, c.id)).toEqual(before);
+      expect((await w.repo.setWaitsOn(OWNER, c.id, d.id)).waitsOn).toBe(d.id);
+      // D to B would close B, C, D into a loop.
+      await rejects(w.repo.setWaitsOn(OWNER, d.id, b.id), Conflict);
+      expect((await w.repo.getItem(OWNER, d.id)).waitsOn ?? null).toBeNull();
+    });
+
+    it("a blocker that does not exist, or lives in another workspace, is NotFound", async () => {
+      const w = await world(make());
+      const before = await events(w, w.standard.id);
+      await rejects(w.repo.setWaitsOn(OWNER, w.standard.id, "no-such-item"), NotFound);
+      const other = await w.repo.createWorkspace(OWNER, "Other team");
+      const m = await w.repo.saveMeeting(OWNER, other.id, { title: "Other", notes: "n" });
+      const [p] = await w.repo.saveProposals(OWNER, m.id, [proposal({ temp_id: "o1", title: "Other team task" })]);
+      const foreign = await w.repo.acceptProposal(OWNER, p.id);
+      await rejects(w.repo.setWaitsOn(OWNER, w.standard.id, foreign.id), NotFound);
+      await rejects(w.repo.setWaitsOn(OWNER, foreign.id, w.standard.id), NotFound);
+      expect(await events(w, w.standard.id)).toEqual(before);
+      expect((await w.repo.getItem(OWNER, w.standard.id)).waitsOn ?? null).toBeNull();
+      expect((await w.repo.getItem(OWNER, foreign.id)).waitsOn ?? null).toBeNull();
+    });
+
+    it("a stranger cannot link anything", async () => {
+      const w = await world(make());
+      const [b] = await moreItems(w, ["Book the room"]);
+      await rejects(w.repo.setWaitsOn(STRANGER, w.standard.id, b.id), NotFound, AccessDenied);
+      await rejects(w.repo.setWaitsOn(STRANGER, w.standard.id, null), NotFound, AccessDenied);
+      expect((await w.repo.getItem(OWNER, w.standard.id)).waitsOn ?? null).toBeNull();
+      expect((await events(w, w.standard.id)).some((e) => e.action === "linked")).toBe(false);
+    });
+
+    it("a colleague who can read both standard items may link them", async () => {
+      const w = await world(make());
+      const [b] = await moreItems(w, ["Book the room"]);
+      const linked = await w.repo.setWaitsOn(COLLEAGUE, w.standard.id, b.id);
+      expect(linked.waitsOn).toBe(b.id);
+      const e = await lastEvent(w, w.standard.id);
+      expect(e.action).toBe("linked");
+      expect(e.actor).toBe(COLLEAGUE);
+    });
+
+    it("someone who cannot read the item or the blocker gets NotFound, even for a sealed pair", async () => {
+      const w = await world(make());
+      // Colleague cannot read the sealed item: neither as the item nor as the blocker.
+      await rejects(w.repo.setWaitsOn(COLLEAGUE, w.sealed.id, w.standard.id), NotFound);
+      await rejects(w.repo.setWaitsOn(COLLEAGUE, w.sealed.id, null), NotFound);
+      await rejects(w.repo.setWaitsOn(COLLEAGUE, w.standard.id, w.sealed.id), NotFound);
+      // A pending invite grants nothing (R4).
+      await rejects(w.repo.setWaitsOn(INVITEE, w.sealed.id, w.standard.id), NotFound);
+      expect((await w.repo.getItem(OWNER, w.sealed.id)).waitsOn ?? null).toBeNull();
+      expect((await w.repo.getItem(OWNER, w.standard.id)).waitsOn ?? null).toBeNull();
+      expect((await events(w, w.sealed.id)).some((e) => e.action === "linked")).toBe(false);
+      expect((await events(w, w.standard.id)).some((e) => e.action === "linked")).toBe(false);
+    });
+
+    it("a standard item may not wait on a sealed item: AccessDenied, nothing changes", async () => {
+      const w = await world(make());
+      await w.repo.acceptInvite(INVITEE, w.sealed.id);
+      const before = await events(w, w.standard.id);
+      await rejects(w.repo.setWaitsOn(OWNER, w.standard.id, w.sealed.id), AccessDenied);
+      await rejects(w.repo.setWaitsOn(INVITEE, w.standard.id, w.sealed.id), AccessDenied);
+      expect(await events(w, w.standard.id)).toEqual(before);
+      expect((await w.repo.getItem(OWNER, w.standard.id)).waitsOn ?? null).toBeNull();
+    });
+
+    it("a sealed item may wait on a standard item and its creator sees the link", async () => {
+      const w = await world(make());
+      const linked = await w.repo.setWaitsOn(OWNER, w.sealed.id, w.standard.id);
+      expect(linked.waitsOn).toBe(w.standard.id);
+      expect(await waitsOnOf(w.repo, OWNER, w.sealed.id)).toBe(w.standard.id);
+      expect((await w.repo.listItems(OWNER, w.ws.id)).find((i) => i.id === w.sealed.id)?.waitsOn).toBe(w.standard.id);
+      expect((await w.repo.listItems(COLLEAGUE, w.ws.id)).some((i) => i.id === w.sealed.id)).toBe(false);
+      expect(JSON.stringify(await w.repo.boardShareable(OWNER, w.ws.id))).not.toContain(w.sealed.id);
+    });
+
+    it("an accepted invitee can link the sealed item to a standard item and sees the link", async () => {
+      const w = await world(make());
+      await w.repo.acceptInvite(INVITEE, w.sealed.id);
+      expect((await w.repo.setWaitsOn(INVITEE, w.sealed.id, w.standard.id)).waitsOn).toBe(w.standard.id);
+      expect(await waitsOnOf(w.repo, INVITEE, w.sealed.id)).toBe(w.standard.id);
+    });
+
+    it("sealing the blocker of a standard item hides the link from every read, the creator included", async () => {
+      const w = await world(make());
+      const [b] = await moreItems(w, ["Book the room"]);
+      await w.repo.setWaitsOn(OWNER, w.standard.id, b.id);
+      await w.repo.setSealed(OWNER, b.id, true);
+
+      expect(await waitsOnOf(w.repo, COLLEAGUE, w.standard.id)).toBeNull();
+      const colleagueA = (await w.repo.listItems(COLLEAGUE, w.ws.id)).find((i) => i.id === w.standard.id);
+      expect(colleagueA).toBeDefined();
+      expect(colleagueA!.waitsOn).toBeNull();
+      expect(JSON.stringify(await w.repo.listItems(COLLEAGUE, w.ws.id))).not.toContain(b.id);
+
+      const board = await w.repo.boardShareable(OWNER, w.ws.id);
+      const boardA = board.find((i) => i.id === w.standard.id);
+      expect(boardA).toBeDefined();
+      expect(boardA!.waitsOn).toBeNull();
+      expect(JSON.stringify(board)).not.toContain(b.id);
+
+      expect(await waitsOnOf(w.repo, OWNER, w.standard.id)).toBeNull();
+      expect((await w.repo.listItems(OWNER, w.ws.id)).find((i) => i.id === w.standard.id)?.waitsOn).toBeNull();
+    });
+
+    it("unsealing the blocker shows the stored link again", async () => {
+      const w = await world(make());
+      const [b] = await moreItems(w, ["Book the room"]);
+      await w.repo.setWaitsOn(OWNER, w.standard.id, b.id);
+      await w.repo.setSealed(OWNER, b.id, true);
+      await w.repo.setSealed(OWNER, b.id, false);
+      expect(await waitsOnOf(w.repo, COLLEAGUE, w.standard.id)).toBe(b.id);
+    });
+
+    it("a sealed item waiting on another sealed item hides the link from an invitee who cannot read the blocker", async () => {
+      const w = await world(make());
+      const s2 = await moreSealed(w);
+      await w.repo.setWaitsOn(OWNER, w.sealed.id, s2.id);
+      expect(await waitsOnOf(w.repo, OWNER, w.sealed.id)).toBe(s2.id);
+      await w.repo.acceptInvite(INVITEE, w.sealed.id);
+      expect(await waitsOnOf(w.repo, INVITEE, w.sealed.id)).toBeNull();
+      const theirs = await w.repo.listItems(INVITEE, w.ws.id);
+      expect(theirs.find((i) => i.id === w.sealed.id)?.waitsOn).toBeNull();
+      expect(JSON.stringify(theirs)).not.toContain(s2.id);
+    });
+
+    describe("undo", () => {
+      it("undoing a link restores the previous blocker and writes one undo event", async () => {
+        const w = await world(make());
+        const [b] = await moreItems(w, ["Book the room"]);
+        await w.repo.setWaitsOn(OWNER, w.standard.id, b.id);
+        const link = await lastEvent(w, w.standard.id);
+        const restored = await w.repo.undoEvent(OWNER, link.id);
+        expect(restored.waitsOn).toBeNull();
+        expect(await waitsOnOf(w.repo, OWNER, w.standard.id)).toBeNull();
+        const ev = await events(w, w.standard.id);
+        expect(ev.map((e) => e.action)).toEqual(["created", "linked", "undo"]);
+        expect(ev[2].undoes).toBe(link.id);
+        expect(ev[1]).toEqual(link);
+      });
+
+      it("undoing a change of blocker restores the old blocker", async () => {
+        const w = await world(make());
+        const [b, c] = await moreItems(w, ["Book the room", "Order the banners"]);
+        await w.repo.setWaitsOn(OWNER, w.standard.id, b.id);
+        await w.repo.setWaitsOn(OWNER, w.standard.id, c.id);
+        const change = await lastEvent(w, w.standard.id);
+        expect((await w.repo.undoEvent(OWNER, change.id)).waitsOn).toBe(b.id);
+        expect(await waitsOnOf(w.repo, COLLEAGUE, w.standard.id)).toBe(b.id);
+      });
+
+      it("undoing a clear restores the link", async () => {
+        const w = await world(make());
+        const [b] = await moreItems(w, ["Book the room"]);
+        await w.repo.setWaitsOn(OWNER, w.standard.id, b.id);
+        await w.repo.setWaitsOn(OWNER, w.standard.id, null);
+        const clear = await lastEvent(w, w.standard.id);
+        expect((await w.repo.undoEvent(OWNER, clear.id)).waitsOn).toBe(b.id);
+      });
+
+      it("undoing an undone link (redo) links it again", async () => {
+        const w = await world(make());
+        const [b] = await moreItems(w, ["Book the room"]);
+        await w.repo.setWaitsOn(OWNER, w.standard.id, b.id);
+        const link = await lastEvent(w, w.standard.id);
+        await w.repo.undoEvent(OWNER, link.id);
+        const undo = await lastEvent(w, w.standard.id);
+        expect((await w.repo.undoEvent(OWNER, undo.id)).waitsOn).toBe(b.id);
+        expect((await events(w, w.standard.id)).map((e) => e.action)).toEqual(["created", "linked", "undo", "undo"]);
+      });
+
+      it("undoing the same link twice throws Conflict the second time", async () => {
+        const w = await world(make());
+        const [b] = await moreItems(w, ["Book the room"]);
+        await w.repo.setWaitsOn(OWNER, w.standard.id, b.id);
+        const link = await lastEvent(w, w.standard.id);
+        await w.repo.undoEvent(OWNER, link.id);
+        const before = await events(w, w.standard.id);
+        await rejects(w.repo.undoEvent(OWNER, link.id), Conflict);
+        expect(await events(w, w.standard.id)).toEqual(before);
+      });
+
+      it("undo after the blocker was changed since throws Conflict and changes nothing (R15)", async () => {
+        const w = await world(make());
+        const [b, c] = await moreItems(w, ["Book the room", "Order the banners"]);
+        await w.repo.setWaitsOn(OWNER, w.standard.id, b.id);
+        const link = await lastEvent(w, w.standard.id);
+        await w.repo.setWaitsOn(COLLEAGUE, w.standard.id, c.id);
+        const before = await events(w, w.standard.id);
+        await rejects(w.repo.undoEvent(OWNER, link.id), Conflict);
+        expect(await waitsOnOf(w.repo, OWNER, w.standard.id)).toBe(c.id);
+        expect(await events(w, w.standard.id)).toEqual(before);
+      });
+
+      it("undo that would restore a link to a now-sealed blocker on a standard item throws Conflict and changes nothing", async () => {
+        const w = await world(make());
+        const [b, c] = await moreItems(w, ["Book the room", "Order the banners"]);
+        await w.repo.setWaitsOn(OWNER, w.standard.id, b.id);
+        await w.repo.setWaitsOn(OWNER, w.standard.id, c.id);
+        const change = await lastEvent(w, w.standard.id);
+        await w.repo.setSealed(OWNER, b.id, true);
+        const before = await events(w, w.standard.id);
+        await rejects(w.repo.undoEvent(OWNER, change.id), Conflict);
+        expect(await waitsOnOf(w.repo, OWNER, w.standard.id)).toBe(c.id);
+        expect(await events(w, w.standard.id)).toEqual(before);
+      });
+
+      it("undo that would restore a link making a cycle throws Conflict and changes nothing", async () => {
+        const w = await world(make());
+        const [b, c] = await moreItems(w, ["Book the room", "Order the banners"]);
+        await w.repo.setWaitsOn(OWNER, w.standard.id, b.id);
+        await w.repo.setWaitsOn(OWNER, w.standard.id, c.id);
+        const change = await lastEvent(w, w.standard.id);
+        await w.repo.setWaitsOn(OWNER, b.id, w.standard.id);
+        const before = await events(w, w.standard.id);
+        await rejects(w.repo.undoEvent(OWNER, change.id), Conflict);
+        expect(await waitsOnOf(w.repo, OWNER, w.standard.id)).toBe(c.id);
+        expect(await waitsOnOf(w.repo, OWNER, b.id)).toBe(w.standard.id);
+        expect(await events(w, w.standard.id)).toEqual(before);
+      });
     });
   });
 }

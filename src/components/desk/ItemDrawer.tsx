@@ -4,7 +4,7 @@
 // who is named on it, and its history. A native <dialog> gives focus trapping, Escape and an inert page for free.
 // It only ever opens a card that is in the viewer's readable list, so a sealed card never opens for someone who cannot read it.
 import { useEffect, useRef } from "react";
-import { Clock, Lock, User, X } from "lucide-react";
+import { Clock, Link2, Lock, User, X } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import ItemHistory from "@/components/desk/ItemHistory";
 import { ProjectDot, projectLabel } from "@/components/desk/Projects";
@@ -13,6 +13,7 @@ import { projectOf } from "@/lib/projects/summary";
 import { ROLE_ORDER } from "@/lib/people/web";
 import { shortDate } from "@/ui/format";
 import { copy } from "@/ui/copy";
+import { blockerOf, linkChoices, waitingOn } from "@/lib/waits/waits";
 
 const laneName = (s: string) => (s === "in_progress" ? copy.lanes.inProgress : s === "done" ? copy.lanes.done : copy.lanes.open);
 
@@ -35,6 +36,12 @@ export default function ItemDrawer() {
     const list = names.filter((n): n is string => !!n);
     return list.length ? { k, list } : null;
   }).filter((x): x is { k: (typeof ROLE_ORDER)[number]; list: string[] } => !!x) : [];
+
+  const blocker = item ? blockerOf(item, desk.items) : null;
+  // The current blocker stays pickable even when it is done, so the select always shows the truth.
+  const choices = item ? [...(blocker && blocker.status === "done" ? [blocker] : []), ...linkChoices(item, desk.items)] : [];
+  const frees = item ? waitingOn(item, desk.items) : [];
+  const busy = item ? desk.pending.has(`i:${item.id}`) : false;
 
   return (
     <dialog
@@ -74,6 +81,26 @@ export default function ItemDrawer() {
               </dl>
             </section>
           ) : null}
+          <section aria-labelledby="drawer-waits">
+            <h3 id="drawer-waits" className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-muted"><Link2 size={16} aria-hidden />{copy.waits.label}</h3>
+            {choices.length || blocker ? (
+              <>
+                <label className="sr-only" htmlFor="drawer-waits-pick">{copy.waits.label}</label>
+                <select
+                  id="drawer-waits-pick"
+                  value={blocker?.id ?? ""}
+                  disabled={busy}
+                  onChange={(e) => void desk.link(item, e.target.value || null)}
+                  className="min-h-10 w-full rounded-lg border border-line-strong bg-raised px-2.5 text-[15px] text-ink hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laurel disabled:opacity-60"
+                >
+                  <option value="">{copy.waits.pick}</option>
+                  {choices.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+                </select>
+                {blocker ? <p className="mt-1.5 text-sm text-muted">{copy.waits.status(laneName(blocker.status))}</p> : <p className="mt-1.5 text-xs text-muted">{copy.waits.note}</p>}
+              </>
+            ) : <p className="text-sm text-muted">{copy.waits.none}</p>}
+            {frees.length ? <p className="mt-1.5 text-sm text-ink">{copy.waits.unblocks(frees.length)}</p> : null}
+          </section>
           <section aria-labelledby="drawer-history">
             <h3 id="drawer-history" className="text-sm font-semibold text-muted">{copy.drawer.history}</h3>
             <ItemHistory events={desk.history[item.id] ?? []} nameOf={desk.nameOf} />

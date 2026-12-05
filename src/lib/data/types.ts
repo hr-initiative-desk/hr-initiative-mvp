@@ -20,8 +20,10 @@ export type Item = {
   project?: string | null;
   /** RASCI names from the proposal; null for older items. */
   roles?: Roles | null;
+  /** R17: id of the item this one waits on (same workspace). Reads return null when the actor may not see the link. */
+  waitsOn?: string | null;
 };
-export type ItemEvent = { id: string; itemId: string; actor: UserId; action: "created" | "moved" | "sealed" | "unsealed" | "undo" | "invited"; before: Partial<Item> | null; after: Partial<Item> | null; at: string; undoes?: string };
+export type ItemEvent = { id: string; itemId: string; actor: UserId; action: "created" | "moved" | "sealed" | "unsealed" | "undo" | "invited" | "linked"; before: Partial<Item> | null; after: Partial<Item> | null; at: string; undoes?: string };
 
 export class AccessDenied extends Error { constructor(msg = "Not allowed") { super(msg); this.name = "AccessDenied"; } }
 export class NotFound extends Error { constructor(msg = "Not found") { super(msg); this.name = "NotFound"; } }

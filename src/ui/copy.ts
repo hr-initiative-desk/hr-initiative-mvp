@@ -279,6 +279,7 @@ export const copy = {
     unsealed: "Unsealed",
     undo: "Undid a change",
     invited: "Shared",
+    linked: (set: boolean) => (set ? "Set what it waits on" : "Cleared what it waits on"),
     by: (name: string, at: string) => `${name}, ${at}`,
   },
   functions: {
@@ -302,6 +303,15 @@ export const copy = {
     legendGap: "Missing an owner or a date",
     noDate: "No date",
     waiting: "Needs your yes",
+  },
+  waits: {
+    chip: (title: string) => `Waits on ${title}`,
+    label: "Waits on",
+    pick: "Waits on nothing",
+    note: "Pick the card that has to finish first. The board shows it on this card until that one is done.",
+    unblocks: (n: number) => (n === 1 ? "Finishing this frees 1 card" : `Finishing this frees ${n} cards`),
+    status: (lane: string) => `Now: ${lane}`,
+    none: "No other open card can be picked here.",
   },
   drawer: {
     open: (title: string) => `Open "${title}"`,

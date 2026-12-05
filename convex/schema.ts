@@ -21,6 +21,8 @@ export default defineSchema({
     // R16 (optional, so items made before projects stay valid).
     project: v.optional(v.union(v.string(), v.null())),
     roles: v.optional(v.union(v.null(), v.object({ responsible: v.union(v.string(), v.null()), approve: v.union(v.string(), v.null()), consult: v.array(v.string()), support: v.array(v.string()), inform: v.array(v.string()) }))),
+    // R17 (optional): the card this one waits on.
+    waitsOn: v.optional(v.union(v.id("items"), v.null())),
   }).index("by_ws", ["workspaceId"]).index("by_proposal", ["proposalId"]),
   invites: defineTable({ itemId: v.id("items"), userId: v.string(), acceptedAt: v.union(v.string(), v.null()) })
     .index("by_item_user", ["itemId", "userId"])

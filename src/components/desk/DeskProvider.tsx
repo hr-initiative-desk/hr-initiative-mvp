@@ -127,6 +127,8 @@ export type DeskState = {
   approveAll(): Promise<void>;
   move(i: Item, to: ItemStatus): Promise<void>;
   toggleSeal(i: Item): Promise<void>;
+  /** R17: this card waits on another (null clears). The server checks loops and the sealed lane. */
+  link(i: Item, waitsOn: string | null): Promise<void>;
   share(i: Item, userId: string): Promise<void>;
   acceptInvite(itemId: string): Promise<void>;
   undo(ev: ItemEvent): Promise<void>;
@@ -397,6 +399,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       await act(async () => { for (const p of standard) await repo.acceptProposal(actor.id, p.id); }, copy.desk.approvedMany(standard.length), "approve-all");
     },
     move: (i, to) => act(() => repo!.moveItem(actor.id, i.id, to, { expected: i.status }), undefined, `i:${i.id}`),
+    link: (i, waitsOn) => act(() => repo!.setWaitsOn(actor.id, i.id, waitsOn), undefined, `i:${i.id}`),
     toggleSeal: (i) => {
       // Sealing takes the item out of the brief at once, before the server round trip.
       if (!i.sealed) setShareableItems((prev) => prev.filter((x) => x.id !== i.id));

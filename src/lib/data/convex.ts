@@ -42,6 +42,7 @@ export function createConvexRepo(t: Transport): Repo {
     getItem: (a, itemId) => q<Item>(a, "getItem", { itemId }),
     moveItem: (a, itemId, status, o = {}) => m<Item>(a, "moveItem", o.expected !== undefined ? { itemId, status, expected: o.expected } : { itemId, status }),
     setSealed: (a, itemId, sealed) => m<Item>(a, "setSealed", { itemId, sealed }),
+    setWaitsOn: (a, itemId, waitsOn) => m<Item>(a, "setWaitsOn", { itemId, waitsOn }),
     inviteToItem: async (a, itemId, userId) => { await m(a, "inviteToItem", { itemId, userId }); },
     acceptInvite: async (a, itemId) => { await m(a, "acceptInvite", { itemId }); },
     listEvents: (a, itemId) => q<ItemEvent[]>(a, "listEvents", { itemId }),

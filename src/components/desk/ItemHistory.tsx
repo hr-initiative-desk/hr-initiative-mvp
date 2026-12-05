@@ -14,6 +14,7 @@ export function eventText(e: ItemEvent): string {
     case "unsealed": return copy.events.unsealed;
     case "undo": return copy.events.undo;
     case "invited": return copy.events.invited;
+    case "linked": return copy.events.linked(Boolean(e.after?.waitsOn));
   }
 }
 

@@ -1,6 +1,7 @@
 // R-Tier 1. Ask the desk: answers from the board data in this browser, with no model call.
 // Fails closed like the Monday brief: anything not explicitly unsealed is dropped before it is read, so a sealed item can never
 // appear in an answer, even as a search hit. Answers describe work (counts, dates, gaps), never a person's score or rank.
+import { openBlocker, shortTitle } from "@/lib/waits/waits";
 import type { Item } from "@/lib/data/types";
 import { daysUntil, shortDate } from "@/ui/format";
 import { copy } from "@/ui/copy";
@@ -55,11 +56,12 @@ export function answer(question: string, input: AskInput): Answer {
   }
   if (intent === "stuck") {
     const late = (i: Item) => !!i.dueDate && daysUntil(i.dueDate, input.now) < 0;
-    const rank = (i: Item) => (late(i) ? 0 : !i.ownerName ? 1 : 2);
-    const stuck = items.filter((i) => active(i) && (late(i) || !i.ownerName || !i.dueDate)).sort((x, y) => rank(x) - rank(y) || byDue(x, y));
+    const held = (i: Item) => openBlocker(i, items);
+    const rank = (i: Item) => (late(i) ? 0 : held(i) ? 1 : !i.ownerName ? 2 : 3);
+    const stuck = items.filter((i) => active(i) && (late(i) || held(i) || !i.ownerName || !i.dueDate)).sort((x, y) => rank(x) - rank(y) || byDue(x, y));
     return {
       intent, lead: a.leadStuck(stuck.length),
-      lines: stuck.map((i) => ({ id: i.id, text: i.title, note: late(i) ? a.overdue(-daysUntil(i.dueDate!, input.now)) : !i.ownerName ? a.noOwner : a.noDate })),
+      lines: stuck.map((i) => ({ id: i.id, text: i.title, note: late(i) ? a.overdue(-daysUntil(i.dueDate!, input.now)) : held(i) ? copy.waits.chip(shortTitle(held(i)!.title)) : !i.ownerName ? a.noOwner : a.noDate })),
     };
   }
   if (intent === "projects") {
