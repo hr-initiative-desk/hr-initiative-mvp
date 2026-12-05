@@ -288,12 +288,15 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     return saved;
   }, [refresh]);
 
-  // A reversible change: save it, then offer Undo for the event it wrote (newest last), as a toast.
-  const undoable = (i: Item, run: () => Promise<unknown>, text: string) => act(async () => {
+  // A reversible change: save it, then offer Undo for exactly the event this call wrote, as a toast. The event must be new
+  // (not in the snapshot taken before), by this viewer, of the expected kind and with the expected result; a no-op or a
+  // colleague's change never gets an Undo button.
+  const undoable = (i: Item, run: () => Promise<unknown>, text: string, wrote: (e: ItemEvent) => boolean) => act(async () => {
+    const list = () => repo!.listEvents(actor.id, i.id).catch(() => [] as ItemEvent[]);
+    const before = new Set((await list()).map((e) => e.id));
     await run();
-    const events = await repo!.listEvents(actor.id, i.id).catch(() => [] as ItemEvent[]);
-    const ev = events[events.length - 1];
-    setNotice({ tone: "ok", text, ...(ev && ev.itemId === i.id ? { undo: ev } : {}) });
+    const ev = (await list()).filter((e) => !before.has(e.id) && e.actor === actor.id && wrote(e)).pop();
+    if (ev) setNotice({ tone: "ok", text, undo: ev });
   }, undefined, `i:${i.id}`);
 
   // Counts are made from what this viewer can read; the clock only matters for "overdue", so a day boundary is close enough.
@@ -448,7 +451,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
         for (let i = 0; i < mine.length; i += 10) await Promise.all(mine.slice(i, i + 10).map((p) => repo.rejectProposal(actor.id, p.id)));
       }, copy.sources.cleared(mine.length), "clear-sourced");
     },
-    move: (i, to) => undoable(i, () => repo!.moveItem(actor.id, i.id, to, { expected: i.status }), toast.moved(to === "done" ? copy.lanes.done : to === "in_progress" ? copy.lanes.inProgress : copy.lanes.open)),
+    move: (i, to) => undoable(i, () => repo!.moveItem(actor.id, i.id, to, { expected: i.status }), toast.moved(to === "done" ? copy.lanes.done : to === "in_progress" ? copy.lanes.inProgress : copy.lanes.open), (e) => e.action === "moved" && e.after?.status === to),
     link: (i, waitsOn) => act(async () => {
       try { await repo!.setWaitsOn(actor.id, i.id, waitsOn); }
       catch (e) { if (e instanceof Conflict || e instanceof AccessDenied || e instanceof NotFound) throw new Error(copy.waits.refused); throw e; }
@@ -456,7 +459,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     toggleSeal: (i) => {
       // Sealing takes the item out of the brief at once, before the server round trip.
       if (!i.sealed) setShareableItems((prev) => prev.filter((x) => x.id !== i.id));
-      return undoable(i, () => repo!.setSealed(actor.id, i.id, !i.sealed), i.sealed ? toast.unsealed : toast.sealed);
+      return undoable(i, () => repo!.setSealed(actor.id, i.id, !i.sealed), i.sealed ? toast.unsealed : toast.sealed, (e) => e.action === (i.sealed ? "unsealed" : "sealed") && e.after?.sealed === !i.sealed);
     },
     share: (i, userId) => act(async () => {
       await repo!.inviteToItem(actor.id, i.id, userId);

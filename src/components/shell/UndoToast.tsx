@@ -2,7 +2,8 @@
 
 // The Undo toast: shown after a reversible change (a move, a seal). It sits at the bottom where the hand already is,
 // lives 10 seconds, and pauses while hovered or focused so nobody loses the button mid-reach (pattern from Talent
-// Brand Studio's Toasts). Undo appends an "undo" event; history keeps both steps.
+// Brand Studio's Toasts). Undo appends an "undo" event; history keeps both steps. Moves and seals happen on the board,
+// not in the modal drawer, so the toast is never under the drawer's inert backdrop; a drawer action would need a popover.
 import { useEffect, useRef, useState } from "react";
 import { RotateCcw, X } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
@@ -33,8 +34,8 @@ function Toast({ text, ev }: { text: string; ev: ItemEvent }) {
   const busy = desk.pending.has(`i:${ev.itemId}`);
   return (
     <div
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
+      onPointerEnter={(e) => { if (e.pointerType !== "touch") setPaused(true); }}
+      onPointerLeave={(e) => { if (e.pointerType !== "touch") setPaused(false); }}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
       className="fixed inset-x-3 bottom-4 z-40 mx-auto flex max-w-[560px] items-center gap-3 rounded-xl border border-rail-line bg-rail px-4 py-2.5 text-sm text-on-rail shadow-2 lg:left-[240px]"
