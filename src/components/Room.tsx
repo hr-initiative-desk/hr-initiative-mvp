@@ -7,15 +7,15 @@
 // reaches each browser, so real enforcement for sealed content must move to a server relay before this handles anything confidential.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Room as LkRoom, RoomEvent, type Participant, type RemoteParticipant } from "livekit-client";
 import { copy } from "@/ui/copy";
-import { AudioLines, FileAudio, FileText, LogOut, Mic, MicOff, Plus, Send, Sparkles, Undo2, Users } from "lucide-react";
-import { Button, Empty, fieldClass } from "@/ui/kit";
+import { roomGuide as g } from "@/ui/copy/room";
+import { AudioLines, ChevronDown, FileAudio, FileText, Lock, LogOut, Mic, MicOff, Plus, Send, ShieldCheck, Sparkles, Undo2, Users, UserX, Volume2 } from "lucide-react";
+import { Button, Chip, fieldClass } from "@/ui/kit";
 import type { PolishRow } from "@/lib/room/polish";
 import { dictationState, shouldListen } from "@/lib/room/controls";
-import { DESK_HANDOFF_KEY, MAX_LINE, clean, shown, toDeskNotes, typedLine, type Line } from "@/lib/room/transcript";
+import { DESK_HANDOFF_KEY, MAX_LINE, shown, toDeskNotes, typedLine, type Line } from "@/lib/room/transcript";
+import { connectLiveKit, connectTestRelay, type Peer, type RoomLink } from "@/lib/room/link";
 
-type Person = { id: string; name: string; speaking: boolean; mine: boolean };
 type SpeechRec = { continuous: boolean; interimResults: boolean; lang: string; start(): void; stop(): void; abort?(): void; onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
 type Phase = "consent" | "joining" | "in" | "solo" | "error";
 
@@ -26,8 +26,6 @@ const STATE = {
   stopped: "border-porphyry-line! bg-porphyry-soft! text-porphyry! hover:brightness-95",
 };
 
-const enc = new TextEncoder();
-const dec = new TextDecoder();
 const newId = () => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `l${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`);
 
 function speechCtor(): (new () => SpeechRec) | null {
@@ -36,11 +34,15 @@ function speechCtor(): (new () => SpeechRec) | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
-export default function Room({ liveReady }: { liveReady: boolean }) {
+/** relay: test builds only. The page passes it after checking it is a localhost address and not a Vercel build. */
+export default function Room({ liveReady, relay = null }: { liveReady: boolean; relay?: string | null }) {
+  const gone = useRef(false);
+  const [presenceKey, setPresenceKey] = useState(0);
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>("consent");
   const [error, setError] = useState("");
-  const [people, setPeople] = useState<Person[]>([]);
+  const [people, setPeople] = useState<Peer[]>([]);
+  const [presence, setPresence] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
   const [muted, setMuted] = useState(false);
   const [want, setWant] = useState(false);
@@ -50,15 +52,10 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
   const [tidy, setTidy] = useState<{ ids: string[]; rows: PolishRow[] } | null>(null);
   const [tidying, setTidying] = useState(false);
   const tidyBusy = useRef(false);
-  const roomRef = useRef<LkRoom | null>(null);
+  const roomRef = useRef<RoomLink | null>(null);
   const recRef = useRef<SpeechRec | null>(null);
   const muteBusy = useRef(false);
   const meRef = useRef<{ id: string; name: string }>({ id: "me", name: copy.room.soloName });
-
-  const refreshPeople = (room: LkRoom) => {
-    const all: Participant[] = [room.localParticipant, ...Array.from(room.remoteParticipants.values())];
-    setPeople(all.map((p) => ({ id: p.identity, name: p.name || p.identity, speaking: p.isSpeaking, mine: p === room.localParticipant })));
-  };
 
   const addLine = (l: Line) => setLines((xs) => [...xs.slice(-199), l]);
 
@@ -68,7 +65,7 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
     if (!base) return;
     addLine({ ...base, typed });
     const room = roomRef.current;
-    if (room) void room.localParticipant.publishData(enc.encode(JSON.stringify({ text: base.text })), { reliable: true, topic: "notes" }).catch(() => { /* line stays local */ });
+    if (room) void room.send(base.text).catch(() => { /* line stays local */ });
   }
 
   /** Starts one recognizer. Results and restarts from any older recognizer are ignored, so toggling fast never leaves two running. */
@@ -133,26 +130,26 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
       const res = await fetch("/api/livekit/token", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
       const out = (await res.json()) as { token?: string; url?: string; message?: string };
       if (!res.ok || !out.token || !out.url) { setError(out.message ?? copy.room.failed); setPhase("error"); return; }
-      const room = new LkRoom({ adaptiveStream: true, dynacast: true });
+      const handlers = {
+        onPeers: setPeople,
+        onLine: (from: { id: string; name: string }, text: string) => addLine({ id: newId(), who: from.id, name: from.name, text, at: Date.now(), mine: false, typed: false }),
+        onPresence: (kind: "joined" | "left", name: string) => { setPresence(kind === "joined" ? g.joined(name) : g.left(name)); setPresenceKey((k) => k + 1); },
+        // The connection dropped (network, or the token ran out): say so instead of still showing Live. Notes already taken stay.
+        onDropped: () => {
+          if (gone.current || roomRef.current === null) return;
+          roomRef.current = null; stopDictation();
+          mutedRef.current = false; setMuted(false); setPeople([]); setPresence("");
+          setError(g.dropped); setPhase("consent");
+        },
+      };
+      const room = relay ? await connectTestRelay(relay, out.token, handlers) : await connectLiveKit(out.url, out.token, handlers);
+      // Left the page while joining: hang up at once, so the mic never goes live with nothing on screen to turn it off.
+      if (gone.current) { void room.leave(); return; }
       roomRef.current = room;
-      room
-        .on(RoomEvent.ParticipantConnected, () => refreshPeople(room))
-        .on(RoomEvent.ParticipantDisconnected, () => refreshPeople(room))
-        .on(RoomEvent.ActiveSpeakersChanged, () => refreshPeople(room))
-        .on(RoomEvent.DataReceived, (payload: Uint8Array, p?: RemoteParticipant, _k?: unknown, topic?: string) => {
-          if (topic !== "notes" || !p) return;
-          try {
-            const { text } = JSON.parse(dec.decode(payload)) as { text?: unknown };
-            if (typeof text !== "string" || !clean(text)) return;
-            addLine({ id: newId(), who: p.identity, name: p.name || p.identity, text: clean(text).slice(0, MAX_LINE), at: Date.now(), mine: false, typed: false });
-          } catch { /* ignore malformed */ }
-        });
-      await room.connect(out.url, out.token);
-      const me = room.localParticipant;
-      meRef.current = { id: me.identity, name: me.name || me.identity };
-      try { await me.setMicrophoneEnabled(withMic); } catch { withMic = false; setError(copy.room.micBlocked); }
+      meRef.current = room.me;
+      try { await room.setMic(withMic); } catch { withMic = false; setError(copy.room.micBlocked); }
+      if (gone.current) return;
       mutedRef.current = !withMic; setMuted(!withMic);
-      refreshPeople(room);
       setPhase("in");
       if (withMic) startDictation();
     } catch {
@@ -163,10 +160,11 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
 
   async function leave() {
     stopDictation();
-    await roomRef.current?.disconnect();
-    roomRef.current = null;
+    const room = roomRef.current;
+    roomRef.current = null; // first, so the disconnect this causes is not reported as a drop
+    await room?.leave();
     mutedRef.current = false; setMuted(false);
-    setPeople([]); setPhase("consent");
+    setPeople([]); setPresence(""); setPhase("consent");
   }
 
   async function toggleMute() {
@@ -176,11 +174,11 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
     // Muting pauses dictation at once, before the audio call returns, so nothing said after the press is captured.
     if (next) { mutedRef.current = true; setMuted(true); stopRec(); }
     try {
-      await room.localParticipant.setMicrophoneEnabled(!next);
+      await room.setMic(!next);
       if (!next) { mutedRef.current = false; setMuted(false); if (wantRef.current) startRec(); }
     } catch {
       // Show what the microphone really is, never "Muted" while it is still sending.
-      const live = room.localParticipant.isMicrophoneEnabled;
+      const live = room.micOn();
       mutedRef.current = !live; setMuted(!live);
       if (!live) stopRec(); else if (wantRef.current) startRec();
       setError(copy.room.micBlocked);
@@ -222,15 +220,50 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
     router.push("/intake");
   }
 
-  useEffect(() => () => { wantRef.current = false; stopRec(); void roomRef.current?.disconnect(); }, []);
+  useEffect(() => { gone.current = false; return () => { gone.current = true; wantRef.current = false; stopRec(); void roomRef.current?.leave(); roomRef.current = null; }; }, []);
 
   const inside = phase === "in" || phase === "solo";
   const dict = dictationState({ want, muted });
+  // One plain state for the whole room, colour plus words, never an icon alone.
+  const status: keyof typeof g.stateLabel = phase === "in" ? (muted ? "muted" : "live") : phase === "solo" ? "solo" : "out";
+  const statusText = status === "live" ? (dict === "on" ? g.state.live : g.state.liveNoDict) : status === "muted" ? g.state.muted : status === "solo" ? (dict === "on" ? g.state.soloDict : g.state.solo) : g.state.out;
+  const statusTone = { live: "border-ok bg-ok-soft text-ok", muted: "border-porphyry-line bg-porphyry-soft text-porphyry", solo: "border-line-strong bg-stone text-ink", out: "border-line bg-stone text-muted" }[status];
+  const speakers = new Set(lines.map((l) => l.who)).size;
 
   return (
-    <div className="grid w-full gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+    <div className="grid w-full gap-5">
+      {/* Open on arrival; folds away once you are in, so the room itself stays on screen (a phone especially). Remounts on the switch. */}
+      <details key={inside ? "in" : "out"} open={!inside} className="group min-w-0 rounded-xl border border-line bg-raised px-5 py-[18px] shadow-1">
+        <summary id="room-how" className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg text-[17px] font-bold text-ink [&::-webkit-details-marker]:hidden">
+          {g.howTitle}
+          <ChevronDown size={18} aria-hidden className="text-muted transition-transform duration-150 group-open:rotate-180" />
+        </summary>
+        <ol className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {g.steps.map((st, i) => (
+            <li key={st.title} className="flex gap-3 rounded-lg border border-line bg-stone p-3">
+              <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-ink text-sm font-bold text-surface">{i + 1}</span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-ink">{st.title}</p>
+                <p className="mt-0.5 text-sm text-muted">{st.body}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <ul className="mt-3 flex flex-wrap gap-2" aria-label={g.promisesLabel}>
+          <li><Chip tone="ok" icon={ShieldCheck}>{g.promises.approve}</Chip></li>
+          <li><Chip tone="seal" icon={Lock}>{g.promises.sealed}</Chip></li>
+          <li><Chip icon={UserX}>{g.promises.noScore}</Chip></li>
+          <li><Chip tone="warn" icon={Volume2}>{g.promises.google}</Chip></li>
+        </ul>
+      </details>
+
+      <div className="grid w-full gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
       <section aria-labelledby="room-people" className="min-w-0 rounded-xl border border-line bg-raised px-5 py-[18px] shadow-1">
         <h2 id="room-people" className="flex items-center gap-2.5 text-[17px] font-bold text-ink"><Users size={18} aria-hidden className="text-muted" />{copy.room.people}</h2>
+        <div data-room-state={status} role="status" className={`mt-3 flex items-start gap-2.5 rounded-lg border px-3 py-2.5 text-sm ${statusTone}`}>
+          <span aria-hidden className={`mt-1.5 size-2.5 shrink-0 rounded-full ${status === "live" ? "bg-ok motion-safe:animate-pulse" : status === "muted" ? "bg-porphyry" : status === "solo" ? "bg-ink" : "bg-line-strong"}`} />
+          <span><strong className="font-semibold">{g.stateLabel[status]}.</strong> <span className="text-ink">{statusText}</span></span>
+        </div>
         {!inside ? (
           <div className="mt-4 rounded-xl border border-line bg-stone p-4">
             <h3 className="text-sm font-semibold text-ink">{copy.room.consentTitle}</h3>
@@ -246,13 +279,14 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
                 <Button variant="primary" icon={FileText} onClick={startSolo}>{copy.room.startSolo}</Button>
               )}
             </div>
+            {!liveReady ? <p className="mt-3 text-sm text-muted">{g.guestHint}</p> : null}
             {phase === "error" && liveReady ? <p className="mt-3 text-sm text-muted">{copy.room.fallbackHint}</p> : null}
           </div>
         ) : (
           <>
             <div className="mt-4 flex flex-wrap gap-2">
               {phase === "in" ? (
-                <Button icon={muted ? MicOff : Mic} onClick={toggleMute} data-state={muted ? "muted" : "live"} className={muted ? STATE.stopped : STATE.live}>{muted ? copy.room.micMuted : copy.room.micLive}</Button>
+                <Button icon={muted ? MicOff : Mic} onClick={toggleMute} data-state={muted ? "muted" : "live"} aria-pressed={!muted} className={muted ? STATE.stopped : STATE.live}>{muted ? copy.room.micMuted : copy.room.micLive}</Button>
               ) : null}
               {speechCtor() ? (
                 <Button icon={dict === "off" ? FileAudio : AudioLines} onClick={want ? stopDictation : startDictation} data-state={dict} className={dict === "on" ? STATE.live : dict === "paused" ? STATE.paused : undefined}>{copy.room.dictLabel[dict]}</Button>
@@ -262,14 +296,19 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
             <p className="mt-3 text-sm text-muted" role="status">{dict === "on" ? copy.room.listening : dict === "paused" ? copy.room.pausedNote : ""}</p>
             {phase === "in" ? (
               <>
-                <h3 className="mt-4 text-sm font-semibold text-ink">{copy.room.people}</h3>
-                <ul className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(100%,140px),1fr))] gap-2">
+                <h3 className="mt-4 text-sm font-semibold text-ink">{copy.room.people} <span className="font-normal text-muted">({people.length})</span></h3>
+                <ul className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(100%,150px),1fr))] gap-2" aria-label={copy.room.people}>
                   {people.map((p) => (
-                    <li key={p.id} className={`rounded-xl border p-3 text-sm ${p.speaking ? "border-laurel bg-laurel-soft" : "border-line bg-stone"}`}>
+                    <li key={p.id} data-person={p.name} data-mic={p.micOn ? "on" : "off"} className={`rounded-xl border p-3 text-sm ${p.speaking ? "border-laurel bg-laurel-soft" : "border-line bg-stone"}`}>
                       <span className="font-medium text-ink">{p.name}</span>{p.mine ? <span className="text-xs text-muted"> ({copy.room.you})</span> : null}
+                      <span className="mt-1.5 flex flex-wrap gap-1.5">
+                        {p.micOn ? <Chip tone="ok" icon={Mic}>{g.micOn}</Chip> : <Chip tone="seal" icon={MicOff}>{g.micOff}</Chip>}
+                        {p.speaking ? <Chip tone="laurel">{g.speaking}</Chip> : null}
+                      </span>
                     </li>
                   ))}
                 </ul>
+                <p className="mt-2 text-xs text-muted" aria-live="polite"><span key={presenceKey}>{presence || g.lateJoin}</span></p>
               </>
             ) : <p className="mt-4 text-sm text-muted">{copy.room.soloNote}</p>}
             <form
@@ -300,10 +339,11 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
             <div className="flex flex-wrap gap-2">
               {lines.some((l) => l.raw) ? <Button icon={Undo2} onClick={undoTidy}>{copy.room.tidyUndo}</Button> : null}
               {lines.some((l) => l.mine && !l.raw) ? <Button icon={Sparkles} disabled={tidying} onClick={tidyUp}>{tidying ? copy.room.tidying : copy.room.tidy}</Button> : null}
-              <Button variant="primary" icon={Send} onClick={sendToDesk}>{copy.room.sendToDesk}</Button>
+              <Button variant="primary" icon={Send} onClick={sendToDesk}>{g.send(lines.length)}</Button>
             </div>
           ) : null}
         </div>
+        {lines.length ? <p className="mt-1 text-sm text-muted"><span className="font-semibold text-ink">{g.summary(lines.length, speakers)}</span> {g.sendHint}</p> : null}
         {tidy ? (
           <div className="mt-3 rounded-xl border border-laurel bg-laurel-soft p-4" role="region" aria-label={copy.room.tidyTitle}>
             <h3 className="text-sm font-semibold text-ink">{copy.room.tidyTitle}</h3>
@@ -325,12 +365,15 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
           </div>
         ) : null}
         {lines.length === 0 ? (
-          <div className="mt-3"><Empty>{copy.room.empty}</Empty></div>
+          <div className="mt-3 rounded-lg border border-dashed border-line-strong bg-stone p-5">
+            <p className="text-sm font-semibold text-ink">{g.emptyTitle}</p>
+            <p className="mt-1 text-sm text-muted">{g.emptyBody}</p>
+          </div>
         ) : (
           <ol className="mt-3 grid gap-2" aria-live="polite">
             {lines.map((l) => (
-              <li key={l.id} className="rounded-lg border border-line bg-stone px-3 py-2 text-[15px]">
-                <span className="font-semibold text-ink">{l.name}</span>
+              <li key={l.id} data-who={l.name} className={`rounded-lg border px-3 py-2 text-[15px] ${l.mine ? "border-laurel/40 bg-laurel-soft/40" : "border-line bg-stone"}`}>
+                <span className="font-semibold text-ink">{l.name}</span>{l.mine ? <span className="text-xs text-muted"> ({copy.room.you})</span> : null}
                 <span className="ml-2 text-xs text-muted">{new Date(l.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}{l.typed ? ` · ${copy.room.typedTag}` : ""}{l.raw ? ` · ${copy.room.tidiedTag}` : ""}</span>
                 <p className="mt-0.5 text-ink">{shown(l)}</p>
               </li>
@@ -338,6 +381,7 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
           </ol>
         )}
       </section>
+      </div>
     </div>
   );
 }

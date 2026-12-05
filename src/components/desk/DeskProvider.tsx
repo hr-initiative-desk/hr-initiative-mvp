@@ -49,6 +49,17 @@ export type LiveSource = {
   myInvites(): Promise<{ itemId: string; from: string }[]>;
   /** Settings and admin (convex/demo.ts, convex/admin.ts). The server checks the owner role on every call. */
   admin?: DeskAdmin;
+  /** Connect Claude or ChatGPT (convex/mcp.ts). The server checks the caller on every call. */
+  connect?: DeskConnect;
+};
+
+export type McpToken = { id: string; label: string; scope: "read" | "propose"; prefix: string; createdAt: string; lastUsedAt: string | null };
+export type McpCall = { id: string; tool: string; ok: boolean; count: number; at: string; app: string };
+export type DeskConnect = {
+  tokens(): Promise<McpToken[]>;
+  create(label: string, scope: "read" | "propose", token: string): Promise<string>;
+  revoke(id: string): Promise<void>;
+  calls(): Promise<McpCall[]>;
 };
 
 export type DeskInfo = { workspaceId: string; name: string; role: "owner" | "member"; generation: number };

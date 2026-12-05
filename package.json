@@ -13,9 +13,12 @@
     "test": "vitest run",
     "verify": "npm run typecheck && npm run lint && npm run check:dashes && npm run check:assignments && npm test",
     "e2e:live": "node scripts/e2e-live.mjs",
+    "e2e:room": "node scripts/e2e-room.mjs",
+    "e2e:room-multi": "node scripts/e2e-room-multi.mjs",
     "a11y:live": "node scripts/a11y-live.mjs",
     "e2e:voice": "node scripts/e2e-voice.mjs",
     "e2e:agent": "node scripts/e2e-agent.mjs",
+    "e2e:followups": "node scripts/e2e-followups.mjs",
     "video:build": "bash media/video/build.sh",
     "video:future": "bash media/future/build.sh",
     "eval": "vitest run --config evals/vitest.eval.config.mts"
@@ -46,6 +49,7 @@
     "eslint-config-next": "16.5.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "ws": "^8.21.0"
   }
 }

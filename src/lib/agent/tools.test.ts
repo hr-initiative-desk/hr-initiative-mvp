@@ -139,3 +139,23 @@ describe("tidyText", () => {
     expect(f.finish.drafts[0].text).toBe('Hi Dana, can I help with "Card c1"?');
   });
 });
+
+describe("follow_ups tool", () => {
+  const T2 = "2026-12-05";
+  const b = cleanBoard([
+    card("a", { due: "2026-12-01" }), card("b", { due: "2026-12-07", owner: "Sam Okafor" }), card("c", { due: "2026-12-19" }),
+    card("d", { due: "2026-12-01", owner: null }), card("e", { due: "2026-12-01", status: "done" }), card("f", { due: "2026-12-02", title: "File the FMLA forms" }),
+  ]);
+  it("lists late and soon commitments with an owner, by date, and never a flagged card", () => {
+    expect((runTool("follow_ups", {}, b, T2) as AgentCard[]).map((c) => c.ref)).toEqual(["a", "b"]);
+    expect((runTool("follow_ups", { withinDays: 14 }, b, T2) as AgentCard[]).map((c) => c.ref)).toEqual(["a", "b", "c"]);
+    expect(runTool("follow_ups", { withinDays: 99 }, b, T2)).toEqual({ error: "bad arguments" });
+  });
+  it("the built-in planner drafts one note per commitment for a follow-up goal, each to that card's owner and passing the checks", () => {
+    const p = localPlan("Chase what's overdue", b, T2);
+    expect(p.steps.some((s) => s.tool === "follow_ups")).toBe(true);
+    const c = checkFinish(p.finish, b);
+    expect(c.finish.drafts.map((d) => [d.to, d.about])).toEqual([["Dana Lee", ["a"]], ["Sam Okafor", ["b"]]]);
+    expect(c.dropped).toBe(0);
+  });
+});

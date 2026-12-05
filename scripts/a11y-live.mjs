@@ -106,6 +106,17 @@ for (const mode of ["light", "dark"]) {
     await page.waitForTimeout(1200);
     await scan(page, `${mode} ${width} Work filtered by a brief number`);
     await page.getByRole("button", { name: "Show all cards", exact: true }).first().click();
+    await page.goto(`${BASE}/`);
+    await page.waitForTimeout(1500);
+    // Follow-ups: an approved draft (copy, open in mail, mark as sent) and a card drawer with its nudge.
+    await page.locator("[data-testid=followup]").first().getByRole("button", { name: /^Approve the follow-up/ }).click();
+    await page.waitForTimeout(500);
+    await scan(page, `${mode} ${width} follow-up approved`);
+    await page.locator("[data-testid=followup]").first().getByRole("button", { name: /^Open the card/ }).click();
+    await page.waitForTimeout(600);
+    await scan(page, `${mode} ${width} card drawer follow up`);
+    await page.keyboard.press("Escape");
+    await page.locator("[data-testid=followup]").first().getByRole("button", { name: "Bring back" }).click();
     await page.locator("[data-tour-start]:visible").first().click();
     await page.waitForTimeout(2000);
     await scan(page, `${mode} ${width} tour stop`);
