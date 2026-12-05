@@ -551,3 +551,32 @@ export const upsertProfile = mutation({
     return list;
   },
 });
+
+// R20 insights: owners only. Counts and times per meeting, no titles, notes, creators or ids; sealed cards never count.
+export const meetingStats = query({
+  args: { workspaceId: v.string() },
+  handler: async (ctx, { workspaceId }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    const role = (await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", ws._id).eq("userId", me)).first())?.role;
+    if (role !== "owner") return fail("AccessDenied");
+    const meetings = await ctx.db.query("meetings").withIndex("by_ws_creator", (q) => q.eq("workspaceId", ws._id)).collect();
+    const out: { at: string; firstApprovedAt: string | null }[] = [];
+    for (const m of meetings) {
+      let first: string | null = null;
+      const props = await ctx.db.query("proposals").withIndex("by_meeting", (q) => q.eq("meetingId", m._id)).collect();
+      for (const p of props) {
+        if (p.status !== "approved") continue;
+        const items = await ctx.db.query("items").withIndex("by_proposal", (q) => q.eq("proposalId", p._id)).collect();
+        for (const i of items) {
+          if (i.sealed || i.workspaceId !== ws._id) continue;
+          const created = (await ctx.db.query("events").withIndex("by_item", (q) => q.eq("itemId", i._id)).collect()).find((e) => e.action === "created");
+          if (created && (first === null || created.at < first)) first = created.at;
+        }
+      }
+      // A meeting with no standard approved card yet is not listed: its existence and time stay with its creator.
+      if (first !== null) out.push({ at: m.createdAt, firstApprovedAt: first });
+    }
+    return out;
+  },
+});
