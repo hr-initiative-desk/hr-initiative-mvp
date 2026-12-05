@@ -35,6 +35,25 @@ const block = (xml: string, name: string) => {
   const m = xml.match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`));
   return m ? unescapeXml(m[1]).trim() : "";
 };
+/** JSON from a tool answer, even when the server wraps it in a sentence or adds a second block. */
+export function looseJson<T>(s: string): T | null {
+  try { return JSON.parse(s) as T; } catch { /* try the outermost object */ }
+  const a = s.indexOf("{"), b = s.lastIndexOf("}");
+  if (a < 0 || b <= a) return null;
+  try { return JSON.parse(s.slice(a, b + 1)) as T; } catch { return null; }
+}
+/** One string per tool answer: several text blocks keep the first that is JSON, else join; structured content only when there is no text. */
+export function toolText(res: Record<string, unknown>): string {
+  const blocks = ((res.content as { type: string; text?: string }[] | undefined) ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "");
+  if (blocks.length > 1) {
+    const json = blocks.find((b) => { try { JSON.parse(b); return true; } catch { return false; } });
+    if (json) return json;
+  }
+  const text = blocks.join("\n");
+  if (!text.trim() && res.structuredContent && typeof res.structuredContent === "object") return JSON.stringify(res.structuredContent);
+  return text;
+}
+
 const day = (iso: string | null) => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(0, 10) : null);
 
 /** Granola answers in XML-like text: <meeting id=".." title=".." meeting_at=".." summary_status="..">. */
@@ -65,8 +84,8 @@ export function parseGranolaMeeting(xml: string): { text: string; kind: SyncedMe
 
 type TactiqList = { results?: { id: string; title?: string; createdAt?: string; durationSeconds?: number; url?: string }[] };
 export function parseTactiqList(json: string): (MeetingRef & { seconds: number; at: string | null })[] {
-  let data: TactiqList;
-  try { data = JSON.parse(json) as TactiqList; } catch { return []; }
+  const data = looseJson<TactiqList>(json);
+  if (!data) return [];
   return (data.results ?? []).filter((r) => r && typeof r.id === "string").map((r) => ({
     externalId: r.id,
     title: (r.title ?? "Tactiq meeting").trim(),
@@ -78,18 +97,16 @@ export function parseTactiqList(json: string): (MeetingRef & { seconds: number; 
 }
 
 export function parseTactiqMeeting(json: string): string | null {
-  try {
-    const d = JSON.parse(json) as { detailedSummary?: { status?: string; content?: string } };
-    return d.detailedSummary?.status === "ready" && d.detailedSummary.content?.trim() ? d.detailedSummary.content.trim() : null;
-  } catch { return null; }
+  const d = looseJson<{ detailedSummary?: { status?: string; content?: string } }>(json);
+  return d?.detailedSummary?.status === "ready" && d.detailedSummary.content?.trim() ? d.detailedSummary.content.trim() : null;
 }
 
 export function parseTactiqTranscript(json: string): string | null {
-  try {
-    const d = JSON.parse(json) as { entries?: { speaker?: string; text?: string }[] };
-    const lines = (d.entries ?? []).filter((e) => e.text?.trim()).map((e) => (e.speaker ? `${e.speaker}: ${e.text!.trim()}` : e.text!.trim()));
+  {
+    const d = looseJson<{ entries?: { speaker?: string; text?: string }[] }>(json);
+    const lines = (d?.entries ?? []).filter((e) => e.text?.trim()).map((e) => (e.speaker ? `${e.speaker}: ${e.text!.trim()}` : e.text!.trim()));
     return lines.length ? lines.join("\n") : null;
-  } catch { return null; }
+  }
 }
 
 /** Meetings shorter than this are test recordings or false starts, not worth a reading. */
@@ -123,7 +140,9 @@ export const CONNECTORS: Record<ConnectorId, Connector> = {
         .map((r) => ({ externalId: r.externalId, title: r.title, date: r.date, url: r.url }));
     },
     async read(call, ref) {
-      const summary = parseTactiqMeeting(await call("get_meeting", { meetingId: ref.externalId }).catch(() => ""));
+      const raw = await call("get_meeting", { meetingId: ref.externalId }).catch(() => "");
+      const summary = parseTactiqMeeting(raw);
+      if (!summary) console.warn(`[connectors] tactiq get_meeting gave no summary (${raw.length} chars): ${raw.slice(0, 160)}`);
       if (summary) return { ...ref, text: cap(summary), kind: "summary" };
       const transcript = parseTactiqTranscript(await call("get_transcript", { meetingId: ref.externalId, page: 1 }).catch(() => ""));
       return transcript ? { ...ref, text: cap(transcript), kind: "transcript" } : null;

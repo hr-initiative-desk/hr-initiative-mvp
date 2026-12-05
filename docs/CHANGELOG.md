@@ -90,6 +90,7 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Feedback has no backend: it opens a pre-filled issue on the public GitHub repo (`src/lib/feedback/issue.ts`) and says plainly that issues are public.
 - `sitemap.xml` and `robots.txt` (API routes disallowed).
 - Pattern reused from CrackedHR Blueprint (policy page layout, feedback types) and Talent Brand Studio (sitemap, copy in a lazy file); rewritten for this app's truth rather than copied.
+- Agent text is tidied before it is shown: card refs (c7) become the card title, unknown refs are cut, dashes become commas; prompt agent-v2.
 
 ## Extraction eval runner (2026-12-05)
 - `npm run eval` scores a reader against the ten fixtures in `evals/fixtures/all-fixtures.md` and writes `evals/results/<time>_<reader>_<prompt version>.md` and `.json`. `EVAL_READER=claude` or `openai` runs a paid model with the key from your shell (manual only).

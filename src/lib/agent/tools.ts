@@ -97,11 +97,24 @@ const JUDGING = /\b(lazy|underperform\w*|incompetent|unreliable|bad at|poor(?:ly
 const COMPARE = /\b(most|least|more than|fewer than|less than|only one|the only|none of|all of the|ahead of|compared)\b/i;
 const URLISH = /(https?:\/\/|www\.|\S+@\S+\.\S+|\b[a-z0-9-]+\.(?:com|net|org|io|co|ai)\b)/i;
 
+/** Model text is read by people: swap card refs for the card's title, and no dashes (house rule). A ref the board does not know is cut. */
+export function tidyText(t: string, byRef: Map<string, AgentCard>): string {
+  return t
+    .replace(/\(?\b[cC](\d{1,3})\b\)?/g, (m, n) => { const c = byRef.get(`c${n}`); return c ? `"${c.title.replace(/[.\s]+$/, "")}"` : ""; })
+    .replace(/\s*[\u2014\u2013]\s*/g, ", ")
+    .replace(/\s+,/g, ",").replace(/\s{2,}/g, " ").trim();
+}
+
 export type Checked = { finish: Finish; dropped: number };
 /** Keeps only proposals that point at real cards on the board, drafts addressed to a real owner, and text that passes the net,
  *  never judges or ranks a person, and carries no link or address. */
-export function checkFinish(f: Finish, board: AgentCard[]): Checked {
+export function checkFinish(input: Finish, board: AgentCard[]): Checked {
   const byRef = new Map(board.map((c) => [c.ref, c]));
+  const f: Finish = {
+    summary: tidyText(input.summary, byRef),
+    actions: input.actions.map((a) => ({ ...a, why: tidyText(a.why, byRef) })),
+    drafts: input.drafts.map((d) => ({ ...d, text: tidyText(d.text, byRef) })),
+  };
   const owners = [...new Set(board.map((c) => c.owner).filter((o): o is string => !!o))];
   const first = (n: string) => n.trim().split(/\s+/)[0].toLowerCase();
   const namesPerson = (t: string) => owners.some((o) => new RegExp(`\\b${first(o).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(t));

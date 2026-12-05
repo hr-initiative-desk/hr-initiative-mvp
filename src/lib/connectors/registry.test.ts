@@ -92,3 +92,23 @@ describe("Granola upcoming events", () => {
     expect(typeof args.to_date).toBe("string");
   });
 });
+
+describe("tool answers in odd shapes", () => {
+  it("reads JSON wrapped in a sentence or split into blocks", async () => {
+    const { looseJson } = await import("./registry");
+    const { toolText } = await import("./registry");
+    expect(looseJson<{ a: number }>('Here you go: {"a":1} thanks')).toEqual({ a: 1 });
+    expect(toolText({ content: [{ type: "text", text: "note" }, { type: "text", text: '{"a":1}' }] })).toBe('{"a":1}');
+    expect(toolText({ content: [], structuredContent: { a: 2 } })).toBe('{"a":2}');
+    expect(parseTactiqMeeting('Summary:\n{"detailedSummary":{"status":"ready","content":"Recap"}}')).toBe("Recap");
+  });
+});
+
+describe("set-aside meetings", () => {
+  it("get another chance on the next open unless they were read", async () => {
+    const { unstick } = await import("@/components/desk/MeetingSync");
+    const row = (externalId: string, result: "proposed" | "empty" | "failed") => ({ externalId, title: externalId, date: null, at: "", url: null, result });
+    const s: Saved = { mode: "live", paused: false, since: "", lastSyncAt: null, problem: null, seen: ["a", "b", "c"], log: [row("a", "proposed"), row("b", "empty"), row("c", "failed")], tries: { d: 2 } };
+    expect(unstick(s).seen).toEqual(["a"]);
+  });
+});
