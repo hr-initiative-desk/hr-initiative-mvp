@@ -171,7 +171,7 @@ td .chip{margin:0}
 </header>
 
 <nav class="scroll" aria-label="Sections">
-<a href="#s1">1 TL;DR</a><a href="#s2">2 Where it stands</a><a href="#s3">3 Background</a><a href="#s4">4 Goals</a><a href="#s5">5 Personas</a><a href="#s6">6 User flow</a><a href="#s7">7 Stories</a><a href="#s8">8 Requirements</a><a href="#s9">9 Technical flow</a><a href="#s10">10 Rules and audit</a><a href="#s11">11 Fallbacks and races</a><a href="#s12">12 Edge cases</a><a href="#s13">13 Metrics</a><a href="#s14">14 Events</a><a href="#s15">15 Risks</a><a href="#s16">16 QA</a><a href="#s17">17 Roadmap</a><a href="#s18">18 Open questions</a>
+<a href="#s1">1 TL;DR</a><a href="#s2">2 Where it stands</a><a href="#s3">3 Background</a><a href="#s4">4 Goals</a><a href="#s5">5 Personas</a><a href="#s6">6 User flow</a><a href="#s7">7 Stories</a><a href="#s8">8 Requirements</a><a href="#s9">9 Technical flow</a><a href="#s10">10 Rules and audit</a><a href="#s11">11 Fallbacks and races</a><a href="#s12">12 Edge cases</a><a href="#s13">13 Metrics</a><a href="#s14">14 Events</a><a href="#s15">15 Risks</a><a href="#s16">16 QA</a><a href="#s17">17 Roadmap</a><a href="#s18">18 Open questions</a><a href="#s19">19 Ways to contribute</a>
 </nav>
 
 <section class="band sec" id="s1"><div class="wrap">
@@ -508,6 +508,24 @@ td .chip{margin:0}
 <li><b>HR function tag:</b> built. Every item carries one, and the radar and pressure map color by it.</li>
 </ul>
 <p class="small muted" style="margin-top:24px">Changelog: v2.1, Sat Dec 5, 2026, 10 AM: through pull request 48. Desk voice built (PR 44), desk agent built (PR 46, 47), live Granola and Tactiq built (PR 45), Privacy, Terms, Feedback and sitemap built (PR 48); US-21, US-22, FR-32 to FR-34 added. v2.0, Sat Dec 5, 2026: rewritten against main through pull request 43. Adds "Where it stands", status on every story, requirement and task, US-12 to US-20, FR-25 to FR-31, the voice and connector roadmap, and new risks; moves analytics to the roadmap, since it isn't wired yet. v1.1, Dec 4: fallbacks and race conditions. v1.0, Dec 4: first draft. Names in examples are fictional.</p>
+</div></section>
+
+<section class="band sec" id="s19"><div class="wrap">
+<h2><span class="n">19</span>Stretch goals and ways to contribute</h2>
+<p>These are additive. They do not change the roadmap in section 17, they do not block the submission, and none of them touches the core code path unless a tiny, reviewed pull request says so. They exist so teammates who are new to GitHub can still ship real work with their own AI: write it, hand it in through the group, and a thread or Mo turns it into a pull request that credits them by name.</p>
+<h3>How a hand-in works</h3>
+<ul>
+<li>Each task has a copy-paste prompt, a time (15 to 90 minutes), a hand-in route (a Google Doc link or a file in the WhatsApp group) and a "done" check.</li>
+<li>Credit: the Team section of the README and a CHANGELOG line, written the way the contributor asks.</li>
+<li>Fictional data only. Nothing may score, rank or recommend action on an individual employee.</li>
+<li>Clock: fill-ins by 7:30 PM ET Saturday, final pull request 8 PM, freeze Saturday night, submit Sunday 9:30 AM ET. Later hand-ins join the next version.</li>
+</ul>
+<h3>The menu</h3>
+<table class="stack"><thead><tr><th>#</th><th>Task</th><th>Suits</th><th>Time</th></tr></thead><tbody><tr><td>1</td><td>Write 5 fictional HR meetings with answer keys</td><td>Non-coder</td><td class='nowrap'>45 to 60 min</td></tr><tr><td>2</td><td>Judge&#x27;s-eye walkthrough with a bug report</td><td>Non-coder</td><td class='nowrap'>30 min</td></tr><tr><td>3</td><td>Phone and accessibility check</td><td>Curious beginner</td><td class='nowrap'>30 min</td></tr><tr><td>4</td><td>Try the Granola or Tactiq flow with your own account</td><td>Curious beginner</td><td class='nowrap'>30 min</td></tr><tr><td>5</td><td>Proofread the README, FAQ and demo script</td><td>Non-coder</td><td class='nowrap'>15 to 30 min</td></tr><tr><td>6</td><td>Copy and tone review of the app&#x27;s text</td><td>Curious beginner</td><td class='nowrap'>30 to 45 min</td></tr><tr><td>7</td><td>Explain it to a fifth grader (one page)</td><td>Non-coder</td><td class='nowrap'>30 min</td></tr><tr><td>8</td><td>Plain-language glossary</td><td>Curious beginner</td><td class='nowrap'>45 min</td></tr><tr><td>9</td><td>Draft the 8-slide deck</td><td>Non-coder</td><td class='nowrap'>60 to 90 min</td></tr><tr><td>10</td><td>Script the 5-minute demo voiceover</td><td>Non-coder</td><td class='nowrap'>45 min</td></tr><tr><td>11</td><td>Make a short explainer video of one feature</td><td>Curious beginner</td><td class='nowrap'>60 to 90 min</td></tr><tr><td>12</td><td>Brand assets: favicon, social preview, hero image</td><td>Curious beginner</td><td class='nowrap'>45 to 60 min</td></tr><tr><td>13</td><td>Translate the landing page</td><td>Non-coder</td><td class='nowrap'>45 min</td></tr><tr><td>14</td><td>Market numbers with source links</td><td>Non-coder</td><td class='nowrap'>45 to 60 min</td></tr><tr><td>15</td><td>Write a one-page spec for a stretch feature</td><td>Curious beginner</td><td class='nowrap'>60 to 90 min</td></tr></tbody></table>
+<h3 style="margin-top:18px">Not duplicated here</h3>
+<p>Already on the roadmap and owned by the build threads: the eval runner, the Claude reading check, the signed-in two person check, the live audio room and the archived-desk invites fix. Task 1 feeds the eval fixtures; it does not replace the runner.</p>
+<h3>Level up: a first pull request</h3>
+<p>For anyone curious about GitHub: edit a file with the pencil icon, choose "Create a new branch and start a pull request", and post the link. The full menu, prompts and the first-PR steps are in <code>CONTRIBUTING.md</code> and the team's "Ways to contribute" document.</p>
 </div></section>
 
 <script>
