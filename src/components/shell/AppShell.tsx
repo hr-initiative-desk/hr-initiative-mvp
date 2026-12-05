@@ -5,12 +5,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { Inbox, KanbanSquare, Moon, Radio, RotateCcw, Settings, Sparkles, Sun, SunMedium, Users } from "lucide-react";
+import { Compass, Inbox, KanbanSquare, Moon, Radio, RotateCcw, Settings, Sparkles, Sun, SunMedium, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import AuthControls from "@/components/AuthControls";
 import { RailProjects } from "@/components/desk/Projects";
 import ItemDrawer from "@/components/desk/ItemDrawer";
+import { TourOverlay, startTour } from "@/components/desk/Tour";
 import { backendMode } from "@/lib/config";
 import { useMode } from "@/components/shell/useMode";
 import { copy } from "@/ui/copy";
@@ -34,7 +35,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const guest = desk.mode === "guest";
 
   const nav = (compact: boolean) => (
-    <nav aria-label={copy.nav.label} className={compact ? "flex gap-1 overflow-x-auto" : "flex flex-col gap-0.5"}>
+    <nav aria-label={copy.nav.label} data-tour="nav" className={compact ? "flex gap-1 overflow-x-auto" : "flex flex-col gap-0.5"}>
       {NAV.map(({ key, href, icon: Icon }) => (
         <Link
           key={key}
@@ -54,7 +55,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   );
 
   const viewer = guest ? (
-    <div>
+    <div data-tour="viewer">
       <p className="mb-1.5 px-2.5 text-[13px] text-on-rail-muted">{copy.desk.viewingAs}</p>
       <div role="radiogroup" aria-label={copy.desk.viewingAs} className="grid grid-cols-2 rounded-lg border border-[#2E3239] bg-rail-2 p-[3px]">
         {(["you", "colleague"] as const).map((w) => (
@@ -77,6 +78,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const railBtn = "inline-flex min-h-[38px] flex-1 items-center justify-center gap-2 rounded-lg border border-[#2E3239] text-sm text-on-rail-muted hover:bg-rail-2 hover:text-on-rail";
   const tools = (
     <div className="flex flex-wrap gap-2">
+      <button className={`${railBtn} basis-full`} onClick={startTour} data-tour-start title={copy.tour.buttonLabel}><Compass size={16} aria-hidden />{copy.tour.button}</button>
       <button className={railBtn} onClick={toggleMode} aria-label={mode === "dark" ? copy.theme.toggleToLight : copy.theme.toggleToDark}>
         {mode === "dark" ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}{copy.nav.theme}
       </button>
@@ -119,6 +121,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <div className="flex items-center justify-between gap-2">
             <p className="font-display text-base font-bold text-[#D9B45E]">{copy.appName}</p>
             <div className="flex items-center gap-2">
+              <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted" onClick={startTour} data-tour-start aria-label={copy.tour.buttonLabel}><Compass size={16} aria-hidden /></button>
               <Link href="/settings" aria-label={copy.settings.nav} aria-current={path.startsWith("/settings") ? "page" : undefined} className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted"><Settings size={16} aria-hidden /></Link>
               <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted" onClick={toggleMode} aria-label={mode === "dark" ? copy.theme.toggleToLight : copy.theme.toggleToDark}>
                 {mode === "dark" ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
@@ -148,6 +151,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             {children}
           </main>
           <ItemDrawer />
+          <TourOverlay />
         </div>
       </div>
     </>
