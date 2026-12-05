@@ -12,6 +12,7 @@ import { canGraduate, quickEligible } from "@/lib/trust/ledger";
 import { trust as trustCopy } from "@/ui/copy/trust";
 import { useDesk } from "@/components/desk/DeskProvider";
 import ProposalCard from "@/components/desk/ProposalCard";
+import { goalFor } from "@/lib/deadlines/suggest";
 import HandItem from "@/components/desk/HandItem";
 import ImportFile, { useImport } from "@/components/desk/ImportFile";
 import DueRadar from "@/components/desk/DueRadar";
@@ -163,6 +164,7 @@ export default function IntakePage() {
                   n={k + 1}
                   p={p}
                   areas={desk.areas}
+                  goal={p.data.sensitivity.level === "standard" ? goalFor(desk.goals, proposalProject(p, desk.meetings)) : null}
                   busy={desk.pending.has(`p:${p.id}`) || desk.pending.has("approve-all")}
                   onApprove={(edits) => decided(p, desk.approve(p, edits), edits ? "edited" : "clean")}
                   onReject={() => decided(p, desk.reject(p), "rejected")}

@@ -15,6 +15,8 @@ import { areaName } from "@/ui/kit";
 import { profiles as pc } from "@/ui/copy/profiles";
 import { resolveName } from "@/lib/extraction/people";
 import { localToday, quickDates } from "@/lib/extraction/quickDates";
+import type { Goal } from "@/lib/data/types";
+import { deadlines as dl } from "@/ui/copy/deadlines";
 
 export { topicOnly };
 
@@ -35,12 +37,14 @@ export function namedInQuote(quote: string, people: readonly string[]): string[]
   return out.slice(0, 3);
 }
 
-export default function ProposalCard({ p, n, busy, onApprove, onReject, onApproveShared, areas = [], stack, profiles = [], people = [] }: {
+export default function ProposalCard({ p, n, busy, onApprove, onReject, onApproveShared, areas = [], stack, profiles = [], people = [], goal = null }: {
   p: StoredProposal; n?: number; stack?: "current" | "hidden"; busy: boolean; onApprove: (edits?: Edits) => void; onReject: () => void; onApproveShared?: (edits?: Edits) => void; areas?: readonly string[];
   /** R19 people profiles: when the notes name no owner, the card suggests one from these (a person still has to use it and approve). */
   profiles?: readonly Profile[];
   /** Signed-in members' names: with the profiles, the people a blank owner can be picked from. */
   people?: readonly string[];
+  /** The goal date of this proposal's project, if an owner set one: offered as one more quick pick, with its reason. */
+  goal?: Goal | null;
 }) {
   const d = p.data;
   const sealed = d.sensitivity.level === "sealed";
@@ -52,7 +56,9 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
   const [used, setUsed] = useState(false);
   const hint = owner.trim() ? null : suggestOwner({ title: title.trim() || d.title, detail: d.detail, sourceQuote: d.source_quote, hrFunction: area, ownerName: owner }, profiles);
   const named = owner.trim() || hint?.kind === "pick" ? [] : namedInQuote(d.source_quote, [...people, ...profiles.map((x) => x.name)]);
-  const picks = due ? [] : quickDates(localToday());
+  const today = localToday();
+  const picks = due ? [] : quickDates(today);
+  const goalPick = !due && goal && goal.date >= today ? goal : null;
   const why = hint?.kind === "pick"
     ? hint.because === "area" ? pc.because.area(areaName(hint.area!)) : hint.because === "area_title" ? pc.because.area_title(areaName(hint.area!), hint.word!) : pc.because.title(hint.word!)
     : null;
@@ -88,9 +94,15 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
           {owner ? <Chip icon={User}>{owner}</Chip> : <Chip icon={User} className="border border-dashed border-line-strong">{copy.desk.ownerBlank}</Chip>}
           {due ? <Chip icon={Clock}>{copy.desk.dueOn(shortDate(due) ?? due)}</Chip> : <Chip icon={Clock} className="border border-dashed border-line-strong">{d.due.raw ? copy.desk.dueBlankSaid(d.due.raw) : copy.desk.dueBlank}</Chip>}
         </div>
-        {picks.length ? (
+        {picks.length || goalPick ? (
           <div role="group" aria-label={copy.desk.dueQuick} data-testid="due-picks" className="flex flex-wrap items-center gap-1.5">
             <span className="text-sm text-muted">{copy.desk.dueQuick}:</span>
+            {goalPick ? (
+              <button type="button" disabled={busy} data-testid="due-pick-goal" onClick={() => setDue(goalPick.date)} title={dl.goalPickTitle(goalPick.project, shortDate(goalPick.date) ?? goalPick.date)}
+                className="inline-flex min-h-8 cursor-pointer items-center rounded-[2px] border border-laurel bg-laurel-soft px-2.5 text-[0.8125rem] font-semibold text-laurel-ink transition-colors duration-150 hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laurel active:bg-stone-2 disabled:pointer-events-none disabled:opacity-45">
+                {dl.goalPickLabel}<span className="ml-1 font-normal">{shortDate(goalPick.date)}</span>
+              </button>
+            ) : null}
             {picks.map((q) => (
               <button key={q.key} type="button" disabled={busy} onClick={() => setDue(q.date)} title={shortDate(q.date) ?? q.date}
                 className="inline-flex min-h-8 cursor-pointer items-center rounded-[2px] border border-line-strong bg-raised px-2.5 text-[0.8125rem] font-semibold text-ink transition-colors duration-150 hover:border-muted hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laurel active:bg-stone-2 disabled:pointer-events-none disabled:opacity-45">

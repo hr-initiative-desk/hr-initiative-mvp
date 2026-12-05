@@ -1,5 +1,5 @@
 // R-Tier 1 contract for every data adapter (docs/contracts/sealed-lane.md, enforced in code for adapters without row level security).
-import type { Item, ItemEvent, ItemStatus, Meeting, Profile, StoredProposal, UserId, Workspace } from "./types";
+import type { Goal, Item, ItemEvent, ItemStatus, Meeting, Profile, StoredProposal, UserId, Workspace } from "./types";
 import type { Proposal } from "@/lib/extraction/postpass";
 
 /**
@@ -73,4 +73,18 @@ export interface Repo {
    *  approved card that is standard now, every creator's, with only { at: createdAt, firstApprovedAt }. A meeting whose cards are
    *  all sealed or unapproved gets no row, so neither its existence nor its time reaches the owner. No title, notes, creator or id. */
   meetingStats(actor: UserId, workspaceId: string): Promise<{ at: string; firstApprovedAt: string | null }[]>;
+  /** R21 Due dates (Mo, Dec 5: a suggested deadline is applied only by a person's tap, and can be undone).
+   *  setDue: anyone who can read a card may set or clear its due date (same reach as move, R10); others get NotFound.
+   *  The date must be a real calendar day as YYYY-MM-DD, or null to clear; anything else: AccessDenied. Setting the current
+   *  value returns the item and writes no event; otherwise exactly one "due" event with before {dueDate} and after {dueDate},
+   *  which undoEvent reverses (R9, R15). */
+  setDue(actor: UserId, itemId: string, dueDate: string | null): Promise<Item>;
+  /** R22 Goal dates: one critical date per named project, set by a desk owner (the project manager).
+   *  listGoals: members get the desk's goals sorted by project name ([] for non-members). setGoal: owners only (members:
+   *  AccessDenied; non-members: AccessDenied or NotFound). The project name is cleaned by projectName (R16); a blank or
+   *  flagged name: AccessDenied. A date must be a real YYYY-MM-DD day; null removes the goal. At most MAX_GOALS per desk
+   *  (one more: AccessDenied). An archived Convex desk throws Conflict. Returns the new list. A goal is about a project,
+   *  never a person: it has no owner, score or note. */
+  listGoals(actor: UserId, workspaceId: string): Promise<Goal[]>;
+  setGoal(actor: UserId, workspaceId: string, project: string, date: string | null): Promise<Goal[]>;
 }

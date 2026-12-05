@@ -437,6 +437,7 @@ export const copy = {
     invited: "Shared",
     linked: (set: boolean) => (set ? "Set what it waits on" : "Cleared what it waits on"),
     area: (to: string) => `Moved to the ${to} area`,
+    due: (to: string | null) => (to ? `Due date set to ${to}` : "Due date cleared"),
     by: (name: string, at: string) => `${name}, ${at}`,
   },
   areas: {
