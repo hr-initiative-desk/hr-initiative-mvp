@@ -46,7 +46,18 @@ const OFF: Saved = { mode: "off", paused: false, since: "", lastSyncAt: null, se
 const storeKey = (ws: string) => `hrid-sources-v1:${ws}`;
 function readSaved(ws: string): Record<ConnectorId, Saved> {
   const base = { granola: blank(), tactiq: blank() };
-  try { return { ...base, ...(JSON.parse(localStorage.getItem(storeKey(ws)) ?? "{}") as Partial<Record<ConnectorId, Saved>>) }; } catch { return base; }
+  try {
+    const got = { ...base, ...(JSON.parse(localStorage.getItem(storeKey(ws)) ?? "{}") as Partial<Record<ConnectorId, Saved>>) };
+    for (const id of CONNECTOR_IDS) got[id] = unstick(got[id]);
+    return got;
+  } catch { return base; }
+}
+
+/** Pure: a meeting that was set aside without being read (nothing to read, or a failed read) gets another chance when the desk
+ *  next opens. Only meetings read into proposals stay done. Exported for tests. */
+export function unstick(s: Saved): Saved {
+  const unread = new Set(s.log.filter((r) => r.result !== "proposed").map((r) => r.externalId));
+  return unread.size ? { ...s, seen: s.seen.filter((id) => !unread.has(id)), tries: {} } : s;
 }
 
 /** Pure: the status a card shows. Exported for tests. */
