@@ -146,6 +146,7 @@ export default function IntakePage() {
             <ol className="flex flex-col">
               {each.map((p, k) => (
                 <ProposalCard
+                  profiles={desk.profiles}
                   key={p.id}
                   stack={k === at ? "current" : "hidden"}
                   n={k + 1}
