@@ -115,3 +115,8 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Settings has an Areas panel: the nine built-in areas plus up to 20 of the desk's own, shared by the whole desk. Removing one keeps the cards already in it.
 - The reader still picks from the nine built-in areas; custom ones are set by people.
 - Repo rule R18 (setArea, listAreas, setAreas, acceptProposal edits.hrFunction), tested on both adapters. Convex schema: workspaces.areas (optional).
+
+## Undo toast, error and not-found pages (2026-12-05)
+- Moving a card or sealing and unsealing one now shows a toast with **Undo** at the bottom of the screen. It lasts 10 seconds and pauses while hovered or focused. Undo appends an "undo" event, so the history keeps both steps (R9, R15). Agent moves get the same toast. Pattern from Talent Brand Studio's Toasts.
+- `not-found.tsx` keeps unknown links inside the app frame with a way back and a search button; `error.tsx` keeps a page crash inside that page and says nothing on the board changed; `global-error.tsx` covers a failed root layout.
+- Copy in `src/ui/copy/toast.ts` and `src/ui/copy/errors.ts`.
