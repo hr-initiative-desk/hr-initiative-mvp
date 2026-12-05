@@ -6,14 +6,15 @@
 // Stop (the send button turns into it) and Esc cancel anything in flight: the agent request, the voice, and listening. Only the answer
 // is spoken (lead, three lines, or the plan's first two sentences); framing notes stay on screen.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, Bot, Loader2, Mic, Send, Sparkles, Square, Volume2, VolumeX, Workflow, Zap } from "lucide-react";
+import { ArrowUpRight, Bot, FileText, Loader2, Mic, Send, Sparkles, Square, Volume2, VolumeX, Workflow, Zap } from "lucide-react";
 import { useListen, useVoice } from "@/components/desk/useVoice";
 import { answerSpeech, summarySpeech } from "@/lib/voice/script";
 import { useDesk } from "@/components/desk/DeskProvider";
 import AgentPlan, { type Run } from "@/components/desk/AgentPlan";
 import { Button, Chip, CountUp, Panel, fieldClass } from "@/ui/kit";
 import { answer, people, type Answer } from "@/lib/ask/answer";
-import { routeOf } from "@/lib/desk/route";
+import { docOf, routeOf, type DeskDoc } from "@/lib/desk/route";
+import { openDocument } from "@/components/desk/Documents";
 import type { AgentCard } from "@/lib/agent/tools";
 import type { Item } from "@/lib/data/types";
 import { touchesSensitive } from "@/lib/followups/rules";
@@ -29,6 +30,7 @@ type Turn =
   | { q: string; kind: "busy"; started: number }
   | { q: string; kind: "agent"; run: Run }
   | { q: string; kind: "stopped"; back?: boolean }
+  | { q: string; kind: "doc"; type: DeskDoc; choices: { id: string; title: string }[]; opened: string | null }
   | { q: string; kind: "error"; msg: string };
 
 /** Latest value of a function without re-creating callbacks that hold it. */
@@ -121,12 +123,25 @@ export default function DeskPanel({ now }: { now: Date }) {
     } finally { if (abortRef.current === ctl) abortRef.current = null; }
   };
 
+  const startDoc = (t: string, type: DeskDoc, rest: string) => {
+    if (type === "status_report") { openDocument({ type }); setTurn({ q: t, kind: "doc", type, choices: [], opened: "" }); return; }
+    const open = desk.shareableItems.filter((i) => i.sealed === false && i.status !== "done" && !touchesSensitive(i));
+    const hits = rest ? answer(rest, { items: open, waiting: [], now }).lines.filter((l) => open.some((i) => i.id === l.id)) : [];
+    const choices = (hits.length ? hits.map((l) => ({ id: l.id, title: l.text })) : open.map((i) => ({ id: i.id, title: i.title }))).slice(0, 8);
+    if (hits.length === 1) { openDocument({ type, itemId: hits[0].id }); setTurn({ q: t, kind: "doc", type, choices, opened: hits[0].id }); return; }
+    setTurn({ q: t, kind: "doc", type, choices, opened: null });
+  };
+  const pickDoc = (cur: Extract<Turn, { kind: "doc" }>, id: string) => { openDocument({ type: cur.type, itemId: id }); setTurn({ ...cur, opened: id }); };
+
   const submit = (text: string, aloud = speakOn, force?: "agent") => {
     const t = text.trim();
     if (!t) return;
     abortRef.current?.abort(); abortRef.current = null;
     voice.stop();
     setQ("");
+    // "Draft an offer letter for ..." opens the document studio on the right card (it drafts, the person fills blanks and approves).
+    const doc = docOf(t);
+    if (doc) { startDoc(t, doc.type, doc.rest); return; }
     const a = answerFor(t);
     const route = force ?? routeOf(t, { intent: a.intent, hits: a.lines.length });
     if (route === "agent" && board.length) { void plan(t, aloud); return; }
@@ -240,11 +255,11 @@ export default function DeskPanel({ now }: { now: Date }) {
             <p className="mt-2 text-xs text-muted">{d.empty} {d.escape}</p>
           </div>
         ) : (
-          <div key={`${turn.kind}:${turn.q}`} className="rounded-lg border border-line bg-stone p-4 motion-safe:animate-[fadein_.25s_ease-out_both]" data-testid="desk-turn" data-kind={turn.kind}>
+          <div key={`${turn.kind}:${turn.q}`} className="rounded-lg border border-line bg-stone p-4 motion-safe:animate-[fadein_.25s_ease-out_both]" data-testid="desk-turn" data-guide="answer" data-q={turn.q} data-kind={turn.kind}>
             <div className="flex flex-wrap items-center gap-2">
-              {turn.kind === "answer" ? <Chip tone="laurel" icon={Zap}>{d.instant}</Chip> : turn.kind === "agent" ? <Chip tone={turn.run.by === "local" ? "neutral" : "laurel"} icon={turn.run.by === "local" ? Workflow : Sparkles}>{copy.agent.by[turn.run.by]}</Chip> : null}
+              {turn.kind === "answer" ? <Chip tone="laurel" icon={Zap}>{d.instant}</Chip> : turn.kind === "doc" ? <Chip tone="laurel" icon={FileText}>{d.docChip}</Chip> : turn.kind === "agent" ? <Chip tone={turn.run.by === "local" ? "neutral" : "laurel"} icon={turn.run.by === "local" ? Workflow : Sparkles}>{copy.agent.by[turn.run.by]}</Chip> : null}
               <span className="min-w-0 text-sm text-muted">&ldquo;{turn.q}&rdquo;</span>
-              {!speaking && (turn.kind === "answer" || (turn.kind === "agent" && turn.run.finish.summary)) ? (
+              {!speaking && turn.kind !== "doc" && (turn.kind === "answer" || (turn.kind === "agent" && turn.run.finish.summary)) ? (
                 <Button size="sm" variant="ghost" icon={Volume2} className="ml-auto" onClick={() => (turn.kind === "answer" ? sayAnswer(turn.a) : turn.kind === "agent" ? sayPlan(turn.run) : undefined)}>{copy.voice.read}</Button>
               ) : null}
             </div>
@@ -288,6 +303,24 @@ export default function DeskPanel({ now }: { now: Date }) {
                 ) : null}
                 {board.length ? (
                   <div className="mt-3"><Button size="sm" icon={Sparkles} onClick={() => submit(turn.q, speakOn, "agent")}>{d.planIt}</Button></div>
+                ) : null}
+              </div>
+            ) : null}
+
+            {turn.kind === "doc" ? (
+              <div className="mt-3" data-testid="desk-doc">
+                <p className="text-[0.9375rem] font-semibold text-ink">
+                  {turn.opened !== null ? d.docOpened(d.docNames[turn.type], turn.choices.find((c) => c.id === turn.opened)?.title ?? null) : turn.choices.length ? d.docPick(d.docNames[turn.type]) : d.docNoCards}
+                </p>
+                {turn.opened !== null ? <p className="mt-0.5 text-sm text-muted">{d.docNote}</p> : null}
+                {turn.opened === null && turn.choices.length ? (
+                  <ul className="mt-2 flex flex-wrap gap-2">
+                    {turn.choices.map((c, k) => (
+                      <li key={c.id} className="motion-safe:animate-[fadein_.3s_ease-out_both]" style={{ animationDelay: `${k * 50}ms` }}>
+                        <button type="button" className={`${chip} bg-raised`} onClick={() => pickDoc(turn, c.id)}><FileText size={14} aria-hidden className="text-laurel" />{c.title}</button>
+                      </li>
+                    ))}
+                  </ul>
                 ) : null}
               </div>
             ) : null}

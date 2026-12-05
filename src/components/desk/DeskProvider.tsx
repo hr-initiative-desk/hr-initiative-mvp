@@ -13,6 +13,7 @@ import { copy } from "@/ui/copy";
 import { toast } from "@/ui/copy/toast";
 import { profiles as profilesCopy } from "@/ui/copy/profiles";
 import { createLocalRepo } from "@/lib/data/local";
+import type { InviteApi } from "@/lib/team/client";
 import type { Repo } from "@/lib/data/repo";
 import { loadDemo } from "@/lib/demo/load";
 import { AccessDenied, Conflict, NotFound, type Item, type ItemEvent, type ItemStatus, type Meeting, type Profile, type StoredProposal } from "@/lib/data/types";
@@ -36,7 +37,7 @@ export type Back = { id: string; run: () => Promise<unknown> | void; lock?: stri
 export type Notice = { tone: "ok" | "warn"; text: string; undo?: ItemEvent; back?: Back } | null;
 export type Edits = { title?: string; ownerName?: string | null; dueDate?: string | null; hrFunction?: string };
 export type Member = { userId: string; name: string };
-export type Ingest = { key: string; title: string; notes: string; date: string | null };
+export type Ingest = { key: string; title: string; notes: string; date: string | null; signal?: AbortSignal };
 export type IngestResult = { ok: true; found: number; sealed: number } | { ok: false; why: string };
 /** Guests read through a shorter notes cap on /api/extract (GUEST_NOTES_MAX). */
 const GUEST_INGEST_MAX = 7_900;
@@ -74,6 +75,8 @@ export type DeskAdmin = {
   rename(name: string): Promise<string>;
   /** Archives this desk and opens an empty one with the same people; the app then follows the new desk. */
   reset(): Promise<void>;
+  /** Invite teammates (convex/team.ts and /api/team/invites). Owners only; the server checks every call. */
+  invites?: InviteApi;
 };
 
 /** randomUUID is missing outside secure contexts (plain http on a phone) and in older Safari. */
@@ -432,6 +435,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ notes, reader, meetingDate: m.date, knownPeople: deskPeople() }),
+        signal: m.signal,
       });
       const out = (await res.json()) as ExtractResult & { reader?: Reader; requested?: Reader; fellBack?: boolean; guestLimited?: boolean };
       if (!out.ok) { logAi({ kind: "sync", ok: false, ms: Date.now() - t0, by: null, fellBack: false }); logged = true; return { ok: false, why: out.message }; }
@@ -442,6 +446,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       await refresh();
       return { ok: true, found: out.proposals.length, sealed: out.proposals.filter((p) => p.sensitivity.level === "sealed").length };
     } catch {
+      if (m.signal?.aborted) return { ok: false, why: "cancelled" };
       if (!logged) logAi({ kind: "sync", ok: false, ms: Date.now() - t0, by: null, fellBack: false });
       return { ok: false, why: copy.desk.networkError };
     }

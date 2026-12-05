@@ -1,12 +1,22 @@
 // ElevenLabs text to speech, server side only. The key never leaves the server; the browser gets audio bytes back.
-// Defaults: a premade voice every ElevenLabs account has ("Sarah", warm and professional) and the low-latency Flash model.
+// Defaults: a premade voice every ElevenLabs account has ("Sarah", warm and professional) and Multilingual v2, the more
+// natural read (Mo chose it over Flash on Dec 5; about double the credits per character, and repeat lines are cached).
 import "server-only";
 
 export const DEFAULT_VOICE_ID = "EXAVITQu4vr4xnSDxMaL";
-export const DEFAULT_MODEL = "eleven_flash_v2_5";
+export const DEFAULT_MODEL = "eleven_multilingual_v2";
 
 type Env = Record<string, string | undefined>;
 export const cloudVoiceOn = (env: Env) => Boolean(env.ELEVENLABS_API_KEY?.trim());
+
+/** A calm, steady read: more stability and no added style keep short lines from rushing or wobbling, and the speed sits a
+ * little under normal so a guided step is easy to follow. ELEVENLABS_SPEED overrides it (the vendor allows 0.7 to 1.2). */
+export const DEFAULT_SPEED = 0.92;
+export function voiceSettings(env: Env) {
+  const n = Number(env.ELEVENLABS_SPEED);
+  const speed = Number.isFinite(n) && n > 0 ? Math.min(1.2, Math.max(0.7, n)) : DEFAULT_SPEED;
+  return { stability: 0.6, similarity_boost: 0.8, style: 0, use_speaker_boost: true, speed };
+}
 
 /** The request we send. Pure, so the shape is tested without calling the vendor. */
 export function ttsRequest(text: string, env: Env): { url: string; init: RequestInit } {
@@ -16,7 +26,7 @@ export function ttsRequest(text: string, env: Env): { url: string; init: Request
     init: {
       method: "POST",
       headers: { "xi-api-key": env.ELEVENLABS_API_KEY ?? "", "content-type": "application/json", accept: "audio/mpeg" },
-      body: JSON.stringify({ text, model_id: env.ELEVENLABS_MODEL?.trim() || DEFAULT_MODEL, voice_settings: { stability: 0.45, similarity_boost: 0.8, style: 0.15 } }),
+      body: JSON.stringify({ text, model_id: env.ELEVENLABS_MODEL?.trim() || DEFAULT_MODEL, voice_settings: voiceSettings(env) }),
     },
   };
 }
