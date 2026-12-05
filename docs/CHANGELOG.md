@@ -189,3 +189,6 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Labels and common HR topic words never become owners, at the start of a line too: "Legal will", "The Team will", "Monday will", "Open Enrollment will", "Benefits Fair will" stay blank. Before this, a line opening with "Open Enrollment will" gave "Open" on main.
 - Tests first (watched to fail, including Mo's probe line), `npm run verify` green (810 tests), `npm run eval` unchanged: 3 known safety failures, 91% items found, 90% quality.
 - Found in the Task 2 judge walkthrough by Akbari (Group 40).
+
+## Progress board numbers (Dec 5)
+- Every board item has a number (`n` in ASSIGNMENTS.json, unique, checked). Claim by saying the number to Claude, or tag `[item:4]` in a PR or commit.
