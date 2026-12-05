@@ -168,3 +168,8 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 
 ## Docs brought up to date (2026-12-05)
 - README "What's on the desk today" lists every shipped feature (desk agent, voice, Granola and Tactiq pick list, areas, cards, quick yes, AI activity, Ctrl K, /welcome) and the current checks (803 tests, 52 axe scans, eval runner). SUBMISSION fills the stack and test lines and drops voice from "What's next" (it shipped). PRD v2.2: the status map runs through PR 73 (49 built, 8 roadmap).
+
+## Viewing as survives a refresh (2026-12-05)
+- Guest "Viewing as: A colleague" is kept for the browser tab (sessionStorage `hrid-viewer-v1`), so a refresh mid demo no longer flips back to "You" and makes the sealed cards look like they came back. A new visit or a new tab still starts as "You". Reset demo and Load the demo desk still switch to "You". Signed-in desks never read it.
+- `src/lib/viewer/stored.ts` with tests first (watched to fail); `npm run verify` green (808 tests). Checked by hand on `npm run dev`: colleague, refresh, still colleague; You, refresh, still You.
+- Found in the Task 2 judge walkthrough by Akbari (Group 40).
