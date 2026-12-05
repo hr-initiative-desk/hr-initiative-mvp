@@ -24,7 +24,7 @@ export const copy = {
     nav: "Settings",
     demoTitle: "Demo desk",
     demoBody: "Five fictional HR projects, each read from its own meeting: cards in every lane, two sealed cards, and proposals waiting for a person. Use it to test, to demo, or to show someone the desk.",
-    demoInside: ["5 projects", "15 cards on the board", "2 sealed cards", "6 proposals to review", "7 fictional people"],
+    demoInside: ["5 projects", "16 cards on the board", "2 sealed cards", "6 proposals to review", "7 fictional people"],
     demoTwice: "Loading twice adds nothing new.",
     guestReset: "Reset clears this browser's demo data. Nothing else is touched.",
     freshTitle: "Start a fresh desk",

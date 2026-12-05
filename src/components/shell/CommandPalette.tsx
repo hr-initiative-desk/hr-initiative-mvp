@@ -4,9 +4,11 @@
 // colleague can never find a sealed card here: `desk.items` holds only cards the viewer may read.
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowRight, CheckCheck, Compass, Keyboard, Lock, MailCheck, Moon, NotebookPen, Sparkles, Search, Sun, UserRound, Bot } from "lucide-react";
+import { ArrowRight, CheckCheck, Compass, Keyboard, Lock, MailCheck, Moon, NotebookPen, Sparkles, Search, Sun, UserRound, Bot, FileText } from "lucide-react";
 import { FOLLOWUPS_EVENT } from "@/components/desk/FollowupsPanel";
 import { followups as fu } from "@/ui/copy/followups";
+import { openDocument } from "@/components/desk/Documents";
+import { documents as dc } from "@/ui/copy/documents";
 import type { LucideIcon } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { startTour } from "@/components/desk/Tour";
@@ -50,6 +52,11 @@ export default function CommandPalette() {
     if (waiting) out.push({ id: "do-review", group: "do", label: c.actions.review(waiting), hint: c.actions.reviewHint, keywords: ["approve", "accept", "proposals", "yes"], icon: CheckCheck, run: () => { landOn({ id: "needs-yes", kind: "element" }); router.push("/intake"); } });
     // Lands on the Today follow-up queue. It only lines drafts up; nothing is approved or sent from the palette.
     if (desk.shareableItems.length) out.push({ id: "do-followups", group: "do", label: fu.palette.run, hint: fu.palette.hint, keywords: ["follow up", "nudge", "chase", "remind", "overdue", "late", "email", "overnight"], icon: MailCheck, run: () => { if (path !== "/") router.push("/#followups"); else window.dispatchEvent(new Event(FOLLOWUPS_EVENT)); } });
+    // Drafts only: the studio opens with a Draft that a person fills and approves.
+    if (desk.shareableItems.length) {
+      out.push({ id: "do-report", group: "do", label: dc.palette.report, hint: dc.palette.reportHint, keywords: ["document", "status", "report", "weekly", "docx", "pdf"], icon: FileText, run: () => openDocument({ type: "status_report" }) });
+      out.push({ id: "do-document", group: "do", label: dc.palette.doc, hint: dc.palette.docHint, keywords: ["document", "offer", "letter", "policy", "acknowledgment", "docx"], icon: FileText, run: () => { if (path !== "/") router.push("/#documents"); else document.getElementById("documents")?.scrollIntoView({ behavior: "smooth" }); } });
+    }
     out.push({ id: "do-ai", group: "do", label: c.actions.aiLog, hint: c.actions.aiLogHint, keywords: ["ai", "activity", "audit", "log", "model"], icon: Bot, run: go("/settings#ai-activity-title") });
     for (const href of Object.values(CHORDS)) out.push({ id: `go-${href}`, group: "go", label: c.pages[href], hint: c.pageHint, icon: ArrowRight, run: go(href) });
     for (const i of desk.items) {

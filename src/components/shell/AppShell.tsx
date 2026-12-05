@@ -11,6 +11,7 @@ import type { LucideIcon } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import AuthControls from "@/components/AuthControls";
 import { RailProjects } from "@/components/desk/Projects";
+import { DocumentStudio } from "@/components/desk/Documents";
 import ItemDrawer from "@/components/desk/ItemDrawer";
 import { TourOverlay, startTour } from "@/components/desk/Tour";
 import { GuideOverlay, GuidePicker, GuideSwitch } from "@/components/desk/Guide";
@@ -217,6 +218,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             {footer}
           </main>
           <ItemDrawer />
+          <DocumentStudio />
           <TourOverlay />
           <GuidePicker />
           <GuideOverlay />

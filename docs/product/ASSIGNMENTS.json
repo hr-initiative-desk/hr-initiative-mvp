@@ -433,11 +433,16 @@
     {
       "n": 43,
       "id": "document-production",
-      "title": "End-to-end document production, three types (in flight in a build thread)",
+      "title": "End-to-end document production: offer letter, policy acknowledgment, weekly status report (PR 115)",
       "size": "L",
-      "status": "doing",
-      "owners": [],
-      "moscow": "Could"
+      "status": "done",
+      "owners": [
+        "MohalesD"
+      ],
+      "moscow": "Could",
+      "prs": [
+        115
+      ]
     },
     {
       "n": 44,
