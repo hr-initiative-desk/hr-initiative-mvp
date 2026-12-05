@@ -167,8 +167,10 @@
       "id": "fixture-meetings",
       "title": "Write 5 fictional HR meetings with answer keys (task 1)",
       "size": "M",
-      "status": "todo",
-      "owners": [],
+      "status": "doing",
+      "owners": [
+        "applications-akbari"
+      ],
       "moscow": "Should"
     },
     {
@@ -275,8 +277,10 @@
       "id": "code-eval-fixtures",
       "title": "Add your test meetings to the evals folder (C3)",
       "size": "S",
-      "status": "todo",
-      "owners": [],
+      "status": "doing",
+      "owners": [
+        "applications-akbari"
+      ],
       "moscow": "Should"
     },
     {
