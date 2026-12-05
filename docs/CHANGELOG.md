@@ -307,6 +307,10 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Every screen has its own tab title ("Work · HR Initiative Desk"); pages give only their short name and the root layout adds the product.
 - `node scripts/brand/make-brand.mjs` regenerates the whole set from `public/favicon.svg` and `scripts/brand/og-card.html` (`--shot` refreshes the screenshot). Change the card's file name (home-v2.jpg) when it changes, so share caches refetch.
 
+## Tap targets and 404 tab title (2026-12-05)
+- On a touch screen or a window 640 px wide or less, every button, select, text field, summary and standalone link is at least 44 x 44 px (a mouse keeps the denser 36 to 40 px sizes). One rule at the end of `globals.css`. The pre-launch audit at 390 px now finds no control under 44 px except the hidden skip link, check boxes (24 px, their label is the target) and one link inside a sentence.
+- The "Nothing here" page now names itself in the tab ("Nothing here · HR Initiative Desk"). Next applies no metadata to its not-found page and rewrites the home title after hydration, so the page sets the title and holds it while it is showing.
+
 ## Invite links land on sign-up (2026-12-05)
 - Invited teammates clicked the Clerk email and landed on the guest demo: Clerk sends the person to the invite's redirect address with a sign-up ticket, and nothing on the home page read it.
 - New `/join` page renders Clerk's sign-up (or sign-in) form, which reads the ticket and fills in the invited email. After sign-up the desk accepts the invite and the person lands with the role the owner picked.

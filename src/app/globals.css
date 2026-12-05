@@ -558,3 +558,23 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
   --role-c-ink: #ecd9ff;
   --role-i-ink: #e6e6e6;
 }
+
+/* Thumb targets: on a touch screen or a phone-width window, every button, select, text field, summary and standalone link
+   is at least 44 x 44 px (a mouse keeps the denser 36 to 40 px sizes). Unlayered on purpose, so it wins over the size utilities.
+   Links inside a sentence are inline boxes, where a minimum height has no effect, so they stay as they are. The visually hidden
+   skip link and check boxes (their label is the target) are left alone. */
+@media (pointer: coarse), (max-width: 640px) {
+  button,
+  [role="button"],
+  select,
+  summary,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+  a {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  a.sr-only:not(:focus) { min-width: 0; min-height: 0; }
+  footer a, a[class*="inline-flex"], a[class*="size-"] { display: inline-flex; align-items: center; }
+  footer a { padding-inline: 4px; }
+  input[type="checkbox"], input[type="radio"] { min-width: 24px; min-height: 24px; }
+}

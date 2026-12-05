@@ -1,6 +1,6 @@
 "use client";
 
-// The Monday brief: built from the shareable list only, held here for a person to copy, print or hear. Never sent by the app.
+// The Monday brief: built from the shareable list only, held here for a person to copy, print or hear. The app emails it only when a desk owner turns that on in Settings (BriefEmailPanel).
 // On Today it is a front-page teaser (masthead, lead headline, three numbers); "Open the full brief" unfolds the broadsheet.
 import { DeskEmpty } from "@/components/desk/DeskEmpty";
 import { useMemo, useState } from "react";
