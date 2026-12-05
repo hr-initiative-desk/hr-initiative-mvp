@@ -9,6 +9,7 @@ import { useDesk } from "@/components/desk/DeskProvider";
 import { eventText } from "@/components/desk/ItemHistory";
 import { ProjectDot, ProjectPicker, projectLabel } from "@/components/desk/Projects";
 import { inProject, projectOf } from "@/lib/projects/summary";
+import { applyFilter, BRIEF_FILTERS, type BriefFilter } from "@/lib/brief/filter";
 import { people, topThree } from "@/lib/ask/answer";
 import { useNow } from "@/components/desk/useNow";
 import { Button, Chip, CountUp, FunctionChip, PageHeader, Panel } from "@/ui/kit";
@@ -160,15 +161,49 @@ function ViewToggle({ view, onView }: { view: WorkView; onView: (v: WorkView) =>
   );
 }
 
+/** The Monday brief's numbers as a filter. Reached by tapping one, and changeable here without going back. */
+function FilterBar({ base, now, filter, onFilter }: { base: Item[]; now: Date | null; filter: BriefFilter | null; onFilter: (f: BriefFilter | null) => void }) {
+  const f = copy.brief.paper.filter;
+  const count = (k: BriefFilter) => applyFilter(base, k, now).length;
+  const what = filter ? copy.brief.paper.stat[filter] : "";
+  return (
+    <div className="mb-4">
+      <div role="group" aria-label={f.label} data-tour="filters" className="flex flex-wrap gap-1.5">
+        {[null, ...BRIEF_FILTERS].map((k) => {
+          const on = filter === k;
+          return (
+            <button key={k ?? "all"} type="button" aria-pressed={on} data-filter={k ?? "all"} onClick={() => onFilter(k)}
+              className={`inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-colors ${on ? "border-laurel bg-laurel-soft text-laurel-ink" : "border-line-strong bg-raised text-ink hover:border-muted hover:bg-stone active:bg-stone-2"}`}>
+              {k ? copy.brief.paper.stat[k] : f.all}
+              {k && now ? <span className="tabular-nums text-muted">{count(k)}</span> : null}
+            </button>
+          );
+        })}
+      </div>
+      {/* The live region is always mounted, so a change of filter is announced; the clear button sits outside it. */}
+      <p className="mt-2 text-sm text-muted">
+        <span role="status">{filter && now ? f.showing(count(filter), base.filter((i) => i.sealed === false).length, what.toLowerCase()) : ""}</span>
+        {filter && now ? <>{" "}<button type="button" onClick={() => onFilter(null)} className="cursor-pointer font-semibold text-ink underline underline-offset-2 hover:text-laurel-ink">{f.clear}</button></> : null}
+      </p>
+    </div>
+  );
+}
+
 export default function WorkPage() {
   const desk = useDesk();
+  const now = useNow();
   const [view, setView] = useState<WorkView>("board");
+  const filter = desk.workFilter;
+  const filtering = !!filter;
   const lanes: { key: ItemStatus | "sealed"; name: string }[] = [
     { key: "open", name: copy.lanes.open }, { key: "in_progress", name: copy.lanes.inProgress },
-    { key: "done", name: copy.lanes.done }, { key: "sealed", name: copy.lanes.sealed },
+    { key: "done", name: copy.lanes.done }, ...(filtering ? [] : [{ key: "sealed" as const, name: copy.lanes.sealed }]),
   ];
-  const items = inProject(desk.items, desk.project);
-  const inView = new Set(items.map((i) => i.id));
+  const base = inProject(desk.items, desk.project);
+  // A tapped brief number shows only the shareable cards it counted, so the list always agrees with the number.
+  // Until the clock is known a filter shows nothing, never everything, so the first frame can not flash the unfiltered board.
+  const items = filter && !now ? [] : applyFilter(base, filter, now);
+  const inView = new Set(base.map((i) => i.id));
   const inLane = (k: ItemStatus | "sealed") => items.filter((i) => (k === "sealed" ? i.sealed : !i.sealed && i.status === k));
   const titleOf = (id: string) => desk.items.find((i) => i.id === id)?.title ?? "";
   const events: ItemEvent[] = Object.values(desk.history).flat().filter((e) => inView.has(e.itemId)).sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 25);
@@ -188,11 +223,12 @@ export default function WorkPage() {
           </div>
         </Panel>
       ) : null}
-      <div data-advanced className="contents"><TopThree items={items} /></div>
+      <div data-advanced className="contents"><TopThree items={base} /></div>
       <ViewToggle view={view} onView={setView} />
+      <FilterBar base={base} now={now} filter={filter} onFilter={desk.setWorkFilter} />
       <div data-work-grid className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         {view === "map" ? <div className="min-w-0"><PressureMap items={items} /></div> : view === "cards" ? <CardGrid items={items} /> : (
-        <section aria-label={copy.regions.board.title} className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-4">
+        <section aria-label={copy.regions.board.title} className={`grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 ${filtering ? "2xl:grid-cols-3" : "2xl:grid-cols-4"}`}>
           {lanes.map((lane) => {
             const list = inLane(lane.key);
             const sealedLane = lane.key === "sealed";

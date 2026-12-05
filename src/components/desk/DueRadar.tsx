@@ -1,95 +1,97 @@
 "use client";
 
-// Intake: the due radar from the Version 3 mockup. Open cards and waiting proposals in rings by when they are due.
-// Filled dots are complete, dashed ones still miss an owner or a date. Dots are numbered to match the list under the
-// drawing, which is the accessible version (cards open the drawer). Sealed work never gets a dot (src/lib/radar).
+// Intake: the due radar from the Version 3 mockup. Open cards and waiting proposals in tinted rings by when they are due.
+// Point at or focus a dot for its details and its blast radius; click (or tap twice) to open the card. The list under
+// the drawing is the accessible version and lights its dot on hover. Sealed work never gets a dot (src/lib/viz/nodes).
 import { DeskEmpty } from "@/components/desk/DeskEmpty";
 import { Radar } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { useNow } from "@/components/desk/useNow";
-import { Panel } from "@/ui/kit";
-import { RINGS, radarPoints, type RadarInput, type RadarPoint } from "@/lib/radar/radar";
-import { shortDate } from "@/ui/format";
+import { VizDot, VizFrame, VizLinks, type DotBind, type VizCtx } from "@/components/desk/viz/Viz";
+import { RINGS, radarPoints } from "@/lib/radar/radar";
+import { buildNodes, type VizNode } from "@/lib/viz/nodes";
 import { inProject, proposalProject } from "@/lib/projects/summary";
 import { copy } from "@/ui/copy";
 
-const MARK: Record<string, string> = { TA: "--w-ta-mark", ON: "--w-on-mark", TR: "--w-tr-mark", PY: "--w-py-mark", PD: "--w-pd-mark", ER: "--w-er-mark", EX: "--w-ex-mark", OPS: "--w-ops-mark", OFF: "--w-off-mark" };
-const R = 180, V = 200;
+const R = 180, VB = 206;
+/** Band tints, innermost first: this week, next week, later, no date. Each always has its name next to it. */
+export const BAND = ["var(--danger-soft)", "var(--warn-soft)", "var(--ok-soft)", "var(--surface)"] as const;
 
 export default function DueRadar() {
   const desk = useDesk();
   const now = useNow();
-  const cards: RadarInput[] = inProject(desk.items, desk.project).filter((i) => i.status !== "done")
-    .map((i) => ({ id: i.id, title: i.title, dueDate: i.dueDate, sealed: i.sealed, kind: "card", complete: !!i.ownerName && !!i.dueDate, fn: i.hrFunction }));
-  const props: RadarInput[] = (desk.project === null ? desk.proposals : desk.proposals.filter((p) => proposalProject(p, desk.meetings) === desk.project))
-    .map((p) => ({ id: p.id, title: p.data.title, dueDate: p.data.due.date, sealed: p.data.sensitivity.level !== "standard", kind: "proposal", complete: !!p.data.owner.name && !!p.data.due.date, fn: p.data.hr_function }));
-  const pts = now ? radarPoints([...cards, ...props], now, R) : [];
+  const items = inProject(desk.items, desk.project);
+  const props = desk.project === null ? desk.proposals : desk.proposals.filter((p) => proposalProject(p, desk.meetings) === desk.project);
+  const raw = buildNodes(items, props);
+  const pts = now ? radarPoints(raw.map((n) => ({ id: n.id, title: n.title, dueDate: n.dueDate, sealed: false, kind: n.kind, complete: n.complete, fn: n.fn })), now, R) : [];
+  const byId = new Map(raw.map((n) => [n.id, n]));
+  // Number the dots in radar order (nearest first), so the list and the drawing agree.
+  const nodes: VizNode[] = pts.map((p) => byId.get(p.id)!).filter(Boolean);
+  const at = new Map(pts.map((p) => [p.id, { x: p.x, y: p.y }]));
+  const bucket = new Map(pts.map((p) => [p.id, p.bucket]));
   const counts = [0, 1, 2, 3].map((b) => pts.filter((p) => p.bucket === b).length);
-  const open = (p: RadarPoint) => (p.kind === "card" ? () => desk.openItem(p.id) : undefined);
+
+  const drawing = (ctx: VizCtx, bind: DotBind) => {
+    const size = Math.max(240, Math.min(ctx.width, ctx.expanded ? 760 * ctx.zoom : ctx.width));
+    return (
+      <svg viewBox={`${-VB} ${-VB} ${2 * VB} ${2 * VB}`} width={size} height={size} className="block">
+        <g aria-hidden>
+          {[3, 2, 1, 0].map((k) => (
+            <circle key={k} r={R * RINGS[k]} fill={BAND[k]} stroke="var(--line-strong)" strokeOpacity={k === 3 ? 1 : 0.7} strokeDasharray={k === 3 ? "3 5" : undefined} />
+          ))}
+          {Array.from({ length: 12 }, (_, a) => {
+            const t = (a * Math.PI) / 6;
+            return <line key={a} x1={R * RINGS[0] * Math.cos(t)} y1={R * RINGS[0] * Math.sin(t)} x2={R * Math.cos(t)} y2={R * Math.sin(t)} stroke="var(--line-strong)" strokeOpacity={0.35} />;
+          })}
+          <circle r={3} fill="var(--ink)" />
+          {RINGS.map((f, k) => {
+            const label = `${copy.radar.rings[k]} ${counts[k]}`.toUpperCase();
+            const w = label.length * 6.4 + 14;
+            const y = -R * f + 11;
+            return (
+              <g key={k} transform={`translate(0 ${y})`}>
+                <rect x={-w / 2} y={-9} width={w} height={17} rx={2} fill="var(--raised)" stroke="var(--line-strong)" />
+                <text y={3.5} textAnchor="middle" className="fill-ink-body text-[10px] font-semibold tracking-wider">{label}</text>
+              </g>
+            );
+          })}
+        </g>
+        <VizLinks ctx={ctx} at={at} />
+        {nodes.map((n, k) => <VizDot key={n.id} n={n} k={k} x={at.get(n.id)!.x} y={at.get(n.id)!.y} r={11} ctx={ctx} bind={bind} />)}
+      </svg>
+    );
+  };
+
+  const keyExtra = (
+    <>
+      <p className="mt-3 text-xs font-semibold text-muted">{copy.radar.bandsKey}</p>
+      <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1.5 text-xs text-ink-body">
+        {copy.radar.rings.map((name, k) => (
+          <li key={name} className="flex items-center gap-1.5">
+            <span aria-hidden className={`size-3.5 shrink-0 rounded-[2px] border border-line-strong ${k === 3 ? "border-dashed" : ""}`} style={{ background: BAND[k] }} />{name}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
 
   return (
-    <Panel title={copy.radar.title} icon={Radar} id="radar">
-      <p className="-mt-1 mb-2 text-sm text-muted">{copy.radar.note}</p>
-      {!now ? null : pts.length === 0 ? <DeskEmpty>{copy.radar.empty}</DeskEmpty> : (
-        <>
-          {/* The drawing is a picture of the list below, so screen readers get the list and skip the drawing. */}
-          <svg viewBox={`${-V} ${-V} ${2 * V} ${2 * V}`} className="mx-auto block h-auto w-full max-w-[420px]" aria-hidden>
-            {[...RINGS].reverse().map((f, j) => {
-              const k = 3 - j;
-              return <circle key={f} r={R * f} fill={k === 0 ? "var(--stone)" : k === 3 ? "none" : "var(--raised)"} stroke={k === 3 ? "var(--line-strong)" : "var(--line)"} strokeDasharray={k === 3 ? "3 5" : undefined} />;
-            })}
-            {Array.from({ length: 12 }, (_, a) => {
-              const t = (a * Math.PI) / 6;
-              return <line key={a} x1={R * RINGS[0] * Math.cos(t)} y1={R * RINGS[0] * Math.sin(t)} x2={R * Math.cos(t)} y2={R * Math.sin(t)} stroke="var(--line)" strokeOpacity={0.6} />;
-            })}
-            {RINGS.map((f, k) => <text key={k} x={0} y={-R * f + 13} textAnchor="middle" className="fill-muted text-[10px] uppercase tracking-wider" stroke="var(--raised)" strokeWidth={3} paintOrder="stroke">{copy.radar.rings[k]}</text>)}
-            {pts.map((p, k) => {
-              const m = `var(${MARK[p.fn] ?? "--muted"})`;
-              return (
-                <g key={p.id} transform={`translate(${p.x} ${p.y})`}>
-                  <g className="motion-safe:animate-[radar-in_.35s_ease-out_both]" style={{ animationDelay: `${Math.min(k * 50, 800)}ms` }}>
-                    {p.kind === "card" ? <circle r={15} fill="none" stroke={m} strokeOpacity={0.4} /> : null}
-                    <circle r={11} fill={p.complete ? m : "var(--raised)"} stroke={m} strokeWidth={2.5} strokeDasharray={p.complete ? undefined : "3 2.5"} />
-                    <text y={4} textAnchor="middle" className={`text-[11px] font-semibold ${p.complete ? "fill-[var(--raised)]" : "fill-ink"}`}>{k + 1}</text>
-                  </g>
-                </g>
-              );
-            })}
-          </svg>
-          <p className="mt-2 text-sm text-muted">{copy.radar.summary(counts[0], counts[1], counts[2], counts[3])}</p>
-          <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-hidden>
-            <li className="flex items-center gap-1.5"><svg width="14" height="14"><circle cx="7" cy="7" r="5" fill="var(--laurel)" /></svg>{copy.radar.legendCard}</li>
-            <li className="flex items-center gap-1.5"><svg width="14" height="14"><circle cx="7" cy="7" r="5" fill="var(--raised)" stroke="var(--laurel)" strokeWidth="2" strokeDasharray="3 2.5" /></svg>{copy.radar.legendGap}</li>
-          </ul>
-          <div className="mt-3 flex flex-col gap-3">
-            {[0, 1, 2, 3].filter((b) => counts[b]).map((b) => (
-              <div key={b}>
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">{copy.radar.rings[b]}</h3>
-                <ol className="mt-1 flex flex-col">
-                  {pts.map((p, k) => ({ p, k })).filter(({ p }) => p.bucket === b).map(({ p, k }) => {
-                    const go = open(p);
-                    const when = shortDate(p.dueDate);
-                    const body = (
-                      <>
-                        <span className="grid size-6 shrink-0 place-items-center rounded-full border border-line-strong text-[11px] font-semibold text-ink tabular-nums">{k + 1}</span>
-                        <span className="min-w-0 flex-1 truncate">{p.title}</span>
-                        <span className="shrink-0 text-xs text-muted">{p.kind === "card" ? (when ?? copy.radar.noDate) : copy.radar.waiting}</span>
-                      </>
-                    );
-                    return (
-                      <li key={p.id}>
-                        {go ? (
-                          <button type="button" onClick={go} title={copy.drawer.open(p.title)} className="flex min-h-9 w-full items-center gap-2.5 rounded-lg px-1.5 text-left text-sm text-ink-body cursor-pointer transition-colors hover:bg-stone active:bg-stone-2 focus-visible:outline-2 focus-visible:outline-[var(--laurel)]">{body}</button>
-                        ) : <div className="flex min-h-9 items-center gap-2.5 px-1.5 text-sm text-ink-body">{body}</div>}
-                      </li>
-                    );
-                  })}
-                </ol>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-    </Panel>
+    <VizFrame
+      id="radar" title={copy.radar.title} icon={Radar} note={copy.radar.note} empty={<DeskEmpty>{copy.radar.empty}</DeskEmpty>}
+      nodes={nodes} now={now} maxInline={460} drawing={drawing} keyExtra={keyExtra}
+      why={(n) => copy.radar.why[bucket.get(n.id) ?? 3]}
+      groups={[0, 1, 2, 3].map((b) => ({
+        key: String(b),
+        ids: nodes.filter((n) => bucket.get(n.id) === b).map((n) => n.id),
+        head: (
+          <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted">
+            <span aria-hidden className={`size-3 rounded-[2px] border border-line-strong ${b === 3 ? "border-dashed" : ""}`} style={{ background: BAND[b] }} />
+            {copy.radar.rings[b]}
+            <span className="ml-auto tabular-nums normal-case tracking-normal">{copy.pressure.count(counts[b])}</span>
+          </h3>
+        ),
+      }))}
+      footer={<p className="mt-3 text-sm text-muted">{copy.radar.summary(counts[0], counts[1], counts[2], counts[3])}</p>}
+    />
   );
 }
