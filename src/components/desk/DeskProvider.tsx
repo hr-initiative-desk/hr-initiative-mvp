@@ -596,7 +596,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       };
       const had = kept && kept.data !== null ? kept : null;
       await fresh(had ? copy.desk.resetDone : null, had ? { id: `reset:${Date.now()}`, run: async () => {
-        try { localStorage.setItem(DATA_KEY, had.data!); if (had.meta !== null) localStorage.setItem(META_KEY, had.meta); } catch { /* demo only */ }
+        try { localStorage.setItem(DATA_KEY, had.data!); if (had.meta !== null) localStorage.setItem(META_KEY, had.meta); else localStorage.removeItem(META_KEY); } catch { /* demo only */ }
         await fresh(copy.desk.resetUndone);
       } } : undefined);
     },

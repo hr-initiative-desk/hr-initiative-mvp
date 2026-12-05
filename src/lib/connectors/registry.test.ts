@@ -159,8 +159,8 @@ describe("the pick list", () => {
     const { recoverSkipped } = await import("@/components/desk/MeetingSync");
     const row = (externalId: string) => ({ externalId, title: externalId, date: null, at: "", url: null, result: "proposed" as const });
     const old: Saved = { ...base, seen: ["read-logged", "read-on-desk", "skipped-old"], log: [row("read-logged")] };
-    const listed = [ref("read-logged", "2026-12-05"), { ...ref("read-on-desk", "2026-12-05"), title: "Team sync" }, ref("skipped-old", "2026-12-04"), ref("brand-new", "2026-12-05")];
-    const out = recoverSkipped(old, listed, ["team sync"]);
+    const listed = [ref("read-logged", "2026-12-05"), ref("read-on-desk", "2026-12-05"), ref("skipped-old", "2026-12-04"), ref("brand-new", "2026-12-05")];
+    const out = recoverSkipped(old, listed, ["read-on-desk"]);
     expect(out.skipped!.map((f) => f.externalId)).toEqual(["skipped-old"]);
     expect(out.skipTracked).toBe(true);
     expect(out.seen).toEqual(old.seen);

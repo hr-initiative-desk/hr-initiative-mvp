@@ -87,7 +87,7 @@ export function unstick(s: Saved): Saved {
 
 /** Pure: adds newly listed meetings to the pick list, newest first, never twice and never one already done. Exported for tests. */
 export function addFound(s: Saved, listed: MeetingRef[]): Saved {
-  const have = new Set([...(s.found ?? []).map((f) => f.externalId), ...s.seen]);
+  const have = new Set([...(s.found ?? []).map((f) => f.externalId), ...s.seen, ...(s.skipped ?? []).map((f) => f.externalId)]);
   const fresh = listed.filter((m) => !have.has(m.externalId));
   if (!fresh.length) return s;
   const found = [...(s.found ?? []), ...fresh].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
@@ -123,14 +123,13 @@ export function restoreSkipped(s: Saved, ids: string[]): Saved {
 }
 
 /** Pure, once per source: a desk saved before skips were kept only has the ids in seen. A meeting the source lists again that
- *  is in seen, was never read into proposals (not in the log as read, no desk meeting with its title) is an older skip: it goes
+ *  is in seen, was never read into proposals (not in the log as read, no desk meeting saved under its source id) is an older skip: it goes
  *  to the skipped list so it can be put back. Read meetings are never touched. Exported for tests. */
-export function recoverSkipped(s: Saved, listed: MeetingRef[], readTitles: string[]): Saved {
+export function recoverSkipped(s: Saved, listed: MeetingRef[], readIds: string[]): Saved {
   const seen = new Set(s.seen);
-  const read = new Set(s.log.filter((r) => r.result === "proposed").map((r) => r.externalId));
-  const titles = new Set(readTitles.map((t) => t.trim().toLowerCase()));
+  const read = new Set([...s.log.filter((r) => r.result === "proposed").map((r) => r.externalId), ...readIds]);
   const have = new Set((s.skipped ?? []).map((f) => f.externalId));
-  const older = listed.filter((m) => seen.has(m.externalId) && !read.has(m.externalId) && !have.has(m.externalId) && !titles.has(m.title.trim().toLowerCase()));
+  const older = listed.filter((m) => seen.has(m.externalId) && !read.has(m.externalId) && !have.has(m.externalId));
   const skipped = [...(s.skipped ?? []), ...older].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")).slice(0, SKIPPED_MAX);
   return { ...s, skipped, skipTracked: true };
 }
@@ -270,9 +269,12 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         if (!out.ok) { fail(id, out.code, quiet); return; }
         listed = out.found ?? [];
       }
-      const readTitles = deskRef.current.meetings.filter((m) => m.source === id).map((m) => m.title);
+      // Recovery trusts the desk's own meetings to know what was read, so it waits until they have loaded for this person.
+      const d = deskRef.current;
+      const canRecover = d.loaded && !d.viewerIsColleague;
+      const readIds = d.meetings.filter((m) => m.source === id && m.sourceId).map((m) => m.sourceId!);
       const before = new Set((savedRef.current?.[id].found ?? []).map((f) => f.externalId));
-      write(id, (x) => ({ ...addFound(x.skipTracked ? x : recoverSkipped(x, listed, readTitles), listed), lastSyncAt: new Date().toISOString(), problem: null }));
+      write(id, (x) => ({ ...addFound(x.skipTracked || !canRecover ? x : recoverSkipped(x, listed, readIds), listed), lastSyncAt: new Date().toISOString(), problem: null }));
       const now = savedRef.current?.[id];
       const fresh = (now?.found ?? []).filter((f) => !before.has(f.externalId));
       if (now?.autoRead) auto = fresh.filter((f) => !f.note).slice(0, AUTO_READ_MAX).map((f) => f.externalId);
