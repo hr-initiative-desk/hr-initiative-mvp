@@ -17,6 +17,7 @@ import { backendMode } from "@/lib/config";
 import { useMode } from "@/components/shell/useMode";
 import { copy } from "@/ui/copy";
 import CommandPalette, { openPalette } from "@/components/shell/CommandPalette";
+import UndoToast from "@/components/shell/UndoToast";
 import { palette } from "@/ui/copy/palette";
 
 type NavKey = "today" | "intake" | "work" | "people" | "room";
@@ -151,9 +152,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <div className="min-w-0">
           <main id="main" className="mx-auto w-full max-w-[1800px] px-[max(3vw,16px)] pb-16 pt-[clamp(20px,3vw,40px)]">
             <p role="status" aria-live="polite" className="empty:hidden">
-              {desk.notice ? (
+              {desk.notice && !desk.notice.undo ? (
                 <span className={`mb-4 block rounded-lg border px-3 py-2 text-sm text-ink ${desk.notice.tone === "ok" ? "border-laurel/40 bg-laurel-soft" : "border-porphyry-line bg-porphyry-soft"}`}>{desk.notice.text}</span>
               ) : null}
+              {/* An undoable change speaks here too, so screen readers hear it once; the toast below carries the button. */}
+              {desk.notice?.undo ? <span className="sr-only">{desk.notice.text}</span> : null}
             </p>
             {children}
             <footer aria-label={legal.nav.label} className="mt-12 flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-4 text-sm">
@@ -165,6 +168,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <ItemDrawer />
           <TourOverlay />
           <CommandPalette />
+          <UndoToast />
         </div>
       </div>
     </>

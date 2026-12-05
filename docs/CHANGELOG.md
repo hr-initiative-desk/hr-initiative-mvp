@@ -116,6 +116,10 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - The reader still picks from the nine built-in areas; custom ones are set by people.
 - Repo rule R18 (setArea, listAreas, setAreas, acceptProposal edits.hrFunction), tested on both adapters. Convex schema: workspaces.areas (optional).
 
+## Undo toast, error and not-found pages (2026-12-05)
+- Moving a card or sealing and unsealing one now shows a toast with **Undo** at the bottom of the screen. It lasts 10 seconds and pauses while hovered or focused. Undo appends an "undo" event, so the history keeps both steps (R9, R15). Agent moves get the same toast. Pattern from Talent Brand Studio's Toasts.
+- `not-found.tsx` keeps unknown links inside the app frame with a way back and a search button; `error.tsx` keeps a page crash inside that page and says nothing on the board changed; `global-error.tsx` covers a failed root layout.
+- Copy in `src/ui/copy/toast.ts` and `src/ui/copy/errors.ts`.
 ## Smarter locks and area roles (2026-12-05)
 - Net terms-v4: a "performance" category (90-day review, performance review, probation, not meeting expectations). Everyday phrases are skipped by a short SAFE_PHRASES list ("raise a concern", "raising awareness", "warning about rate limits"); "raise" and "warning" about a person still seal.
 - Review meetings (post-pass rule 3b): when the notes are a performance review, every item from that meeting is sealed with flag review_meeting. Known limit: the server net does not rerun 3b, so the flag is trusted from the reader; only the creator is affected and can unseal on the board anyway.
