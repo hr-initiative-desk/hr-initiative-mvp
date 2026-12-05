@@ -16,6 +16,7 @@
     "a11y:live": "node scripts/a11y-live.mjs",
     "e2e:voice": "node scripts/e2e-voice.mjs",
     "e2e:agent": "node scripts/e2e-agent.mjs",
+    "e2e:followups": "node scripts/e2e-followups.mjs",
     "video:build": "bash media/video/build.sh",
     "video:future": "bash media/future/build.sh",
     "eval": "vitest run --config evals/vitest.eval.config.mts"
