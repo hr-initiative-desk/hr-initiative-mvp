@@ -29,6 +29,7 @@ async function run(browser, cloud, width) {
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   const posted = [];
   await page.addInitScript(FAKES);
+  if (!cloud) await page.route("**/api/speak", (r) => (r.request().method() === "GET" ? r.fulfill({ json: { voice: "browser" } }) : r.continue()));
   if (cloud) {
     await page.route("**/api/speak", async (r) => {
       if (r.request().method() === "GET") return r.fulfill({ json: { voice: "cloud" } });

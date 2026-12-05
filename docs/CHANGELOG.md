@@ -84,3 +84,9 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Sample mode: "Try with sample meetings" runs fictional meetings through the same path, one per check, so judges see the loop without an account. One sample carries an accommodation request, which arrives sealed.
 - Adding a source is one entry in `src/lib/connectors/registry.ts`.
 - NOT RUN in CI: a real sign-in round trip (needs a person's account). Checked by hand: both authorize endpoints accept the request and show their sign-in pages.
+
+## Privacy, Terms, Feedback, sitemap (2026-12-05)
+- New `/privacy`, `/terms` and `/feedback` pages (copy in `src/ui/copy/legal.ts`), linked from a footer on every page. Privacy states the real data flows: notes and shareable cards to the AI reader, spoken text to ElevenLabs, browser speech recognition (Google in Chrome), Convex, Clerk, LiveKit and Vercel for signed-in desks, and the sealed lane and never-score rules.
+- Feedback has no backend: it opens a pre-filled issue on the public GitHub repo (`src/lib/feedback/issue.ts`) and says plainly that issues are public.
+- `sitemap.xml` and `robots.txt` (API routes disallowed).
+- Pattern reused from CrackedHR Blueprint (policy page layout, feedback types) and Talent Brand Studio (sitemap, copy in a lazy file); rewritten for this app's truth rather than copied.
