@@ -2,7 +2,7 @@
 
 // One proposal waiting for a person's yes. Blanks stay blank and are flagged; the person can fill them before approving.
 import { useState } from "react";
-import { Check, Clock, Lock, Pencil, Sparkles, Unlock, User, X } from "lucide-react";
+import { Check, CheckCheck, Clock, Lock, Pencil, Sparkles, Undo2, Unlock, User, X } from "lucide-react";
 import { copy } from "@/ui/copy";
 import type { StoredProposal } from "@/lib/data/types";
 import { AreaSelect, Button, Chip, Field, FunctionChip, Quote, fieldClass } from "@/ui/kit";
@@ -15,6 +15,11 @@ import { areaName } from "@/ui/kit";
 import { profiles as pc } from "@/ui/copy/profiles";
 import { resolveName } from "@/lib/extraction/people";
 import { localToday, quickDates } from "@/lib/extraction/quickDates";
+import { agentic as ac } from "@/ui/copy/agentic";
+import type { Fill } from "@/lib/agentic/level";
+
+/** What a person has set by hand on owner or date. undefined = nothing yet, so the notes (or an AI fill) show. "" = left blank on purpose. */
+export type Picks = { owner?: string; due?: string; title?: string; area?: string };
 
 export { topicOnly };
 
@@ -35,24 +40,48 @@ export function namedInQuote(quote: string, people: readonly string[]): string[]
   return out.slice(0, 3);
 }
 
-export default function ProposalCard({ p, n, busy, onApprove, onReject, onApproveShared, areas = [], stack, profiles = [], people = [] }: {
+export default function ProposalCard({ p, n, busy, onApprove, onReject, onApproveShared, areas = [], stack, profiles = [], fill = {}, picks = {}, onPick, ready = false, people = [] }: {
   p: StoredProposal; n?: number; stack?: "current" | "hidden"; busy: boolean; onApprove: (edits?: Edits) => void; onReject: () => void; onApproveShared?: (edits?: Edits) => void; areas?: readonly string[];
   /** R19 people profiles: when the notes name no owner, the card suggests one from these (a person still has to use it and approve). */
   profiles?: readonly Profile[];
   /** Signed-in members' names: with the profiles, the people a blank owner can be picked from. */
   people?: readonly string[];
+  /** The agentic dial's fills for this card (src/lib/agentic/level.ts). Empty at "Suggest", and always for sealed or personal cards. */
+  fill?: Fill;
+  /** Owner and date a person set by hand; kept by Intake so "Approve" buttons above the list approve what each card shows. */
+  picks?: Picks;
+  onPick?: (field: keyof Picks, value: string) => void;
+  /** Lined up at the "Line up" level: complete, safe, nothing flagged. Still waits for a person's yes. */
+  ready?: boolean;
 }) {
   const d = p.data;
   const sealed = d.sensitivity.level === "sealed";
-  const [title, setTitle] = useState(d.title);
-  const [owner, setOwner] = useState(d.owner.name ?? "");
-  const [due, setDue] = useState(d.due.date ?? "");
-  const [area, setArea] = useState(d.hr_function as string);
+  // Owner and date: a person's pick wins, then what the notes said, then the AI fill. Derived, so turning the dial down
+  // takes an untouched fill away at once, and an Undo (a pick of "") keeps it away.
+  const [localPicks, setLocalPicks] = useState<Picks>({});
+  const pk = onPick ? picks : localPicks;
+  const pick = (field: keyof Picks, value: string) => (onPick ? onPick(field, value) : setLocalPicks((x) => ({ ...x, [field]: value })));
+  const title = pk.title ?? d.title;
+  const area = pk.area ?? (d.hr_function as string);
+  const setTitle = (v: string) => pick("title", v);
+  const setArea = (v: string) => pick("area", v);
+  // The AI box stays while its field is filled, even after a person changes it (so a select or date input never closes
+  // under the keyboard); it goes when Undo leaves the field blank.
+  const aiOwner = !d.owner.name && fill.owner && pk.owner !== "" ? fill.owner : null;
+  const aiDue = !d.due.date && fill.due && pk.due !== "" ? fill.due : null;
+  const ownerMine = aiOwner && pk.owner !== undefined && pk.owner !== aiOwner.name;
+  const dueMine = aiDue && pk.due !== undefined && pk.due !== aiDue.date;
+  const owner = pk.owner ?? d.owner.name ?? aiOwner?.name ?? "";
+  const due = pk.due ?? d.due.date ?? aiDue?.date ?? "";
+  const setOwner = (v: string) => pick("owner", v);
+  const setDue = (v: string) => pick("due", v);
+  const names = [...new Set([...profiles.map((x) => x.name), ...people, owner].filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const [editing, setEditing] = useState(false);
   const [used, setUsed] = useState(false);
-  const hint = owner.trim() ? null : suggestOwner({ title: title.trim() || d.title, detail: d.detail, sourceQuote: d.source_quote, hrFunction: area, ownerName: owner }, profiles);
+  // After an Undo of an AI-filled owner the card stays ownerless: no suggestion box pops back up in its place.
+  const hint = owner.trim() || (pk.owner === "" && fill.owner) ? null : suggestOwner({ title: title.trim() || d.title, detail: d.detail, sourceQuote: d.source_quote, hrFunction: area, ownerName: owner }, profiles);
   const named = owner.trim() || hint?.kind === "pick" ? [] : namedInQuote(d.source_quote, [...people, ...profiles.map((x) => x.name)]);
-  const picks = due ? [] : quickDates(localToday());
+  const dueQuick = due ? [] : quickDates(localToday());
   const why = hint?.kind === "pick"
     ? hint.because === "area" ? pc.because.area(areaName(hint.area!)) : hint.because === "area_title" ? pc.because.area_title(areaName(hint.area!), hint.word!) : pc.because.title(hint.word!)
     : null;
@@ -85,13 +114,38 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
         <div className="flex flex-wrap gap-1.5">
           <FunctionChip fn={area} />
           {sealed ? <Chip tone="seal" icon={Lock}>{topics ? copy.desk.sealedTopics(topics) : copy.desk.sealedBadge}</Chip> : null}
-          {owner ? <Chip icon={User}>{owner}</Chip> : <Chip icon={User} className="border border-dashed border-line-strong">{copy.desk.ownerBlank}</Chip>}
-          {due ? <Chip icon={Clock}>{copy.desk.dueOn(shortDate(due) ?? due)}</Chip> : <Chip icon={Clock} className="border border-dashed border-line-strong">{d.due.raw ? copy.desk.dueBlankSaid(d.due.raw) : copy.desk.dueBlank}</Chip>}
+          {aiOwner ? null : owner ? <Chip icon={User}>{owner}</Chip> : <Chip icon={User} className="border border-dashed border-line-strong">{copy.desk.ownerBlank}</Chip>}
+          {aiDue ? null : due ? <Chip icon={Clock}>{copy.desk.dueOn(shortDate(due) ?? due)}</Chip> : <Chip icon={Clock} className="border border-dashed border-line-strong">{d.due.raw ? copy.desk.dueBlankSaid(d.due.raw) : copy.desk.dueBlank}</Chip>}
+          {ready ? <span data-chip data-testid="ready" title={ac.readyHint} className="inline-flex items-center gap-1 rounded-[2px] border border-ai-mark bg-ai px-1.5 py-0.5 text-xs font-semibold text-ai-ink"><CheckCheck size={13} aria-hidden />{ac.ready}</span> : null}
         </div>
-        {picks.length ? (
+        {aiOwner || aiDue ? (
+          <div data-testid="ai-filled" className="grid gap-2 rounded-lg border border-ai-mark/60 bg-ai px-3 py-2.5 text-sm text-ai-ink motion-safe:animate-[land_.28s_cubic-bezier(.2,.8,.2,1)]">
+            <p className="flex items-center gap-1.5 font-semibold"><Sparkles size={15} aria-hidden />{ac.filled}<span className="font-normal">{ac.kept}</span></p>
+            {aiOwner ? (
+              <div data-ai="owner" className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                <span className="inline-flex items-center gap-1 font-semibold"><User size={14} aria-hidden />{ac.owner}</span>
+                <select aria-label={ac.changeOwner} value={owner} disabled={busy} onChange={(e) => setOwner(e.target.value)} className="min-h-9 max-w-[14rem] cursor-pointer rounded-lg border border-ai-mark bg-raised px-2 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-stone disabled:cursor-default disabled:opacity-45">
+                  {names.map((x) => <option key={x} value={x}>{x}</option>)}
+                  <option value="">{ac.noOwner}</option>
+                </select>
+                <span className="min-w-0">{ownerMine ? ac.changed(aiOwner.name) : ac.ownerWhy(aiOwner.why, areaName(aiOwner.why.kind === "title" ? area : aiOwner.why.area))}</span>
+                <Button size="sm" variant="ghost" icon={Undo2} disabled={busy} aria-label={ac.undoOwner(aiOwner.name)} className="ml-auto text-ai-ink" onClick={() => setOwner("")}>{ac.undo}</Button>
+              </div>
+            ) : null}
+            {aiDue ? (
+              <div data-ai="due" className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                <span className="inline-flex items-center gap-1 font-semibold"><Clock size={14} aria-hidden />{ac.due}</span>
+                <input type="date" aria-label={ac.changeDue} value={due} disabled={busy} onChange={(e) => setDue(e.target.value)} className="min-h-9 cursor-pointer rounded-lg border border-ai-mark bg-raised px-2 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-stone disabled:cursor-default disabled:opacity-45" />
+                <span className="min-w-0">{dueMine ? ac.changed(shortDate(aiDue.date) ?? aiDue.date) : ac.dueWhy(aiDue.why, aiDue.days)}</span>
+                <Button size="sm" variant="ghost" icon={Undo2} disabled={busy} aria-label={ac.undoDue} className="ml-auto text-ai-ink" onClick={() => setDue("")}>{ac.undo}</Button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+        {dueQuick.length ? (
           <div role="group" aria-label={copy.desk.dueQuick} data-testid="due-picks" className="flex flex-wrap items-center gap-1.5">
             <span className="text-sm text-muted">{copy.desk.dueQuick}:</span>
-            {picks.map((q) => (
+            {dueQuick.map((q) => (
               <button key={q.key} type="button" disabled={busy} onClick={() => setDue(q.date)} title={shortDate(q.date) ?? q.date}
                 className="inline-flex min-h-8 cursor-pointer items-center rounded-[2px] border border-line-strong bg-raised px-2.5 text-[0.8125rem] font-semibold text-ink transition-colors duration-150 hover:border-muted hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laurel active:bg-stone-2 disabled:pointer-events-none disabled:opacity-45">
                 {copy.desk.dueQuickLabel[q.key]}<span className="ml-1 font-normal text-muted">{shortDate(q.date)}</span>
@@ -99,8 +153,8 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
             ))}
           </div>
         ) : null}
-        <p className="text-sm text-muted empty:hidden" aria-live="polite">{due && due !== (d.due.date ?? "") ? copy.desk.dueQuickSet(shortDate(due) ?? due) : ""}</p>
-        {due && due !== (d.due.date ?? "") && !editing ? <div><Button size="sm" variant="ghost" icon={X} disabled={busy} onClick={() => setDue(d.due.date ?? "")}>{copy.desk.dueClear}</Button></div> : null}
+        <p className="text-sm text-muted empty:hidden" aria-live="polite">{!aiDue && due && due !== (d.due.date ?? "") ? copy.desk.dueQuickSet(shortDate(due) ?? due) : ""}</p>
+        {!aiDue && due && due !== (d.due.date ?? "") && !editing ? <div><Button size="sm" variant="ghost" icon={X} disabled={busy} onClick={() => setDue(d.due.date ?? "")}>{copy.desk.dueClear}</Button></div> : null}
         {named.length ? (
           <div data-testid="owner-named" className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm text-ink-body" title={copy.desk.ownerNamedRule}>
             <span className="text-muted">{copy.desk.ownerNamed}:</span>
