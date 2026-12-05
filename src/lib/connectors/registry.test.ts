@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import { CONNECTORS, MAX_TEXT, parseGranolaList, parseGranolaMeeting, parseTactiqList, parseTactiqMeeting, parseTactiqTranscript, type Call } from "./registry";
+import { sampleMeetings } from "./samples";
+import { statusOf, type Saved } from "@/components/desk/MeetingSync";
+
+const GRANOLA_LIST = `<meetings_data count="2">
+<meeting id="not_a1" title="Benefits &amp; leave sync" meeting_at="2026-12-04T10:00:00-05:00" created_at="2026-12-04T10:01:00-05:00">
+</meeting>
+<meeting id="not_b2" title="Live now" meeting_at="2026-12-05T09:21:41-05:00" summary_status="transcript_only">
+</meeting>
+</meetings_data>`;
+
+const GRANOLA_MEETING = `<meeting id="not_a1"><private_notes>my notes</private_notes>
+<summary>
+### Benefits
+- Dana will send the reminder by Dec 8 &amp; log it.
+</summary></meeting>`;
+
+describe("Granola parsing", () => {
+  it("lists meetings with ids, decoded titles and dates, and flags ones still in progress", () => {
+    const list = parseGranolaList(GRANOLA_LIST);
+    expect(list).toEqual([
+      { externalId: "not_a1", title: "Benefits & leave sync", date: "2026-12-04", url: "https://notes.granola.ai/d/not_a1", inProgress: false },
+      { externalId: "not_b2", title: "Live now", date: "2026-12-05", url: "https://notes.granola.ai/d/not_b2", inProgress: true },
+    ]);
+  });
+  it("prefers the AI summary, then private notes, else nothing", () => {
+    expect(parseGranolaMeeting(GRANOLA_MEETING)).toEqual({ kind: "summary", text: "### Benefits\n- Dana will send the reminder by Dec 8 & log it." });
+    expect(parseGranolaMeeting("<private_notes>only notes</private_notes>")).toEqual({ kind: "notes", text: "only notes" });
+    expect(parseGranolaMeeting("<meeting></meeting>")).toBeNull();
+  });
+  it("skips in-progress meetings and caps the text it hands to the reader", async () => {
+    const calls: string[] = [];
+    const call: Call = async (tool) => { calls.push(tool); return tool === "search_meetings" ? GRANOLA_LIST : `<summary>${"x".repeat(MAX_TEXT + 50)}</summary>`; };
+    const refs = await CONNECTORS.granola.list(call, "2026-11-28T00:00:00Z");
+    expect(refs.map((r) => r.externalId)).toEqual(["not_a1"]);
+    const m = await CONNECTORS.granola.read(call, refs[0]);
+    expect(m?.text.length).toBe(MAX_TEXT);
+    expect(calls).toEqual(["search_meetings", "get_meetings"]);
+  });
+});
+
+const TACTIQ_LIST = JSON.stringify({ results: [
+  { id: "t1", title: "Recruiting sync", createdAt: "2026-12-05T12:46:33.000Z", durationSeconds: 2465, url: "https://app.tactiq.io/m/t1" },
+  { id: "t2", title: "False start", createdAt: "2026-12-05T14:21:10.000Z", durationSeconds: 12 },
+  { id: "t3", title: "Old", createdAt: "2026-10-01T10:00:00.000Z", durationSeconds: 900 },
+] });
+
+describe("Tactiq parsing", () => {
+  it("lists only real meetings since the cut-off", async () => {
+    expect(parseTactiqList("not json")).toEqual([]);
+    const refs = await CONNECTORS.tactiq.list(async () => TACTIQ_LIST, "2026-11-28T00:00:00Z");
+    expect(refs).toEqual([{ externalId: "t1", title: "Recruiting sync", date: "2026-12-05", url: "https://app.tactiq.io/m/t1" }]);
+  });
+  it("reads the detailed summary when it is ready", () => {
+    expect(parseTactiqMeeting(JSON.stringify({ detailedSummary: { status: "ready", content: " Recap " } }))).toBe("Recap");
+    expect(parseTactiqMeeting(JSON.stringify({ detailedSummary: { status: "generating", jobId: "j" } }))).toBeNull();
+  });
+  it("falls back to the transcript with speaker names when the summary is not ready or not allowed", async () => {
+    expect(parseTactiqTranscript(JSON.stringify({ entries: [{ speaker: "Sam", text: "I'll fix it." }, { text: "  " }] }))).toBe("Sam: I'll fix it.");
+    const call: Call = async (tool) => {
+      if (tool === "get_meeting") throw new Error("access_required");
+      return JSON.stringify({ entries: [{ speaker: "Avery", text: "Post the role by Friday." }] });
+    };
+    const m = await CONNECTORS.tactiq.read(call, { externalId: "t1", title: "Recruiting sync", date: "2026-12-05", url: null });
+    expect(m).toMatchObject({ kind: "transcript", text: "Avery: Post the role by Friday." });
+  });
+});
+
+describe("sample meetings and card status", () => {
+  it("has fictional meetings for every source, one with a sensitive item to show the seal", () => {
+    for (const id of ["granola", "tactiq"] as const) expect(sampleMeetings(id).length).toBeGreaterThan(0);
+    expect(sampleMeetings("granola").some((m) => /accommodation/i.test(m.text))).toBe(true);
+  });
+  it("shows status as words a person can read, with problems before pause", () => {
+    const base: Omit<Saved, "mode"> = { paused: false, since: "", lastSyncAt: null, seen: [], log: [], problem: null };
+    expect(statusOf({ ...base, mode: "off" }, false)).toBe("off");
+    expect(statusOf({ ...base, mode: "live" }, true)).toBe("syncing");
+    expect(statusOf({ ...base, mode: "live", problem: "reconnect" }, false)).toBe("reconnect");
+    expect(statusOf({ ...base, mode: "live", paused: true }, false)).toBe("paused");
+    expect(statusOf({ ...base, mode: "sample" }, false)).toBe("sample");
+    expect(statusOf({ ...base, mode: "live" }, false)).toBe("live");
+  });
+});
+
+describe("Granola upcoming events", () => {
+  it("never treats an upcoming calendar event as a meeting", async () => {
+    const xml = `<meeting id="evt_9" title="Tomorrow" meeting_at="2026-12-06T10:00:00-05:00"></meeting><meeting id="not_1" title="Done" meeting_at="2026-12-04T10:00:00-05:00"></meeting>`;
+    let args: Record<string, unknown> = {};
+    const refs = await CONNECTORS.granola.list(async (_t, a) => { args = a; return xml; }, "2026-11-28T00:00:00Z");
+    expect(refs.map((r) => r.externalId)).toEqual(["not_1"]);
+    expect(typeof args.to_date).toBe("string");
+  });
+});

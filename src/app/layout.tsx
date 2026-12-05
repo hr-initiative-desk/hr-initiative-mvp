@@ -6,6 +6,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import ConvexClerk from "@/components/ConvexClerk";
 import { backendMode } from "@/lib/config";
 import DeskProvider from "@/components/desk/Providers";
+import { SyncProvider } from "@/components/desk/MeetingSync";
 import AppShell from "@/components/shell/AppShell";
 
 const cinzel = Cinzel({
@@ -52,10 +53,10 @@ export default function RootLayout({
       <body className="min-h-full">
         {backendMode ? (
           <ClerkProvider>
-            <ConvexClerk><DeskProvider><AppShell>{children}</AppShell></DeskProvider></ConvexClerk>
+            <ConvexClerk><DeskProvider><SyncProvider><AppShell>{children}</AppShell></SyncProvider></DeskProvider></ConvexClerk>
           </ClerkProvider>
         ) : (
-          <DeskProvider><AppShell>{children}</AppShell></DeskProvider>
+          <DeskProvider><SyncProvider><AppShell>{children}</AppShell></SyncProvider></DeskProvider>
         )}
       </body>
     </html>
