@@ -20,11 +20,13 @@ import type { Proposal } from "@/lib/extraction/postpass";
  * R13 acceptProposal on a proposal its creator already approved returns the item it created (same id), with no second item and no second "created" event; edits sent with the retry are ignored. rejectProposal on an already rejected proposal is a no-op. Accepting a rejected proposal or rejecting an approved one throws Conflict.
  * R14 A move or seal change that changes nothing returns the item and writes no event. moveItem takes an optional `expected` status; if the item's current status differs, it throws Conflict and changes nothing. inviteToItem writes an "invited" event only when the invite is new.
  * R15 undoEvent throws Conflict, changing nothing, when the event was already undone, or when any field the event changed no longer holds the event's "after" value (someone changed it since). An event stays undone for good: after an undo is itself undone (redo), only the newest event can be undone.
+ * R16 Projects: saveMeeting stores input.project trimmed, or null when blank (never the creator-only meeting title) or when the sensitivity net flags it; longer than 80 characters: AccessDenied.
+ *     acceptProposal copies the meeting's project and the proposal's RASCI names (roles) onto the item. A sealed item's roles are as sealed as the item.
  */
 export interface Repo {
   createWorkspace(actor: UserId, name: string): Promise<Workspace>;
   addMember(actor: UserId, workspaceId: string, userId: UserId, role?: "member"): Promise<void>;
-  saveMeeting(actor: UserId, workspaceId: string, input: { title: string; notes: string; meetingDate?: string | null; clientKey?: string }): Promise<Meeting>;
+  saveMeeting(actor: UserId, workspaceId: string, input: { title: string; notes: string; meetingDate?: string | null; clientKey?: string; project?: string | null }): Promise<Meeting>;
   listMeetings(actor: UserId, workspaceId: string): Promise<Meeting[]>;
   saveProposals(actor: UserId, meetingId: string, proposals: Proposal[]): Promise<StoredProposal[]>;
   listProposals(actor: UserId, workspaceId: string, opts?: { status?: StoredProposal["status"] }): Promise<StoredProposal[]>;

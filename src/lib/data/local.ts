@@ -1,6 +1,7 @@
 // Local adapter: in-memory, optionally persisted to a Storage (localStorage in the browser). Enforces Repo rules in code.
 import type { Repo } from "./repo";
-import { AccessDenied, Conflict, NotFound, type Item, type ItemEvent, type Meeting, type StoredProposal, type UserId, type Workspace } from "./types";
+import { projectName, rolesOf } from "./projects";
+import { AccessDenied, Conflict, MAX_PROJECT, NotFound, type Item, type ItemEvent, type Meeting, type StoredProposal, type UserId, type Workspace } from "./types";
 
 export type KV = { getItem(k: string): string | null; setItem(k: string, v: string): void };
 
@@ -71,13 +72,15 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
       requireMember(actor, workspaceId);
       const ck = input.clientKey;
       if (ck !== undefined && ck.length > 100) throw new AccessDenied("Key too long");
+      if (typeof input.project === "string" && input.project.trim().length > MAX_PROJECT) throw new AccessDenied("Project name too long");
       const slot = ck !== undefined ? JSON.stringify([actor, workspaceId, ck]) : null;
       s.meetingKeys ??= {};
       if (slot && s.meetingKeys[slot]) {
         const prior = s.meetings.find((x) => x.id === s.meetingKeys![slot]);
         if (prior) return clone(prior);
       }
-      const m: Meeting = { id: id(), workspaceId, createdBy: actor, title: input.title, notes: input.notes, meetingDate: input.meetingDate ?? null, createdAt: now() };
+      const project = projectName(input.project);
+      const m: Meeting = { id: id(), workspaceId, createdBy: actor, title: input.title, notes: input.notes, meetingDate: input.meetingDate ?? null, createdAt: now(), project };
       s.meetings.push(m);
       if (slot) s.meetingKeys[slot] = m.id;
       save();
@@ -115,6 +118,8 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
         ownerName: edits.ownerName !== undefined ? edits.ownerName : d.owner.name,
         dueDate: edits.dueDate !== undefined ? edits.dueDate : d.due.date,
         hrFunction: d.hr_function, sealed: d.sensitivity.level === "sealed", sourceQuote: d.source_quote,
+        project: s.meetings.find((m) => m.id === p.meetingId)?.project ?? null,
+        roles: rolesOf(d.rasci),
       };
       s.items.push(item);
       p.status = "approved";

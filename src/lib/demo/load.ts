@@ -4,14 +4,13 @@
 import type { Repo } from "@/lib/data/repo";
 import { Conflict, type ItemStatus } from "@/lib/data/types";
 import { postPass } from "@/lib/extraction/postpass";
-import { SEED_MEETING } from "@/lib/data/seed";
-import { DEMO_EXTRACTION, DEMO_KEY, DEMO_PEOPLE, DEMO_PLAN } from "./script";
+import { DEMO_MEETINGS, DEMO_PEOPLE, type DemoMeeting } from "./script";
 
 export type DemoResult = { approved: number; waiting: number; sealed: number };
 
-/** The demo proposals after the real post-pass. */
-export function demoProposals() {
-  return postPass(DEMO_EXTRACTION, { notes: SEED_MEETING.notes, meetingDate: SEED_MEETING.meetingDate, knownPeople: DEMO_PEOPLE.map((p) => p.name) });
+/** One demo meeting's proposals after the real post-pass (the first meeting when none is given). */
+export function demoProposals(m: DemoMeeting = DEMO_MEETINGS[0]) {
+  return postPass(m.extraction, { notes: m.notes, meetingDate: m.meetingDate, knownPeople: DEMO_PEOPLE.map((p) => p.name) });
 }
 
 const PATH: Record<ItemStatus, ItemStatus[]> = { open: [], in_progress: ["in_progress"], done: ["in_progress", "done"] };
@@ -28,10 +27,15 @@ export function loadDemo(repo: Repo, actor: string, workspaceId: string): Promis
 }
 
 async function loadOnce(repo: Repo, actor: string, workspaceId: string): Promise<DemoResult> {
-  const meeting = await repo.saveMeeting(actor, workspaceId, { title: SEED_MEETING.title, notes: SEED_MEETING.notes, meetingDate: SEED_MEETING.meetingDate, clientKey: DEMO_KEY });
-  const stored = await repo.saveProposals(actor, meeting.id, demoProposals());
   const out: DemoResult = { approved: 0, waiting: 0, sealed: 0 };
-  for (const step of DEMO_PLAN) {
+  for (const m of DEMO_MEETINGS) await loadMeeting(repo, actor, workspaceId, m, out);
+  return out;
+}
+
+async function loadMeeting(repo: Repo, actor: string, workspaceId: string, m: DemoMeeting, out: DemoResult) {
+  const meeting = await repo.saveMeeting(actor, workspaceId, { title: m.title, notes: m.notes, meetingDate: m.meetingDate, clientKey: m.key, project: m.project });
+  const stored = await repo.saveProposals(actor, meeting.id, demoProposals(m));
+  for (const step of m.plan) {
     const p = stored.find((s) => s.data.temp_id === step.temp_id);
     if (!p) continue;
     if (step.to === "review") { if (p.status === "open") out.waiting++; continue; }
@@ -51,5 +55,4 @@ async function loadOnce(repo: Repo, actor: string, workspaceId: string): Promise
       at = item.status;
     }
   }
-  return out;
 }

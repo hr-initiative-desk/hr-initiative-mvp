@@ -5,6 +5,9 @@ import { CheckCheck, Eye, FileText, ListChecks } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import ProposalCard from "@/components/desk/ProposalCard";
 import HandItem from "@/components/desk/HandItem";
+import { ProjectPicker, projectLabel } from "@/components/desk/Projects";
+import { NO_PROJECT, proposalProject } from "@/lib/projects/summary";
+import { MAX_PROJECT } from "@/lib/data/types";
 import { Button, Empty, Field, PageHeader, Panel, Stat, fieldClass } from "@/ui/kit";
 import type { Reader } from "@/lib/ai/select";
 import { copy } from "@/ui/copy";
@@ -12,22 +15,36 @@ import { copy } from "@/ui/copy";
 export default function IntakePage() {
   const desk = useDesk();
   const { draft } = desk;
-  const standard = desk.proposals.filter((p) => p.data.sensitivity.level !== "sealed");
+  const proposals = desk.project === null ? desk.proposals : desk.proposals.filter((p) => proposalProject(p, desk.meetings) === desk.project);
+  const standard = proposals.filter((p) => p.data.sensitivity.level !== "sealed");
   const stats = {
-    actions: desk.proposals.length,
-    owner: desk.proposals.filter((p) => !p.data.owner.name).length,
-    date: desk.proposals.filter((p) => !p.data.due.date).length,
-    sealed: desk.proposals.filter((p) => p.data.sensitivity.level === "sealed").length,
+    actions: proposals.length,
+    owner: proposals.filter((p) => !p.data.owner.name).length,
+    date: proposals.filter((p) => !p.data.due.date).length,
+    sealed: proposals.filter((p) => p.data.sensitivity.level === "sealed").length,
   };
   return (
     <>
-      <PageHeader title={copy.intake.title} subtitle={copy.intake.subtitle} />
+      <PageHeader title={copy.intake.title} subtitle={copy.intake.subtitle} actions={<ProjectPicker />} />
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div className="flex flex-col gap-5">
           <Panel title={copy.intake.sources} icon={FileText} id="sources">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,11rem)]">
               <Field label={copy.desk.meetingTitle}><input value={draft.title} onChange={(e) => desk.setDraft({ title: e.target.value })} className={fieldClass} /></Field>
               <Field label={copy.desk.meetingDate}><input type="date" value={draft.date} onChange={(e) => desk.setDraft({ date: e.target.value })} className={fieldClass} /></Field>
+            </div>
+            <div className="mt-3">
+              <Field label={copy.projects.field} hint={copy.projects.fieldHint}>
+                <input
+                  value={draft.project}
+                  maxLength={MAX_PROJECT}
+                  list="hrid-projects"
+                  placeholder={desk.project && desk.project !== NO_PROJECT ? desk.project : ""}
+                  onChange={(e) => desk.setDraft({ project: e.target.value })}
+                  className={fieldClass}
+                />
+                <datalist id="hrid-projects">{desk.projects.filter((p) => p.name).map((p) => <option key={p.key} value={projectLabel(p)} />)}</datalist>
+              </Field>
             </div>
             <div className="mt-3">
               <Field label={copy.desk.notesLabel}>
@@ -72,7 +89,7 @@ export default function IntakePage() {
           title={copy.intake.needsYes}
           icon={CheckCheck}
           id="needs-yes"
-          meta={desk.proposals.length ? copy.intake.waiting(desk.proposals.length) : undefined}
+          meta={proposals.length ? copy.intake.waiting(proposals.length) : undefined}
         >
           {standard.length > 1 ? (
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -80,11 +97,11 @@ export default function IntakePage() {
               <Button icon={CheckCheck} size="sm" disabled={desk.pending.has("approve-all")} onClick={() => desk.approveAll()}>{copy.desk.approveAll(standard.length)}</Button>
             </div>
           ) : null}
-          {desk.proposals.length === 0 ? (
+          {proposals.length === 0 ? (
             <Empty>{desk.viewerIsColleague ? copy.desk.colleagueProposals : copy.regions.review.empty}</Empty>
           ) : (
             <ol className="flex flex-col">
-              {desk.proposals.map((p, k) => (
+              {proposals.map((p, k) => (
                 <ProposalCard
                   key={p.id}
                   n={k + 1}

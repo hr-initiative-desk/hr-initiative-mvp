@@ -8,7 +8,7 @@ export default defineSchema({
   members: defineTable({ workspaceId: v.id("workspaces"), userId: v.string(), role: v.union(v.literal("owner"), v.literal("member")) })
     .index("by_ws_user", ["workspaceId", "userId"])
     .index("by_user", ["userId"]),
-  meetings: defineTable({ workspaceId: v.id("workspaces"), createdBy: v.string(), title: v.string(), notes: v.string(), meetingDate: v.union(v.string(), v.null()), createdAt: v.string(), clientKey: v.optional(v.string()) })
+  meetings: defineTable({ workspaceId: v.id("workspaces"), createdBy: v.string(), title: v.string(), notes: v.string(), meetingDate: v.union(v.string(), v.null()), createdAt: v.string(), clientKey: v.optional(v.string()), project: v.optional(v.union(v.string(), v.null())) })
     .index("by_ws_creator", ["workspaceId", "createdBy"])
     .index("by_ws_creator_key", ["workspaceId", "createdBy", "clientKey"]),
   proposals: defineTable({ meetingId: v.id("meetings"), workspaceId: v.id("workspaces"), createdBy: v.string(), status: v.union(v.literal("open"), v.literal("approved"), v.literal("rejected")), data: v.any() })
@@ -18,6 +18,9 @@ export default defineSchema({
     workspaceId: v.id("workspaces"), createdBy: v.string(), proposalId: v.union(v.id("proposals"), v.null()),
     title: v.string(), detail: v.union(v.string(), v.null()), status: v.union(v.literal("open"), v.literal("in_progress"), v.literal("done")),
     ownerName: v.union(v.string(), v.null()), dueDate: v.union(v.string(), v.null()), hrFunction: v.string(), sealed: v.boolean(), sourceQuote: v.string(),
+    // R16 (optional, so items made before projects stay valid).
+    project: v.optional(v.union(v.string(), v.null())),
+    roles: v.optional(v.union(v.null(), v.object({ responsible: v.union(v.string(), v.null()), approve: v.union(v.string(), v.null()), consult: v.array(v.string()), support: v.array(v.string()), inform: v.array(v.string()) }))),
   }).index("by_ws", ["workspaceId"]).index("by_proposal", ["proposalId"]),
   invites: defineTable({ itemId: v.id("items"), userId: v.string(), acceptedAt: v.union(v.string(), v.null()) })
     .index("by_item_user", ["itemId", "userId"])

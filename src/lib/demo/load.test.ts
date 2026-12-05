@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { createLocalRepo } from "@/lib/data/local";
-import { DEMO_EXTRACTION, DEMO_PEOPLE } from "./script";
+import { DEMO_MEETINGS, DEMO_PEOPLE } from "./script";
 import { demoProposals } from "./load";
 import { demoSuite, ME, MATE } from "./suite";
 
@@ -13,19 +13,34 @@ demoSuite("local", async () => {
 });
 
 describe("demo script", () => {
-  it("passes the real post-pass with no grounding flags", () => {
-    const ps = demoProposals();
-    expect(ps).toHaveLength(DEMO_EXTRACTION.items.length);
-    for (const p of ps) expect(p.flags.filter((f) => f !== "sealed_by_net")).toEqual([]);
+  const all = () => DEMO_MEETINGS.flatMap((m) => demoProposals(m));
+
+  it("passes the real post-pass with no grounding flags, in every meeting", () => {
+    for (const m of DEMO_MEETINGS) {
+      const ps = demoProposals(m);
+      expect(ps).toHaveLength(m.extraction.items.length);
+      for (const p of ps) expect(p.flags.filter((f) => f !== "sealed_by_net"), `${m.key} ${p.temp_id}`).toEqual([]);
+      for (const step of m.plan) expect(ps.some((p) => p.temp_id === step.temp_id)).toBe(true);
+    }
+  });
+
+  it("uses one meeting key per project and keeps the first key from before projects", () => {
+    expect(DEMO_MEETINGS[0].key).toBe("hrid-demo-v1");
+    expect(new Set(DEMO_MEETINGS.map((m) => m.key)).size).toBe(DEMO_MEETINGS.length);
+    expect(new Set(DEMO_MEETINGS.map((m) => m.project)).size).toBe(DEMO_MEETINGS.length);
   });
 
   it("only names fictional demo people, and blanks stay blank", () => {
     const names = new Set<string>(DEMO_PEOPLE.map((p) => p.name));
-    for (const p of demoProposals()) {
+    for (const p of all()) {
       const r = p.rasci;
       for (const n of [p.owner.name, r.responsible, r.approve, ...r.consult, ...r.support, ...r.inform]) if (n) expect(names.has(n)).toBe(true);
     }
-    expect(demoProposals().filter((p) => p.owner.name === null).map((p) => p.temp_id)).toEqual(["laptops", "cutover"]);
+    expect(all().filter((p) => p.owner.name === null).map((p) => p.temp_id)).toEqual(["laptops", "cutover", "training", "publish"]);
+  });
+
+  it("only the medical leave and accommodation cards are sealed", () => {
+    expect(all().filter((p) => p.sensitivity.level === "sealed").map((p) => p.temp_id).sort()).toEqual(["accommodation", "buddy"]);
   });
 
   it("the medical leave card is sealed even if the script said standard", () => {
@@ -34,7 +49,7 @@ describe("demo script", () => {
   });
 
   it("has no field that scores or rates a person", () => {
-    const text = JSON.stringify(DEMO_EXTRACTION).toLowerCase();
+    const text = JSON.stringify(DEMO_MEETINGS.map((m) => m.extraction)).toLowerCase();
     for (const w of ["score", "rating", "performance", "risk of"]) expect(text.includes(w)).toBe(false);
   });
 });

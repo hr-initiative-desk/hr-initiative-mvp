@@ -151,11 +151,11 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 /* ---------- Progress bar: segments by share ---------- */
-export function Progress({ parts, label }: { parts: { value: number; className: string }[]; label: string }) {
-  const total = parts.reduce((a, p) => a + p.value, 0) || 1;
+export function Progress({ parts, label, total: of }: { parts: { value: number; className?: string; color?: string }[]; label: string; total?: number }) {
+  const total = of ?? (parts.reduce((a, p) => a + p.value, 0) || 1);
   return (
     <div role="img" aria-label={label} className="mt-2 flex h-2 overflow-hidden rounded-[2px] bg-stone-2">
-      {parts.map((p, i) => <i key={i} className={cx("block h-full", p.className)} style={{ width: `${(p.value / total) * 100}%` }} />)}
+      {parts.map((p, i) => <i key={i} className={cx("block h-full", p.className)} style={{ width: `${(p.value / total) * 100}%`, ...(p.color ? { background: p.color } : {}) }} />)}
     </div>
   );
 }

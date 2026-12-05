@@ -16,6 +16,8 @@ import { z } from "zod";
 import type { Doc, Id } from "./_generated/dataModel";
 import { Item as ItemSchema } from "../src/lib/extraction/schema";
 import { scanSensitivity } from "../src/lib/sensitivity";
+import { projectName, rolesOf } from "../src/lib/data/projects";
+import { MAX_PROJECT } from "../src/lib/data/types";
 import { canRead, fail, isMember, load, loadMaybe, memberWorkspace, readableItem, who, whoMaybe } from "./lib/access";
 
 const status = v.union(v.literal("open"), v.literal("in_progress"), v.literal("done"));
@@ -32,11 +34,12 @@ const tooLong = (s: string | null | undefined, n: number) => typeof s === "strin
 
 // Domain shapes (id, not _id), matching src/lib/data/types.ts.
 const wsOut = (w: Doc<"workspaces">) => ({ id: w._id as string, name: w.name, ownerId: w.ownerId });
-const meetingOut = (m: Doc<"meetings">) => ({ id: m._id as string, workspaceId: m.workspaceId as string, createdBy: m.createdBy, title: m.title, notes: m.notes, meetingDate: m.meetingDate, createdAt: m.createdAt });
+const meetingOut = (m: Doc<"meetings">) => ({ id: m._id as string, workspaceId: m.workspaceId as string, createdBy: m.createdBy, title: m.title, notes: m.notes, meetingDate: m.meetingDate, createdAt: m.createdAt, project: m.project ?? null });
 const proposalOut = (p: Doc<"proposals">) => ({ id: p._id as string, meetingId: p.meetingId as string, workspaceId: p.workspaceId as string, createdBy: p.createdBy, status: p.status, data: p.data });
 const itemOut = (i: Doc<"items">) => ({
   id: i._id as string, workspaceId: i.workspaceId as string, createdBy: i.createdBy, proposalId: i.proposalId as string | null,
   title: i.title, detail: i.detail, status: i.status, ownerName: i.ownerName, dueDate: i.dueDate, hrFunction: i.hrFunction, sealed: i.sealed, sourceQuote: i.sourceQuote,
+  project: i.project ?? null, roles: i.roles ?? null,
 });
 const eventOut = (e: Doc<"events">) => ({ id: e._id as string, itemId: e.itemId as string, actor: e.actor, action: e.action, before: e.before, after: e.after, at: e.at, ...(e.undoes ? { undoes: e.undoes as string } : {}) });
 
@@ -131,18 +134,18 @@ export const listMembers = query({
 });
 
 export const saveMeeting = mutation({
-  args: { workspaceId: v.string(), title: v.string(), notes: v.string(), meetingDate: v.optional(v.union(v.string(), v.null())), clientKey: v.optional(v.string()) },
-  handler: async (ctx, { workspaceId, title, notes, meetingDate, clientKey }) => {
+  args: { workspaceId: v.string(), title: v.string(), notes: v.string(), meetingDate: v.optional(v.union(v.string(), v.null())), clientKey: v.optional(v.string()), project: v.optional(v.union(v.string(), v.null())) },
+  handler: async (ctx, { workspaceId, title, notes, meetingDate, clientKey, project }) => {
     const me = await who(ctx);
     const ws = await memberWorkspace(ctx, me, workspaceId);
     if (ws.archivedAt !== undefined) return fail("Conflict"); // convex/demo.ts D2: the desk was reset
-    if (tooLong(title, MAX.meetingTitle) || tooLong(notes, MAX.notes) || tooLong(clientKey, 100) || (meetingDate != null && !ISO_DATE.test(meetingDate))) return fail("AccessDenied");
+    if (tooLong(title, MAX.meetingTitle) || tooLong(notes, MAX.notes) || tooLong(clientKey, 100) || (typeof project === "string" && project.trim().length > MAX_PROJECT) || (meetingDate != null && !ISO_DATE.test(meetingDate))) return fail("AccessDenied");
     if (clientKey !== undefined) {
       // R11: a retried submit returns the first meeting.
       const prior = await ctx.db.query("meetings").withIndex("by_ws_creator_key", (q) => q.eq("workspaceId", ws._id).eq("createdBy", me).eq("clientKey", clientKey)).first();
       if (prior) return meetingOut(prior);
     }
-    const id = await ctx.db.insert("meetings", { workspaceId: ws._id, createdBy: me, title, notes, meetingDate: meetingDate ?? null, createdAt: now(), ...(clientKey !== undefined ? { clientKey } : {}) });
+    const id = await ctx.db.insert("meetings", { workspaceId: ws._id, createdBy: me, title, notes, meetingDate: meetingDate ?? null, createdAt: now(), project: projectName(project), ...(clientKey !== undefined ? { clientKey } : {}) });
     return meetingOut((await ctx.db.get(id))!);
   },
 });
@@ -211,6 +214,8 @@ export const acceptProposal = mutation({
       ownerName,
       dueDate: edits.dueDate !== undefined ? edits.dueDate : d.due.date,
       hrFunction: d.hr_function, sealed, sourceQuote: d.source_quote,
+      // R16: the meeting's project and the proposal's RASCI names travel with the item.
+      project: (await ctx.db.get(p.meetingId))?.project ?? null, roles: rolesOf(d.rasci),
     });
     await ctx.db.patch(p._id, { status: "approved" });
     const item = (await ctx.db.get(id))!;

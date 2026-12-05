@@ -32,7 +32,7 @@ export function createConvexRepo(t: Transport): Repo {
   return {
     createWorkspace: (a, name) => m<Workspace>(a, "createWorkspace", { name }),
     addMember: async (a, workspaceId, userId) => { await m(a, "addMember", { workspaceId, userId }); },
-    saveMeeting: (a, workspaceId, input) => m<Meeting>(a, "saveMeeting", { workspaceId, title: input.title, notes: input.notes, meetingDate: input.meetingDate ?? null, ...(input.clientKey !== undefined ? { clientKey: input.clientKey } : {}) }),
+    saveMeeting: (a, workspaceId, input) => m<Meeting>(a, "saveMeeting", { workspaceId, title: input.title, notes: input.notes, meetingDate: input.meetingDate ?? null, ...(input.clientKey !== undefined ? { clientKey: input.clientKey } : {}), ...(input.project !== undefined ? { project: input.project } : {}) }),
     listMeetings: (a, workspaceId) => q<Meeting[]>(a, "listMeetings", { workspaceId }),
     saveProposals: (a, meetingId, proposals) => m<StoredProposal[]>(a, "saveProposals", { meetingId, proposals }),
     listProposals: (a, workspaceId, o = {}) => q<StoredProposal[]>(a, "listProposals", o.status ? { workspaceId, status: o.status } : { workspaceId }),
