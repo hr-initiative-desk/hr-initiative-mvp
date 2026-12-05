@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONNECTORS, MAX_TEXT, parseGranolaList, parseGranolaMeeting, parseTactiqList, parseTactiqMeeting, parseTactiqTranscript, type Call } from "./registry";
+import { CONNECTORS, MAX_TEXT, parseGranolaList, parseGranolaMeeting, parseGranolaParticipants, parseTactiqAttendees, parseTactiqList, parseTactiqMeeting, parseTactiqTranscript, withAttendees, type Call } from "./registry";
 import { sampleMeetings } from "./samples";
 import { statusOf, type Saved } from "@/components/desk/MeetingSync";
 
@@ -164,5 +164,21 @@ describe("the pick list", () => {
     expect(out.skipped!.map((f) => f.externalId)).toEqual(["skipped-old"]);
     expect(out.skipTracked).toBe(true);
     expect(out.seen).toEqual(old.seen);
+  });
+});
+
+describe("attendees reach the reader", () => {
+  it("reads Granola participants as names only", () => {
+    const xml = "<known_participants>\nAda Byron (note creator) (ada@x.com)\nBo Lin (bo@x.com)\n</known_participants>";
+    expect(parseGranolaParticipants(xml)).toEqual(["Ada Byron", "Bo Lin"]);
+    expect(parseGranolaParticipants("<meeting></meeting>")).toEqual([]);
+  });
+  it("reads Tactiq attendees and drops anything that is not a name", () => {
+    expect(parseTactiqAttendees(JSON.stringify({ attendees: ["Ricky Garrard", "x@y.com", 4, "Ricky Garrard", "Mo Deis"] }))).toEqual(["Ricky Garrard", "Mo Deis"]);
+    expect(parseTactiqAttendees("nope")).toEqual([]);
+  });
+  it("puts an Attendees line first, and nothing when there are none", () => {
+    expect(withAttendees("Recap", ["Ada Byron", "Bo Lin"])).toBe("Attendees: Ada Byron, Bo Lin\n\nRecap");
+    expect(withAttendees("Recap", [])).toBe("Recap");
   });
 });

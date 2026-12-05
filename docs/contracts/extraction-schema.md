@@ -57,6 +57,7 @@ export const Extraction = z.object({
 Deliberately absent: any score, rating, risk level or recommended action about a person. There is no field to put one in (red line 1).
 
 ## 3. Deterministic post-pass (code, not model)
+0. **People only (added 2026-12-05).** An owner or RASCI name that is a tool, an AI or a team (Claude, Code, ChatGPT, Payroll, Legal, "the team") is removed; flag `owner_not_person`. A first name, last name or short form that fits exactly one of `known_people` ("Mo", "Jas", "Okonkwo") becomes that person's full name, with the words from the notes as evidence and as the grounding for step 1. Shared list and matcher: `src/lib/extraction/people.ts`.
 1. **Grounding.** If `owner.name` does not appear in `notes` (case-insensitive, whitespace-normalized), set it to null, status `missing`, add flag `owner_not_in_text`. Same for `due.raw`; if absent, null `date` and flag `due_not_in_text`. If `source_quote` is not a substring of the notes, flag `quote_not_found` and show the card with a warning.
 2. **Dates.** `relative_resolved` is allowed only when `meeting_date` or `meeting.date_stated` exists; otherwise downgrade to `relative_unresolved` and null the date.
 3. **Sensitivity net.** Keyword and pattern list (versioned, `lib/sensitivity/terms.ts`). A hit forces `level = "sealed"` and adds the category. The model can raise sensitivity; the net can only raise it, never lower it. Fail closed.
