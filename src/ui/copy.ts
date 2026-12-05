@@ -2,6 +2,14 @@
 export const copy = {
   appName: "HR Initiative Desk",
   tagline: "Meeting notes in, approved action items out.",
+  // Head tags and share cards (link previews are read without JavaScript, so these live in server metadata).
+  meta: {
+    homeTitle: "HR Initiative Desk: meeting notes in, approved action items out",
+    description: "AI drafts the to-dos from your HR meetings. A person approves each one before it lands, and sensitive items stay sealed. Try the demo desk, no sign-up.",
+    cardDescription: "AI drafts the to-dos from your HR meetings. A person says yes. Sensitive items stay sealed.",
+    cardAlt: "HR Initiative Desk: meeting notes in, approved action items out, beside a screenshot of the desk's Today page.",
+    titles: { intake: "Intake", work: "Work", people: "People", projects: "Projects", room: "Live room", settings: "Settings" },
+  },
   skipToContent: "Skip to content",
   greeting: {
     morning: "Good morning",

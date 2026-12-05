@@ -1,6 +1,6 @@
 // Words for the /welcome landing page. Plain, short, no dashes.
 export const welcome = {
-  metaTitle: "Welcome | HR Initiative Desk",
+  metaTitle: "Welcome",
   metaDescription: "Meeting notes in, approved action items out. Sensitive items stay sealed, and nothing lands without a person saying yes.",
   title: "Meeting notes in. Approved action items out",
   lede: "HR teams leave every meeting with promises scattered across notes. The desk reads the notes, proposes clear action items with an owner and a date, and puts them on one board once a person approves them.",

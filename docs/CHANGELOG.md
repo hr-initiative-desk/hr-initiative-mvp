@@ -284,3 +284,10 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 
 ## The Desk drafts documents (2026-12-05)
 - Type or say "draft an offer letter for the senior recruiter", "write a policy acknowledgment" or "make the weekly status report" in the Desk box. It opens the document studio as a draft, with no agent call: on the matching card when exactly one card fits, otherwise it asks which card with a row of card buttons. The status report opens straight away, and "Draft the weekly status report" joins the Have it do suggestions. Sealed cards and cards whose notes trip the net are never offered (the studio also refuses them itself). `docOf` in `src/lib/desk/route.ts` is tested; `e2e:desk` now checks the pick and the studio opening (30 of 30 locally).
+
+## Launch kit: share card, description, favicon, tab titles (2026-12-05)
+- Share card for every link preview (WhatsApp, LinkedIn, Slack, X): `public/og/home-v1.jpg`, 1200 x 630, 93 KB, with og and twitter tags, width, height, type and alt. Only the home page names a canonical URL.
+- Description rewritten for search and previews (151 characters): what the desk does, the human yes, the sealed lane, and that the demo needs no sign-up.
+- New favicon: a gold tile with an ink tray and a check (notes go in, approved work comes out), replacing the default Next.js mark. SVG, 32 px PNG, a 16/32/48 ICO, a 180 px Apple touch icon, 192 and 512 px icons, and `site.webmanifest`. Theme color matches the ink rail.
+- Every screen has its own tab title ("Work · HR Initiative Desk"); pages give only their short name and the root layout adds the product.
+- `node scripts/brand/make-brand.mjs` regenerates the whole set from `public/favicon.svg` and `scripts/brand/og-card.html` (`--shot` refreshes the screenshot). Change the card's file name (home-v2.jpg) when it changes, so share caches refetch.
