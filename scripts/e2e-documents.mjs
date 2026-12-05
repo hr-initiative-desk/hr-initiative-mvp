@@ -22,7 +22,7 @@ async function run(browser, width) {
   const page = await ctx.newPage();
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`${BASE}/?demo=1`, { waitUntil: "networkidle" });
-  await page.locator("#agent-title").waitFor({ timeout: 30_000 });
+  await page.locator("#docs-title").waitFor({ timeout: 30_000 });
   await page.evaluate(() => localStorage.setItem("hrid-tour-seen", "1"));
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.locator("#docs-title").waitFor({ timeout: 30_000 });

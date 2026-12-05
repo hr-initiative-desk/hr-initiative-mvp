@@ -283,7 +283,7 @@ function FollowRow({ f, d, decision, decide, setText, open }: { f: FollowCard; d
           <label className="mt-2 block">
             <span className="sr-only">{c.draftLabel(f.owner)}</span>
             <textarea value={d.text} onChange={(e) => setText(e.target.value)} readOnly={decision === "approved"} rows={d.channel === "email" ? 6 : 3} maxLength={1500}
-              className="w-full resize-y rounded-lg border border-line-strong bg-raised px-3 py-2 text-[15px] leading-relaxed text-ink transition-colors hover:border-muted focus-visible:border-laurel read-only:bg-stone" />
+              className="w-full resize-y rounded-lg border border-line-strong bg-raised px-3 py-2 text-[0.9375rem] leading-relaxed text-ink transition-colors hover:border-muted focus-visible:border-laurel read-only:bg-stone" />
           </label>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {decision === "approved" ? (
@@ -324,7 +324,7 @@ export function DrawerFollowup({ item, now }: { item: Item; now: Date | null }) 
             <Toggle label={c.channelLabel} value={channel} options={CHANNELS} names={c.channels} onChange={setChannel} />
           </div>
           {channel === "email" ? <p className="mb-1 text-sm text-ink-body"><span className="font-semibold text-muted">{c.subjectLabel}: </span>{d.subject}</p> : null}
-          <p className="whitespace-pre-wrap rounded-lg border border-line bg-stone px-3 py-2.5 text-[15px] text-ink" data-testid="drawer-draft">{d.text}</p>
+          <p className="whitespace-pre-wrap rounded-lg border border-line bg-stone px-3 py-2.5 text-[0.9375rem] text-ink" data-testid="drawer-draft">{d.text}</p>
           <div className="mt-2 flex flex-wrap items-center gap-2"><SendButtons d={d} /></div>
         </>
       ) : <p className="text-sm text-muted">{c.drawer.notEligible}</p>}

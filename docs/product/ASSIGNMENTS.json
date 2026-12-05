@@ -302,88 +302,165 @@
       "id": "insights-admin",
       "title": "Success metrics and admin insights panel: time to completion, tasks completed, estimated time saved, agent assists (section 13.1)",
       "size": "L",
-      "status": "todo",
+      "status": "done",
       "owners": [
         "MohalesD"
       ],
-      "moscow": "Could"
+      "moscow": "Could",
+      "prs": [
+        107
+      ]
     },
     {
       "n": 33,
       "id": "people-profiles-owner-suggest",
-      "title": "People profiles and role-based owner suggestions (in flight in a build thread)",
+      "title": "People profiles and role-based owner suggestions",
       "size": "L",
-      "status": "doing",
+      "status": "done",
       "owners": [],
-      "moscow": "Should"
+      "moscow": "Should",
+      "prs": [
+        106
+      ]
     },
     {
       "n": 34,
       "id": "raci-table-tab",
-      "title": "RACI table tab beside the accountability web (in flight in a build thread)",
+      "title": "RACI table tab beside the accountability web",
       "size": "M",
-      "status": "doing",
+      "status": "done",
       "owners": [],
-      "moscow": "Should"
+      "moscow": "Should",
+      "prs": [
+        106
+      ]
     },
     {
       "n": 35,
       "id": "work-drag-drop",
-      "title": "Drag and drop on Work (in flight in a build thread)",
+      "title": "Drag and drop on Work",
       "size": "M",
-      "status": "doing",
+      "status": "done",
       "owners": [],
-      "moscow": "Could"
+      "moscow": "Could",
+      "prs": [
+        111
+      ]
     },
     {
       "n": 36,
       "id": "landing-highlight",
-      "title": "Landing page highlight section (in flight in a build thread)",
+      "title": "Landing page highlight section",
       "size": "S",
-      "status": "doing",
+      "status": "done",
       "owners": [],
-      "moscow": "Could"
+      "moscow": "Could",
+      "prs": [
+        111
+      ]
     },
     {
       "n": 37,
       "id": "text-size-control",
-      "title": "Text size accessibility control (in flight in a build thread)",
+      "title": "Text size accessibility control",
       "size": "S",
-      "status": "doing",
+      "status": "done",
       "owners": [],
-      "moscow": "Should"
+      "moscow": "Should",
+      "prs": [
+        111
+      ]
     },
     {
       "n": 38,
       "id": "live-room-explainer-test",
-      "title": "Live Room explainer and a multi-user test (in flight in a build thread)",
+      "title": "Live Room explainer and a multi-user test",
       "size": "M",
-      "status": "doing",
+      "status": "done",
       "owners": [],
-      "moscow": "Should"
+      "moscow": "Should",
+      "prs": [
+        101
+      ]
     },
     {
       "n": 39,
       "id": "desk-mcp-server",
-      "title": "Desk as an MCP server (PR 100)",
+      "title": "Desk as an MCP server, with sign-in from Claude and ChatGPT (PRs 100, 108)",
       "size": "L",
       "status": "done",
       "owners": [],
       "moscow": "Could",
       "prs": [
-        100
+        100,
+        108
       ]
     },
     {
       "n": 40,
-      "id": "document-drafting",
-      "title": "Draft documents end to end: offer letter, policy acknowledgment, weekly status report",
+      "id": "guide-mode",
+      "title": "Guide mode: a pointing hand with a voice (PR 104)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        104
+      ]
+    },
+    {
+      "n": 41,
+      "id": "follow-up-agent",
+      "title": "Follow-up agent and overnight desk (PRs 103, 105)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        103,
+        105
+      ]
+    },
+    {
+      "n": 42,
+      "id": "unified-desk-stop",
+      "title": "Unified Desk with a Stop button (in flight in a build thread)",
+      "size": "M",
+      "status": "doing",
+      "owners": [],
+      "moscow": "Should"
+    },
+    {
+      "n": 43,
+      "id": "document-production",
+      "title": "End-to-end document production: offer letter, policy acknowledgment, weekly status report (PR 115)",
       "size": "L",
       "status": "done",
       "owners": [
         "MohalesD"
       ],
-      "moscow": "Could"
+      "moscow": "Could",
+      "prs": [
+        115
+      ]
+    },
+    {
+      "n": 44,
+      "id": "today-projects-clarity",
+      "title": "Today projects and board panels clarity, with project pages (in flight in a build thread)",
+      "size": "M",
+      "status": "doing",
+      "owners": [],
+      "moscow": "Should"
+    },
+    {
+      "n": 45,
+      "id": "skip-undo",
+      "title": "Undo for Skip, a Skipped list and an undo audit (in flight in a build thread)",
+      "size": "S",
+      "status": "doing",
+      "owners": [],
+      "moscow": "Should"
     }
   ]
 }

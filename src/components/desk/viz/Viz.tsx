@@ -14,6 +14,7 @@ import { Button, Chip, FunctionChip, Panel, areaName, selectClass, fieldClass } 
 import { NO_FILTER, areasOf, blastOf, blockCounts, isFiltered, isLate, matches, ownersOf, type Blast, type StatusFilter, type VizFilter, type VizNode } from "@/lib/viz/nodes";
 import { daysUntil, shortDate } from "@/ui/format";
 import { copy } from "@/ui/copy";
+import { landOn } from "@/lib/land/land";
 
 const V = copy.viz;
 export const MARK: Record<string, string> = { TA: "--w-ta-mark", ON: "--w-on-mark", TR: "--w-tr-mark", PY: "--w-py-mark", PD: "--w-pd-mark", ER: "--w-er-mark", EX: "--w-ex-mark", OPS: "--w-ops-mark", OFF: "--w-off-mark" };
@@ -149,6 +150,8 @@ type Props = {
   groups: { key: string; head: ReactNode; ids: string[] }[];
   /** Under the list (the pressure map's reading guide). */
   footer?: ReactNode;
+  /** The headline counts, shown as a row above the drawing so they are the first thing read, not a footnote. */
+  counts?: { key: string; label: string; value: number; swatch: ReactNode }[];
   /** Max drawing width inline (px). */
   maxInline: number;
 };
@@ -259,9 +262,10 @@ function VizBody(p: Props & { now: Date; expanded: boolean }) {
   };
   const goTo = (n: VizNode) => {
     if (n.kind === "card") { desk.openItem(n.id); return; }
+    // A proposal lives on Intake: land on that exact proposal (scroll to it, post-it glow), not just the list.
     if (p.expanded) dlgClose();
-    if (path === "/intake") document.getElementById("needs-yes")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    else router.push("/intake#needs-yes");
+    landOn({ id: n.id, kind: "item" });
+    if (path !== "/intake") router.push("/intake");
   };
   const dlgClose = () => (stage.current?.closest("dialog") as HTMLDialogElement | null)?.close();
   const enter = (id: string, el: Element | null, pinned = false) => { setHot(id); setLast(id); if (el) place(id, el, pinned); };
@@ -306,11 +310,24 @@ function VizBody(p: Props & { now: Date; expanded: boolean }) {
         ) : <div className="h-80" />}
       </div>
       {tipNode && tip ? <VizTip n={tipNode} k={numberOf.get(tipNode.id) ?? 0} tip={tip} width={tip.w} now={p.now} why={p.why(tipNode)} holds={holds.get(tipNode.id) ?? 0} byId={byId} onOpen={() => goTo(tipNode)} /> : null}
-      <p className="mt-2 text-xs text-muted">{coarse ? V.touchHint : V.pointerHint}</p>
+      <p className="mt-2 text-sm text-muted">{coarse ? V.touchHint : V.pointerHint}</p>
     </div>
   );
 
   const keyBox = <VizKey nodes={p.nodes} extra={p.keyExtra} />;
+  const countRow = p.counts?.length ? (
+    <ul aria-label={V.countsLabel(p.title)} className={`grid grid-cols-2 gap-2 ${p.counts.length > 3 ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
+      {p.counts.map((c) => (
+        <li key={c.key} className="flex items-center gap-2.5 rounded-lg border border-line bg-raised px-3 py-2">
+          {c.swatch}
+          <span className="min-w-0">
+            <span className="block text-2xl font-bold leading-none tabular-nums text-ink">{c.value}</span>
+            <span className="mt-0.5 block text-sm font-semibold leading-tight text-ink-body">{c.label}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  ) : null;
   const blastBox = (
     <BlastPanel sel={sel} k={sel ? numberOf.get(sel.id) ?? 0 : 0} blast={lastBlast} byId={byId} numberOf={numberOf}
       only={only} setOnly={p.expanded ? setOnly : undefined}
@@ -324,6 +341,7 @@ function VizBody(p: Props & { now: Date; expanded: boolean }) {
   if (!p.expanded) {
     return (
       <div className="@container">
+        {countRow ? <div className="mb-4">{countRow}</div> : null}
         {drawing}
         <div className="mt-4 grid grid-cols-1 gap-4 @[600px]:grid-cols-2">
           {keyBox}
@@ -336,6 +354,7 @@ function VizBody(p: Props & { now: Date; expanded: boolean }) {
   }
   return (
     <div className="flex flex-col gap-4">
+      {countRow}
       <Toolbar nodes={p.nodes} filter={filter} setFilter={(f) => { setFilter(f); if (!isFiltered(f)) setOnly(false); }} zoom={zoom} setZoom={setZoom} count={visible.length} />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0">
@@ -368,7 +387,7 @@ function VizTip({ n, k, tip, width, now, why, holds, byId, onOpen }: { n: VizNod
       className={`absolute z-20 w-72 rounded-xl border border-line-strong bg-raised p-3.5 text-sm shadow-2 motion-safe:animate-[fadein_.12s_ease-out_both] ${tip.pinned ? "" : "pointer-events-none"}`}
       style={{ left, transform: "translateX(-50%)", ...(tip.above ? { bottom: `calc(100% - ${tip.y - 22}px)` } : { top: tip.y + 22 }) }}>
       <p className="flex items-start gap-2 font-semibold leading-snug text-ink">
-        <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-line-strong text-[10px] tabular-nums">{k + 1}</span>
+        <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-line-strong text-[0.75rem] tabular-nums">{k + 1}</span>
         <span className="min-w-0">{n.title}</span>
       </p>
       <div className="mt-2 flex flex-wrap gap-1.5">
@@ -383,7 +402,7 @@ function VizTip({ n, k, tip, width, now, why, holds, byId, onOpen }: { n: VizNod
         {holds ? row(V.tip.holds, V.cards(holds)) : null}
         {row(V.tip.people, V.tip.peopleList(n.people))}
       </dl>
-      <p className="mt-2.5 rounded-lg bg-stone px-2.5 py-1.5 text-xs text-ink-body"><span className="font-semibold">{V.tip.why}: </span>{why}</p>
+      <p className="mt-2.5 rounded-lg bg-stone px-2.5 py-1.5 text-sm text-ink-body"><span className="font-semibold">{V.tip.why}: </span>{why}</p>
       {tip.pinned ? (
         <Button variant="primary" size="sm" icon={ArrowRight} className="mt-2.5 w-full" onClick={onOpen}>{n.kind === "card" ? V.tip.open : V.tip.toIntake}</Button>
       ) : null}
@@ -401,7 +420,7 @@ function VizKey({ nodes, extra }: { nodes: VizNode[]; extra?: ReactNode }) {
   return (
     <div className="rounded-xl border border-line bg-stone/50 p-3.5">
       <h3 className="text-sm font-semibold text-ink">{V.legend}</h3>
-      <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-ink-body">
+      <ul className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1.5 text-sm text-ink-body @[420px]:grid-cols-2 sm:grid-cols-2">
         {item(<Swatch><circle r={7} fill="var(--stone-2)" stroke="var(--muted)" strokeWidth={2.5} /></Swatch>, V.marks.card)}
         {item(<Swatch><circle r={7} fill="var(--raised)" stroke="var(--muted)" strokeWidth={2} strokeDasharray="3 2.5" /></Swatch>, V.marks.proposal)}
         {item(<Swatch><circle r={10} fill="none" stroke="var(--warn)" strokeWidth={1.5} strokeDasharray="2.5 2.5" /><circle r={6} fill="var(--muted)" /></Swatch>, V.marks.gap)}
@@ -410,8 +429,8 @@ function VizKey({ nodes, extra }: { nodes: VizNode[]; extra?: ReactNode }) {
         {item(<Swatch><path d="M-11 4Q0 -8 9 0" fill="none" stroke="var(--muted)" strokeWidth={1.5} strokeDasharray="4 3" /><path d="M6 -3L11 1L6 4z" fill="var(--muted)" /></Swatch>, V.marks.link)}
       </ul>
       {extra}
-      <p className="mt-3 text-xs font-semibold text-muted">{V.areas}</p>
-      <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1.5 text-xs text-ink-body">
+      <p className="mt-3 text-sm font-semibold text-muted">{V.areas}</p>
+      <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1.5 text-sm text-ink-body">
         {areas.map((a) => (
           <li key={a} className="flex items-center gap-1.5"><span className="size-3 shrink-0 rounded-full" style={{ background: markOf(a) }} aria-hidden />{areaName(a)}</li>
         ))}
@@ -428,7 +447,7 @@ function BlastPanel({ sel, k, blast, byId, numberOf, only, setOnly, onClear, onO
   const B = V.blast;
   const mini = (ids: string[], label: string, tone: "danger" | "laurel") => ids.length ? (
     <div className="mt-2.5">
-      <p className="text-xs font-semibold text-muted">{label}</p>
+      <p className="text-sm font-semibold text-muted">{label}</p>
       <ul className="mt-1 flex flex-col">
         {ids.map((id) => {
           const n = byId.get(id);
@@ -437,7 +456,7 @@ function BlastPanel({ sel, k, blast, byId, numberOf, only, setOnly, onClear, onO
             <li key={id}>
               <button type="button" onClick={() => onOpen(n)} onPointerEnter={() => onHover(id)} onPointerLeave={() => onHover(null)} onFocus={() => onHover(id)} onBlur={() => onHover(null)}
                 className="flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-lg px-1.5 text-left text-sm text-ink-body transition-colors hover:bg-stone active:bg-stone-2">
-                <span className={`grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-semibold tabular-nums ${tone === "danger" ? "bg-danger-soft text-danger" : "bg-laurel-soft text-laurel-ink"}`}>{(numberOf.get(id) ?? 0) + 1}</span>
+                <span className={`grid size-5 shrink-0 place-items-center rounded-full text-[0.75rem] font-semibold tabular-nums ${tone === "danger" ? "bg-danger-soft text-danger" : "bg-laurel-soft text-laurel-ink"}`}>{(numberOf.get(id) ?? 0) + 1}</span>
                 <span className="min-w-0 flex-1 truncate">{n.title}</span>
               </button>
             </li>
@@ -456,14 +475,14 @@ function BlastPanel({ sel, k, blast, byId, numberOf, only, setOnly, onClear, onO
       {!sel ? <p className="mt-2 text-sm text-muted">{B.empty}</p> : (
         <>
           <p className="mt-2 flex items-start gap-2 font-semibold leading-snug text-ink">
-            <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-line-strong text-[10px] tabular-nums">{k + 1}</span>
+            <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-line-strong text-[0.75rem] tabular-nums">{k + 1}</span>
             <span className="min-w-0">{sel.title}</span>
           </p>
           <div className="mt-2.5 grid grid-cols-3 gap-2">
             {[[blast.blocks.length, B.holds(blast.blocks.length), "bg-danger-soft text-danger"], [blast.waitsOn.length, B.waits(blast.waitsOn.length), "bg-laurel-soft text-laurel-ink"], [blast.reach.length, B.reach(blast.reach.length), "bg-stone text-ink-body"]].map(([v, label, tone]) => (
               <div key={String(label)} className={`rounded-lg px-2.5 py-2 ${tone}`}>
                 <div className="text-xl font-bold tabular-nums leading-none">{v}</div>
-                <div className="mt-1 text-[11px] font-semibold leading-tight">{label}</div>
+                <div className="mt-1 text-sm font-semibold leading-tight">{label}</div>
               </div>
             ))}
           </div>
@@ -474,7 +493,7 @@ function BlastPanel({ sel, k, blast, byId, numberOf, only, setOnly, onClear, onO
               {blast.reach.map((name) => <li key={name}><Chip>{name}</Chip></li>)}
             </ul>
           ) : null}
-          <p className="mt-2.5 text-xs text-muted">{B.note}</p>
+          <p className="mt-2.5 text-sm text-muted">{B.note}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button variant="primary" size="sm" icon={ArrowRight} onClick={() => onOpen(sel)}>{sel.kind === "card" ? V.tip.open : V.tip.toIntake}</Button>
             {setOnly && (blast.blocks.length || blast.waitsOn.length) ? (
@@ -509,10 +528,10 @@ function VizList({ groups, byId, numberOf, shown, now, holds, hot, onHot, onOpen
                 const cls = `flex min-h-10 w-full items-center gap-2.5 rounded-lg px-1.5 text-left text-sm text-ink-body cursor-pointer transition-colors hover:bg-stone active:bg-stone-2 ${hot === n.id ? "bg-stone" : ""}`;
                 const body = (
                   <>
-                    <span className="grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold tabular-nums"
+                    <span className="grid size-6 shrink-0 place-items-center rounded-full text-[0.75rem] font-semibold tabular-nums"
                       style={n.kind === "card" ? { background: tintOf(n.fn), color: inkOf(n.fn), border: `2px solid ${markOf(n.fn)}` } : { border: `2px dashed ${markOf(n.fn)}`, color: "var(--ink)" }}>{k + 1}</span>
                     <span className="min-w-0 flex-1 truncate">{n.title}</span>
-                    {h ? <Chip tone="danger" className="!px-1.5 !text-[11px] !leading-[18px]">{V.blast.holds(h)}</Chip> : null}
+                    {h ? <Chip tone="danger" className="!px-1.5 !text-[0.75rem] !leading-[18px]">{V.blast.holds(h)}</Chip> : null}
                     <span className={`shrink-0 text-xs ${late ? "font-semibold text-danger" : "text-muted"}`}>
                       {n.kind === "proposal" ? V.status.proposal : late ? V.marks.late : shortDate(n.dueDate) ?? copy.radar.noDate}
                     </span>

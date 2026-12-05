@@ -191,7 +191,7 @@ function RaciTable({ web, imageOf, titleOf, open }: { web: ReturnType<typeof bui
                   <span className="flex flex-col items-center gap-1 text-center">
                     <Avatar name={p.name} image={imageOf(p.name)} size={28} />
                     <span className="text-xs leading-tight">{p.name}</span>
-                    {titleOf(p.name) ? <span className="text-[11px] font-normal leading-tight text-muted">{titleOf(p.name)}</span> : null}
+                    {titleOf(p.name) ? <span className="text-[0.75rem] font-normal leading-tight text-muted">{titleOf(p.name)}</span> : null}
                   </span>
                 </th>
               ))}

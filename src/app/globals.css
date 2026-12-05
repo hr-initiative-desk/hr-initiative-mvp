@@ -341,3 +341,28 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
   dialog.docstudio .doc-paper { max-width: none; border: 0; box-shadow: none; padding: 0; }
   dialog.docstudio .doc-fill { background: none; text-decoration: none; }
 }
+/* Landing (src/components/shell/Landing.tsx): the thing a click was about gets a post-it fill and a full hairline
+   that fade after a few seconds. No side stripe, no lift. Under reduced motion it stays still and simply clears. */
+@keyframes land-glow {
+  0%, 60% { background-color: var(--warn-soft); outline-color: var(--warn); }
+  100% { outline-color: transparent; }
+}
+[data-landed] { outline: 2px solid transparent; outline-offset: 3px; border-radius: 12px; animation: land-glow 3s ease-out both; }
+[data-landed]:focus { outline-style: solid; }
+@media (prefers-reduced-motion: reduce) {
+  [data-landed] { animation: none !important; background-color: var(--warn-soft); outline-color: var(--warn); }
+}
+
+/* Text size (Accessibility menu): the root size scales every rem, so text and spacing grow together. */
+:root[data-text="112"] { font-size: 112.5%; }
+:root[data-text="125"] { font-size: 125%; }
+:root[data-text="150"] { font-size: 150%; }
+/* With bigger text a long chip may wrap onto a second line instead of running past the edge of its card. */
+:root[data-text] [data-chip] { white-space: normal; }
+
+/* The Desk: a chip or number pops once when it lands; three bars move while the desk is talking. Off under reduced motion. */
+@keyframes desk-pop { 0% { transform: scale(.85); opacity: .4; } 60% { transform: scale(1.06); opacity: 1; } 100% { transform: none; } }
+@keyframes desk-talk { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
+.desk-pop { animation: desk-pop .32s ease-out both; }
+.desk-talk { animation: desk-talk .8s ease-in-out infinite; transform-origin: bottom; }
+@media (prefers-reduced-motion: reduce) { .desk-pop, .desk-talk { animation: none; } .desk-talk { transform: scaleY(.7); } }

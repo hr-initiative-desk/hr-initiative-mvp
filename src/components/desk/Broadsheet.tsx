@@ -52,7 +52,7 @@ function Headline({ s, className }: { s: Story; className: string }) {
 function Line({ l }: { l: BriefLine }) {
   const desk = useDesk();
   return (
-    <li className="break-inside-avoid py-1.5 text-[15px] leading-snug">
+    <li className="break-inside-avoid py-1.5 text-[0.9375rem] leading-snug">
       <button type="button" onClick={() => desk.openItem(l.id)} className="cursor-pointer text-left font-semibold text-ink hover:text-laurel-ink">{l.title.replace(/[.\s]+$/, "")}</button>
       <span className="text-muted">{l.owner ? `, ${l.owner}` : ""}{l.due ? `, ${shortDate(l.due)}` : ""}</span>
     </li>
@@ -97,7 +97,7 @@ export default function Broadsheet({ open, onClose, edition, dateLabel, actions,
             <div aria-hidden className="h-[3px] border-y border-ink" />
             <h2 id="paper-title" className="py-3 font-display text-[clamp(2.4rem,8vw,5.5rem)] leading-none font-bold tracking-[.02em] text-ink sm:py-5">{p.masthead}</h2>
             <div aria-hidden className="h-px bg-ink" />
-            <p className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 py-2 text-[13px] font-semibold tracking-[.08em] text-muted uppercase">
+            <p className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 py-2 text-[0.8125rem] font-semibold tracking-[.08em] text-muted uppercase">
               <span>{p.desk}</span><span aria-hidden>&middot;</span><span>{p.edition(dateLabel)}</span><span aria-hidden className="hidden sm:inline">&middot;</span><span className="normal-case tracking-normal">{p.built(edition.total)}</span>
             </p>
             <div aria-hidden className="h-[3px] border-y border-ink" />
@@ -134,7 +134,7 @@ export default function Broadsheet({ open, onClose, edition, dateLabel, actions,
                   <h4 className="text-sm font-bold text-ink">{h}</h4>
                   <ul className="mt-1 divide-y divide-line">{ls.map((l) => <Line key={l.id} l={l} />)}</ul>
                 </div>
-              )) : <p className="text-[15px] text-muted">{p.quiet}</p>}
+              )) : <p className="text-[0.9375rem] text-muted">{p.quiet}</p>}
               {areas.length ? (
                 <>
                   <h4 className="mt-6 mb-2 text-sm font-bold text-ink">{p.byArea}</h4>
@@ -163,8 +163,8 @@ export default function Broadsheet({ open, onClose, edition, dateLabel, actions,
                   <article key={s.id} className="flex flex-col gap-2.5 bg-raised p-5">
                     <div className="flex flex-wrap gap-1.5"><Chip tone={TONE[s.kicker]}>{p.kicker[s.kicker]}</Chip><FunctionChip fn={s.area} /></div>
                     <h4><Headline s={s} className="text-[1.35rem] leading-tight" /></h4>
-                    <p className="text-[15px] text-ink-body">{storyFacts(s)}</p>
-                    {s.quote && s.id !== pull?.id ? <blockquote className="mt-auto text-[15px] text-muted italic"><span className="sr-only">{copy.desk.quote}: </span>&ldquo;{s.quote}&rdquo;</blockquote> : null}
+                    <p className="text-[0.9375rem] text-ink-body">{storyFacts(s)}</p>
+                    {s.quote && s.id !== pull?.id ? <blockquote className="mt-auto text-[0.9375rem] text-muted italic"><span className="sr-only">{copy.desk.quote}: </span>&ldquo;{s.quote}&rdquo;</blockquote> : null}
                   </article>
                 ))}
               </div>

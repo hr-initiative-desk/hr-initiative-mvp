@@ -299,6 +299,17 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
       save();
       return clone(ws.profiles);
     },
+    async meetingStats(actor, workspaceId) {
+      requireMember(actor, workspaceId);
+      if (roleOf(actor, workspaceId) !== "owner") throw new AccessDenied("Only owners see insights");
+      return s.meetings.filter((m) => m.workspaceId === workspaceId).flatMap((m) => {
+        const pids = new Set(s.proposals.filter((p) => p.meetingId === m.id && p.status === "approved").map((p) => p.id));
+        const ids = new Set(s.items.filter((i) => i.proposalId && pids.has(i.proposalId) && !i.sealed).map((i) => i.id));
+        const firsts = s.events.filter((e) => e.action === "created" && ids.has(e.itemId)).map((e) => e.at).sort();
+        // Only meetings with a standard approved card are listed; a sealed-only meeting stays with its creator.
+        return firsts[0] ? [{ at: m.createdAt, firstApprovedAt: firsts[0] }] : [];
+      });
+    },
     async boardShareable(actor, workspaceId) {
       if (!isMember(actor, workspaceId)) return [];
       return s.items.filter((i) => i.workspaceId === workspaceId && !i.sealed).map((i) => out(actor, i));
