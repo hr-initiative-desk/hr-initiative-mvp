@@ -61,7 +61,7 @@ export default function AskPanel({ now }: { now: Date }) {
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
         <label htmlFor="ask-in" className="sr-only">{copy.ask.label}</label>
         <input id="ask-in" value={listen.listening ? listen.heard : q} onChange={(e) => setQ(e.target.value)} placeholder={listen.listening ? copy.voice.listening : copy.ask.placeholder} readOnly={listen.listening} autoComplete="off" maxLength={200} className={`${fieldClass} min-w-0 flex-1`} />
-        <Button icon={listen.listening ? Square : Mic} onClick={listen.listening ? listen.stop : listen.start} data-state={listen.listening ? "listening" : "off"} title={copy.voice.micPrivacy}
+        <Button data-guide="mic" icon={listen.listening ? Square : Mic} onClick={listen.listening ? listen.stop : listen.start} data-state={listen.listening ? "listening" : "off"} title={copy.voice.micPrivacy}
           className={listen.listening ? LIVE : undefined} aria-label={listen.listening ? copy.voice.talkStop : copy.voice.talk}>
           <span className="hidden sm:inline">{listen.listening ? copy.voice.talkStop : copy.voice.talk}</span>
         </Button>
@@ -91,11 +91,11 @@ export default function AskPanel({ now }: { now: Date }) {
               <p className="flex items-center gap-1.5 text-sm font-semibold text-ink"><Bot size={16} aria-hidden className="text-laurel" />{copy.ask.who}</p>
               {!speaking ? <Button size="sm" variant="ghost" icon={Volume2} className="ml-auto" onClick={() => say(out.a)}>{copy.voice.read}</Button> : null}
             </div>
-            <p className="mt-1 text-[15px] text-ink-body">{out.a.lead}</p>
+            <p className="mt-1 text-[0.9375rem] text-ink-body">{out.a.lead}</p>
             {out.a.lines.length ? (
               <ul className="mt-1.5 flex flex-col gap-1">
                 {out.a.lines.slice(0, 10).map((l) => (
-                  <li key={l.id} className="text-[15px] text-ink">{l.text}{l.note ? <span className="text-muted">, {l.note}</span> : null}</li>
+                  <li key={l.id} className="text-[0.9375rem] text-ink">{l.text}{l.note ? <span className="text-muted">, {l.note}</span> : null}</li>
                 ))}
               </ul>
             ) : null}

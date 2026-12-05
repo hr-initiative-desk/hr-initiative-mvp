@@ -28,7 +28,7 @@ export function RailProjects() {
   if (!desk.projects.length) return null;
   return (
     <div>
-      <p className="mb-1 px-2.5 text-[13px] text-on-rail-muted">{copy.projects.rail}</p>
+      <p className="mb-1 px-2.5 text-[0.8125rem] text-on-rail-muted">{copy.projects.rail}</p>
       <ul className="flex flex-col gap-0.5">
         {desk.projects.map((p) => {
           const on = desk.project === p.key;
@@ -65,7 +65,7 @@ export function ProjectPicker() {
       <select
         value={desk.project ?? ""}
         onChange={(e) => desk.setProject(e.target.value || null)}
-        className="min-h-10 max-w-[18rem] cursor-pointer rounded-lg border border-line-strong bg-raised px-2.5 text-[15px] font-semibold text-ink transition-colors hover:border-muted"
+        className="min-h-10 max-w-[18rem] cursor-pointer rounded-lg border border-line-strong bg-raised px-2.5 text-[0.9375rem] font-semibold text-ink transition-colors hover:border-muted"
       >
         <option value="">{copy.projects.all}</option>
         {desk.projects.map((p) => <option key={p.key} value={p.key}>{projectLabel(p)}</option>)}

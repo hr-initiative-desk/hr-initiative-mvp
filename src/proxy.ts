@@ -3,10 +3,14 @@ import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 
 const clerkOn = Boolean(process.env.CLERK_SECRET_KEY && process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
-// /api/mcp carries its own bearer token (checked in Convex), never a Clerk session, so Clerk is kept out of its way.
+// /api/mcp carries its own bearer token (checked in Convex), never a Clerk session, and the OAuth metadata, registration and token
+// endpoints are called server to server by Claude or ChatGPT, so Clerk is kept out of their way. Only the consent page and its
+// /api/oauth/authorize answer use the person's Clerk session.
 const clerk = clerkOn ? clerkMiddleware() : null;
+const NO_SESSION = ["/api/mcp", "/api/oauth/token", "/api/oauth/register", "/api/oauth/client", "/.well-known/"];
 export default function proxy(req: NextRequest, ev: NextFetchEvent) {
-  if (!clerk || req.nextUrl.pathname === "/api/mcp" || req.nextUrl.pathname.startsWith("/api/mcp/")) return NextResponse.next();
+  const p = req.nextUrl.pathname;
+  if (!clerk || NO_SESSION.some((x) => p === x || p.startsWith(x.endsWith("/") ? x : `${x}/`))) return NextResponse.next();
   return clerk(req, ev);
 }
 

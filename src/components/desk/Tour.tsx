@@ -34,6 +34,8 @@ const markSeen = () => { try { window.localStorage.setItem(TOUR_SEEN_KEY, "1"); 
 // The tour visits every panel, so it switches to the Full view first.
 export const startTour = () => { setView("full"); markSeen(); emit({ on: true, k: 0, seen: true }); };
 export const skipTour = () => { markSeen(); emit({ seen: true }); };
+/** Guide mode takes over the screen: it closes a running tour first so the two never overlap. */
+export const stopTour = () => { if (state.on) emit({ on: false }); };
 const endTour = () => {
   emit({ on: false });
   const btn = [...document.querySelectorAll<HTMLElement>("[data-tour-start]")].find((b) => b.getClientRects().length > 0);
@@ -162,9 +164,9 @@ export function TourOverlay() {
         className="fixed z-[86] w-[min(360px,calc(100vw-24px))] rounded-xl border border-line bg-raised p-[18px] shadow-2"
         style={box ? box.card : { left: 12, bottom: 12, visibility: "hidden" }}
       >
-        <p className="text-[13px] font-semibold text-muted">{copy.tour.stepOf(k + 1, steps.length)}</p>
+        <p className="text-[0.8125rem] font-semibold text-muted">{copy.tour.stepOf(k + 1, steps.length)}</p>
         <h2 id="tour-title" className="mb-2 mt-1 font-display text-xl font-bold text-ink">{words.h}</h2>
-        <p className="text-[15px] leading-relaxed text-ink-body">{words.b}</p>
+        <p className="text-[0.9375rem] leading-relaxed text-ink-body">{words.b}</p>
         <div className="mt-4 flex items-center gap-2">
           <Button size="sm" onClick={endTour}>{copy.tour.close}</Button>
           <span className="flex-1" />

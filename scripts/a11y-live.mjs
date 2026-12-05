@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const axe = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const BASE = process.argv[2] ?? process.env.E2E_URL ?? "https://hr-initiative-mvp.vercel.app";
-const PAGES = ["/", "/projects?p=Open%20enrollment%202027", "/intake", "/work", "/people", "/room", "/settings", "/welcome"];
+const PAGES = ["/", "/projects?p=Open%20enrollment%202027", "/intake", "/work", "/people", "/room", "/settings", "/welcome", "/oauth/authorize"];
 
 async function scan(page, label) {
   await page.addScriptTag({ content: axe });
@@ -49,6 +49,20 @@ for (const mode of ["light", "dark"]) {
     await page.waitForTimeout(800);
     await scan(page, `${mode} ${width} quick yes list`);
     await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith("hrid-trust-v1:")) localStorage.removeItem(k); });
+    // People: the RACI table view and the profile editor (the demo desk loads profiles for the guest owner).
+    await page.goto(`${BASE}/people`);
+    await page.waitForTimeout(1500);
+    await page.getByRole("tab", { name: "RACI table" }).click();
+    await page.waitForTimeout(500);
+    await scan(page, `${mode} ${width} /people RACI table`);
+    await page.getByRole("tab", { name: "Web" }).click();
+    const editBtn = page.getByRole("button", { name: /^Edit .+'s profile$/ }).first();
+    if (await editBtn.isVisible().catch(() => false)) {
+      await editBtn.click();
+      await page.waitForTimeout(500);
+      await scan(page, `${mode} ${width} /people profile editor`);
+      await page.keyboard.press("Escape");
+    }
     await page.goto(`${BASE}/work`);
     await page.waitForTimeout(1500);
     await page.getByRole("button", { name: "Pressure map", exact: true }).click();
@@ -76,7 +90,7 @@ for (const mode of ["light", "dark"]) {
     await page.goto(`${BASE}/work`);
     await page.waitForTimeout(1500);
     await page.getByRole("button", { name: "Board", exact: true }).click();
-    await page.locator("[data-testid=item] button").first().click();
+    await page.locator("[data-testid=item] button:not([data-grab])").first().click();
     await page.waitForTimeout(600);
     await scan(page, `${mode} ${width} card drawer`);
     await page.keyboard.press("Escape");
@@ -106,6 +120,15 @@ for (const mode of ["light", "dark"]) {
     await page.locator("[data-tour-start]:visible").first().click();
     await page.waitForTimeout(2000);
     await scan(page, `${mode} ${width} tour stop`);
+    await page.keyboard.press("Escape");
+    // Guide mode: the picker, then a guided step with the hand and caption.
+    await page.getByRole("switch", { name: /Guide/ }).locator("visible=true").click();
+    await page.waitForTimeout(600);
+    await scan(page, `${mode} ${width} guide picker`);
+    await page.getByTestId("guide-picker").getByRole("button", { name: /^Ask the desk a question/ }).click();
+    await page.waitForTimeout(2500);
+    await scan(page, `${mode} ${width} guide step`);
+    await page.getByRole("switch", { name: /Guide/ }).locator("visible=true").click();
     await page.close();
   }
 }

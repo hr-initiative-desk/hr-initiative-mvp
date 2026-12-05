@@ -106,12 +106,14 @@ export const copy = {
     loadSample: "Load sample notes",
     read: "Read notes",
     reading: "Reading notes",
-    readerClaude: "Read by Claude.",
-    readerOpenai: "Read by OpenAI.",
+    readerAi: "AI-drafted: check each one against its quote.",
     readerLabel: "Reader",
     readerNames: { claude: "Claude (default)", openai: "OpenAI", local: "Built-in reader (free, no AI)" },
-    fellBack: (from: string) => `${from} didn't answer, so the built-in reader read these instead. Try ${from} again in a minute.`,
-    guestReaderNote: "Guests get Claude a few times an hour, then the built-in reader.",
+    /** What Intake shows: no vendor names. Settings, AI and privacy keeps the vendor names (readerNames). */
+    readerShort: { claude: "AI reader", openai: "AI reader", local: "Built-in reader (free, no AI)" } as Record<string, string>,
+    readerShortBackup: "AI reader, second choice",
+    fellBack: "The AI reader didn't answer, so the built-in reader read these instead. Try the AI reader again in a minute.",
+    guestReaderNote: "Guests get the AI reader a few times an hour, then the built-in reader.",
     networkError: "We couldn't reach the reader. Check your connection and try again.",
     found: (n: number) => (n === 1 ? "1 proposal is waiting for review." : `${n} proposals are waiting for review.`),
     approve: "Approve",
@@ -436,6 +438,7 @@ export const copy = {
     enlarge: "Enlarge",
     enlargeLabel: (what: string) => `Enlarge the ${what}, with filters, search and zoom`,
     close: "Close",
+    countsLabel: (what: string) => `${what} counts`,
     drawingLabel: (what: string, n: number) => `${what}: ${n === 1 ? "1 item" : `${n} items`}. Each dot is a button; focus one for its details, press Enter to open it.`,
     touchHint: "Tap a dot for its details, tap it again to open it.",
     pointerHint: "Point at a dot for its details. Click to open it.",
@@ -498,6 +501,9 @@ export const copy = {
       clear: "Clear filters",
       none: "Nothing matches these filters.",
     },
+  },
+  land: {
+    shown: (name: string) => `Showing ${name}`,
   },
   radar: {
     title: "Due radar",
@@ -604,7 +610,7 @@ export const copy = {
     running: "Working",
     goals: ["Clear the bottlenecks", "Prep my Monday", "Chase what's overdue", "What should I do first?"],
     intro: "The agent reads the shareable board with its own tools, plans the next moves and drafts check-ins. It never changes a card or sends a message on its own: each step waits for your yes.",
-    by: { claude: "Planned by Claude", openai: "Planned by OpenAI", local: "Planned by the built-in planner" },
+    by: { claude: "AI-drafted plan", openai: "AI-drafted plan", local: "Built-in planner, no AI" },
     stepsTitle: "What it looked at",
     step: (tool: string, args: Record<string, unknown>, n: number) => {
       const f = Object.entries(args).filter(([, v]) => v !== undefined && v !== false && v !== "").map(([k, v]) => (v === true ? k.replace(/([A-Z])/g, " $1").toLowerCase() : `${k.replace(/([A-Z])/g, " $1").toLowerCase()} ${String(v)}`)).join(", ");

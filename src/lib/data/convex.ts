@@ -1,7 +1,7 @@
 // Convex adapter for the Repo interface. The acting user is whoever the transport is signed in as; the actor argument only picks the transport.
 // In the browser one transport is used (the signed-in Clerk user). In tests each actor gets its own identity (convex-test withIdentity).
 import type { Repo } from "./repo";
-import { AccessDenied, Conflict, NotFound, type Item, type ItemEvent, type Meeting, type StoredProposal, type UserId, type Workspace } from "./types";
+import { AccessDenied, Conflict, NotFound, type Item, type ItemEvent, type Meeting, type Profile, type StoredProposal, type UserId, type Workspace } from "./types";
 
 /** Calls a Convex function by name ("desk:listItems") as `actor`. Errors are thrown as received. */
 export type Transport = {
@@ -52,5 +52,8 @@ export function createConvexRepo(t: Transport): Repo {
     setAreas: (a, workspaceId, areas) => m<string[]>(a, "setAreas", { workspaceId, areas }),
     myRole: (a, workspaceId) => q<"owner" | "member" | null>(a, "myRole", { workspaceId }),
     boardShareable: (a, workspaceId) => q<Item[]>(a, "boardShareable", { workspaceId }),
+    listProfiles: (a, workspaceId) => q<Profile[]>(a, "listProfiles", { workspaceId }),
+    setProfiles: (a, workspaceId, profiles) => m<Profile[]>(a, "setProfiles", { workspaceId, profiles }),
+    upsertProfile: (a, workspaceId, profile) => m<Profile[]>(a, "upsertProfile", { workspaceId, profile }),
   };
 }
