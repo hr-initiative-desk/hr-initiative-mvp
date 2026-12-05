@@ -2,11 +2,13 @@
 
 // Work: the board (Open, In progress, Done, Sealed) and the history ledger with undo.
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, History, Lock, LockOpen, Share2, Undo2, User, Clock } from "lucide-react";
+import { ArrowLeft, ArrowRight, History, ListOrdered, Lock, LockOpen, Share2, Undo2, User, Clock } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { eventText } from "@/components/desk/ItemHistory";
 import { ProjectDot, ProjectPicker, projectLabel } from "@/components/desk/Projects";
 import { inProject, projectOf } from "@/lib/projects/summary";
+import { topThree } from "@/lib/ask/answer";
+import { useNow } from "@/components/desk/useNow";
 import { Button, Chip, Empty, FunctionChip, PageHeader, Panel } from "@/ui/kit";
 import { clock, shortDate } from "@/ui/format";
 import type { Item, ItemEvent, ItemStatus } from "@/lib/data/types";
@@ -70,6 +72,28 @@ function ItemCard({ i }: { i: Item }) {
   );
 }
 
+function TopThree({ items }: { items: Item[] }) {
+  const now = useNow();
+  const top = now ? topThree(items, now) : [];
+  const involved = (i: Item) => (i.roles ? new Set([i.roles.responsible, i.roles.approve, ...i.roles.consult, ...i.roles.support, ...i.roles.inform].filter(Boolean)).size : i.ownerName ? 1 : 0);
+  return (
+    <Panel title={copy.top.title} icon={ListOrdered} className="mb-5" id="top-three">
+      <p className="-mt-1 mb-3 text-sm text-muted">{copy.top.note}</p>
+      {top.length === 0 ? <Empty>{copy.top.empty}</Empty> : (
+        <ol className="grid grid-cols-1 gap-4 md:grid-cols-3 md:divide-x md:divide-line">
+          {top.map((i, k) => (
+            <li key={i.id} className="min-w-0 md:px-4 md:first:pl-0">
+              <span aria-hidden className="font-display text-2xl font-bold text-laurel">{copy.top.numerals[k]}</span>
+              <p className="mt-1 font-semibold leading-snug text-ink">{i.title}</p>
+              <p className="mt-1 text-sm text-muted">{copy.desk.dueOn(shortDate(i.dueDate)!)}, {copy.top.people(involved(i))}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Panel>
+  );
+}
+
 export default function WorkPage() {
   const desk = useDesk();
   const lanes: { key: ItemStatus | "sealed"; name: string }[] = [
@@ -97,6 +121,7 @@ export default function WorkPage() {
           </div>
         </Panel>
       ) : null}
+      <TopThree items={items} />
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <section aria-label={copy.regions.board.title} className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-4">
           {lanes.map((lane) => {
