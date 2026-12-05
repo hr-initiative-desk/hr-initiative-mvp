@@ -6,6 +6,9 @@ History below is append-only. Newest entry at the bottom.
 ## Reserved decision ids
 D-004 to D-020 are reserved for the main build thread. Runs G0 and later record new decisions in `docs/DECISIONS.md` only with ids from that range, assigned by the main thread.
 
+## Product docs
+The team brief and the PRD v2.1 live in `docs/product/` (open the HTML files in a browser).
+
 ## Current state
 Updated Sat Dec 5, 2026, 9 AM ET (corrected after the PR 36 refresh).
 - Live: https://hr-initiative-mvp.vercel.app/ (production deploys from `main`). Latest on `main`: PR 33, "Room: mute pauses dictation, one listener, clear state colors".
