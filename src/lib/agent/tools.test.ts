@@ -38,6 +38,17 @@ describe("agent tools", () => {
     expect(got[0]).not.toHaveProperty("waitsOnTitle");
     expect(workFor(b, { name: "dana" }, T)[0]).not.toHaveProperty("waitsOnTitle");
   });
+  it("drops a reason or summary sentence that puts an owner on someone else's card", () => {
+    const b = [card("c1", { title: "Finish the legal read", owner: "Maya Chen" }), card("c2", { title: "Update the travel section", owner: "Priya Shah" }), card("c5", { title: "Order laptops", owner: "Sam Okafor" })];
+    const f = checkFinish({ drafts: [],
+      summary: "Finish the legal read is late. I suggest linking Update the travel section to it. Sam Okafor can start Finish the legal read today. Maya Chen owns Finish the legal read.",
+      actions: [
+        { kind: "open", ref: "c1", why: "Sam Okafor can confirm it is ready." },
+        { kind: "open", ref: "c1", why: "Maya Chen can confirm it is ready." },
+      ] }, b);
+    expect(f.finish.actions.map((a) => a.why)).toEqual(["Maya Chen can confirm it is ready."]);
+    expect(f.finish.summary).toBe("Finish the legal read is late. Maya Chen owns Finish the legal read.");
+  });
   it("never proposes relinking a card that already waits on another", () => {
     const f = checkFinish({ summary: "", drafts: [], actions: [
       { kind: "link", ref: "c3", waitsOn: "c2", why: "Make the blocker explicit" },
