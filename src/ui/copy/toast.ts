@@ -7,4 +7,6 @@ export const toast = {
   undoLabel: (what: string) => `Undo: ${what}`,
   undone: "Undone. The history keeps both steps.",
   dismiss: "Dismiss",
+  reopened: "Back in Needs your yes.",
+  reopenedMany: (n: number) => `${n} proposal${n === 1 ? "" : "s"} back in Needs your yes.`,
 };

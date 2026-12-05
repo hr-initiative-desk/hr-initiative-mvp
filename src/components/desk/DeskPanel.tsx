@@ -240,7 +240,7 @@ export default function DeskPanel({ now }: { now: Date }) {
             <p className="mt-2 text-xs text-muted">{d.empty} {d.escape}</p>
           </div>
         ) : (
-          <div key={`${turn.kind}:${turn.q}`} className="rounded-lg border border-line bg-stone p-4 motion-safe:animate-[fadein_.25s_ease-out_both]" data-testid="desk-turn" data-kind={turn.kind}>
+          <div key={`${turn.kind}:${turn.q}`} className="rounded-lg border border-line bg-stone p-4 motion-safe:animate-[fadein_.25s_ease-out_both]" data-testid="desk-turn" data-guide="answer" data-q={turn.q} data-kind={turn.kind}>
             <div className="flex flex-wrap items-center gap-2">
               {turn.kind === "answer" ? <Chip tone="laurel" icon={Zap}>{d.instant}</Chip> : turn.kind === "agent" ? <Chip tone={turn.run.by === "local" ? "neutral" : "laurel"} icon={turn.run.by === "local" ? Workflow : Sparkles}>{copy.agent.by[turn.run.by]}</Chip> : null}
               <span className="min-w-0 text-sm text-muted">&ldquo;{turn.q}&rdquo;</span>

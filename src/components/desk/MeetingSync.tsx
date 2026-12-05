@@ -23,9 +23,13 @@ export type SourceStatus = "off" | "live" | "syncing" | "paused" | "reconnect" |
 export type LogRow = { externalId: string; title: string; date: string | null; at: string; url: string | null; result: "proposed" | "empty" | "failed"; found?: number; sealed?: number };
 /** A meeting the source listed that the person has not picked or skipped yet. note: why an earlier read came back empty. */
 export type Found = MeetingRef & { note?: "empty" | "failed" };
-export type Saved = { mode: "off" | "live" | "sample"; paused: boolean; since: string; lastSyncAt: string | null; seen: string[]; log: LogRow[]; problem: "reconnect" | "error" | null; tries?: Record<string, number>; found?: Found[]; autoRead?: boolean };
+/** skipped: meetings set aside on purpose, kept with their titles so they can be put back. skipTracked: false on a desk saved
+ *  before skips were kept; the next check looks for those older skips once (see recoverSkipped). */
+export type Saved = { mode: "off" | "live" | "sample"; paused: boolean; since: string; lastSyncAt: string | null; seen: string[]; log: LogRow[]; problem: "reconnect" | "error" | null; tries?: Record<string, number>; found?: Found[]; autoRead?: boolean; skipped?: Found[]; skipTracked?: boolean };
+/** How many skipped meetings are kept to put back; the oldest fall off (they stay in seen, so they are not listed again). */
+export const SKIPPED_MAX = 100;
 export const MAX_TRIES = 3;
-export type SourceView = { id: ConnectorId; name: string; status: SourceStatus; lastSyncAt: string | null; log: LogRow[]; mode: Saved["mode"]; paused: boolean; found: Found[]; autoRead: boolean; reading: number };
+export type SourceView = { id: ConnectorId; name: string; status: SourceStatus; lastSyncAt: string | null; log: LogRow[]; mode: Saved["mode"]; paused: boolean; found: Found[]; skipped: Found[]; autoRead: boolean; reading: number };
 
 type SyncState = {
   /** False when the server has no secret for sealing tokens; sample mode still works. */
@@ -39,8 +43,10 @@ type SyncState = {
   syncNow(id: ConnectorId): Promise<void>;
   /** Reads the picked meetings into proposals. */
   read(id: ConnectorId, externalIds: string[]): Promise<void>;
-  /** Drops picked meetings from the list without reading them; they are not listed again. */
-  skip(id: ConnectorId, externalIds: string[]): void;
+  /** Sets picked meetings aside without reading them. They move to "Skipped", where Restore puts them back; an Undo toast follows. */
+  skip(picks: { id: ConnectorId; ids: string[] }[]): void;
+  /** Puts skipped meetings back on the pick list. */
+  restore(id: ConnectorId, externalIds: string[]): void;
   setAutoRead(id: ConnectorId, on: boolean): void;
   setPaused(id: ConnectorId, paused: boolean): void;
   disconnect(id: ConnectorId): Promise<void>;
@@ -53,7 +59,7 @@ export function useSync(): SyncState {
   return v;
 }
 
-const blank = (): Saved => ({ mode: "off", paused: false, since: new Date(Date.now() - LOOKBACK_MS).toISOString(), lastSyncAt: null, seen: [], log: [], problem: null, found: [], autoRead: false });
+const blank = (): Saved => ({ mode: "off", paused: false, since: new Date(Date.now() - LOOKBACK_MS).toISOString(), lastSyncAt: null, seen: [], log: [], problem: null, found: [], autoRead: false, skipped: [], skipTracked: true });
 /** What a card shows before this desk's sources are loaded (no clock read, so the page can prerender). */
 const OFF: Saved = { mode: "off", paused: false, since: "", lastSyncAt: null, seen: [], log: [], problem: null, found: [], autoRead: false };
 const storeKey = (ws: string) => `hrid-sources-v1:${ws}`;
@@ -81,18 +87,51 @@ export function unstick(s: Saved): Saved {
 
 /** Pure: adds newly listed meetings to the pick list, newest first, never twice and never one already done. Exported for tests. */
 export function addFound(s: Saved, listed: MeetingRef[]): Saved {
-  const have = new Set([...(s.found ?? []).map((f) => f.externalId), ...s.seen]);
+  const have = new Set([...(s.found ?? []).map((f) => f.externalId), ...s.seen, ...(s.skipped ?? []).map((f) => f.externalId)]);
   const fresh = listed.filter((m) => !have.has(m.externalId));
   if (!fresh.length) return s;
   const found = [...(s.found ?? []), ...fresh].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
   return { ...s, found };
 }
 
-/** Pure: marks meetings done (read or skipped): off the pick list and into seen, so they are never listed again. Exported for tests. */
+/** Pure: marks meetings done (read): off the pick list (and the skipped list) and into seen, so they are never listed again. Exported for tests. */
 export function markDone(s: Saved, ids: string[]): Saved {
   const done = new Set(ids);
   const seen = [...s.seen, ...ids.filter((x) => !s.seen.includes(x))].slice(-500);
-  return { ...s, seen, found: (s.found ?? []).filter((f) => !done.has(f.externalId)) };
+  return { ...s, seen, found: (s.found ?? []).filter((f) => !done.has(f.externalId)), skipped: (s.skipped ?? []).filter((f) => !done.has(f.externalId)) };
+}
+
+/** Pure: sets picked meetings aside without reading them. They leave the pick list, are not listed again by a check, and wait
+ *  under "Skipped" (newest first) with their titles, so Restore can put them back. Exported for tests. */
+export function markSkipped(s: Saved, ids: string[]): Saved {
+  const want = new Set(ids);
+  const moved = (s.found ?? []).filter((f) => want.has(f.externalId)).map(({ externalId, title, date, url }) => ({ externalId, title, date, url }));
+  if (!moved.length) return s;
+  const has = new Set(moved.map((f) => f.externalId));
+  const skipped = [...moved, ...(s.skipped ?? []).filter((f) => !has.has(f.externalId))].slice(0, SKIPPED_MAX);
+  return { ...markDone({ ...s, skipped: [] }, moved.map((f) => f.externalId)), skipped };
+}
+
+/** Pure: puts skipped meetings back on the pick list, exactly those ids and nothing else. Exported for tests. */
+export function restoreSkipped(s: Saved, ids: string[]): Saved {
+  const want = new Set(ids);
+  const back = (s.skipped ?? []).filter((f) => want.has(f.externalId));
+  if (!back.length) return s;
+  const out = new Set(back.map((f) => f.externalId));
+  const cleared = { ...s, seen: s.seen.filter((x) => !out.has(x)), skipped: (s.skipped ?? []).filter((f) => !out.has(f.externalId)), found: (s.found ?? []).filter((f) => !out.has(f.externalId)) };
+  return addFound(cleared, back);
+}
+
+/** Pure, once per source: a desk saved before skips were kept only has the ids in seen. A meeting the source lists again that
+ *  is in seen, was never read into proposals (not in the log as read, no desk meeting saved under its source id) is an older skip: it goes
+ *  to the skipped list so it can be put back. Read meetings are never touched. Exported for tests. */
+export function recoverSkipped(s: Saved, listed: MeetingRef[], readIds: string[]): Saved {
+  const seen = new Set(s.seen);
+  const read = new Set([...s.log.filter((r) => r.result === "proposed").map((r) => r.externalId), ...readIds]);
+  const have = new Set((s.skipped ?? []).map((f) => f.externalId));
+  const older = listed.filter((m) => seen.has(m.externalId) && !read.has(m.externalId) && !have.has(m.externalId));
+  const skipped = [...(s.skipped ?? []), ...older].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")).slice(0, SKIPPED_MAX);
+  return { ...s, skipped, skipTracked: true };
 }
 
 /** Pure: the status a card shows. Exported for tests. */
@@ -137,7 +176,11 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     fetch("/api/connectors", { cache: "no-store" }).then((r) => r.json()).then((d: { live: boolean; sources: { id: ConnectorId; connected: boolean }[] }) => {
       setLiveReady(d.live);
       setServerOn(new Set(d.sources.filter((x) => x.connected).map((x) => x.id)));
-    }).catch(() => setServerOn(new Set()));
+    }).catch(() => {
+      // The status check itself failed (offline, a server blip): keep every source as it was instead of showing a live one as
+      // signed out. Its next check reports a real sign-in problem as "Sign in again".
+      setServerOn(new Set(CONNECTOR_IDS.filter((id) => s[id].mode === "live")));
+    });
   }, [ws]);
 
   // A live sign-in on the server wins over sample mode; a lost one falls back to off.
@@ -145,7 +188,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     if (!serverOn || !savedRef.current) return;
     for (const id of CONNECTOR_IDS) {
       const s = savedRef.current[id];
-      if (serverOn.has(id) && s.mode !== "live") queueMicrotask(() => write(id, (x) => ({ ...blank(), log: x.log, seen: x.seen, paused: x.paused, mode: "live" })));
+      if (serverOn.has(id) && s.mode !== "live") queueMicrotask(() => write(id, (x) => ({ ...blank(), log: x.log, seen: x.seen, paused: x.paused, skipped: x.skipped ?? [], skipTracked: x.skipTracked ?? !x.seen.length, mode: "live" })));
       if (!serverOn.has(id) && s.mode === "live") queueMicrotask(() => write(id, (x) => ({ ...x, mode: "off", problem: null })));
     }
   }, [serverOn, write]);
@@ -220,13 +263,18 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       if (s.mode === "sample") {
         listed = sampleMeetings(id).map(({ externalId, title, date, url }) => ({ externalId, title, date, url }));
       } else {
-        const res = await fetch(`/api/connectors/${id}/sync`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ since: s.since, skip: s.seen }), signal: AbortSignal.timeout(45_000) });
+        // Once, on a desk saved before skips were kept, ask for the full list so older skips can be found and put back.
+        const res = await fetch(`/api/connectors/${id}/sync`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ since: s.since, skip: s.skipTracked ? s.seen : [] }), signal: AbortSignal.timeout(45_000) });
         const out = (await res.json()) as { ok: boolean; code?: string; found?: MeetingRef[] };
         if (!out.ok) { fail(id, out.code, quiet); return; }
         listed = out.found ?? [];
       }
+      // Recovery trusts the desk's own meetings to know what was read, so it waits until they have loaded for this person.
+      const d = deskRef.current;
+      const canRecover = d.loaded && !d.viewerIsColleague;
+      const readIds = d.meetings.filter((m) => m.source === id && m.sourceId).map((m) => m.sourceId!);
       const before = new Set((savedRef.current?.[id].found ?? []).map((f) => f.externalId));
-      write(id, (x) => ({ ...addFound(x, listed), lastSyncAt: new Date().toISOString(), problem: null }));
+      write(id, (x) => ({ ...addFound(x.skipTracked || !canRecover ? x : recoverSkipped(x, listed, readIds), listed), lastSyncAt: new Date().toISOString(), problem: null }));
       const now = savedRef.current?.[id];
       const fresh = (now?.found ?? []).filter((f) => !before.has(f.externalId));
       if (now?.autoRead) auto = fresh.filter((f) => !f.note).slice(0, AUTO_READ_MAX).map((f) => f.externalId);
@@ -285,7 +333,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     checked: saved !== null && serverOn !== null,
     sources: CONNECTOR_IDS.map((id) => {
       const s = saved?.[id] ?? OFF;
-      return { id, name: c.names[id], status: statusOf(s, busy.has(id) || id in reading), lastSyncAt: s.lastSyncAt, log: s.log, mode: s.mode, paused: s.paused, found: s.found ?? [], autoRead: Boolean(s.autoRead), reading: reading[id] ?? 0 };
+      return { id, name: c.names[id], status: statusOf(s, busy.has(id) || id in reading), lastSyncAt: s.lastSyncAt, log: s.log, mode: s.mode, paused: s.paused, found: s.found ?? [], skipped: s.skipped ?? [], autoRead: Boolean(s.autoRead), reading: reading[id] ?? 0 };
     }),
     // A full page load on purpose: the server answers with a redirect to the source's own sign-in page.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
@@ -293,7 +341,18 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     sample: (id) => { write(id, (s) => ({ ...s, mode: "sample", paused: false, problem: null })); queueMicrotask(() => { void pull(id, false); }); },
     syncNow: (id) => pull(id, false),
     read,
-    skip: (id, ids) => write(id, (s) => markDone(s, ids)),
+    skip: (picks) => {
+      const groups = picks.filter((g) => g.ids.length);
+      if (!groups.length) return;
+      for (const g of groups) write(g.id, (s) => markSkipped(s, g.ids));
+      // Undo puts back exactly the meetings this press skipped, across sources, and nothing skipped earlier.
+      const n = groups.reduce((k, g) => k + g.ids.length, 0);
+      deskRef.current.say({ tone: "ok", text: c.skippedToast(n), back: { id: `skip:${Date.now()}:${n}`, run: () => {
+        for (const g of groups) write(g.id, (s) => restoreSkipped(s, g.ids));
+        deskRef.current.say({ tone: "ok", text: c.restored(n) });
+      } } });
+    },
+    restore: (id, ids) => { write(id, (s) => restoreSkipped(s, ids)); deskRef.current.say({ tone: "ok", text: c.restored(ids.length) }); },
     setAutoRead: (id, on) => write(id, (s) => ({ ...s, autoRead: on })),
     setPaused: (id, paused) => write(id, (s) => ({ ...s, paused })),
     disconnect: async (id) => {
