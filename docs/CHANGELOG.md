@@ -62,3 +62,11 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 ## Safety net terms-v3 (2026-12-05)
 - Added common HR terms the net missed, each with a test. Medical: injury, injured, workers comp, drug test, drug screen. Leave: maternity, paternity. Pay: severance, back pay, pay increase, pay adjustment. Discipline: demotion, demoted. Investigation: grievance, discrimination, bullying, hostile work environment.
 - Not added, by design: words used in the eval fixtures 06 to 08, so those still test the AI without help from the net. Layoffs, immigration and background checks have no matching category yet; adding one is a schema change for Mo to decide.
+
+## Desk voice (2026-12-05)
+- The desk agent talks. Ask the desk takes questions by voice ("Ask by voice", browser speech recognition) and answers out loud; a question asked by voice is always answered by voice, and "Speak answers" (remembered per browser) reads typed answers too. Every answer has "Read aloud", and the Monday brief has "Read the brief aloud".
+- Voice: ElevenLabs (premade "Sarah" voice, Flash v2.5 model) through `POST /api/speak` when `ELEVENLABS_API_KEY` is set; otherwise, or if the vendor fails or a limit is hit, the browser's own voice. The key stays on the server.
+- Never speaks sealed work: answers and the brief are built from the shareable board only, then the sensitivity net checks the spoken text on the client and again on the server (a 422 refusal is final, no fallback). The server net is a keyword check, a second gate behind the shareable-only data, not a proof.
+- Limits: guests 30 per hour per IP and 400 a day per instance; signed in 20 a minute and 300 a day; 1,200 characters per answer.
+- Fresh review: 0 high. Fixed 4 of 5 mediums (Stop could fall back to the browser voice, a stale halt could cancel another panel's speech, no daily cap for signed-in users, truncation before the scan) and lows 6 to 12. Open: medium 4 (rebuild speech on the server from item ids) is roadmap.
+- `npm run e2e:voice [url]` fakes the microphone and speaker and checks both voices at 1280 and 390 px, including that nothing spoken carries a sealed category word.

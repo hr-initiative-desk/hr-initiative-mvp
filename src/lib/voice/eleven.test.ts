@@ -1,0 +1,32 @@
+import { describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
+import { DEFAULT_MODEL, DEFAULT_VOICE_ID, cloudVoiceOn, synthesize, ttsRequest } from "./eleven";
+
+describe("ElevenLabs request", () => {
+  it("is on only with a non-blank key", () => {
+    expect(cloudVoiceOn({})).toBe(false);
+    expect(cloudVoiceOn({ ELEVENLABS_API_KEY: "  " })).toBe(false);
+    expect(cloudVoiceOn({ ELEVENLABS_API_KEY: "k" })).toBe(true);
+  });
+  it("sends the key in a header (never the URL) with the default voice and model", () => {
+    const { url, init } = ttsRequest("Hello", { ELEVENLABS_API_KEY: "secret" });
+    expect(url).toBe(`https://api.elevenlabs.io/v1/text-to-speech/${DEFAULT_VOICE_ID}?output_format=mp3_44100_64`);
+    expect(url).not.toContain("secret");
+    expect((init.headers as Record<string, string>)["xi-api-key"]).toBe("secret");
+    expect(JSON.parse(init.body as string)).toMatchObject({ text: "Hello", model_id: DEFAULT_MODEL });
+  });
+  it("honours voice and model overrides", () => {
+    const { url, init } = ttsRequest("Hi", { ELEVENLABS_API_KEY: "k", ELEVENLABS_VOICE_ID: "abc/../x", ELEVENLABS_MODEL: "eleven_multilingual_v2" });
+    expect(url).toContain("/text-to-speech/abc%2F..%2Fx?");
+    expect(JSON.parse(init.body as string).model_id).toBe("eleven_multilingual_v2");
+  });
+  it("maps vendor failures to a code, never throws", async () => {
+    const bad = vi.fn(async () => new Response("no", { status: 401 }));
+    expect(await synthesize("Hi", { ELEVENLABS_API_KEY: "k" }, bad as unknown as typeof fetch)).toEqual({ ok: false, code: "vendor" });
+    const boom = vi.fn(async () => { throw new Error("net"); });
+    expect(await synthesize("Hi", { ELEVENLABS_API_KEY: "k" }, boom as unknown as typeof fetch)).toEqual({ ok: false, code: "vendor" });
+    const good = vi.fn(async () => new Response(new Uint8Array([1, 2, 3]), { status: 200 }));
+    const out = await synthesize("Hi", { ELEVENLABS_API_KEY: "k" }, good as unknown as typeof fetch);
+    expect(out.ok && out.audio.byteLength).toBe(3);
+  });
+});
