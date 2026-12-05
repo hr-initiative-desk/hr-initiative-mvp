@@ -121,11 +121,32 @@ describe("O2 exchange", () => {
     expect(await exchange(t)).toEqual({ ok: false });
   });
 
-  it("counts toward the same caps as pasted keys", async () => {
+  it("counts toward the same caps as pasted keys, checked at consent and again at exchange", async () => {
     const { t, ws } = await setup();
-    for (let k = 0; k < 10; k++) await M(t, OWNER, "mcp:createToken", { workspaceId: ws.id, label: "k", scope: "read", token: access(String.fromCharCode(98 + k)) });
     await createCode(t, OWNER, ws.id);
+    for (let k = 0; k < 10; k++) await M(t, OWNER, "mcp:createToken", { workspaceId: ws.id, label: "k", scope: "read", token: access(String.fromCharCode(98 + k)) });
+    await expect(createCode(t, OWNER, ws.id, code("b"))).rejects.toThrow(/Conflict/);
     expect(await exchange(t)).toEqual({ ok: false, code: "too_many" });
+  });
+
+  it("the same app signing in again replaces its old connection", async () => {
+    const { t, ws } = await setup();
+    await createCode(t, OWNER, ws.id);
+    await exchange(t);
+    await createCode(t, OWNER, ws.id, code("b"));
+    expect((await exchange(t, { code: code("b"), access: access("b"), refresh: refreshTok("b") })).ok).toBe(true);
+    expect(await begin(t, access("a"))).toEqual({ ok: false, code: "unauthorized" });
+    expect((await begin(t, access("b"))).ok).toBe(true);
+    expect((await Q(t, OWNER, "mcp:myTokens", { workspaceId: ws.id }) as unknown[]).length).toBe(1);
+  });
+
+  it("caps unspent codes per person and clears spent ones", async () => {
+    const { t, ws } = await setup();
+    for (let k = 0; k < 10; k++) await createCode(t, OWNER, ws.id, code(String.fromCharCode(97 + k)));
+    await expect(createCode(t, OWNER, ws.id, code("z"))).rejects.toThrow(/Conflict/);
+    expect((await exchange(t)).ok).toBe(true);
+    await createCode(t, OWNER, ws.id, code("z"));
+    expect((await t.run((ctx) => ctx.db.query("mcpCodes").collect())).length).toBe(10);
   });
 
   it("refuses malformed inputs without touching the code", async () => {
@@ -148,9 +169,26 @@ describe("expiry and O3 refresh", () => {
     expect((await refresh(t)).ok).toBe(true);
     expect((await begin(t, access("b"))).ok).toBe(true);
     expect(await begin(t, access("a"))).toEqual({ ok: false, code: "unauthorized" });
-    // The old refresh token is dead after rotation.
+    expect((await refresh(t, { refresh: refreshTok("b"), access: access("c"), newRefresh: refreshTok("c") })).ok).toBe(true);
+    expect((await begin(t, access("c"))).ok).toBe(true);
+  });
+
+  it("a rotated refresh token shown again means a copy exists: the whole connection is revoked", async () => {
+    const { t, ws } = await setup();
+    await createCode(t, OWNER, ws.id);
+    await exchange(t);
+    expect((await refresh(t)).ok).toBe(true);
     expect(await refresh(t, { access: access("c"), newRefresh: refreshTok("c") })).toEqual({ ok: false });
-    expect((await refresh(t, { refresh: refreshTok("b"), access: access("d"), newRefresh: refreshTok("d") })).ok).toBe(true);
+    expect(await begin(t, access("b"))).toEqual({ ok: false, code: "unauthorized" });
+    expect(await refresh(t, { refresh: refreshTok("b"), access: access("d"), newRefresh: refreshTok("d") })).toEqual({ ok: false });
+  });
+
+  it("a sign-in whose refresh token expired no longer fills the cap", async () => {
+    const { t, ws } = await setup();
+    await createCode(t, OWNER, ws.id);
+    await exchange(t);
+    await t.run(async (ctx) => { const r = (await ctx.db.query("mcpTokens").collect())[0]; await ctx.db.patch(r._id, { refreshExpiresAt: Date.now() - 1, clientId: "c1.old.sig" }); });
+    for (let k = 0; k < 10; k++) await M(t, OWNER, "mcp:createToken", { workspaceId: ws.id, label: "k", scope: "read", token: access(String.fromCharCode(98 + k)) });
   });
 
   it("refuses another client, an expired refresh, a revoked connection and a removed member", async () => {

@@ -6,6 +6,7 @@ export const oauth = {
   asks: (name: string) => `${name} wants to connect to HR Initiative Desk as you.`,
   sendsTo: (host: string) => `After you answer, you go back to ${host}.`,
   checking: "Checking the request",
+  unverified: "Unverified app. Allow only if you started this connection yourself.",
   bad: "This connection request is not valid. Start again from the app you were connecting.",
   signInFirst: "Sign in to your desk to answer this request.",
   signIn: "Sign in",
@@ -24,6 +25,7 @@ export const oauth = {
   allow: "Allow",
   allowing: "Connecting",
   deny: "Deny",
+  tooMany: "You have 10 connections on this desk. Revoke one in Settings, then try again.",
   failed: "That did not work. Try again, or start again from the app.",
   done: "Done. You can close this tab if the app did not open.",
 } as const;

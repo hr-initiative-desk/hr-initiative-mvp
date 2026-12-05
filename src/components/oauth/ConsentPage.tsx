@@ -3,13 +3,13 @@
 // The OAuth consent page for MCP apps (Claude on the web, ChatGPT). The request is checked on the server (/api/oauth/client) and
 // the answer is sent to /api/oauth/authorize, which takes the person from their Clerk session. This page only shows the choice.
 import { useEffect, useState } from "react";
-import { Check, KeyRound, Plug, ShieldCheck, X } from "lucide-react";
+import { Check, KeyRound, Plug, ShieldCheck, TriangleAlert, X } from "lucide-react";
 import { SignInButton, useAuth } from "@clerk/nextjs";
 import { backendMode } from "@/lib/config";
 import { Button, Chip, Panel } from "@/ui/kit";
 import { oauth as c } from "@/ui/copy/oauth";
 
-type Ask = { name: string; redirectHost: string; scope: "read" | "propose" };
+type Ask = { name: string; redirectHost: string; known: boolean; scope: "read" | "propose" };
 const PARAMS = ["response_type", "client_id", "redirect_uri", "code_challenge", "code_challenge_method", "state", "scope", "resource"] as const;
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -46,8 +46,8 @@ function Consent() {
     setBusy(true); setMsg(null);
     try {
       const r = await fetch("/api/oauth/authorize", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...params, scope, decision }) });
-      const body = await r.json() as { redirect?: string };
-      if (!r.ok || !body.redirect) { setMsg(c.failed); setBusy(false); return; }
+      const body = await r.json() as { redirect?: string; error?: string };
+      if (!r.ok || !body.redirect) { setMsg(body.error === "too_many" ? c.tooMany : c.failed); setBusy(false); return; }
       setMsg(c.done);
       window.location.assign(body.redirect);
     } catch { setMsg(c.failed); setBusy(false); }
@@ -59,10 +59,11 @@ function Consent() {
     <>
       <p className="text-lg font-semibold text-ink">{c.asks(ask.name)}</p>
       <p className="mt-1 text-sm text-muted">{c.sendsTo(ask.redirectHost)}</p>
+      {ask.known ? null : <p className="mt-2 flex gap-2 text-sm font-semibold text-ink"><TriangleAlert size={18} aria-hidden className="shrink-0 text-warn" />{c.unverified}</p>}
       {!isLoaded ? null : !isSignedIn ? (
         <div className="mt-5">
           <p className="text-ink-body">{c.signInFirst}</p>
-          <SignInButton mode="modal" forceRedirectUrl={typeof window === "undefined" ? undefined : window.location.href}>
+          <SignInButton mode="modal" forceRedirectUrl={typeof window === "undefined" ? undefined : window.location.href} signUpForceRedirectUrl={typeof window === "undefined" ? undefined : window.location.href}>
             <Button className="mt-3" variant="primary" icon={KeyRound}>{c.signIn}</Button>
           </SignInButton>
         </div>

@@ -37,12 +37,14 @@ export default defineSchema({
     minuteStart: v.number(), minuteHits: v.number(), hourStart: v.number(), hourProposes: v.number(),
     // OAuth connections (convex/oauth.ts): the access token expires; the refresh token (hash only) rotates on every use.
     clientId: v.optional(v.string()), expiresAt: v.optional(v.number()), refreshHash: v.optional(v.string()), refreshExpiresAt: v.optional(v.number()),
-  }).index("by_hash", ["hash"]).index("by_user_ws", ["userId", "workspaceId"]).index("by_user", ["userId"]).index("by_refresh", ["refreshHash"]),
+    // The refresh token before the last rotation: seeing it again means it was copied, so the connection is revoked.
+    prevRefreshHash: v.optional(v.string()),
+  }).index("by_hash", ["hash"]).index("by_user_ws", ["userId", "workspaceId"]).index("by_user", ["userId"]).index("by_refresh", ["refreshHash"]).index("by_prev_refresh", ["prevRefreshHash"]),
   // OAuth authorization codes: hash only, single use, five minutes, bound to client, redirect and PKCE challenge.
   mcpCodes: defineTable({
     codeHash: v.string(), userId: v.string(), workspaceId: v.id("workspaces"), clientId: v.string(), clientName: v.string(), redirectUri: v.string(),
     challenge: v.string(), scope: v.union(v.literal("read"), v.literal("propose")), expiresAt: v.number(), used: v.boolean(),
-  }).index("by_code", ["codeHash"]),
+  }).index("by_code", ["codeHash"]).index("by_user", ["userId"]),
   // One row per MCP tool call: the tool name, ok, how many results and when. Never note text, titles, names or quotes.
   mcpCalls: defineTable({ tokenId: v.id("mcpTokens"), userId: v.string(), workspaceId: v.id("workspaces"), tool: v.string(), ok: v.boolean(), count: v.number(), at: v.string(),
     // Closed by finish (once), and for propose_items spent by propose (once), so neither can be replayed.

@@ -68,7 +68,9 @@ async function byToken(ctx: QueryCtx, raw: string): Promise<Auth> {
 export async function tokensOn(ctx: QueryCtx, me: string, wsId: Id<"workspaces">) {
   const rows = await ctx.db.query("mcpTokens").withIndex("by_user", (q) => q.eq("userId", me)).collect();
   const out: Doc<"mcpTokens">[] = [];
-  for (const t of rows) if (t.revokedAt === null && (t.workspaceId === wsId || (await liveDesk(ctx, t.workspaceId))?._id === wsId)) out.push(t);
+  const now = Date.now();
+  // A sign-in whose refresh token has expired can never work again, so it no longer counts as live.
+  for (const t of rows) if (t.revokedAt === null && !(t.refreshExpiresAt !== undefined && t.refreshExpiresAt < now) && (t.workspaceId === wsId || (await liveDesk(ctx, t.workspaceId))?._id === wsId)) out.push(t);
   return { live: out, madeToday: rows.filter((t) => Date.parse(t.createdAt) > Date.now() - 86_400_000).length };
 }
 

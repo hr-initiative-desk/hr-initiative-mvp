@@ -1,17 +1,18 @@
 import "server-only";
 // R-Tier 1. HTTP handlers for OAuth on the MCP server, with their Convex calls injected so they can be tested without a network.
-import { askedScope, checkAuthorize, readClient, redirectWith, registerClient, resourceMetadata, secret, serverMetadata, type Scope } from "./oauth";
-import { deskUrl } from "./http";
+import { askedScope, checkAuthorize, readClient, redirectWith, registerClient, resourceMetadata, rightResource, secret, serverMetadata, whereTo, type Scope } from "./oauth";
 import { allow } from "@/lib/rateLimit";
 
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "content-type, authorization, mcp-protocol-version" };
 export const json = (status: number, body: unknown, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...CORS, ...extra } });
 export const preflight = () => new Response(null, { status: 204, headers: CORS });
+/** Metadata names the host the client called, so the resource matches the URL it was given. */
+const originOf = (req: Request) => new URL(req.url).origin;
 const ipOf = (req: Request) => req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
 
-export const protectedResource = (req: Request) => json(200, resourceMetadata(deskUrl(req)), { "cache-control": "public, max-age=300" });
-export const authorizationServer = (req: Request) => json(200, serverMetadata(deskUrl(req)), { "cache-control": "public, max-age=300" });
+export const protectedResource = (req: Request) => json(200, resourceMetadata(originOf(req)), { "cache-control": "public, max-age=300" });
+export const authorizationServer = (req: Request) => json(200, serverMetadata(originOf(req)), { "cache-control": "public, max-age=300" });
 
 export async function register(req: Request): Promise<Response> {
   if (!allow(`oauth-reg:${ipOf(req)}`, 20, 3_600_000)) return json(429, { error: "slow_down" });
@@ -32,7 +33,10 @@ export function describeClient(req: Request): Response {
   const p = Object.fromEntries(new URL(req.url).searchParams);
   const c = checkAuthorize(p);
   if (!c.ok) return json(400, { error: c.error });
-  return json(200, { name: c.client.name, redirectHost: new URL(c.redirectUri).host || new URL(c.redirectUri).protocol, scope: askedScope(p.scope) });
+  if (!rightResource(p.resource, originOf(req))) return json(400, { error: "invalid_target" });
+  const to = whereTo(c.redirectUri);
+  // The page always starts on Read only: clients often ask for every scope, and propose is the person's choice to make.
+  return json(200, { name: c.client.name, redirectHost: to.label, known: to.known, scope: "read", asked: askedScope(p.scope) });
 }
 
 export type AuthorizeDeps = {
@@ -51,13 +55,14 @@ export async function authorize(req: Request, deps: AuthorizeDeps): Promise<Resp
   const c = checkAuthorize(b);
   if (!c.ok) return c.redirectable ? json(200, { redirect: redirectWith(c.redirectUri, { error: c.error, state: b.state }) }) : json(400, { error: c.error });
   const redirectUri = c.redirectUri;
+  if (!rightResource(b.resource, originOf(req))) return json(200, { redirect: redirectWith(redirectUri, { error: "invalid_target", state: b.state }) });
   if (b.decision !== "allow") return json(200, { redirect: redirectWith(redirectUri, { error: "access_denied", state: b.state }) });
   const workspaceId = await deps.desk().catch(() => null);
   if (!workspaceId) return json(401, { error: "login_required" });
   const scope: Scope = b.scope === "propose" ? "propose" : "read";
   const code = secret("hrc_");
   try { await deps.createCode({ workspaceId, clientId: b.client_id, clientName: c.client.name, redirectUri, challenge: b.code_challenge, scope, code }); }
-  catch { return json(403, { error: "access_denied" }); }
+  catch (e) { return /Conflict/.test(String(e)) ? json(409, { error: "too_many" }) : json(403, { error: "access_denied" }); }
   return json(200, { redirect: redirectWith(redirectUri, { code, state: b.state }) });
 }
 
@@ -69,8 +74,11 @@ export type TokenDeps = {
 async function formOf(req: Request): Promise<Record<string, string>> {
   const raw = await req.text().catch(() => "");
   if (raw.length > 10_000) return {};
-  if ((req.headers.get("content-type") ?? "").includes("application/json")) { try { return JSON.parse(raw) as Record<string, string>; } catch { return {}; } }
-  return Object.fromEntries(new URLSearchParams(raw));
+  let f: unknown;
+  if ((req.headers.get("content-type") ?? "").includes("application/json")) { try { f = JSON.parse(raw); } catch { return {}; } }
+  else f = Object.fromEntries(new URLSearchParams(raw));
+  if (!f || typeof f !== "object" || Array.isArray(f)) return {};
+  return Object.fromEntries(Object.entries(f).filter(([, v]) => typeof v === "string")) as Record<string, string>;
 }
 
 export async function token(req: Request, deps: TokenDeps): Promise<Response> {
@@ -84,9 +92,11 @@ export async function token(req: Request, deps: TokenDeps): Promise<Response> {
     // Same default as the authorize step: a client with one registered redirect URI may leave it out.
     const redirectUri = f.redirect_uri ?? (client.redirectUris.length === 1 ? client.redirectUris[0] : "");
     if (!f.code || !f.code_verifier || !redirectUri) return json(400, { error: "invalid_request" });
+    if (!rightResource(f.resource, originOf(req))) return json(400, { error: "invalid_target" });
     r = await deps.exchange({ code: f.code, verifier: f.code_verifier, clientId: f.client_id, redirectUri, access, refresh }).catch(() => ({ ok: false }));
   } else if (f.grant_type === "refresh_token") {
     if (!f.refresh_token) return json(400, { error: "invalid_request" });
+    if (!rightResource(f.resource, originOf(req))) return json(400, { error: "invalid_target" });
     r = await deps.refresh({ refresh: f.refresh_token, clientId: f.client_id, access, newRefresh: refresh }).catch(() => ({ ok: false }));
   } else return json(400, { error: "unsupported_grant_type" });
   if (!r.ok) return json(400, { error: "invalid_grant", ...(r.code === "too_many" ? { error_description: "Too many connections on this desk. Revoke one in Settings." } : {}) });

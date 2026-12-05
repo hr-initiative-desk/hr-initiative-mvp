@@ -14,7 +14,8 @@ export async function POST(req: Request) {
   const cx = new ConvexHttpClient(CONVEX_URL);
   cx.setAuth(jwt);
   return authorize(req, {
-    desk: async () => ((await cx.query(makeFunctionReference<"query">("demo:currentDesk"), {})) as { workspaceId?: string } | null)?.workspaceId ?? null,
+    // desk:joinDemo is idempotent: a member gets their current desk, and someone who just signed up is added first, so Allow never races the app.
+    desk: async () => ((await cx.mutation(makeFunctionReference<"mutation">("desk:joinDemo"), {})) as { id?: string } | null)?.id ?? null,
     createCode: async (a) => { await cx.mutation(makeFunctionReference<"mutation">("oauth:createCode"), a); },
   });
 }

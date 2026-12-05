@@ -122,6 +122,8 @@ async function run(browser, round, width) {
   const asMeta = await (await page.request.get(`${BASE}/.well-known/oauth-authorization-server`)).json().catch(() => ({}));
   check(`${tag}: sign-in metadata requires PKCE S256`, JSON.stringify(asMeta.code_challenge_methods_supported) === '["S256"]' && String(asMeta.registration_endpoint).endsWith("/api/oauth/register"));
   const reg = await page.request.post(`${BASE}/api/oauth/register`, { data: { client_name: "Bad", redirect_uris: ["javascript:alert(1)"] } });
+  const consentHead = await page.request.get(`${BASE}/oauth/authorize`);
+  check(`${tag}: consent page cannot be framed`, (consentHead.headers()["content-security-policy"] ?? "").includes("frame-ancestors 'none'") && consentHead.headers()["x-frame-options"] === "DENY");
   check(`${tag}: sign-in registration refuses a script redirect`, reg.status() === 400, `${reg.status()}`);
 
   check(`${tag}: no sideways scroll`, width0 <= width, `${width0}`);

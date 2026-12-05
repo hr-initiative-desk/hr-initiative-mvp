@@ -33,13 +33,13 @@ const post = (path: string, body: unknown, headers: Record<string, string> = {})
 
 describe("redirect URIs and the signed client id", () => {
   it("allows https, loopback http and private app schemes; blocks script, file and fragment URIs", () => {
-    for (const ok of [CB, "http://localhost:3000/cb", "http://127.0.0.1:9/cb", "cursor://anysphere/cb"]) expect(validRedirect(ok)).toBe(true);
-    for (const bad of ["http://evil.example/cb", "javascript:alert(1)", "data:text/html,x", "file:///etc/passwd", "https://x.example/cb#frag", "https://u:p@x.example/cb", "not a url", "https://x/" + "a".repeat(600)])
+    for (const ok of [CB, "http://localhost:3000/cb", "http://127.0.0.1:9/cb", "cursor://anysphere/cb", "com.example.app:/cb"]) expect(validRedirect(ok)).toBe(true);
+    for (const bad of ["http://evil.example/cb", "javascript:alert(1)", "search-ms:query=x", "ms-officecmd:x", "evilapp://claude.ai/cb", "data:text/html,x", "file:///etc/passwd", "https://x.example/cb#frag", "https://u:p@x.example/cb", "not a url", "https://x/" + "a".repeat(600)])
       expect(validRedirect(bad)).toBe(false);
   });
 
   it("registers statelessly and refuses a tampered or unsigned client id", () => {
-    const r = registerClient({ client_name: "  Claude <script>  ", redirect_uris: [CB] });
+    const r = registerClient({ client_name: "  Claude <script>\u202e  ", redirect_uris: [CB], token_endpoint_auth_method: "client_secret_basic" });
     expect(r.ok).toBe(true);
     const id = (r as { clientId: string }).clientId;
     expect(readClient(id)).toEqual({ name: "Claude script", redirectUris: [CB] });
@@ -49,7 +49,7 @@ describe("redirect URIs and the signed client id", () => {
     expect(readClient(`c1.${body}.${"A".repeat(43)}`)).toBeNull();
     expect(readClient("anything")).toBeNull();
     expect(registerClient({ redirect_uris: ["javascript:x"] }).ok).toBe(false);
-    expect(registerClient({ redirect_uris: [CB], token_endpoint_auth_method: "client_secret_basic" }).ok).toBe(false);
+    expect(registerClient({ redirect_uris: Array.from({ length: 5 }, (_, i) => `https://x.example/${"a".repeat(400)}${i}`) }).ok).toBe(false);
     expect(registerClient({ redirect_uris: [] }).ok).toBe(false);
   });
 
@@ -122,7 +122,15 @@ describe("handlers", () => {
   it("describes the client to the consent page by name and redirect host only", async () => {
     const q = new URLSearchParams(consent());
     const r = await (describeClient(new Request(`${BASE}/api/oauth/client?${q}`))).json();
-    expect(r).toEqual({ name: "Claude", redirectHost: "claude.ai", scope: "read" });
+    expect(r).toEqual({ name: "Claude", redirectHost: "claude.ai", known: true, scope: "read", asked: "read" });
+    // Even when the client asks for propose, the page starts on Read only.
+    const asked = await (describeClient(new Request(`${BASE}/api/oauth/client?${new URLSearchParams(consent({ scope: "read propose" }))}`))).json();
+    expect(asked.scope).toBe("read");
+    const loop = registerClient({ client_name: "Local", redirect_uris: ["com.example.app:/cb"] }) as { clientId: string };
+    const odd = await (describeClient(new Request(`${BASE}/api/oauth/client?${new URLSearchParams({ ...consent(), client_id: loop.clientId, redirect_uri: "com.example.app:/cb" })}`))).json();
+    expect(odd.known).toBe(false);
+    expect(odd.redirectHost).toContain("com.example.app:");
+    expect((describeClient(new Request(`${BASE}/api/oauth/client?${new URLSearchParams(consent({ resource: "https://other.example/api/mcp" }))}`))).status).toBe(400);
   });
 
   it("the token endpoint needs a signed client and a known grant, and says nothing about why a grant failed", async () => {
@@ -134,6 +142,8 @@ describe("handlers", () => {
     expect(r.status).toBe(400);
     expect(await r.json()).toEqual({ error: "invalid_grant" });
     expect(r.headers.get("cache-control")).toBe("no-store");
+    const nul = await token(new Request(`${BASE}/api/oauth/token`, { method: "POST", headers: { "content-type": "application/json" }, body: "null" }), td);
+    expect(nul.status).toBe(401);
   });
 
   it("rate-limits registration per address", async () => {
@@ -233,8 +243,10 @@ describe("the whole sign-in with the official MCP SDK client", () => {
     const fresh = await ref(oldRefresh);
     expect(fresh.status).toBe(200);
     const body = await fresh.json() as { access_token: string; refresh_token: string };
-    expect((await ref(oldRefresh)).status).toBe(400);
     expect(await t.query(makeFunctionReference<"query">("mcp:check"), { token: tokens!.access_token })).toBe(false);
     expect(await t.query(makeFunctionReference<"query">("mcp:check"), { token: body.access_token })).toBe(true);
+    // Showing the rotated refresh token again means a copy exists: the whole connection ends.
+    expect((await ref(oldRefresh)).status).toBe(400);
+    expect(await t.query(makeFunctionReference<"query">("mcp:check"), { token: body.access_token })).toBe(false);
   }, 60_000);
 });

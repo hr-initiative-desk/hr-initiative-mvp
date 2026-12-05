@@ -11,6 +11,8 @@
 // O3 refresh: the refresh token is found by hash, must belong to the same client, unrevoked, unexpired, person still a member;
 //    both tokens rotate (the old ones stop working at once). Revoking the connection in Settings ends both.
 // O4 Failures return { ok: false } with no reason, and nothing here returns a token, a hash or another person's data.
+// O5 Reconnecting the same app replaces its old connection (one live sign-in per app per person per desk). Showing a rotated refresh token
+//    again means it was copied: the whole connection is revoked. A person holds at most 10 unspent codes; spent and expired ones are cleared.
 import { mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { fail, isMember, loadMaybe, who } from "./lib/access";
@@ -24,6 +26,7 @@ const ACCESS_MS = 3_600_000;
 const REFRESH_MS = 30 * 86_400_000;
 const CODE_MS = 300_000;
 const NO = { ok: false as const };
+const CODES_PER_USER = 10;
 
 async function s256(verifier: string): Promise<string> {
   const buf = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
@@ -39,6 +42,15 @@ export const createCode = mutation({
     const ws = await loadMaybe(ctx, "workspaces", a.workspaceId);
     if (!ws || ws.archivedAt !== undefined || !(await isMember(ctx, me, ws._id))) return fail("AccessDenied");
     if (!CODE.test(a.code) || !CHALLENGE.test(a.challenge) || a.clientId.length > 2_000 || a.redirectUri.length > 500 || a.clientName.length > 200) return fail("AccessDenied");
+    // O5: clear this person's spent or expired codes, then cap the unspent ones (direct calls skip the Next rate limit).
+    const now = Date.now();
+    let open = 0;
+    for (const c of await ctx.db.query("mcpCodes").withIndex("by_user", (q) => q.eq("userId", me)).take(100)) {
+      if (c.used || c.expiresAt < now) await ctx.db.delete(c._id); else open++;
+    }
+    if (open >= CODES_PER_USER) return fail("Conflict");
+    const { live, madeToday } = await tokensOn(ctx, me, ws._id);
+    if (live.filter((t) => t.clientId !== a.clientId).length >= LIMIT.tokensPerDesk || madeToday >= LIMIT.tokensPerDay) return fail("Conflict");
     await ctx.db.insert("mcpCodes", {
       codeHash: await hashToken(a.code), userId: me, workspaceId: ws._id, clientId: a.clientId, clientName: cleanLabel(a.clientName) || "Connected app",
       redirectUri: a.redirectUri, challenge: a.challenge, scope: a.scope, expiresAt: Date.now() + CODE_MS, used: false,
@@ -59,7 +71,10 @@ export const exchange = mutation({
     const ws = await liveDesk(ctx, c.workspaceId);
     if (!ws || !(await isMember(ctx, c.userId, ws._id))) return NO;
     const { live, madeToday } = await tokensOn(ctx, c.userId, ws._id);
-    if (live.length >= LIMIT.tokensPerDesk || madeToday >= LIMIT.tokensPerDay) return { ok: false as const, code: "too_many" as const };
+    // O5: the same app signing in again replaces its old connection instead of piling up rows.
+    const same = live.filter((t) => t.clientId === c.clientId);
+    if (live.length - same.length >= LIMIT.tokensPerDesk || madeToday >= LIMIT.tokensPerDay) return { ok: false as const, code: "too_many" as const };
+    for (const t of same) await ctx.db.patch(t._id, { revokedAt: new Date().toISOString() });
     const now = Date.now();
     await ctx.db.insert("mcpTokens", {
       userId: c.userId, workspaceId: ws._id, label: c.clientName, scope: c.scope, hash: await hashToken(a.access), prefix: "OAuth", createdAt: new Date(now).toISOString(),
@@ -76,11 +91,17 @@ export const refresh = mutation({
     if (!REFRESH.test(a.refresh) || !TOKEN.test(a.access) || !REFRESH.test(a.newRefresh)) return NO;
     const refreshHash = await hashToken(a.refresh);
     const t = await ctx.db.query("mcpTokens").withIndex("by_refresh", (q) => q.eq("refreshHash", refreshHash)).first();
-    if (!t || t.revokedAt !== null || t.clientId !== a.clientId || (t.refreshExpiresAt ?? 0) < Date.now()) return NO;
+    if (!t) {
+      // O5: a rotated refresh token came back, so someone holds a copy. End the connection for both holders.
+      const stolen = await ctx.db.query("mcpTokens").withIndex("by_prev_refresh", (q) => q.eq("prevRefreshHash", refreshHash)).first();
+      if (stolen && stolen.revokedAt === null) await ctx.db.patch(stolen._id, { revokedAt: new Date().toISOString() });
+      return NO;
+    }
+    if (t.revokedAt !== null || t.clientId !== a.clientId || (t.refreshExpiresAt ?? 0) < Date.now()) return NO;
     const ws = await liveDesk(ctx, t.workspaceId);
     if (!ws || !(await isMember(ctx, t.userId, ws._id))) return NO;
     const now = Date.now();
-    await ctx.db.patch(t._id, { hash: await hashToken(a.access), refreshHash: await hashToken(a.newRefresh), expiresAt: now + ACCESS_MS, refreshExpiresAt: now + REFRESH_MS });
+    await ctx.db.patch(t._id, { hash: await hashToken(a.access), refreshHash: await hashToken(a.newRefresh), prevRefreshHash: refreshHash, expiresAt: now + ACCESS_MS, refreshExpiresAt: now + REFRESH_MS });
     return { ok: true as const, scope: t.scope, expiresIn: ACCESS_MS / 1000 };
   },
 });

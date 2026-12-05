@@ -15,8 +15,9 @@ function key(): Buffer | null {
 }
 export const oauthReady = () => key() !== null;
 
-const BLOCKED_SCHEMES = new Set(["javascript", "data", "file", "vbscript", "blob", "about", "ftp", "ws", "wss", "chrome", "chrome-extension"]);
-/** https anywhere, http only on loopback (RFC 8252), or a private app scheme like cursor:// (never script or file schemes). No fragments. */
+/** Private app schemes we accept: known MCP desktop apps, or a reverse domain name (RFC 8252 section 7.1). Never OS handlers like search-ms. */
+const APP_SCHEMES = new Set(["cursor", "vscode", "vscode-insiders", "claude", "windsurf", "zed"]);
+/** https anywhere, http only on loopback (RFC 8252), or an allowed private app scheme. No fragments, no user info. */
 export function validRedirect(uri: string): boolean {
   if (typeof uri !== "string" || uri.length > 500) return false;
   let u: URL;
@@ -25,16 +26,26 @@ export function validRedirect(uri: string): boolean {
   const scheme = u.protocol.slice(0, -1).toLowerCase();
   if (scheme === "https") return true;
   if (scheme === "http") return ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
-  return /^[a-z][a-z0-9+.-]*$/.test(scheme) && !BLOCKED_SCHEMES.has(scheme);
+  return APP_SCHEMES.has(scheme) || /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$/.test(scheme);
 }
 
-const clean = (s: string) => s.normalize("NFC").replace(/[\u0000-\u001f\u007f-\u009f<>]/g, "").trim().slice(0, 60);
+// Control, bidi and zero-width characters out, so a name cannot reorder or hide text on the consent page.
+const clean = (s: string) => s.normalize("NFC").replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff<>]/g, "").trim().slice(0, 60);
+/** Redirect hosts of apps we know; any other app is shown as unverified on the consent page. */
+const KNOWN_HOSTS = new Set(["claude.ai", "chatgpt.com", "chat.openai.com"]);
+export function whereTo(uri: string): { label: string; known: boolean } {
+  const u = new URL(uri);
+  if (u.protocol === "https:") return { label: u.host, known: KNOWN_HOSTS.has(u.hostname) };
+  if (u.protocol === "http:") return { label: `this computer (${u.host})`, known: true };
+  return { label: `${u.protocol}//${u.host}`, known: false };
+}
 
 export function registerClient(input: unknown): { ok: true; clientId: string; client: Client } | { ok: false; error: string } {
   const b = (input ?? {}) as { redirect_uris?: unknown; client_name?: unknown; token_endpoint_auth_method?: unknown };
   const uris = Array.isArray(b.redirect_uris) ? b.redirect_uris : [];
   if (!uris.length || uris.length > 5 || !uris.every((u): u is string => typeof u === "string" && validRedirect(u))) return { ok: false, error: "invalid_redirect_uri" };
-  if (b.token_endpoint_auth_method !== undefined && b.token_endpoint_auth_method !== "none") return { ok: false, error: "invalid_client_metadata" };
+  // RFC 7591 lets the server pick: every client here is public, so whatever was asked, it is registered as "none".
+  if (uris.join("").length > 1_200) return { ok: false, error: "invalid_redirect_uri" };
   const k = key();
   if (!k) return { ok: false, error: "temporarily_unavailable" };
   const client: Client = { name: clean(typeof b.client_name === "string" ? b.client_name : "") || "Connected app", redirectUris: uris };
@@ -78,6 +89,8 @@ export function serverMetadata(base: string) {
 
 /** The scope a client asked for: "propose" only when it asked for it by name; anything else is read. */
 export const askedScope = (s: unknown): Scope => (typeof s === "string" && s.split(/\s+/).includes("propose") ? "propose" : "read");
+/** RFC 8707: a resource, when given, must be this server's MCP endpoint. */
+export const rightResource = (resource: string | null | undefined, base: string) => !resource || resource.replace(/\/+$/, "") === `${base}/api/mcp`;
 
 /** Parameters of an authorization request, checked against the signed client. */
 export function checkAuthorize(p: Record<string, string | null | undefined>):
