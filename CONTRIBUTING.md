@@ -39,3 +39,10 @@ Add a page by creating `src/app/<name>/page.tsx` that renders a component from `
 
 ## Safety rules the code enforces
 Read `CLAUDE.md` "Laws" before touching data, AI or the sealed lane. Sealed items are filtered where data is read (Convex functions), not hidden in the page; keep it that way.
+
+## No GitHub? You can still contribute
+You can add real work without touching Git. Pick a task from the menu (test meetings with answer keys, a judge's-eye walkthrough, proofreading, copy review, deck and video scripts, brand images, translations, market facts, a feature spec), do it with your own AI, and hand it in as a Google Doc link or a file in the team group with the task number. Mo or a thread turns it into a pull request and credits you by name in the README Team section and the CHANGELOG.
+
+The full menu, with a copy-paste prompt, time estimate, hand-in route and "done" check for each task, is in the team document "Ways to contribute to HR Initiative Desk" and summarized in section 19 of `docs/product/PRD.html`. Ground rules: fictional data only, nothing that scores or ranks a person, no long dashes.
+
+Curious about GitHub? A first pull request is three steps: click the pencil icon on a file on GitHub, choose "Create a new branch and start a pull request", and post the link. The Saturday PR clinic playbook has screenshots.

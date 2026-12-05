@@ -144,3 +144,6 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Color contrast checks, after Talent Brand Studio: a test reads the real color tokens in globals.css and checks every text and state pair the desk paints (ink and muted on each surface, status inks on their tints, the rail, all nine HR area chips, focus ring and area marks) against WCAG 2.2 AA in light and dark. It also fails if the two copies of the dark palette drift apart or dark mode misses a color. All 50 pairs pass in both modes today.
 - "Approve N standard" on Intake now uses the same gate as the quick yes: sealed proposals and ones that name a sensitive matter about a person are left for a one-by-one look. A failed batch says how many went through.
 - Motion that says what changed: numbers on Intake stats, Today's HR area counts and the Work columns count to their new value (600 ms, eased), and progress bars glide to their new share. Screen readers get the final number at once; nothing moves under reduced motion.
+
+## Ways to contribute (2026-12-05)
+- PRD section 19 and a CONTRIBUTING pointer: a task menu teammates can do with their own AI and hand in without GitHub. Docs only; no product code touched.
