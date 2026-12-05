@@ -1078,6 +1078,59 @@ export function repoContract(label: string, make: () => Repo): void {
       expect(JSON.stringify(theirs)).not.toContain(s2.id);
     });
 
+    describe("review fixes: a hidden link never shows, even indirectly", () => {
+      it("history leaves out a link to a card the viewer cannot read (invitee, then colleague after unsealing)", async () => {
+        const w = await world(make());
+        await w.repo.acceptInvite(INVITEE, w.sealed.id);
+        const s2 = await moreSealed(w);
+        await w.repo.setWaitsOn(OWNER, w.sealed.id, s2.id);
+        const inv = await w.repo.listEvents(INVITEE, w.sealed.id);
+        expect(inv.some((e) => e.action === "linked")).toBe(false);
+        expect(JSON.stringify(inv)).not.toContain(s2.id);
+        expect((await w.repo.listEvents(OWNER, w.sealed.id)).some((e) => e.action === "linked")).toBe(true);
+        await w.repo.setSealed(OWNER, w.sealed.id, false);
+        const col = await w.repo.listEvents(COLLEAGUE, w.sealed.id);
+        expect(col.some((e) => e.action === "linked")).toBe(false);
+        expect(JSON.stringify(col)).not.toContain(s2.id);
+      });
+
+      it("the loop check only follows links the actor can see", async () => {
+        const w = await world(make());
+        const s2 = await moreSealed(w);
+        const [x] = await moreItems(w, ["Print the enrollment posters"]);
+        await w.repo.setWaitsOn(OWNER, w.sealed.id, s2.id);
+        await w.repo.setWaitsOn(OWNER, s2.id, x.id);
+        await w.repo.setSealed(OWNER, w.sealed.id, false);
+        // Through visible links, x -> w.sealed is not a loop for the colleague; refusing it would reveal the hidden chain.
+        const out = await w.repo.setWaitsOn(COLLEAGUE, x.id, w.sealed.id);
+        expect(out.waitsOn).toBe(w.sealed.id);
+      });
+
+      it("clearing a link the actor cannot see is a no-op that writes nothing", async () => {
+        const w = await world(make());
+        const s2 = await moreSealed(w);
+        await w.repo.setWaitsOn(OWNER, w.sealed.id, s2.id);
+        await w.repo.setSealed(OWNER, w.sealed.id, false);
+        const n = (await w.repo.listEvents(OWNER, w.sealed.id)).length;
+        const out = await w.repo.setWaitsOn(COLLEAGUE, w.sealed.id, null);
+        expect(out.waitsOn).toBeNull();
+        expect(await w.repo.listEvents(OWNER, w.sealed.id)).toHaveLength(n);
+      });
+
+      it("undo never restores a link to a card the actor cannot read", async () => {
+        const w = await world(make());
+        await w.repo.acceptInvite(INVITEE, w.sealed.id);
+        const s2 = await moreSealed(w);
+        const [x] = await moreItems(w, ["Print the enrollment posters"]);
+        await w.repo.setWaitsOn(OWNER, w.sealed.id, s2.id);
+        await w.repo.setWaitsOn(OWNER, w.sealed.id, x.id);
+        const all = await w.repo.listEvents(OWNER, w.sealed.id);
+        const last = all[all.length - 1];
+        await rejects(w.repo.undoEvent(INVITEE, last.id), Conflict, NotFound);
+        expect(await waitsOnOf(w.repo, OWNER, w.sealed.id)).toBe(x.id);
+      });
+    });
+
     describe("undo", () => {
       it("undoing a link restores the previous blocker and writes one undo event", async () => {
         const w = await world(make());

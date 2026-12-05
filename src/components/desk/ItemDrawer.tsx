@@ -89,9 +89,9 @@ export default function ItemDrawer() {
                 <select
                   id="drawer-waits-pick"
                   value={blocker?.id ?? ""}
-                  disabled={busy}
-                  onChange={(e) => void desk.link(item, e.target.value || null)}
-                  className="min-h-10 w-full rounded-lg border border-line-strong bg-raised px-2.5 text-[15px] text-ink hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laurel disabled:opacity-60"
+                  aria-busy={busy}
+                  onChange={(e) => { if (!busy) void desk.link(item, e.target.value || null); }}
+                  className="min-h-10 w-full rounded-lg border border-line-strong bg-raised px-2.5 text-[15px] text-ink hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laurel aria-busy:opacity-60"
                 >
                   <option value="">{copy.waits.pick}</option>
                   {choices.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}

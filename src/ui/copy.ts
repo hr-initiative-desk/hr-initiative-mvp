@@ -312,6 +312,7 @@ export const copy = {
     unblocks: (n: number) => (n === 1 ? "Finishing this frees 1 card" : `Finishing this frees ${n} cards`),
     status: (lane: string) => `Now: ${lane}`,
     none: "No other open card can be picked here.",
+    refused: "That link was not saved: it would make a loop, or the card changed. The board now shows the latest.",
   },
   drawer: {
     open: (title: string) => `Open "${title}"`,

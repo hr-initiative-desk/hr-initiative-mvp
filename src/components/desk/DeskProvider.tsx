@@ -8,7 +8,7 @@ import { copy } from "@/ui/copy";
 import { createLocalRepo } from "@/lib/data/local";
 import type { Repo } from "@/lib/data/repo";
 import { loadDemo } from "@/lib/demo/load";
-import { Conflict, type Item, type ItemEvent, type ItemStatus, type Meeting, type StoredProposal } from "@/lib/data/types";
+import { AccessDenied, Conflict, NotFound, type Item, type ItemEvent, type ItemStatus, type Meeting, type StoredProposal } from "@/lib/data/types";
 import { DEMO_USERS, SEED_MEETING } from "@/lib/data/seed";
 import type { ExtractResult } from "@/lib/ai/extract";
 import type { Reader } from "@/lib/ai/select";
@@ -399,7 +399,10 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       await act(async () => { for (const p of standard) await repo.acceptProposal(actor.id, p.id); }, copy.desk.approvedMany(standard.length), "approve-all");
     },
     move: (i, to) => act(() => repo!.moveItem(actor.id, i.id, to, { expected: i.status }), undefined, `i:${i.id}`),
-    link: (i, waitsOn) => act(() => repo!.setWaitsOn(actor.id, i.id, waitsOn), undefined, `i:${i.id}`),
+    link: (i, waitsOn) => act(async () => {
+      try { await repo!.setWaitsOn(actor.id, i.id, waitsOn); }
+      catch (e) { if (e instanceof Conflict || e instanceof AccessDenied || e instanceof NotFound) throw new Error(copy.waits.refused); throw e; }
+    }, undefined, `i:${i.id}`),
     toggleSeal: (i) => {
       // Sealing takes the item out of the brief at once, before the server round trip.
       if (!i.sealed) setShareableItems((prev) => prev.filter((x) => x.id !== i.id));

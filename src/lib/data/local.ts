@@ -61,22 +61,25 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
     return blockerId;
   };
   const out = (u: UserId, i: Item): Item => ({ ...clone(i), waitsOn: shownBlocker(u, i, i.waitsOn) });
-  /** Following waitsOn from `from` reaches `target` (or loops): linking target to from would make a cycle. */
-  const reaches = (from: string, target: string) => {
+  /** Following the links `u` can see from `from` reaches `target` (or loops). Hidden links are never followed, so a refusal never reveals them. */
+  const reaches = (u: UserId, from: string, target: string) => {
     const seen = new Set<string>();
-    for (let cur: string | null | undefined = from; cur; cur = s.items.find((x) => x.id === cur)?.waitsOn) {
-      if (cur === target) return true;
-      if (seen.has(cur)) return false;
-      seen.add(cur);
+    let cur: Item | undefined = s.items.find((x) => x.id === from);
+    while (cur) {
+      if (cur.id === target) return true;
+      if (seen.has(cur.id)) return false;
+      seen.add(cur.id);
+      const next = shownBlocker(u, cur, cur.waitsOn);
+      cur = next ? s.items.find((x) => x.id === next) : undefined;
     }
     return false;
   };
-  /** Throws if item `i` may not wait on `blockerId` (validity only; readability is checked by the caller). */
-  const checkLink = (i: Item, blockerId: string, onSealed: () => Error) => {
+  /** Throws unless `u` may make item `i` wait on `blockerId`: a card `u` can read, in the same desk, no sealed card behind a shared one, no loop. */
+  const checkLink = (u: UserId, i: Item, blockerId: string, onSealed: () => Error) => {
     const b = s.items.find((x) => x.id === blockerId);
-    if (!b || b.workspaceId !== i.workspaceId) throw new NotFound();
+    if (!b || b.workspaceId !== i.workspaceId || !canRead(u, b)) throw new NotFound();
     if (!i.sealed && b.sealed) throw onSealed();
-    if (blockerId === i.id || reaches(blockerId, i.id)) throw new Conflict("That would make a loop");
+    if (blockerId === i.id || reaches(u, blockerId, i.id)) throw new Conflict();
   };
 
   const repo: Repo = {
@@ -189,9 +192,10 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
       if (waitsOn !== null) {
         const b = readable(actor, waitsOn);
         if (b.workspaceId !== i.workspaceId) throw new NotFound();
-        checkLink(i, waitsOn, () => new AccessDenied("A shared card cannot wait on a sealed one"));
+        checkLink(actor, i, waitsOn, () => new AccessDenied());
       }
-      const prev = i.waitsOn ?? null;
+      // Compare with what the actor can see, so clearing a hidden link is a no-op and never reveals it.
+      const prev = shownBlocker(actor, i, i.waitsOn);
       if (prev === waitsOn) return out(actor, i);
       i.waitsOn = waitsOn;
       log({ itemId, actor, action: "linked", before: { waitsOn: prev }, after: { waitsOn } });
@@ -217,8 +221,9 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
       const i = s.items.find((x) => x.id === itemId);
       if (!i || !canRead(actor, i)) return [];
       // R17: a hidden blocker's id never shows in history either.
-      const hide = (v: Partial<Item> | null) => (v && "waitsOn" in v ? { ...v, waitsOn: shownBlocker(actor, i, v.waitsOn) } : v);
-      return clone(s.events.filter((e) => e.itemId === itemId)).map((e) => ({ ...e, before: hide(e.before), after: hide(e.after) }));
+      // An event that names a blocker this viewer cannot see is left out whole, so not even its shape gives the link away.
+      const hidden = (v: Partial<Item> | null) => !!v && !!v.waitsOn && shownBlocker(actor, i, v.waitsOn) === null;
+      return clone(s.events.filter((e) => e.itemId === itemId && !hidden(e.before) && !hidden(e.after)));
     },
     async undoEvent(actor, eventId) {
       const e = s.events.find((x) => x.id === eventId);
@@ -232,7 +237,7 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
       if (fields.some((f) => ((i as Record<string, unknown>)[f] ?? null) !== (after[f] ?? null))) throw new Conflict();
       const restoreTo = (e.before as Partial<Item>).waitsOn;
       if (fields.includes("waitsOn") && restoreTo) {
-        try { checkLink(i, restoreTo, () => new Conflict()); } catch { throw new Conflict("That link no longer fits"); }
+        try { checkLink(actor, i, restoreTo, () => new Conflict()); } catch { throw new Conflict(); }
       }
       const before = pick(i, fields);
       Object.assign(i, clone(e.before));

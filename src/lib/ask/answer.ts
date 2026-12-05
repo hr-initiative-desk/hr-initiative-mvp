@@ -10,7 +10,8 @@ export type Intent = "waiting" | "stuck" | "projects" | "due" | "owners" | "sear
 export type AnswerLine = { id: string; text: string; note?: string };
 export type Answer = { intent: Intent; lead: string; lines: AnswerLine[] };
 export type Waiting = { title: string; project: string | null; sealed: boolean };
-export type AskInput = { items: Item[]; waiting: Waiting[]; now: Date };
+/** `all` is the whole shareable board (before any project filter), so a card waiting on another project's card still counts as stuck. */
+export type AskInput = { items: Item[]; waiting: Waiting[]; now: Date; all?: Item[] };
 
 const escRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Whole words or phrases (plural s allowed), so "late" never matches "template". "summar" is a stem on purpose. */
@@ -56,7 +57,8 @@ export function answer(question: string, input: AskInput): Answer {
   }
   if (intent === "stuck") {
     const late = (i: Item) => !!i.dueDate && daysUntil(i.dueDate, input.now) < 0;
-    const held = (i: Item) => openBlocker(i, items);
+    const board = (input.all ?? input.items).filter((i) => i.sealed === false);
+    const held = (i: Item) => openBlocker(i, board);
     const rank = (i: Item) => (late(i) ? 0 : held(i) ? 1 : !i.ownerName ? 2 : 3);
     const stuck = items.filter((i) => active(i) && (late(i) || held(i) || !i.ownerName || !i.dueDate)).sort((x, y) => rank(x) - rank(y) || byDue(x, y));
     return {

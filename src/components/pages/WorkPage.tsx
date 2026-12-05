@@ -41,7 +41,7 @@ function ItemCard({ i }: { i: Item }) {
         <FunctionChip fn={i.hrFunction} />
         {i.sealed ? <Chip tone="seal" icon={Lock}>{laneName(i.status)}</Chip> : null}
         {shared ? <Chip>{copy.desk.sharedChip}</Chip> : null}
-        {blocker ? <Chip tone="warn" icon={Link2}><span title={blocker.title}>{copy.waits.chip(shortTitle(blocker.title))}</span></Chip> : null}
+        {blocker ? <Chip tone="warn" icon={Link2}><span aria-hidden title={blocker.title}>{copy.waits.chip(shortTitle(blocker.title))}</span><span className="sr-only">{copy.waits.chip(blocker.title)}</span></Chip> : null}
       </div>
       <div className="mt-3 flex items-center gap-2">
         {back ? <Button variant="icon" size="sm" icon={ArrowLeft} aria-label={copy.desk.moveBack(laneName(back))} title={copy.desk.moveBack(laneName(back))} disabled={busy} onClick={() => desk.move(i, back)} /> : null}

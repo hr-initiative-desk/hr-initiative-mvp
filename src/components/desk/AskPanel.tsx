@@ -24,7 +24,7 @@ export default function AskPanel({ now }: { now: Date }) {
       const k = proposalProject(p, desk.meetings);
       return { title: p.data.title, project: k === NO_PROJECT ? null : k, sealed: p.data.sensitivity.level !== "standard" };
     });
-    setOut({ q: t, a: answer(t, { items, waiting, now }) });
+    setOut({ q: t, a: answer(t, { items, waiting, now, all: desk.shareableItems }) });
     setQ("");
   };
   return (

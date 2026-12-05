@@ -52,23 +52,25 @@ async function shownBlocker(ctx: Ctx, me: string, i: Doc<"items">, raw: unknown)
   return b._id as string;
 }
 const itemFor = async (ctx: Ctx, me: string, i: Doc<"items">) => ({ ...itemOut(i), waitsOn: await shownBlocker(ctx, me, i, i.waitsOn) });
-/** Following waitsOn from `from` reaches `target` (or loops). */
-async function reaches(ctx: Ctx, from: Id<"items">, target: Id<"items">) {
+/** Following the links `me` can see from `from` reaches `target` (or loops). Hidden links are never followed, so a refusal never reveals them. Fails closed at the cap. */
+async function reaches(ctx: Ctx, me: string, from: Doc<"items">, target: Id<"items">) {
   const seen = new Set<string>();
-  let cur: Id<"items"> | null | undefined = from;
-  for (let n = 0; cur && n < 500; n++) {
-    if (cur === target) return true;
-    if (seen.has(cur)) return false;
-    seen.add(cur);
-    cur = (await ctx.db.get(cur))?.waitsOn;
+  let cur: Doc<"items"> | null = from;
+  for (let n = 0; cur; n++) {
+    if (n >= 500) return true;
+    if (cur._id === target) return true;
+    if (seen.has(cur._id)) return false;
+    seen.add(cur._id);
+    const next = await shownBlocker(ctx, me, cur, cur.waitsOn);
+    cur = next ? await loadMaybe(ctx, "items", next) : null;
   }
   return false;
 }
-/** Throws unless item `i` may wait on blocker `b` (validity only; readability is the caller's check). */
-async function checkLink(ctx: Ctx, i: Doc<"items">, b: Doc<"items"> | null, sealedCode: "AccessDenied" | "Conflict") {
-  if (!b || b.workspaceId !== i.workspaceId) return fail("NotFound");
+/** Throws unless `me` may make item `i` wait on `b`: a card `me` can read, in the same desk, no sealed card behind a shared one, no loop. */
+async function checkLink(ctx: Ctx, me: string, i: Doc<"items">, b: Doc<"items"> | null, sealedCode: "AccessDenied" | "Conflict") {
+  if (!b || b.workspaceId !== i.workspaceId || !(await canRead(ctx, me, b))) return fail("NotFound");
   if (!i.sealed && b.sealed) return fail(sealedCode);
-  if (b._id === i._id || (await reaches(ctx, b._id, i._id))) return fail("Conflict");
+  if (b._id === i._id || (await reaches(ctx, me, b, i._id))) return fail("Conflict");
 }
 const eventOut = (e: Doc<"events">) => ({ id: e._id as string, itemId: e.itemId as string, actor: e.actor, action: e.action, before: e.before, after: e.after, at: e.at, ...(e.undoes ? { undoes: e.undoes as string } : {}) });
 
@@ -329,10 +331,11 @@ export const setWaitsOn = mutation({
     let next: Id<"items"> | null = null;
     if (waitsOn !== null) {
       const b = await readableItem(ctx, me, waitsOn);
-      await checkLink(ctx, i, b, "AccessDenied");
+      await checkLink(ctx, me, i, b, "AccessDenied");
       next = b._id;
     }
-    const prev = i.waitsOn ?? null;
+    // Compare with what the caller can see, so clearing a hidden link is a no-op and never reveals it.
+    const prev = (await shownBlocker(ctx, me, i, i.waitsOn)) as Id<"items"> | null;
     if (prev === next) return itemFor(ctx, me, i);
     await ctx.db.patch(i._id, { waitsOn: next });
     await log(ctx, { itemId: i._id, actor: me, action: "linked", before: { waitsOn: prev }, after: { waitsOn: next } });
@@ -391,8 +394,14 @@ export const listEvents = query({
     if (!me || !item || !(await canRead(ctx, me, item))) return [];
     const rows = await ctx.db.query("events").withIndex("by_item", (q) => q.eq("itemId", item._id)).collect();
     // R17: a hidden blocker's id never shows in history either.
-    const hide = async (v: unknown) => (v && typeof v === "object" && "waitsOn" in v ? { ...v, waitsOn: await shownBlocker(ctx, me, item, (v as { waitsOn: unknown }).waitsOn) } : v);
-    return Promise.all(rows.map(async (e) => ({ ...eventOut(e), before: await hide(e.before), after: await hide(e.after) })));
+    // An event that names a blocker this caller cannot see is left out whole, so not even its shape gives the link away.
+    const hidden = async (v: unknown) => {
+      const w = v && typeof v === "object" ? (v as { waitsOn?: unknown }).waitsOn : null;
+      return typeof w === "string" && (await shownBlocker(ctx, me, item, w)) === null;
+    };
+    const out = [];
+    for (const e of rows) if (!(await hidden(e.before)) && !(await hidden(e.after))) out.push(eventOut(e));
+    return out;
   },
 });
 
@@ -411,7 +420,7 @@ export const undoEvent = mutation({
     const changed = (e.after ?? {}) as Record<string, unknown>;
     if (fields.some((f) => (i[f] ?? null) !== (changed[f] ?? null))) return fail("Conflict");
     if (fields.includes("waitsOn") && typeof restore.waitsOn === "string") {
-      await checkLink(ctx, i, await loadMaybe(ctx, "items", restore.waitsOn), "Conflict").catch(() => fail("Conflict"));
+      await checkLink(ctx, me, i, await loadMaybe(ctx, "items", restore.waitsOn), "Conflict").catch(() => fail("Conflict"));
     }
     const before = pick(i, fields);
     await ctx.db.patch(i._id, Object.fromEntries(fields.map((f) => [f, restore[f]])) as Partial<Doc<"items">>);
