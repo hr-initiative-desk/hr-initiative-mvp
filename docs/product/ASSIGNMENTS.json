@@ -561,6 +561,18 @@
       "prs": [
         138
       ]
+    },
+    {
+      "n": 53,
+      "id": "goal-deadlines",
+      "title": "Goal dates and suggested deadlines with a trace (PR 141)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        141
+      ]
     }
   ]
 }
