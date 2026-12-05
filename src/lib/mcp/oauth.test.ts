@@ -168,6 +168,7 @@ describe("the whole sign-in with the official MCP SDK client", () => {
       check: () => t.query(makeFunctionReference<"query">("mcp:check"), { token: tok }) as Promise<boolean>,
       begin: (tool, clientKey) => M("mcp:begin", clientKey === undefined ? { token: tok, tool } : { token: tok, tool, clientKey }) as never,
       propose: (a) => M("mcp:propose", { token: tok, ...a }) as never,
+      preview: (a) => M("mcp:preview", { token: tok, ...a }) as never,
       finish: async (callId, ok, count) => { await M("mcp:finish", { token: tok, callId, ok, count }); },
       extract: (input) => readWithFallback(input, [{ name: "local", provider: localProvider }], ""),
     });

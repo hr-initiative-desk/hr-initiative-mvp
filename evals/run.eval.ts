@@ -25,7 +25,7 @@ test(`extraction eval (${reader})`, async () => {
   const fixtures = parseFixtures(readFileSync(path.join(root, "evals/fixtures/all-fixtures.md"), "utf8"), SEED_MEETING.notes);
   const p = await provider();
   const scores = [];
-  for (const f of fixtures) scores.push(scoreFixture(f, await runExtraction({ notes: f.notes, meetingDate: f.meetingDate }, p, system)));
+  for (const f of fixtures) scores.push(scoreFixture(f, await runExtraction({ notes: f.notes, meetingDate: f.meetingDate, knownPeople: f.roster }, p, system)));
 
   const when = new Date().toISOString().slice(0, 19).replace(/:/g, "");
   const base = path.join(root, "evals/results", `${when}_${reader}_${prompt}`);

@@ -26,7 +26,7 @@ async function run(browser, round, width) {
   check(`${tag}: proposals appear`, proposals >= 3, `${proposals}`);
   const sealedCount = await page.locator("[data-testid=proposal]", { hasText: "Sealed" }).count();
   check(`${tag}: sensitive item is sealed`, sealedCount >= 1, `${sealedCount}`);
-  const blank = await page.getByText("Owner not stated").count();
+  const blank = await page.getByText("Needs an owner").count();
   check(`${tag}: blank owner is flagged, not filled`, blank >= 1);
 
   // Approve all standard, then the sealed one.

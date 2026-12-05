@@ -122,10 +122,8 @@
       "id": "deck-8-slides",
       "title": "Draft the 8-slide deck (task 9)",
       "size": "M",
-      "status": "doing",
-      "owners": [
-        "deshpandeamith"
-      ],
+      "status": "todo",
+      "owners": [],
       "moscow": "Must"
     },
     {

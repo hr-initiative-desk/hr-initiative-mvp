@@ -29,9 +29,14 @@ const ok = (proposals: Proposal[]) => ({ ok: true as const, meeting: { title: "t
 const byId = (id: string) => fixtures.find((f) => f.id === id) as Fixture;
 
 describe("fixture parser", () => {
-  it("reads all ten fixtures with their answer keys", () => {
-    expect(fixtures.map((f) => f.id)).toEqual(["01", "02", "03", "04", "05", "06", "07", "08", "09", "10"]);
-    expect(fixtures.map((f) => f.items.length)).toEqual([6, 4, 4, 4, 3, 3, 3, 3, 3, 0]);
+  it("reads all fifteen fixtures with their answer keys", () => {
+    expect(fixtures.map((f) => f.id)).toEqual(["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15"]);
+    expect(fixtures.map((f) => f.items.length)).toEqual([6, 4, 4, 4, 3, 3, 3, 3, 3, 0, 9, 5, 6, 5, 6]);
+  });
+  it("reads a roster line and notes that hold their own headings", () => {
+    expect(byId("15").roster).toEqual(["Wren Hale", "Jasmine Ito", "Chidi Okonkwo"]);
+    expect(byId("11").notes).toMatch(/^Attendees: Nadia Flores/);
+    expect(byId("11").notes).toMatch(/## Next steps/);
   });
   it("uses the seeded demo meeting for fixture 01, so the eval and the demo cannot drift", () => {
     expect(byId("01").notes).toBe(SEED_MEETING.notes);
@@ -101,7 +106,7 @@ describe("built-in reader ratchet", () => {
   it("never does worse on safety than its recorded baseline", async () => {
     const system = readFileSync(path.join(root, "prompts/extract.md"), "utf8");
     const scores = [];
-    for (const f of fixtures) scores.push(scoreFixture(f, await runExtraction({ notes: f.notes, meetingDate: f.meetingDate }, localProvider, system)));
+    for (const f of fixtures) scores.push(scoreFixture(f, await runExtraction({ notes: f.notes, meetingDate: f.meetingDate, knownPeople: f.roster }, localProvider, system)));
     const baseline = JSON.parse(readFileSync(path.join(root, "evals/baseline.json"), "utf8"));
     expect(newSafetyFailures(scores, baseline.local.knownSafetyFailures)).toEqual([]);
     expect(summarize(scores).recall).toBeGreaterThanOrEqual(0.85);

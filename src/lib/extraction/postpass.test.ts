@@ -263,3 +263,28 @@ describe("postPass rule 3b: review meetings", () => {
     expect(p.flags).not.toContain("review_meeting");
   });
 });
+
+describe("postPass: owners are people on the desk", () => {
+  const notes = "- Claude Code to pull the repo.\n- Mo will review PRs and merge.\n- Payroll will send the codes.";
+  const roster = ["Mohales Deis", "Ricky Garrard"];
+  it("removes a tool or a team as owner, from any reader", () => {
+    for (const name of ["Claude", "Code", "Payroll"]) {
+      const out = one(item({ owner: { name, status: "stated", evidence: name }, rasci: { responsible: name, approve: null, consult: [], support: [], inform: [], basis: "stated" } }), { notes, knownPeople: roster });
+      expect(out.owner.name).toBeNull();
+      expect(out.flags).toContain("owner_not_person");
+      expect(out.rasci.responsible).toBeNull();
+    }
+  });
+  it("turns a short form into the desk person's full name, keeping the words as evidence", () => {
+    const out = one(item({ owner: { name: "Mo", status: "stated", evidence: null }, rasci: { responsible: "Mo", approve: null, consult: [], support: [], inform: [], basis: "stated" } }), { notes, knownPeople: roster });
+    expect(out.owner).toEqual({ name: "Mohales Deis", status: "stated", evidence: "Mo" });
+    expect(out.rasci.responsible).toBe("Mohales Deis");
+    expect(out.flags).not.toContain("owner_not_in_text");
+  });
+  it("keeps a full roster name the notes only say as a short form, and still drops one they never say", () => {
+    expect(one(item({ owner: { name: "Mohales Deis", status: "stated", evidence: "Mo" } }), { notes, knownPeople: roster }).owner.name).toBe("Mohales Deis");
+    const out = one(item({ owner: { name: "Ricky Garrard", status: "stated", evidence: null } }), { notes, knownPeople: roster });
+    expect(out.owner.name).toBeNull();
+    expect(out.flags).toContain("owner_not_in_text");
+  });
+});

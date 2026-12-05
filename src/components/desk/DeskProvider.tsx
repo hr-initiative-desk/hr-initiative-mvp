@@ -380,6 +380,9 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   const aiScope = `${meta?.workspaceId ?? "none"}:${actor.id}`;
   const logAi = (e: Omit<AiEntry, "id" | "at">) => writeAiLog(aiScope, e);
 
+  // Everyone the reader may match an owner to: signed-in members and the desk's People profiles (teammates who never sign in).
+  const deskPeople = () => [...new Set([...(live ? members.map((x) => x.name) : [DEMO_USERS.you.name, DEMO_USERS.colleague.name]), ...profiles.map((p) => p.name)])].slice(0, 200);
+
   const readNotes = async (): Promise<boolean> => {
     if (!repo || !meta || inFlight.current.has("read")) return false;
     inFlight.current.add("read");
@@ -395,7 +398,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       const res = await fetch("/api/extract", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ notes, reader, simulate: outage ? "outage" : undefined, meetingDate: date || null, knownPeople: live ? members.map((m) => m.name) : [DEMO_USERS.you.name, DEMO_USERS.colleague.name] }),
+        body: JSON.stringify({ notes, reader, simulate: outage ? "outage" : undefined, meetingDate: date || null, knownPeople: deskPeople() }),
       });
       const out = (await res.json()) as ExtractResult & { reader?: Reader; requested?: Reader; fellBack?: boolean; guestLimited?: boolean };
       if (!out.ok) {
@@ -431,7 +434,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       const res = await fetch("/api/extract", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ notes, reader, meetingDate: m.date, knownPeople: live ? members.map((x) => x.name) : [DEMO_USERS.you.name, DEMO_USERS.colleague.name] }),
+        body: JSON.stringify({ notes, reader, meetingDate: m.date, knownPeople: deskPeople() }),
         signal: m.signal,
       });
       const out = (await res.json()) as ExtractResult & { reader?: Reader; requested?: Reader; fellBack?: boolean; guestLimited?: boolean };

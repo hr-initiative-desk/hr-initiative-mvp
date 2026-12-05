@@ -10,10 +10,13 @@ import { mcp as m } from "@/ui/copy/mcp";
 
 export const maxDuration = 300;
 
+let workflowsText: Promise<string> | null = null;
 const deps: Deps = {
   caller: (token) => (CONVEX_URL ? { token, convexUrl: CONVEX_URL } : null),
   backend: (c) => convexBackend(c, () => readFile(path.join(process.cwd(), "prompts/extract.md"), "utf8")),
   deskUrl,
+  // Read once per server instance; a failed read is retried on the next call.
+  workflows: () => (workflowsText ??= readFile(path.join(process.cwd(), "prompts/mcp-workflows.md"), "utf8").catch((e) => { workflowsText = null; throw e; })),
 };
 
 export async function POST(req: Request) { return handle(req, deps); }
