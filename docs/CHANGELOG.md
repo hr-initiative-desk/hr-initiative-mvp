@@ -218,6 +218,13 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Settings, **Connect Claude or ChatGPT**: make a key (read only, or read and propose), shown once with setup snippets for Claude Code, Claude Desktop and other clients, a real **Test connection**, a list with **Revoke**, and recent calls with counts only. Calls also appear in **What the AI did**.
 - Convex `mcp.ts` enforces everything: keys stored as SHA-256 hashes, checked on every call, sealed cards never returned or counted (not even the creator's), proposals only, rate limits, counts-only call log. Docs: `docs/MCP.md`.
 
+
+## MCP sign-in for Claude and ChatGPT (2026-12-05)
+- Claude on the web, Claude Desktop connectors and ChatGPT connect to the desk's MCP server by signing in: paste `https://hr-initiative-mvp.vercel.app/api/mcp`, sign in on the desk's consent page, pick Read only or Read and propose, Allow.
+- The desk is its own minimal OAuth 2.1 server: RFC 9728 and RFC 8414 metadata, stateless signed client registration (RFC 7591), PKCE S256 only, five minute single-use codes stored as hashes, one hour access tokens, 30 day refresh tokens that rotate. No new env var.
+- A sign-in is an ordinary connection row, so the sealed lane, proposals only, limits, the counts-only log and Revoke in Settings apply unchanged (`convex/oauth.ts`, contract O1 to O4).
+- Settings shows the three sign-in steps with the server address, marks signed-in rows, and the Claude Code snippet is now one line that works in PowerShell.
+- Tests: 13 Convex rule tests, 12 handler tests including the full sign-in run by the official MCP SDK OAuth client against the real Convex rules.
 ## Follow-up agent and overnight desk (2026-12-05)
 - Today has a Follow-ups panel: every late or soon due (3 days) commitment on the shareable board gets a kind nudge to the card's owner, quoting the notes it came from. Tone (Warm, Brief, Formal) and Email or Chat. Each draft waits for Approve; then Copy, Open in mail (prefilled, no address) and Mark as sent. Approved words are frozen, so a tone switch, an AI rewrite or a reload never changes what was approved. Decisions reset when the owner or date moves.
 - Overnight desk: once a day, on the first visit, it lines up drafts with the built-in writer (no AI spend, nothing sent) and lists what changed since the last visit (date passed, now due soon, done, new). On by default, with a visible On or Off state.

@@ -34,7 +34,8 @@ export const followups = {
   write: "Rewrite with AI",
   writing: "Writing",
   writeHint: "Asks the AI to word every draft. The same rules check each one; any that break a rule keep the built-in wording.",
-  by: { claude: "Worded by Claude", openai: "Worded by OpenAI", local: "Worded by the built-in writer" } as Record<string, string>,
+  // No vendor names on the desk: Settings, AI and privacy says which vendor wrote it.
+  by: { claude: "AI-drafted wording", openai: "AI-drafted wording", local: "Built-in writer, no AI" } as Record<string, string>,
   fellBack: (n: number) => `${plural(n, "draft", "drafts")} kept the built-in wording because the AI's version broke a rule.`,
   failed: "The AI could not write the drafts, so the built-in wording stays.",
 

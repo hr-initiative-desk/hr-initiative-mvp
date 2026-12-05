@@ -21,7 +21,7 @@ function CopyBlock({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
-      <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-line bg-stone px-3 py-2 font-mono text-[13px] leading-5 text-ink" aria-label={label}>{text}</pre>
+      <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-line bg-stone px-3 py-2 font-mono text-[0.8125rem] leading-5 text-ink" aria-label={label}>{text}</pre>
       <Button size="sm" icon={copied ? Check : ClipboardCopy} aria-label={`${c.copy}: ${label}`} onClick={async () => { try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* clipboard blocked */ } }}>{copied ? c.copied : c.copy}</Button>
     </div>
   );
@@ -84,7 +84,13 @@ export default function ConnectApps() {
       <p className="max-w-[62ch] text-ink-body">{c.intro}</p>
       {!api ? <p className="mt-3 text-sm text-muted">{c.guest}</p> : (
         <>
-          <form className="mt-4 grid gap-3" onSubmit={(e) => { e.preventDefault(); void create(); }}>
+          <div className="mt-4 rounded-lg border border-line bg-raised p-4">
+            <h3 className="text-sm font-semibold text-ink">{c.webTitle}</h3>
+            <ol className="mt-2 grid list-decimal gap-1 pl-5 text-sm text-ink-body">{c.webSteps.map((s) => <li key={s}>{s}</li>)}</ol>
+            <CopyBlock text={url} label={c.serverUrl} />
+          </div>
+          <h3 className="mt-6 text-sm font-semibold text-ink">{c.keyTitle}</h3>
+          <form className="mt-3 grid gap-3" onSubmit={(e) => { e.preventDefault(); void create(); }}>
             <Field label={c.name}><input className={fieldClass} value={label} maxLength={60} placeholder={c.namePlaceholder} onChange={(e) => setLabel(e.target.value)} /></Field>
             <fieldset>
               <legend className="mb-1.5 text-sm font-semibold text-ink">{c.scope}</legend>
@@ -131,7 +137,7 @@ export default function ConnectApps() {
                     <span className="font-semibold text-ink">{t.label}</span>
                     <Chip tone={t.scope === "propose" ? "laurel" : "neutral"}>{c.scopes[t.scope].label}</Chip>
                     <Chip tone={t.lastUsedAt ? "ok" : "neutral"}>{t.lastUsedAt ? c.active : c.neverUsed}</Chip>
-                    <code className="text-sm text-muted">{t.prefix}…</code>
+                    {t.prefix === "OAuth" ? <Chip>{c.signedIn}</Chip> : <code className="text-sm text-muted">{t.prefix}…</code>}
                     <span className="ml-auto">
                       {confirm === t.id ? (
                         <span className="flex flex-wrap items-center gap-2" role="group" aria-label={c.revokeAsk}>

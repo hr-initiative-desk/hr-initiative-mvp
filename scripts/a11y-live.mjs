@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const axe = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const BASE = process.argv[2] ?? process.env.E2E_URL ?? "https://hr-initiative-mvp.vercel.app";
-const PAGES = ["/", "/intake", "/work", "/people", "/room", "/settings", "/welcome"];
+const PAGES = ["/", "/intake", "/work", "/people", "/room", "/settings", "/welcome", "/oauth/authorize"];
 
 async function scan(page, label) {
   await page.addScriptTag({ content: axe });
@@ -90,7 +90,7 @@ for (const mode of ["light", "dark"]) {
     await page.goto(`${BASE}/work`);
     await page.waitForTimeout(1500);
     await page.getByRole("button", { name: "Board", exact: true }).click();
-    await page.locator("[data-testid=item] button").first().click();
+    await page.locator("[data-testid=item] button:not([data-grab])").first().click();
     await page.waitForTimeout(600);
     await scan(page, `${mode} ${width} card drawer`);
     await page.keyboard.press("Escape");
