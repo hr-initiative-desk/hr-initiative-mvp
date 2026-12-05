@@ -69,6 +69,15 @@ for (const mode of ["light", "dark"]) {
     await page.locator("[data-tour-start]:visible").first().click();
     await page.waitForTimeout(2000);
     await scan(page, `${mode} ${width} tour stop`);
+    await page.keyboard.press("Escape");
+    // Guide mode: the picker, then a guided step with the hand and caption.
+    await page.getByRole("switch", { name: /Guide/ }).locator("visible=true").click();
+    await page.waitForTimeout(600);
+    await scan(page, `${mode} ${width} guide picker`);
+    await page.getByTestId("guide-picker").getByRole("button", { name: /^Ask the desk a question/ }).click();
+    await page.waitForTimeout(2500);
+    await scan(page, `${mode} ${width} guide step`);
+    await page.getByRole("switch", { name: /Guide/ }).locator("visible=true").click();
     await page.close();
   }
 }

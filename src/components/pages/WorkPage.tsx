@@ -35,9 +35,9 @@ function ItemCard({ i }: { i: Item }) {
   const blocker = openBlocker(i, desk.items);
   const others = desk.live ? desk.members.filter((m) => m.userId !== desk.actor.id) : [{ userId: desk.other.id, name: desk.other.name }];
   return (
-    <li data-testid="item" className={`rounded-xl border bg-raised p-3.5 shadow-1 ${i.sealed ? "border-porphyry-line" : "border-line"}`}>
+    <li data-testid="item" data-guide="card" className={`rounded-xl border bg-raised p-3.5 shadow-1 ${i.sealed ? "border-porphyry-line" : "border-line"}`}>
       <p className="font-semibold leading-snug text-ink">
-        <button onClick={() => desk.openItem(i.id)} title={copy.drawer.open(i.title)} className="cursor-pointer text-left underline-offset-2 hover:underline hover:text-laurel-ink">{i.title}</button>
+        <button data-guide={i.sealed ? undefined : "card-open"} onClick={() => desk.openItem(i.id)} title={copy.drawer.open(i.title)} className="cursor-pointer text-left underline-offset-2 hover:underline hover:text-laurel-ink">{i.title}</button>
       </p>
       {proj ? <p className="mt-1 flex items-center gap-1.5 text-xs text-muted"><ProjectDot p={proj} />{projectLabel(proj)}</p> : null}
       <div className="mt-2 flex flex-wrap gap-1.5">
@@ -55,7 +55,7 @@ function ItemCard({ i }: { i: Item }) {
       </div>
       {mine ? (
         <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line pt-2">
-          <Button size="sm" variant="ghost" icon={i.sealed ? LockOpen : Lock} disabled={busy} onClick={() => desk.toggleSeal(i)}>{i.sealed ? copy.desk.unseal : copy.desk.seal}</Button>
+          <Button data-guide={i.sealed ? undefined : "seal"} size="sm" variant="ghost" icon={i.sealed ? LockOpen : Lock} disabled={busy} onClick={() => desk.toggleSeal(i)}>{i.sealed ? copy.desk.unseal : copy.desk.seal}</Button>
           {i.sealed && !shared && others.length ? (
             desk.live ? (
               <span className="inline-flex items-center gap-1">
