@@ -4,6 +4,8 @@
 
 **Live demo (no sign in, all fictional data):** https://hr-initiative-mvp.vercel.app/?demo=1
 
+**Watch the 80 second intro:** [media/hr-initiative-desk-intro.mp4](https://github.com/hr-initiative-desk/hr-initiative-mvp/blob/main/media/hr-initiative-desk-intro.mp4) (plays in the browser, narrated, fictional data only).
+
 Built for the Outskill hackathon, Task Management App track.
 
 ## The problem

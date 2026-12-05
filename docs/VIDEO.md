@@ -68,3 +68,4 @@ The four steps inside `npm run video:build` are `capture.mjs` (screenshots), `co
 | intro-v1 | 2026-12-04 | 30 s, macOS voice, six screens |
 | intro-v2 | 2026-12-04 | 51 s, added the problem, who it is for, live room, roles, no scoring, Monday brief, phone and fallback from the team brief |
 | intro-v3 | 2026-12-04 | 81 s, Kokoro neural voice, slower pacing with pauses, crossfades, loudness normalised. Committed in PR 29 |
+| intro-v3 (compressed) | 2026-12-05 | Same cut re-encoded at 1280x720, H.264 CRF 26, AAC 96k, faststart: 26 MB to 7.4 MB. SSIM 0.986 against the original, same length and audio. The original stays in git history from PR 29 |
