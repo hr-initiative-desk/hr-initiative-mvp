@@ -8,8 +8,7 @@ import { AlertTriangle, ArrowRight, Sparkles, Check, Clock, Inbox, KanbanSquare,
 import { useDesk } from "@/components/desk/DeskProvider";
 import BriefPanel from "@/components/desk/BriefPanel";
 import { WelcomeBanner } from "@/components/desk/Tour";
-import AskPanel from "@/components/desk/AskPanel";
-import AgentPanel from "@/components/desk/AgentPanel";
+import DeskPanel from "@/components/desk/DeskPanel";
 import FollowupsPanel from "@/components/desk/FollowupsPanel";
 import { useNow } from "@/components/desk/useNow";
 import { ProjectPicker, ProjectsPanel } from "@/components/desk/Projects";
@@ -58,9 +57,8 @@ export default function TodayPage() {
       ) : null}
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="flex flex-col gap-5">
-          {now && !empty ? <AgentPanel now={now} /> : null}
+          {now && !empty ? <DeskPanel now={now} /> : null}
           {now && !empty ? <FollowupsPanel now={now} /> : null}
-          {now && !empty ? <div data-advanced className="contents"><AskPanel now={now} /></div> : null}
           <Panel title={copy.today.waiting} icon={Check} meta={desk.loaded ? copy.today.waitingCount(proposals.length) : undefined} id="waiting">
             {proposals.length === 0 ? <DeskEmpty>{copy.today.waitingEmpty}</DeskEmpty> : (
               <Rows label={copy.today.waiting}>

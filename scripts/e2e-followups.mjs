@@ -18,7 +18,7 @@ async function run(browser, width) {
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   let calls = 0; page.on("request", (r) => { if (r.url().includes("/api/followups")) calls++; });
   await page.goto(`${BASE}/?demo=1`, { waitUntil: "networkidle" });
-  await page.locator("#agent-title").waitFor({ timeout: 30_000 });
+  await page.locator("#ask-title").waitFor({ timeout: 30_000 });
   await page.evaluate(() => localStorage.setItem("hrid-tour-seen", "1"));
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.locator("#followups-title").waitFor({ timeout: 30_000 });

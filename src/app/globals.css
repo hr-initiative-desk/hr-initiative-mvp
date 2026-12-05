@@ -277,3 +277,10 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
 .viz-dot:focus-visible .viz-focus { opacity: 1; }
 @keyframes viz-draw { from { stroke-dashoffset: 120; opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .viz-dialog { animation: none; } }
+
+/* The Desk: a chip or number pops once when it lands; three bars move while the desk is talking. Off under reduced motion. */
+@keyframes desk-pop { 0% { transform: scale(.85); opacity: .4; } 60% { transform: scale(1.06); opacity: 1; } 100% { transform: none; } }
+@keyframes desk-talk { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
+.desk-pop { animation: desk-pop .32s ease-out both; }
+.desk-talk { animation: desk-talk .8s ease-in-out infinite; transform-origin: bottom; }
+@media (prefers-reduced-motion: reduce) { .desk-pop, .desk-talk { animation: none; } .desk-talk { transform: scaleY(.7); } }

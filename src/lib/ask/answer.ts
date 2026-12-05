@@ -6,9 +6,10 @@ import type { Item } from "@/lib/data/types";
 import { daysUntil, shortDate } from "@/ui/format";
 import { copy } from "@/ui/copy";
 
-export type Intent = "waiting" | "stuck" | "projects" | "due" | "owners" | "search";
+export type Intent = "waiting" | "stuck" | "help" | "projects" | "due" | "owners" | "search";
 export type AnswerLine = { id: string; text: string; note?: string };
-export type Answer = { intent: Intent; lead: string; lines: AnswerLine[] };
+/** `lead` and `lines` may be spoken; `note` is screen only (framing and disclaimers are never read aloud). */
+export type Answer = { intent: Intent; lead: string; lines: AnswerLine[]; note?: string };
 export type Waiting = { title: string; project: string | null; sealed: boolean };
 /** `all` is the whole shareable board (before any project filter), so a card waiting on another project's card still counts as stuck. */
 export type AskInput = { items: Item[]; waiting: Waiting[]; now: Date; all?: Item[] };
@@ -20,6 +21,8 @@ const STOP = new Set(["the", "and", "for", "are", "what", "who", "how", "about",
 
 export function intentOf(question: string): Intent {
   const q = question.toLowerCase();
+  // A question about how a person is doing is answered about the work instead (no field scores or ranks a person).
+  if (has(q, ["help", "a hand", "struggling", "overloaded", "overworked", "busiest", "drowning", "underwater", "most work", "support"])) return "help";
   if (has(q, ["waiting", "approve", "my yes", "need a yes", "for me"])) return "waiting";
   if (has(q, ["bottleneck", "stuck", "blocked", "overdue", "late", "behind", "risk"])) return "stuck";
   if (has(q, ["summar", "project", "status", "progress", "overview"])) return "projects";
@@ -55,14 +58,14 @@ export function answer(question: string, input: AskInput): Answer {
   if (intent === "waiting") {
     return { intent, lead: a.leadWaiting(waiting.length), lines: waiting.map((w, k) => ({ id: `w${k}`, text: w.title, note: w.project ?? undefined })) };
   }
-  if (intent === "stuck") {
+  if (intent === "stuck" || intent === "help") {
     const late = (i: Item) => !!i.dueDate && daysUntil(i.dueDate, input.now) < 0;
     const board = (input.all ?? input.items).filter((i) => i.sealed === false);
     const held = (i: Item) => openBlocker(i, board);
     const rank = (i: Item) => (late(i) ? 0 : held(i) ? 1 : !i.ownerName ? 2 : 3);
     const stuck = items.filter((i) => active(i) && (late(i) || held(i) || !i.ownerName || !i.dueDate)).sort((x, y) => rank(x) - rank(y) || byDue(x, y));
     return {
-      intent, lead: a.leadStuck(stuck.length),
+      intent, lead: intent === "help" ? a.leadHelp(stuck.length) : a.leadStuck(stuck.length), note: intent === "help" ? a.helpNote : undefined,
       lines: stuck.map((i) => ({ id: i.id, text: i.title, note: late(i) ? a.overdue(-daysUntil(i.dueDate!, input.now)) : held(i) ? copy.waits.chip(shortTitle(held(i)!.title)) : !i.ownerName ? a.noOwner : a.noDate })),
     };
   }
@@ -80,7 +83,7 @@ export function answer(question: string, input: AskInput): Answer {
     const by = new Map<string, number>();
     for (const i of items.filter(active)) { const k = i.ownerName ?? a.noOwner; by.set(k, (by.get(k) ?? 0) + 1); }
     const lines = [...by.entries()].sort((x, y) => x[0].localeCompare(y[0])).map(([who, k]) => ({ id: who, text: a.ownerLine(who, k) }));
-    return { intent, lead: lines.length ? a.leadOwners : a.leadEmpty, lines };
+    return { intent, lead: lines.length ? a.leadOwners : a.leadEmpty, note: lines.length ? a.ownersNote : undefined, lines };
   }
   const words = question.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2 && !STOP.has(w));
   const titleWords = (t: string) => new Set(t.toLowerCase().split(/[^\p{L}\p{N}]+/u));
