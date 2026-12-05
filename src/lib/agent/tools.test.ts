@@ -96,6 +96,8 @@ describe("review fixes", () => {
   });
 });
 
+const EM = String.fromCharCode(0x2014);
+const EN = String.fromCharCode(0x2013);
 describe("tidyText", () => {
   it("swaps refs for titles, cuts unknown refs and removes dashes", () => {
     const f = checkFinish({
