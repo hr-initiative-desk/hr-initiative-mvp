@@ -120,6 +120,11 @@ footer{font-size:14px}
 .tag{font-size:12px;font-weight:600;border-radius:2px;padding:1px 6px;background:var(--laurel-soft);border:1px solid var(--line);white-space:nowrap}
 td .tag{margin-left:6px}
 
+
+/* progress board */
+.board td.ow{white-space:nowrap}.own{display:inline-block;border:1px solid var(--line);border-radius:2px;padding:1px 7px;margin-right:4px;font-size:14px;background:var(--raised)}
+.own.live{border-style:dashed}.board .st{font-weight:600}.boardmeta{font-size:14px;color:var(--muted);margin:8px 0 0}
+
 /* v2 status language: three states, always a word, never color alone */
 :root{--ok:light-dark(#2F5D46,#9FD3B8);--ok-soft:light-dark(#E2EEE6,#17261E)}
 .chip.b{background:var(--ok-soft);color:var(--ok);border-color:color-mix(in srgb,var(--ok) 30%,transparent)}
@@ -212,6 +217,20 @@ td .chip{margin:0}
 </tbody></table>
 </div>
 </div>
+</div></section>
+
+<section class="band sec stone" id="board"><div class="wrap">
+<h2><span class="n">2.1</span>Progress board</h2>
+<p>Who is on what, right now. Each item has up to 2 owners. It refreshes itself: this page reads the repo's pull requests and commits from GitHub (cached for 5 minutes) and the assignments file <code>docs/product/ASSIGNMENTS.json</code>. If it can't reach GitHub it shows the snapshot from the last publish.</p>
+<div class="callout"><b class="big">How to claim an item</b>
+<ul style="margin:0;padding-left:20px">
+<li>Ask Claude in the project: "I'm taking <code>analytics</code>". Claude adds you as an owner in a small pull request (a third person is told it is full).</li>
+<li>Or put <code>[item:analytics]</code> in your pull request title or body, or in a commit message. An open tagged pull request shows its author here as owner, dashed.</li>
+<li>A merged pull request tagged with an item marks it done.</li>
+</ul></div>
+<table class="stack board"><thead><tr><th>Item</th><th>Status</th><th>Owners (max 2)</th><th>Pull requests</th></tr></thead>
+<tbody id="boardrows"></tbody></table>
+<p class="boardmeta" id="boardmeta"></p>
 </div></section>
 
 <section class="band sec" id="s3"><div class="wrap">
@@ -716,6 +735,74 @@ const tasks=[
 ["After Sunday","New sensitivity categories, with tests","S","r",1],
 ["After Sunday","Otter, Fireflies and Fathom imports","M","r",1]];
 document.getElementById("tasks").innerHTML=tasks.map(([w,t,s,st,f])=>`<tr><td class="nowrap">${w}</td><td>${t}${f?'<span class="tag">first PR</span>':""}</td><td>${s}</td><td>${chip(st)}</td></tr>`).join("");
+}
+
+{
+const SNAP={"updated":"2026-12-05","how":"Up to 2 owners per item (GitHub handles). Claim by asking Claude, by naming the item id in a PR title or body as [item:ID], or in a commit message. Merged PRs tagged with an id move that item to done.","items":[{"id":"claude-agent-run","title":"Real Claude run of the desk agent on the live link","size":"S","status":"todo","owners":[]},{"id":"two-person-walk","title":"Signed-in two person walk on the live link","size":"S","status":"todo","owners":[]},{"id":"archived-invites","title":"Invites from an archived desk still listed after a reset","size":"S","status":"todo","owners":[]},{"id":"freeze-loom","title":"Freeze Saturday night; record the Loom","size":"S","status":"todo","owners":["MohalesD"]},{"id":"reader-midline-owner","title":"Built-in reader: find an owner named mid line","size":"S","status":"doing","owners":["applications-akbari"],"prs":[76]},{"id":"ui-polish","title":"Visual polish pass (motion, density, newcomer view)","size":"M","status":"doing","owners":["MohalesD"]},{"id":"topic-channels","title":"Dictation topic channels","size":"M","status":"todo","owners":[]},{"id":"room-push-to-talk","title":"In-person room: push to talk, per-mic credit","size":"L","status":"todo","owners":[]},{"id":"agent-audit","title":"Agent audit rows (ai_calls) and server-built speech","size":"M","status":"todo","owners":[]},{"id":"analytics","title":"Analytics events and AI call log","size":"M","status":"todo","owners":[]}]};
+const REPO="hr-initiative-desk/hr-initiative-mvp";
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const TAG=/\[item:([a-z0-9-]+)\]/gi;
+async function cached(key,url){
+  try{const c=JSON.parse(sessionStorage.getItem(key)||"null");if(c&&Date.now()-c.t<300000)return c.d}catch(e){}
+  const r=await fetch(url,{headers:{Accept:"application/vnd.github+json"}});
+  if(!r.ok)throw new Error(String(r.status));
+  const d=await r.json();
+  try{sessionStorage.setItem(key,JSON.stringify({t:Date.now(),d}))}catch(e){}
+  return d;
+}
+function build(data,prs,commits){
+  const live={};
+  const add=(id,k,v)=>{(live[id]=live[id]||{open:[],merged:[],people:[],commits:0});if(k==="people"){if(!live[id].people.includes(v))live[id].people.push(v)}else if(k==="commits")live[id].commits++;else live[id][k].push(v)};
+  for(const p of prs){
+    const ids=new Set([...(p.title+" "+(p.body||"")).matchAll(TAG)].map(m=>m[1].toLowerCase()));
+    for(const id of ids){
+      if(p.merged_at)add(id,"merged",p.number);
+      else if(p.state==="open"){add(id,"open",p.number);add(id,"people",p.user.login)}
+    }
+  }
+  for(const c of commits){for(const m of c.commit.message.matchAll(TAG))add(m[1].toLowerCase(),"commits")}
+  return data.items.map(it=>{
+    const l=live[it.id]||{open:[],merged:[],people:[],commits:0};
+    let status=it.status;
+    if(l.open.length&&status==="todo")status="doing";
+    if(l.merged.length&&!l.open.length)status="done";
+    const fixed=it.owners.slice(0,2);
+    const extra=l.people.filter(p=>!fixed.includes(p));
+    const room=2-fixed.length;
+    const shown=extra.slice(0,Math.max(room,0));
+    const full=extra.length-shown.length;
+    const prn=[...new Set([...(it.prs||[]),...l.open,...l.merged])];
+    return{it,status,fixed,shown,full,prn,commits:l.commits};
+  });
+}
+function render(rows,note){
+  const W={todo:"Not started",doing:"In progress",done:"Done"};
+  const C={todo:"r",doing:"p",done:"b"};
+  const order={doing:0,todo:1,done:2};
+  rows.sort((a,b)=>order[a.status]-order[b.status]);
+  document.getElementById("boardrows").innerHTML=rows.map(r=>{
+    const owners=r.fixed.map(o=>`<span class="own">${esc(o)}</span>`).join("")+r.shown.map(o=>`<span class="own live">${esc(o)}</span>`).join("")||'<span class="muted">Open: unclaimed</span>';
+    const full=r.full>0?` <span class="muted">(full, ${r.full} waiting)</span>`:"";
+    const prs=r.prn.map(n=>`<a href="https://github.com/${REPO}/pull/${n}">#${n}</a>`).join(", ")||"";
+    const cm=r.commits?` <span class="muted">${r.commits} commit${r.commits>1?"s":""}</span>`:"";
+    return`<tr><td>${esc(r.it.title)} <span class="tag">${esc(r.it.size)}</span></td><td><span class="chip ${C[r.status]}">${W[r.status]}</span></td><td class="ow">${owners}${full}</td><td>${prs}${cm}</td></tr>`;
+  }).join("");
+  const done=rows.filter(r=>r.status==="done").length;
+  document.getElementById("boardmeta").textContent=`${done} of ${rows.length} done. ${note}`;
+}
+render(build(SNAP,[],[]),"Snapshot from the last publish.");
+const refresh=async()=>{
+  try{
+    const [data,prs,commits]=await Promise.all([
+      cached("hrid-assign","https://raw.githubusercontent.com/"+REPO+"/main/docs/product/ASSIGNMENTS.json").catch(()=>null)||SNAP,
+      cached("hrid-prs","https://api.github.com/repos/"+REPO+"/pulls?state=all&per_page=50"),
+      cached("hrid-commits","https://api.github.com/repos/"+REPO+"/commits?per_page=40")
+    ]);
+    render(build(data||SNAP,prs,commits),"Live from GitHub, refreshed at "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})+" (every 5 minutes).");
+  }catch(e){}
+};
+refresh();
+setInterval(refresh,300000);
 }
 </script>
 </body>
