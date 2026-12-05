@@ -33,7 +33,8 @@ async function run(browser, round, width) {
   await page.getByRole("button", { name: /Approve \d+ standard/ }).click();
   await page.waitForTimeout(800);
   const left = page.locator("[data-testid=proposal]");
-  if (await left.count()) { await left.first().getByRole("button", { name: "Approve" }).click(); await page.waitForTimeout(800); }
+  // Sealed work and anything about one person are approved one at a time.
+  for (let i = 0; i < 10 && (await left.count()); i++) { await left.first().getByRole("button", { name: "Approve" }).click(); await page.waitForTimeout(800); }
   check(`${tag}: nothing left to review`, (await left.count()) === 0);
 
   // Work: move, then undo from history.

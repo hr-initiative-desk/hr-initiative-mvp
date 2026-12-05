@@ -6,7 +6,7 @@ import { useState } from "react";
 import { stack as stackCopy } from "@/ui/copy/stack";
 import { useTrust } from "@/components/desk/useTrust";
 import { QuickYes, TrustOffer, areaName } from "@/components/desk/QuickYes";
-import { quickEligible } from "@/lib/trust/ledger";
+import { canGraduate, quickEligible } from "@/lib/trust/ledger";
 import { trust as trustCopy } from "@/ui/copy/trust";
 import { useDesk } from "@/components/desk/DeskProvider";
 import ProposalCard from "@/components/desk/ProposalCard";
@@ -39,7 +39,7 @@ export default function IntakePage() {
   // Phone stack: which proposal is showing. Approving or rejecting one shrinks the list, so clamp.
   const [stackAt, setAt] = useState(0);
   const at = Math.max(0, Math.min(stackAt, each.length - 1));
-  const standard = proposals.filter((p) => p.data.sensitivity.level !== "sealed");
+  const standard = proposals.filter((p) => canGraduate(p.data));
   const stats = {
     actions: proposals.length,
     owner: proposals.filter((p) => !p.data.owner.name).length,
