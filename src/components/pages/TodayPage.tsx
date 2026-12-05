@@ -8,6 +8,7 @@ import { useDesk } from "@/components/desk/DeskProvider";
 import BriefPanel from "@/components/desk/BriefPanel";
 import { WelcomeBanner } from "@/components/desk/Tour";
 import AskPanel from "@/components/desk/AskPanel";
+import AgentPanel from "@/components/desk/AgentPanel";
 import { useNow } from "@/components/desk/useNow";
 import { ProjectPicker, ProjectsPanel } from "@/components/desk/Projects";
 import { NO_PROJECT, inProject, proposalProject } from "@/lib/projects/summary";
@@ -53,6 +54,7 @@ export default function TodayPage() {
       ) : null}
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="flex flex-col gap-5">
+          {now && !empty ? <AgentPanel now={now} /> : null}
           {now && !empty ? <AskPanel now={now} /> : null}
           <Panel title={copy.today.waiting} icon={Check} meta={copy.today.waitingCount(proposals.length)} id="waiting">
             {proposals.length === 0 ? <Empty>{copy.today.waitingEmpty}</Empty> : (

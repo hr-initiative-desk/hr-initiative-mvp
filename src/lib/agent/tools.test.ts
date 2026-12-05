@@ -1,0 +1,97 @@
+// R-Tier 1: the agent sees only clean shareable cards, its tools only read, and its proposals point at real cards and never judge a person.
+import { describe, expect, it } from "vitest";
+import { checkFinish, cleanBoard, listCards, projectStatus, runTool, workFor, type AgentCard } from "./tools";
+import { localPlan } from "./local";
+
+const T = "2026-12-07";
+const card = (ref: string, o: Partial<AgentCard> = {}): AgentCard => ({ ref, title: `Card ${ref}`, status: "open", owner: "Dana Lee", due: null, project: "Open enrollment", fn: "OPS", waitsOn: null, people: 1, ...o });
+const board = [
+  card("c1", { due: "2026-12-01" }),
+  card("c2", { owner: null, due: "2026-12-10" }),
+  card("c3", { waitsOn: "c1", project: "Handbook" }),
+  card("c4", { status: "done", due: "2026-11-01" }),
+];
+
+describe("agent tools", () => {
+  it("drops any card the sensitivity net flags before the model sees it", () => {
+    const b = cleanBoard([card("ok"), card("x", { title: "Process FMLA paperwork" }), card("y", { project: "Salary review" })]);
+    expect(b.map((c) => c.ref)).toEqual(["ok"]);
+  });
+  it("filters overdue, no owner, blocked and due soon", () => {
+    expect(listCards(board, { overdue: true }, T).map((c) => c.ref)).toEqual(["c1"]);
+    expect(listCards(board, { noOwner: true }, T).map((c) => c.ref)).toEqual(["c2"]);
+    expect(listCards(board, { blocked: true }, T).map((c) => c.ref)).toEqual(["c3"]);
+    expect(listCards(board, { dueWithinDays: 7 }, T).map((c) => c.ref)).toEqual(["c2"]);
+  });
+  it("counts per project and lists work for a person (work only)", () => {
+    expect(projectStatus(board, {}, T).find((p) => p.project === "Open enrollment")).toMatchObject({ total: 3, done: 1, overdue: 1, noOwner: 1 });
+    expect(workFor(board, { name: "dana" }, T).map((c) => c.ref)).toEqual(["c1", "c3"]);
+  });
+  it("rejects bad arguments and unknown tools without throwing", () => {
+    expect(runTool("list_cards", { dueWithinDays: "soon" }, board, T)).toEqual({ error: "bad arguments" });
+    expect(runTool("delete_everything", {}, board, T)).toMatchObject({ error: expect.stringContaining("unknown") });
+  });
+});
+
+describe("checkFinish", () => {
+  it("keeps only proposals on real cards, drops self links, judging words and sealed words", () => {
+    const c = checkFinish({
+      summary: "Two cards are late.",
+      actions: [
+        { kind: "move", ref: "c1", to: "in_progress", why: "Late and not started" },
+        { kind: "move", ref: "c99", to: "done", why: "Invented card" },
+        { kind: "link", ref: "c2", waitsOn: "c2", why: "Self link" },
+        { kind: "open", ref: "c2", why: "Dana is unreliable" },
+      ],
+      drafts: [
+        { to: "Dana", about: ["c1", "c77"], text: "Hi Dana, anything blocking the enrollment card?" },
+        { to: "Sam", about: [], text: "Sam, about your salary review" },
+      ],
+    }, board);
+    expect(c.finish.actions.map((a) => a.ref)).toEqual(["c1"]);
+    expect(c.finish.drafts).toHaveLength(1);
+    expect(c.finish.drafts[0].about).toEqual(["c1"]);
+    expect(c.dropped).toBe(4);
+  });
+  it("blanks a summary that judges a person", () => {
+    expect(checkFinish({ summary: "Dana is the worst at deadlines.", actions: [], drafts: [] }, board).finish.summary).toBe("");
+  });
+});
+
+describe("built-in planner", () => {
+  it("proposes starting late work, naming owners, and drafts check-ins only for real owners", () => {
+    const p = localPlan("Clear the bottlenecks", board, T);
+    expect(p.steps.map((s) => s.tool)).toContain("list_cards");
+    expect(p.finish.actions).toContainEqual(expect.objectContaining({ kind: "move", ref: "c1", to: "in_progress" }));
+    expect(p.finish.actions).toContainEqual(expect.objectContaining({ kind: "open", ref: "c2" }));
+    expect(p.finish.drafts.map((d) => d.to)).toEqual(["Dana Lee"]);
+    expect(checkFinish(p.finish, board).dropped).toBe(0);
+  });
+});
+
+describe("review fixes", () => {
+  it("drops a summary that compares people by their late work, and drafts with links or to non-owners", () => {
+    const c = checkFinish({
+      summary: "Dana owns most of the late cards.",
+      actions: [{ kind: "move", ref: "c4", to: "done", why: "Already done" }],
+      drafts: [
+        { to: "Dana", about: ["c1"], text: "Hi Dana, see https://evil.example/login to update it." },
+        { to: "Mallory", about: ["c1"], text: "Hi, anything blocking this?" },
+      ],
+    }, board);
+    expect(c.finish.summary).toBe("");
+    expect(c.finish.actions).toHaveLength(0); // already in that status
+    expect(c.finish.drafts).toHaveLength(0);
+  });
+  it("clamps over-long model output instead of discarding the run", async () => {
+    const { clampFinish, Finish } = await import("./tools");
+    const raw = { summary: "x".repeat(2000), actions: Array.from({ length: 9 }, () => ({ kind: "open", ref: "c1", why: "y".repeat(500) })), drafts: [] };
+    const f = Finish.safeParse(clampFinish(raw));
+    expect(f.success).toBe(true);
+    if (f.success) { expect(f.data.actions).toHaveLength(6); expect(f.data.summary).toHaveLength(900); }
+  });
+  it("clears a waits-on ref that points at a dropped card", () => {
+    const b = cleanBoard([card("a", { waitsOn: "x" }), card("x", { title: "Severance letter" })]);
+    expect(b).toEqual([expect.objectContaining({ ref: "a", waitsOn: null })]);
+  });
+});
