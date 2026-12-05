@@ -13,6 +13,7 @@ import { copy } from "@/ui/copy";
 import { toast } from "@/ui/copy/toast";
 import { profiles as profilesCopy } from "@/ui/copy/profiles";
 import { createLocalRepo } from "@/lib/data/local";
+import type { InviteApi } from "@/lib/team/client";
 import type { Repo } from "@/lib/data/repo";
 import { loadDemo } from "@/lib/demo/load";
 import { AccessDenied, Conflict, NotFound, type Item, type ItemEvent, type ItemStatus, type Meeting, type Profile, type StoredProposal } from "@/lib/data/types";
@@ -74,6 +75,8 @@ export type DeskAdmin = {
   rename(name: string): Promise<string>;
   /** Archives this desk and opens an empty one with the same people; the app then follows the new desk. */
   reset(): Promise<void>;
+  /** Invite teammates (convex/team.ts and /api/team/invites). Owners only; the server checks every call. */
+  invites?: InviteApi;
 };
 
 /** randomUUID is missing outside secure contexts (plain http on a phone) and in older Safari. */

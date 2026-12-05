@@ -14,7 +14,15 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
 
 const FAKES = () => {
   window.__spoken = [];
-  const synth = { speaking: false, getVoices: () => [], cancel() {}, speak(u) { window.__spoken.push(u.text); setTimeout(() => u.onend && u.onend(), 150); } };
+  // Each line "talks" for a realistic time. A line cut off and replaced at once by another (not by a click) is an overlap.
+  window.__overlap = 0; let cur = null, tm = 0, cutAt = -1;
+  const synth = { speaking: false, getVoices: () => [],
+    cancel() { if (cur) { const u = cur; cur = null; cutAt = performance.now(); clearTimeout(tm); u.onerror && u.onerror({ error: "interrupted" }); } },
+    speak(u) {
+      if (performance.now() - cutAt < 60 && !/All done/.test(u.text)) window.__overlap += 1;
+      cur = u; window.__spoken.push(u.text);
+      tm = setTimeout(() => { if (cur === u) { cur = null; u.onend && u.onend(); } }, Math.min(1500, u.text.length * 20));
+    } };
   Object.defineProperty(window, "speechSynthesis", { value: synth, configurable: true });
   window.__say = "how do I keep a card private";
   window.SpeechRecognition = window.webkitSpeechRecognition = class {
@@ -53,6 +61,7 @@ async function run(browser, width) {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/guide-drawer-${width}.png` });
   const inDialog = await page.locator('dialog[open] [data-testid="guide-card"]').count();
   check(`${tag}: caption moves into the open card, so its buttons work`, inDialog === 1);
+  await page.locator('dialog[open] [data-testid="guide-step"]', { hasText: "Step 4 of 4" }).waitFor({ timeout: 30_000 });
   await page.locator("dialog[open] [data-guide-next]").click();
   await page.getByTestId("guide-picker").waitFor({ timeout: 20_000 });
   check(`${tag}: finishing a task closes the card it opened`, (await page.locator("dialog[open]").count()) === 0);
@@ -71,10 +80,32 @@ async function run(browser, width) {
   await page.waitForTimeout(6000);
   check(`${tag}: the guide did not approve anything`, (await page.getByTestId("proposal").count()) === before, `${before}`);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/guide-approve-${width}.png` });
-  await page.locator('[data-guide="approve"]').locator("visible=true").first().click();
-  await page.getByText("Step 5 of 5").first().waitFor({ timeout: 10_000 });
-  check(`${tag}: your own click moves the guide on`, await card.getByText("Step 5 of 5").isVisible());
-  check(`${tag}: exactly one proposal approved, by you`, (await page.getByTestId("proposal").count()) === before - 1);
+  check(`${tag}: approve step offers Press it for me`, await card.getByRole("button", { name: "Press it for me" }).isVisible());
+  // At 1280 the person taps "Press it for me" (their yes) and the hand presses Approve; at 390 they press Approve themselves.
+  if (width >= 861) await card.getByRole("button", { name: "Press it for me" }).click();
+  else await page.locator('[data-guide="approve"]').locator("visible=true").first().click();
+  await page.waitForURL("**/work", { timeout: 20_000 }).catch(() => {});
+  await page.locator('[data-testid="guide-step"]', { hasText: "Step 5 of 5" }).waitFor({ timeout: 30_000 });
+  check(`${tag}: after the yes the guide goes to the Work board`, page.url().endsWith("/work"), page.url());
+  await page.locator('[data-testid="guide-ring"][data-marked="added"]').waitFor({ timeout: 10_000 }).catch(() => {});
+  check(`${tag}: the new card is ringed and labelled Just added`, (await page.locator('[data-testid="guide-ring"][data-marked="added"]').count()) === 1);
+  if (SHOTS) { await page.waitForTimeout(900); await page.screenshot({ path: `${SHOTS}/guide-added-${width}.png` }); }
+  await page.goto(`${BASE}/intake`, { waitUntil: "networkidle" }).catch(() => {});
+  await page.getByTestId("proposal").first().waitFor({ timeout: 10_000 }).catch(() => {});
+  check(`${tag}: exactly one proposal approved, after the person's yes`, (await page.getByTestId("proposal").count()) === before - 1, `${before} -> ${await page.getByTestId("proposal").count()}`);
+
+  // Task 3: ask the desk. The guide types a sample question and asks it (no data changes), then rings the answer.
+  await page.getByRole("button", { name: /Tasks|Pick a task/ }).locator("visible=true").first().click();
+  await page.getByTestId("guide-picker").getByRole("button", { name: /^Ask the desk a question/ }).click();
+  await page.locator('[data-testid="guide-ring"][data-marked="answer"]').waitFor({ timeout: 40_000 }).catch(() => {});
+  check(`${tag}: the guide asked a question and rings the answer`, (await page.locator('[data-guide="answer"]').count()) === 1 && (await page.locator('[data-testid="guide-ring"][data-marked="answer"]').count()) === 1);
+  await page.getByRole("button", { name: "End guide" }).click();
+
+  // Task 4: who owes what. The guide opens the pressure map by itself.
+  await page.getByRole("button", { name: /Tasks|Pick a task/ }).locator("visible=true").first().click();
+  await page.getByTestId("guide-picker").getByRole("button", { name: /^Find who owes what/ }).click();
+  await page.locator('[data-guide="map"]').waitFor({ timeout: 60_000 }).catch(() => {});
+  check(`${tag}: the guide opened the pressure map for you`, (await page.locator('[data-guide="map"]').count()) === 1);
   await page.getByRole("button", { name: "End guide" }).click();
 
   // Ask by voice: "how do I keep a card private" starts the seal task.
@@ -83,11 +114,17 @@ async function run(browser, width) {
   await page.waitForURL("**/work", { timeout: 15_000 }).catch(() => {});
   await card.waitFor({ state: "visible", timeout: 15_000 }).catch(() => {});
   check(`${tag}: a voice question starts the right task`, await card.innerText().then((t) => /Keep a card private/.test(t)).catch(() => false));
+  await page.locator('[data-testid="guide-step"]', { hasText: "Step 3 of 6" }).waitFor({ timeout: 40_000 });
+  await page.waitForTimeout(600);
   const sealedBefore = await page.getByRole("button", { name: "Unseal" }).count();
-  await page.getByText("Step 3 of 5").first().waitFor({ timeout: 30_000 });
   await page.waitForTimeout(5000);
   check(`${tag}: the guide did not seal anything`, (await page.getByRole("button", { name: "Unseal" }).count()) === sealedBefore);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/guide-seal-${width}.png` });
+  if (width >= 861) {
+    await card.getByRole("button", { name: "Press it for me" }).click();
+    await page.locator('[data-testid="guide-ring"][data-marked="sealed"]').waitFor({ timeout: 15_000 }).catch(() => {});
+    check(`${tag}: after your yes, the hand seals and rings the sealed card`, (await page.locator('[data-testid="guide-ring"][data-marked="sealed"]').count()) === 1 && (await page.getByRole("button", { name: "Unseal" }).count()) === sealedBefore + 1);
+  }
   await page.getByRole("button", { name: "End guide" }).click();
 
   // What should I do next? runs a task picked from the desk's own counts.
@@ -109,6 +146,8 @@ async function run(browser, width) {
   await sw2.click();
 
   check(`${tag}: captions were spoken`, spoken.length >= 4, `${spoken.length}`);
+  const over = await page.evaluate(() => window.__overlap);
+  check(`${tag}: no line started while another was still talking (except a person's own skip)`, over === 0, `${over}`);
   const leak = spoken.find((t) => SEALED.test(t));
   check(`${tag}: nothing spoken carries a sealed word`, !leak, leak ?? "");
   check(`${tag}: no page errors`, errors.length === 0, errors[0] ?? "");

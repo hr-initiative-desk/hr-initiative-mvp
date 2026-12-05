@@ -21,6 +21,7 @@ import { projectName, rolesOf, sourceIdOf, sourceOf } from "../src/lib/data/proj
 import { cleanAreas, isArea } from "../src/lib/data/areas";
 import { cleanProfile, cleanProfiles, upsertProfile as upsertInto } from "../src/lib/people/profiles";
 import { MAX_PROJECT } from "../src/lib/data/types";
+import { applyInvite, inviteForEmail, nameFromInvite } from "./team";
 import { canRead, fail, isMember, load, loadMaybe, memberWorkspace, readableItem, who, whoMaybe } from "./lib/access";
 
 const status = v.union(v.literal("open"), v.literal("in_progress"), v.literal("done"));
@@ -104,7 +105,8 @@ async function ownProposal(ctx: MutationCtx, me: string, raw: string) {
 async function upsertUser(ctx: MutationCtx, subject: string, name: string) {
   const u = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", subject)).first();
   if (!u) await ctx.db.insert("users", { subject, name });
-  else if (u.name !== name) await ctx.db.patch(u._id, { name });
+  // A bare subject (no name claim) never replaces a real name, such as the one an invite gave.
+  else if (u.name !== name && name !== subject) await ctx.db.patch(u._id, { name });
 }
 
 export const joinDemo = mutation({
@@ -122,8 +124,15 @@ export const joinDemo = mutation({
       const id = await ctx.db.insert("workspaces", { name: "People team (demo)", ownerId: me, demo: true });
       await ctx.db.insert("members", { workspaceId: id, userId: me, role: "owner" });
       ws = (await ctx.db.get(id))!;
-    } else if (!(await isMember(ctx, me, ws._id))) {
-      await ctx.db.insert("members", { workspaceId: ws._id, userId: me, role: "member" });
+    } else {
+      // T4 (convex/team.ts): an open invite for this verified sign-in email sets the role the owner chose, even when the link was lost.
+      const inv = await inviteForEmail(ctx, ident.email, ident.emailVerified, ws);
+      if (inv) {
+        await applyInvite(ctx, inv, me, ws);
+        if (!ident.name) await nameFromInvite(ctx, me, inv.name);
+      } else if (!(await isMember(ctx, me, ws._id))) {
+        await ctx.db.insert("members", { workspaceId: ws._id, userId: me, role: "member" });
+      }
     }
     return wsOut(ws);
   },

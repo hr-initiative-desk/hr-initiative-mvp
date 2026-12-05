@@ -52,4 +52,17 @@ export default defineSchema({
     // Closed by finish (once), and for propose_items spent by propose (once), so neither can be replayed.
     closed: v.optional(v.boolean()), spent: v.optional(v.boolean()), clientKey: v.optional(v.string()) })
     .index("by_user_ws", ["userId", "workspaceId"]),
+  // Team invites from Settings (convex/team.ts). Owner only. Lookup is by the token's SHA-256 hash. `link` (owners only, while
+  // pending) is the sign-up link to paste into a chat; it carries the token, so it is cleared once the invite is used, revoked or fails.
+  // Role and title only: never a note or a score.
+  deskInvites: defineTable({
+    workspaceId: v.id("workspaces"), email: v.string(), name: v.string(), role: v.union(v.literal("owner"), v.literal("member")), title: v.union(v.string(), v.null()),
+    tokenHash: v.string(), status: v.union(v.literal("pending"), v.literal("accepted"), v.literal("revoked"), v.literal("failed")),
+    createdBy: v.string(), createdAt: v.string(), expiresAt: v.string(),
+    clerkId: v.union(v.string(), v.null()), link: v.union(v.string(), v.null()), emailed: v.boolean(),
+    acceptedBy: v.union(v.string(), v.null()), acceptedAt: v.union(v.string(), v.null()),
+  }).index("by_hash", ["tokenHash"]).index("by_ws", ["workspaceId"]).index("by_ws_status", ["workspaceId", "status"]).index("by_email", ["email"]),
+  // Admin audit trail: who did what to which invite, and when. Ids and actions only: no email, name or title.
+  auditLog: defineTable({ workspaceId: v.id("workspaces"), actor: v.string(), action: v.string(), ref: v.string(), at: v.number() })
+    .index("by_actor_at", ["actor", "at"]).index("by_ws", ["workspaceId"]),
 });

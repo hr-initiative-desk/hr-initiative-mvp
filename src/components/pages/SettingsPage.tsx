@@ -2,7 +2,7 @@
 
 // Settings and admin, grouped by job: run the demo, manage the team, and see the AI's rules on this desk.
 // Every owner action is checked on the server (convex/demo.ts, convex/admin.ts); this page only shows the controls.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Archive, Check, Lock, RotateCcw, ShieldCheck, Sparkles, UserRound, Users } from "lucide-react";
 import { useDesk, type DeskInfo, type DeskPerson } from "@/components/desk/DeskProvider";
 import { Button, Chip, Empty, Field, PageHeader, Panel, Row, Rows, fieldClass } from "@/ui/kit";
@@ -12,6 +12,8 @@ import AreasPanel from "@/components/desk/AreasPanel";
 import AiActivity from "@/components/desk/AiActivity";
 import InsightsPanel from "@/components/desk/InsightsPanel";
 import ConnectApps from "@/components/desk/ConnectApps";
+import InvitePanel from "@/components/desk/InvitePanel";
+import { guestInvites } from "@/lib/team/client";
 import { errorCode } from "@/lib/data/convex";
 import { copy } from "@/ui/copy";
 
@@ -42,6 +44,9 @@ export default function SettingsPage() {
   useEffect(() => { queueMicrotask(() => { void load().catch(() => { /* shown as empty */ }); }); }, [load]);
 
   const owner = info?.role === "owner";
+  // Invites: signed-in owners send real ones; the guest demo's "you" (an owner of the browser desk) gets a preview that emails nobody.
+  const guestApi = useMemo(() => (typeof window === "undefined" ? null : guestInvites(window.localStorage, window.location.origin)), []);
+  const inviteApi = admin ? (owner ? admin.invites ?? null : null) : desk.mode === "guest" && desk.role === "owner" ? guestApi : null;
   const run = async (key: string, fn: () => Promise<unknown>, ok: string, back?: () => Promise<unknown>) => {
     if (busy) return;
     setBusy(key);
@@ -133,6 +138,8 @@ export default function SettingsPage() {
               </>
             ) : <p className="text-ink-body">{c.guestTeam}</p>}
           </Panel>
+
+          {inviteApi ? <InvitePanel api={inviteApi} deskName={info?.name ?? copy.invitesDeskFallback} from={desk.live?.me.name ?? desk.actor.name} /> : null}
         </div>
 
         <div className="flex min-w-0 flex-col gap-5">
