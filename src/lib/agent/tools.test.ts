@@ -95,3 +95,16 @@ describe("review fixes", () => {
     expect(b).toEqual([expect.objectContaining({ ref: "a", waitsOn: null })]);
   });
 });
+
+describe("tidyText", () => {
+  it("swaps refs for titles, cuts unknown refs and removes dashes", () => {
+    const f = checkFinish({
+      summary: "Card c1 is late (c3) and c99 is odd — start there.",
+      actions: [{ kind: "open", ref: "c2", why: "Waits on c1 – open it." }],
+      drafts: [{ to: "Dana", about: ["c1"], text: "Hi Dana — can I help with c1?" }],
+    }, board);
+    expect(f.finish.summary).toBe('Card "Card c1" is late "Card c3" and is odd, start there.');
+    expect(f.finish.actions[0].why).toBe('Waits on "Card c1", open it.');
+    expect(f.finish.drafts[0].text).toBe('Hi Dana, can I help with "Card c1"?');
+  });
+});
