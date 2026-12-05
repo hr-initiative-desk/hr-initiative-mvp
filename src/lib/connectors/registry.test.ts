@@ -103,3 +103,12 @@ describe("tool answers in odd shapes", () => {
     expect(parseTactiqMeeting('Summary:\n{"detailedSummary":{"status":"ready","content":"Recap"}}')).toBe("Recap");
   });
 });
+
+describe("set-aside meetings", () => {
+  it("get another chance on the next open unless they were read", async () => {
+    const { unstick } = await import("@/components/desk/MeetingSync");
+    const row = (externalId: string, result: "proposed" | "empty" | "failed") => ({ externalId, title: externalId, date: null, at: "", url: null, result });
+    const s: Saved = { mode: "live", paused: false, since: "", lastSyncAt: null, problem: null, seen: ["a", "b", "c"], log: [row("a", "proposed"), row("b", "empty"), row("c", "failed")], tries: { d: 2 } };
+    expect(unstick(s).seen).toEqual(["a"]);
+  });
+});
