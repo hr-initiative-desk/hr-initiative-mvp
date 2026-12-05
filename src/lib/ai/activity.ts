@@ -5,7 +5,7 @@
 // Outcomes are worked out live from the desk (waiting, on the board, or gone), so a person's later yes or no shows here.
 
 export const KEEP = 30;
-export type Kind = "read" | "sync" | "agent" | "followup";
+export type Kind = "read" | "sync" | "agent" | "followup" | "document";
 export type By = "claude" | "openai" | "local";
 export type Entry = {
   id: string; at: string; kind: Kind; ok: boolean; ms: number;
@@ -14,7 +14,7 @@ export type Entry = {
   proposalIds?: string[];
 };
 
-const KINDS: Kind[] = ["read", "sync", "agent", "followup"];
+const KINDS: Kind[] = ["read", "sync", "agent", "followup", "document"];
 const BYS: By[] = ["claude", "openai", "local"];
 const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : undefined);
 

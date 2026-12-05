@@ -8,6 +8,7 @@ import { Clock, Link2, Lock, User, X } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import ItemHistory from "@/components/desk/ItemHistory";
 import { DrawerFollowup } from "@/components/desk/FollowupsPanel";
+import { DrawerDocuments } from "@/components/desk/Documents";
 import { useNow } from "@/components/desk/useNow";
 import { ProjectDot, projectLabel } from "@/components/desk/Projects";
 import { AreaSelect, Button, Chip, Field, Quote } from "@/ui/kit";
@@ -77,6 +78,7 @@ export default function ItemDrawer() {
             <p className="mt-1.5 text-xs text-muted">{copy.drawer.sourceNote}</p>
           </section>
           {!item.sealed ? <DrawerFollowup item={item} now={now} /> : null}
+          {!item.sealed ? <DrawerDocuments item={item} /> : null}
           {named.length ? (
             <section aria-labelledby="drawer-roles">
               <h3 id="drawer-roles" className="mb-1.5 text-sm font-semibold text-muted">{copy.drawer.roles}</h3>

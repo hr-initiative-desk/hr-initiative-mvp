@@ -373,6 +373,17 @@
       "prs": [
         100
       ]
+    },
+    {
+      "n": 40,
+      "id": "document-drafting",
+      "title": "Draft documents end to end: offer letter, policy acknowledgment, weekly status report",
+      "size": "L",
+      "status": "done",
+      "owners": [
+        "MohalesD"
+      ],
+      "moscow": "Could"
     }
   ]
 }
