@@ -138,3 +138,4 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Motion that says what changed: a card fades up 6 px when it lands (approved, moved, undone), 280 ms, off under reduced motion. CSS `@starting-style`, no library.
 - Card view review fixes: due groups use the local day (same as the rest of the app), sealed cards sit in their own lane group, and the fade-up only plays for cards that arrive after the page settles.
 - Landing page at /welcome: what the desk does in one line, a short looping demo of notes becoming approved cards (pause button, still under reduced motion), three steps, the three promises, and "Try the demo". It sits outside the app frame; the footer gains an About link.
+- Intake on a phone shows proposals one at a time, with a Previous and Next bar and "Proposal 2 of 5". Approving or rejecting moves to the next one. Wider screens keep the full list.
