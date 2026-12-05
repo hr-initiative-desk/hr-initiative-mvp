@@ -1,6 +1,6 @@
 // Accessibility sweep with axe-core: every page, light and dark, at 1280 and 390 px, on the guest demo desk.
 // Usage: npm run a11y:live [-- https://other-url]. Needs Playwright with Chromium, like e2e:live.
-// Defaults to the live app. Also scans the pressure map, an open card drawer and a tour stop. Exits 1 on any violation.
+// Defaults to the live app. Also scans the quick yes offer and list, the pressure map, an open card drawer and a tour stop. Exits 1 on any violation.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
@@ -31,6 +31,15 @@ for (const mode of ["light", "dark"]) {
       await scan(page, `${mode} ${width} ${path}`);
     }
     // States a page load does not show.
+    // Earned autonomy: a full clean streak in Total rewards shows the offer, then the quick yes list.
+    await page.evaluate(() => { const m = JSON.parse(localStorage.getItem("hrid-desk-v1")); localStorage.setItem(`hrid-trust-v1:${m.workspaceId}:demo-you`, JSON.stringify({ TR: { outcomes: Array(5).fill("clean"), on: false, strikes: 0 } })); });
+    await page.goto(`${BASE}/intake`);
+    await page.waitForTimeout(1500);
+    await scan(page, `${mode} ${width} quick yes offer`);
+    await page.getByRole("button", { name: "Turn on quick yes" }).click();
+    await page.waitForTimeout(800);
+    await scan(page, `${mode} ${width} quick yes list`);
+    await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith("hrid-trust-v1:")) localStorage.removeItem(k); });
     await page.goto(`${BASE}/work`);
     await page.waitForTimeout(1500);
     await page.getByRole("button", { name: "Pressure map", exact: true }).click();

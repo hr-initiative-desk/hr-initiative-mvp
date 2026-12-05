@@ -131,11 +131,13 @@ export type DeskState = {
   /** A meeting pulled by a connected source (Granola, Tactiq): read into proposals with the same reader, net and grounding. */
   ingest(m: Ingest): Promise<IngestResult>;
   addHand(h: HandInput): Promise<boolean>;
-  approve(p: StoredProposal, edits?: Edits): Promise<unknown>;
+  approve(p: StoredProposal, edits?: Edits): Promise<boolean>;
   /** Topic-only seals: approves, then unseals the new card (the creator's own unseal, written to its history). */
   approveShared(p: StoredProposal, edits?: Edits): Promise<unknown>;
-  reject(p: StoredProposal): Promise<unknown>;
+  reject(p: StoredProposal): Promise<boolean>;
   approveAll(): Promise<unknown>;
+  /** A person's quick yes on a checked list (earned autonomy). Each card is still accepted one by one through the same rules. */
+  approveMany(ps: StoredProposal[]): Promise<boolean>;
   /** Rejects every open proposal that a meeting source (Granola, Tactiq) brought in. Nothing is deleted: rejected proposals stay on record. */
   clearSourced(): Promise<unknown>;
   /** This desk's custom areas (the nine built-in ones are always there). */
@@ -461,6 +463,10 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       const standard = proposals.filter((p) => p.data.sensitivity.level !== "sealed");
       if (!repo || !standard.length) return;
       await act(async () => { for (const p of standard) await repo.acceptProposal(actor.id, p.id); }, copy.desk.approvedMany(standard.length), "approve-all");
+    },
+    approveMany: async (ps) => {
+      if (!repo || !ps.length) return false;
+      return act(async () => { for (const p of ps) await repo.acceptProposal(actor.id, p.id); }, copy.desk.approvedMany(ps.length), "approve-quick");
     },
     clearSourced: async () => {
       const from = new Set(meetings.filter((m) => m.source).map((m) => m.id));
