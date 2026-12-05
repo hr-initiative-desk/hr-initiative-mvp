@@ -6,7 +6,10 @@ import { makeFunctionReference } from "convex/server";
 import { ConvexError } from "convex/values";
 import schema from "./schema";
 import { INVITES_PER_HOUR } from "@/lib/team/invite";
+import { portalHost } from "./team";
 
+// The sign-up host attach accepts comes from the issuer Convex trusts (see portalHost).
+process.env.CLERK_JWT_ISSUER_DOMAIN = "https://brazen-cat-1.clerk.accounts.dev";
 const modules = import.meta.glob("./**/*.ts");
 const newT = () => convexTest(schema, modules);
 type T = ReturnType<typeof newT>;
@@ -226,7 +229,7 @@ describe("T5 audit log", () => {
   it("logs ids and actions only", async () => {
     const t = newT(); await desk(t);
     const a = await start(t, ANA);
-    await m(t, ANA, "team:attachInvite", { id: a.id, clerkId: "inv_2abc", link: "https://accounts.example.com/sign-up?__clerk_ticket=x", emailed: true });
+    await m(t, ANA, "team:attachInvite", { id: a.id, clerkId: "inv_2abc", link: "https://brazen-cat-1.accounts.dev/sign-up?__clerk_ticket=x", emailed: true });
     expect(JSON.stringify(await q(t, ANA, "team:listInvites"))).toContain("__clerk_ticket");
     await m(t, ANA, "team:restartInvite", { id: a.id });
     await m(t, ANA, "team:revokeInvite", { id: a.id });
@@ -239,6 +242,15 @@ describe("T5 audit log", () => {
   });
 });
 
+describe("T7 provider host", () => {
+  it("derives the sign-up host from the issuer and nothing else", () => {
+    expect(portalHost("https://brazen-cat-1.clerk.accounts.dev")).toBe("brazen-cat-1.accounts.dev");
+    expect(portalHost("https://clerk.desk.example.com")).toBe("accounts.desk.example.com");
+    expect(portalHost("https://evil.example")).toBeNull();
+    expect(portalHost("")).toBeNull();
+  });
+});
+
 describe("T6 attach", () => {
   it("refuses links that are not https and ids that are not the provider's shape", async () => {
     const t = newT(); await desk(t);
@@ -246,6 +258,9 @@ describe("T6 attach", () => {
     expect(await codeOf(m(t, ANA, "team:attachInvite", { id: a.id, clerkId: null, link: "javascript:alert(1)", emailed: false }))).toBe("Invalid");
     expect(await codeOf(m(t, ANA, "team:attachInvite", { id: a.id, clerkId: "x y", link: "https://ok.example/a", emailed: false }))).toBe("Invalid");
     expect(await codeOf(m(t, ANA, "team:attachInvite", { id: a.id, clerkId: null, link: "https://evil.example/login", emailed: false }))).toBe("Invalid");
+    for (const h of ["accounts.evil.com", "brazen-cat-1.accounts.dev.evil.com", "evil.accounts.dev"]) {
+      expect(await codeOf(m(t, ANA, "team:attachInvite", { id: a.id, clerkId: null, link: `https://${h}/sign-up?__clerk_ticket=x`, emailed: false }))).toBe("Invalid");
+    }
     expect(await codeOf(m(t, ANA, "team:attachInvite", { id: a.id, clerkId: null, link: `https://evil.example/?invite=inv_${"B".repeat(43)}`, emailed: false }))).toBe("Invalid");
     expect(await codeOf(m(t, ANA, "team:attachInvite", { id: a.id, clerkId: null, link: `https://desk.example/?invite=${a.token}`, emailed: false }))).toBeNull();
     expect(await codeOf(m(t, ANA, "team:attachInvite", { id: "garbage", clerkId: null, link: "https://ok.example/a", emailed: false }))).toBe("NotFound");

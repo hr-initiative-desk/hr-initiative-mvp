@@ -62,7 +62,7 @@ export default function InvitePanel({ api, deskName, from }: { api: InviteApi; d
     setBusy(key);
     const r = await fn();
     setBusy(null); setAsking(null);
-    if (r.ok && r.providerOk === false) desk.say({ tone: "warn", text: c.revokePartial });
+    if (r.ok && r.providerOk === false) desk.say({ tone: "warn", text: key.startsWith("resend") ? c.resendPartial : c.revokePartial });
     else if (r.ok) { if (r.id && r.link) setFresh({ id: r.id, link: r.link }); desk.say({ tone: "ok", text: ok }); }
     else desk.say({ tone: "warn", text: c.errors[r.error ?? "other"] ?? c.errors.other });
     await load().catch(() => undefined);

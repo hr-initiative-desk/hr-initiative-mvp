@@ -3,7 +3,8 @@
 import { cleanEmail, cleanInviteName, cleanInviteTitle, INVITE_DAYS, landingUrl, newInviteToken, type InviteRole, type InviteView } from "./invite";
 
 export type InviteInput = { email: string; name: string; role: InviteRole; title: string | null };
-export type SendResult = { ok: true; id: string; link: string; emailed: boolean; existing: boolean } | { ok: false; error: string };
+/** providerOk false (resend): the old sign-up email link may still work at the provider. */
+export type SendResult = { ok: true; id: string; link: string; emailed: boolean; existing: boolean; providerOk?: boolean } | { ok: false; error: string };
 export type InviteApi = {
   /** True for the guest preview: nothing is emailed and nobody can use the link. */
   demo: boolean;
@@ -23,7 +24,7 @@ async function post(body: Record<string, unknown>): Promise<Record<string, unkno
 }
 const asSend = (j: Record<string, unknown> & { _status: number }): SendResult =>
   j._status === 200 && typeof j.id === "string" && typeof j.link === "string"
-    ? { ok: true, id: j.id, link: j.link, emailed: j.emailed === true, existing: j.existing === true }
+    ? { ok: true, id: j.id, link: j.link, emailed: j.emailed === true, existing: j.existing === true, providerOk: j.providerOk !== false }
     : { ok: false, error: typeof j.error === "string" ? j.error : "other" };
 
 export function liveInvites(list: () => Promise<InviteView[]>): InviteApi {

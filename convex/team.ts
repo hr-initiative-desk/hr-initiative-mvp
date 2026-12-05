@@ -80,13 +80,23 @@ export const startInvite = mutation({
   },
 });
 
+/** The sign-in provider's own sign-up host, derived from the issuer Convex already trusts (CLERK_JWT_ISSUER_DOMAIN):
+ *  "x.clerk.accounts.dev" signs up at "x.accounts.dev"; "clerk.example.com" at "accounts.example.com". Null when unknown. */
+export function portalHost(issuer = process.env.CLERK_JWT_ISSUER_DOMAIN ?? ""): string | null {
+  let h: string;
+  try { h = new URL(issuer.includes("://") ? issuer : `https://${issuer}`).hostname; } catch { return null; }
+  if (/^[a-z0-9-]+\.clerk\.accounts\.dev$/.test(h)) return h.replace(/\.clerk\.accounts\.dev$/, ".accounts.dev");
+  if (/^clerk\.[a-z0-9.-]+\.[a-z]{2,}$/.test(h)) return `accounts.${h.slice("clerk.".length)}`;
+  return null;
+}
+
 /** A link owners may copy: the sign-in provider's own sign-up page with a ticket, or the desk's landing link carrying THIS
  *  invite's token (checked by hash). Anything else, such as a look-alike login page, is refused. */
 async function linkFits(link: string, inv: Doc<"deskInvites">) {
   let u: URL;
   try { u = new URL(link); } catch { return false; }
   if (u.protocol !== "https:" || u.username || u.password) return false;
-  if (/^accounts\.[a-z0-9.-]+$|^[a-z0-9-]+\.accounts\.dev$/.test(u.hostname) && u.searchParams.has("__clerk_ticket")) return true;
+  if (u.hostname === portalHost() && u.searchParams.has("__clerk_ticket")) return true;
   const t = u.searchParams.get("invite");
   return u.pathname === "/" && t !== null && TOKEN.test(t) && (await hashInviteToken(t)) === inv.tokenHash;
 }

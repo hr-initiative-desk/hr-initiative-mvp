@@ -50,8 +50,16 @@ async function send(d: Deps, s: { id: string; token: string; email: string }): P
       return { status: 502, body: { error: "provider" } };
     }
   }
-  const link = typeof made.url === "string" && made.url.startsWith("https://") ? made.url : redirectUrl;
-  await d.convex.mutation("team:attachInvite", { id: s.id, clerkId: /^[A-Za-z0-9_]{1,100}$/.test(made.id) ? made.id : null, link, emailed: true });
+  let link = typeof made.url === "string" && made.url.startsWith("https://") ? made.url : redirectUrl;
+  const clerkId = /^inv_[A-Za-z0-9]{1,60}$/.test(made.id) ? made.id : null;
+  try {
+    await d.convex.mutation("team:attachInvite", { id: s.id, clerkId, link, emailed: true });
+  } catch (e) {
+    // The email already went out. If Convex does not recognise the provider's sign-up host, keep the desk's own link instead.
+    if (codeOf(e) !== "Invalid" || link === redirectUrl) throw e;
+    link = redirectUrl;
+    await d.convex.mutation("team:attachInvite", { id: s.id, clerkId, link, emailed: true });
+  }
   return { status: 200, body: { id: s.id, link, emailed: true, existing: false } };
 }
 
@@ -68,8 +76,10 @@ export async function handleInvite(raw: unknown, d: Deps): Promise<Out> {
     if ((b.op === "resend" || b.op === "revoke") && typeof b.id === "string" && ID.test(b.id)) {
       if (b.op === "resend") {
         const s = (await d.convex.mutation("team:restartInvite", { id: b.id })) as { id: string; token: string; email: string; oldClerkId: string | null };
-        if (s.oldClerkId) await d.provider.revoke(s.oldClerkId).catch(() => undefined);
-        return await send(d, s);
+        let providerOk = true;
+        if (s.oldClerkId) await d.provider.revoke(s.oldClerkId).catch(() => { providerOk = false; });
+        const out = await send(d, s);
+        return providerOk ? out : { ...out, body: { ...out.body, providerOk: false } };
       }
       const r = (await d.convex.mutation("team:revokeInvite", { id: b.id })) as { clerkId: string | null };
       // The desk link is dead at once. If the provider could not cancel its sign-up ticket, say so: that ticket could still create an account.

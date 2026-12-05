@@ -31,6 +31,7 @@ export const invites = {
   revokeAsk: "Revoke this invite? The link stops working.",
   revokeGo: "Revoke invite",
   revokedDone: "Invite revoked. The link no longer works.",
+  resendPartial: "Sent again with a fresh link, but the sign-in service did not confirm the old email link is cancelled. Revoke and invite again if that matters.",
   revokePartial: "The desk link is revoked, but the sign-in service did not confirm it cancelled its email link. Press Revoke again in a minute.",
   cancel: "Keep it",
   emailed: "Emailed",
