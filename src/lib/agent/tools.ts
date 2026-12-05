@@ -41,7 +41,12 @@ export const ListArgs = z.object({
 export const ProjectArgs = z.object({ project: z.string().optional() });
 export const PersonArgs = z.object({ name: z.string().max(80) });
 
-const view = (c: AgentCard, today: string) => ({ ...c, daysLeft: c.due ? daysTo(c.due, today) : null });
+/** What a tool hands the model: the card, days left, and the card it waits on spelled out, so the model reads the real blocker
+ *  instead of guessing which ref is which. */
+const view = (c: AgentCard, today: string, byRef?: Map<string, AgentCard>) => {
+  const w = c.waitsOn ? byRef?.get(c.waitsOn) : undefined;
+  return { ...c, daysLeft: c.due ? daysTo(c.due, today) : null, ...(w ? { waitsOnTitle: w.title, waitsOnStatus: w.status } : {}) };
+};
 
 export function listCards(board: AgentCard[], a: z.infer<typeof ListArgs>, today: string) {
   const byRef = new Map(board.map((c) => [c.ref, c]));
@@ -55,7 +60,7 @@ export function listCards(board: AgentCard[], a: z.infer<typeof ListArgs>, today
     (a.dueWithinDays === undefined || (c.status !== "done" && !!c.due && daysTo(c.due, today) >= 0 && daysTo(c.due, today) <= a.dueWithinDays)) &&
     (!a.blocked || (!!c.waitsOn && byRef.get(c.waitsOn)?.status !== "done")) &&
     (!t || c.title.toLowerCase().includes(t)),
-  ).slice(0, 25).map((c) => view(c, today));
+  ).slice(0, 25).map((c) => view(c, today, byRef));
 }
 
 export function projectStatus(board: AgentCard[], a: z.infer<typeof ProjectArgs>, today: string) {
@@ -71,7 +76,8 @@ export function projectStatus(board: AgentCard[], a: z.infer<typeof ProjectArgs>
 /** The work someone is named on, as cards. A list of work, never a rating of the person. */
 export function workFor(board: AgentCard[], a: z.infer<typeof PersonArgs>, today: string) {
   const n = a.name.toLowerCase();
-  return board.filter((c) => c.status !== "done" && (c.owner ?? "").toLowerCase().includes(n)).map((c) => view(c, today));
+  const byRef = new Map(board.map((c) => [c.ref, c]));
+  return board.filter((c) => c.status !== "done" && (c.owner ?? "").toLowerCase().includes(n)).map((c) => view(c, today, byRef));
 }
 
 /* ---------- What the agent may propose ---------- */
@@ -123,7 +129,8 @@ export function checkFinish(input: Finish, board: AgentCard[]): Checked {
     const c = byRef.get(a.ref);
     if (!c || !safe(a.why)) return false;
     if (a.kind === "move") return c.status !== a.to;
-    if (a.kind === "link") return byRef.has(a.waitsOn) && a.waitsOn !== a.ref && byRef.get(a.waitsOn)?.waitsOn !== a.ref;
+    // A link is only for a card that waits on nothing yet; relinking a card that already waits on one rewrites the board's facts.
+    if (a.kind === "link") return !c.waitsOn && byRef.has(a.waitsOn) && a.waitsOn !== a.ref && byRef.get(a.waitsOn)?.waitsOn !== a.ref;
     return true;
   });
   const owner = (to: string) => owners.find((o) => o.toLowerCase() === to.trim().toLowerCase() || first(o) === first(to));
