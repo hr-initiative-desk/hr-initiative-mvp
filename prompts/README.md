@@ -1,0 +1,20 @@
+# Prompts
+
+Every prompt the project depends on lives here as a file whose first line is `version: <name>-v<n> (<date>)`. Change a prompt in a pull request like code, bump its version, and add a changelog line where the file has one.
+
+| File | Kind | Who reads it | What it does |
+|---|---|---|---|
+| `product.md` | Build brief | Claude Code and teammates | The product brief: current scope, red lines, what is built and not, and the original kickoff prompt (trimmed to the product ask) |
+| `extract.md` | Runtime | `src/app/api/extract/route.ts` | Tells the AI how to turn meeting notes into proposed action items |
+| `polish.md` | Runtime | `src/lib/ai/polish.ts` | Tells the AI how to tidy dictated lines without changing any words |
+| `video.md` | Build brief | Claude Code and teammates | How to make the next cut of the intro video (arrives with PR 29) |
+
+## Kinds
+- **Runtime prompts** are loaded by the app and sent to Claude or OpenAI. A change alters what users see, so run `npm run verify` and check the behaviour on the demo desk before merging. Notes always go inside the `<source>` envelope.
+- **Build briefs** are for people and for Claude Code sessions. They describe what to build and why; the app never loads them.
+
+## Keeping them current
+- When a pull request changes scope, adds or removes a feature, or changes the stack, update Part 1 of `product.md` in the same pull request and bump its version.
+- When a pull request changes what the AI extracts or how it tidies text, update `extract.md` or `polish.md` and the tests that cover them.
+- Part 2 of `product.md` is the record of the original ask; do not rewrite it.
+- A new prompt gets a row in the table above.
