@@ -314,4 +314,7 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
 @keyframes guide-press { 0%, 100% { transform: scale(1); } 45% { transform: scale(.86); } }
 .guide-tap { animation: guide-tap .5s ease-out forwards; }
 .guide-hand { animation: guide-press .32s ease-out; transform-origin: 36% 8%; }
-@media (prefers-reduced-motion: reduce) { .guide-tap, .guide-hand { animation: none; } .guide-tap { opacity: 0; } }
+/* A changed thing flashes twice under its ring, then the ring and its label stay. */
+@keyframes guide-flash { 0%, 50%, 100% { opacity: 0; } 25%, 75% { opacity: .55; } }
+.guide-flash { opacity: 0; animation: guide-flash 1.6s ease-in-out .3s 1; }
+@media (prefers-reduced-motion: reduce) { .guide-tap, .guide-hand, .guide-flash { animation: none; } .guide-tap { opacity: 0; } }

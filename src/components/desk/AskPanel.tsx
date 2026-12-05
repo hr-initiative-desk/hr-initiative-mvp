@@ -85,7 +85,7 @@ export default function AskPanel({ now }: { now: Date }) {
       </ul>
       <div aria-live="polite" className="mt-3">
         {out ? (
-          <div className="rounded-lg border border-line bg-stone p-3.5">
+          <div data-guide="answer" data-q={out.q} className="rounded-lg border border-line bg-stone p-3.5">
             <p className="text-sm text-muted">&ldquo;{out.q}&rdquo;</p>
             <div className="mt-2 flex items-center gap-1.5">
               <p className="flex items-center gap-1.5 text-sm font-semibold text-ink"><Bot size={16} aria-hidden className="text-laurel" />{copy.ask.who}</p>

@@ -36,7 +36,7 @@ function ItemCard({ i }: { i: Item }) {
   const blocker = openBlocker(i, desk.items);
   const others = desk.live ? desk.members.filter((m) => m.userId !== desk.actor.id) : [{ userId: desk.other.id, name: desk.other.name }];
   return (
-    <li data-testid="item" data-guide="card" className={`rounded-xl border bg-raised p-3.5 shadow-1 ${i.sealed ? "border-porphyry-line" : "border-line"}`}>
+    <li data-testid="item" data-guide="card" data-item={i.id} className={`rounded-xl border bg-raised p-3.5 shadow-1 ${i.sealed ? "border-porphyry-line" : "border-line"}`}>
       <p className="font-semibold leading-snug text-ink">
         <button data-guide={i.sealed ? undefined : "card-open"} onClick={() => desk.openItem(i.id)} title={copy.drawer.open(i.title)} className="cursor-pointer text-left underline-offset-2 hover:underline hover:text-laurel-ink">{i.title}</button>
       </p>
@@ -151,7 +151,7 @@ function ViewToggle({ view, onView }: { view: WorkView; onView: (v: WorkView) =>
       {opts.map(({ v, icon: Icon }) => {
         const on = view === v;
         return (
-          <button key={v} type="button" aria-pressed={on} onClick={() => onView(v)}
+          <button key={v} type="button" data-guide={`view-${v}`} aria-pressed={on} onClick={() => onView(v)}
             className={`inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-colors ${on ? "border-laurel/40 bg-laurel-soft text-ink" : "border-transparent text-muted hover:border-line hover:bg-stone hover:text-ink active:bg-stone-2"} cursor-pointer`}>
             <Icon size={18} aria-hidden />{VIEW_LABEL[v]}
           </button>
@@ -227,7 +227,7 @@ export default function WorkPage() {
       <ViewToggle view={view} onView={setView} />
       <FilterBar base={base} now={now} filter={filter} onFilter={desk.setWorkFilter} />
       <div data-work-grid className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-        {view === "map" ? <div className="min-w-0"><PressureMap items={items} /></div> : view === "cards" ? <CardGrid items={items} /> : (
+        {view === "map" ? <div className="min-w-0" data-guide="map"><PressureMap items={items} /></div> : view === "cards" ? <CardGrid items={items} /> : (
         <section aria-label={copy.regions.board.title} className={`grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 ${filtering ? "2xl:grid-cols-3" : "2xl:grid-cols-4"}`}>
           {lanes.map((lane) => {
             const list = inLane(lane.key);
