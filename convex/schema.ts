@@ -3,10 +3,18 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 export default defineSchema({
+  // F1 company accounts (convex/accounts.ts). A company sits above desks; region is set once at creation (us or eu).
+  accounts: defineTable({ name: v.string(), ownerId: v.string(), region: v.union(v.literal("us"), v.literal("eu")), createdAt: v.string() }).index("by_owner", ["ownerId"]),
+  // Who belongs to a company. Role only: never an email, a score or a note.
+  accountMembers: defineTable({ accountId: v.id("accounts"), userId: v.string(), role: v.union(v.literal("owner"), v.literal("admin"), v.literal("member")) })
+    .index("by_account_user", ["accountId", "userId"])
+    .index("by_user", ["userId"]),
   users: defineTable({ subject: v.string(), name: v.string() }).index("by_subject", ["subject"]),
   workspaces: defineTable({ name: v.string(), ownerId: v.string(), demo: v.optional(v.boolean()), archivedAt: v.optional(v.string()), replacedBy: v.optional(v.id("workspaces")), generation: v.optional(v.number()), areas: v.optional(v.array(v.string())),
+    // F1: the company this desk belongs to. Absent on the demo desk and on desks made before accounts.
+    accountId: v.optional(v.id("accounts")),
     // R19 profiles: a role description per name (title, owned areas, start date). Never a score or a note.
-    profiles: v.optional(v.array(v.object({ name: v.string(), title: v.union(v.string(), v.null()), areas: v.array(v.string()), startDate: v.union(v.string(), v.null()), userId: v.optional(v.union(v.string(), v.null())) }))) }).index("by_demo", ["demo"]),
+    profiles: v.optional(v.array(v.object({ name: v.string(), title: v.union(v.string(), v.null()), areas: v.array(v.string()), startDate: v.union(v.string(), v.null()), userId: v.optional(v.union(v.string(), v.null())) }))) }).index("by_demo", ["demo"]).index("by_account", ["accountId"]),
   members: defineTable({ workspaceId: v.id("workspaces"), userId: v.string(), role: v.union(v.literal("owner"), v.literal("member")) })
     .index("by_ws_user", ["workspaceId", "userId"])
     .index("by_user", ["userId"]),
