@@ -1,11 +1,12 @@
 "use client";
 
-// Auto-sync for meeting sources. The desk is the agent here: while it is open it asks Granola and Tactiq for new meetings
-// every five minutes (and right after you connect), reads each one with the same reader, net and grounding as pasted notes,
-// and leaves proposals in "Needs your yes". It never approves anything itself.
+// Meeting sources, in two steps so the person stays in charge of what gets read. While the desk is open it asks Granola
+// and Tactiq for new meetings every five minutes (titles and dates only) and lists them under "New from your sources".
+// The person ticks the ones worth reading; only those go through the reader, net and grounding, and come back as proposals
+// in "Needs your yes". "Read new meetings on their own" is an opt-in for people who want the old hands-off loop.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useDesk } from "@/components/desk/DeskProvider";
-import { CONNECTOR_IDS, type ConnectorId, type SyncedMeeting } from "@/lib/connectors/registry";
+import { CONNECTOR_IDS, type ConnectorId, type MeetingRef, type SyncedMeeting } from "@/lib/connectors/registry";
 import { sampleMeetings } from "@/lib/connectors/samples";
 import { copy } from "@/ui/copy";
 
@@ -13,14 +14,18 @@ const c = copy.sources;
 export const SYNC_EVERY_MS = 5 * 60_000;
 const LOOKBACK_MS = 7 * 86_400_000;
 const LOG_MAX = 8;
+/** Meetings read per request; the reader takes 20 to 40 seconds each, so a pick is read in batches. */
+export const READ_BATCH = 3;
+/** With auto-read on, at most this many meetings are read per check, so one busy day never floods "Needs your yes". */
+export const AUTO_READ_MAX = 2;
 
 export type SourceStatus = "off" | "live" | "syncing" | "paused" | "reconnect" | "error" | "sample";
 export type LogRow = { externalId: string; title: string; date: string | null; at: string; url: string | null; result: "proposed" | "empty" | "failed"; found?: number; sealed?: number };
-export type Saved = { mode: "off" | "live" | "sample"; paused: boolean; since: string; lastSyncAt: string | null; seen: string[]; log: LogRow[]; problem: "reconnect" | "error" | null; tries?: Record<string, number> };
-/** A meeting that keeps failing (or has nothing to read) is set aside after this many checks, so it never blocks newer ones
- *  or spends readings forever. */
+/** A meeting the source listed that the person has not picked or skipped yet. note: why an earlier read came back empty. */
+export type Found = MeetingRef & { note?: "empty" | "failed" };
+export type Saved = { mode: "off" | "live" | "sample"; paused: boolean; since: string; lastSyncAt: string | null; seen: string[]; log: LogRow[]; problem: "reconnect" | "error" | null; tries?: Record<string, number>; found?: Found[]; autoRead?: boolean };
 export const MAX_TRIES = 3;
-export type SourceView = { id: ConnectorId; name: string; status: SourceStatus; lastSyncAt: string | null; log: LogRow[]; mode: Saved["mode"]; paused: boolean };
+export type SourceView = { id: ConnectorId; name: string; status: SourceStatus; lastSyncAt: string | null; log: LogRow[]; mode: Saved["mode"]; paused: boolean; found: Found[]; autoRead: boolean; reading: number };
 
 type SyncState = {
   /** False when the server has no secret for sealing tokens; sample mode still works. */
@@ -28,7 +33,13 @@ type SyncState = {
   sources: SourceView[];
   connect(id: ConnectorId): void;
   sample(id: ConnectorId): void;
+  /** Lists new meetings now (reads nothing unless auto-read is on). */
   syncNow(id: ConnectorId): Promise<void>;
+  /** Reads the picked meetings into proposals. */
+  read(id: ConnectorId, externalIds: string[]): Promise<void>;
+  /** Drops picked meetings from the list without reading them; they are not listed again. */
+  skip(id: ConnectorId, externalIds: string[]): void;
+  setAutoRead(id: ConnectorId, on: boolean): void;
   setPaused(id: ConnectorId, paused: boolean): void;
   disconnect(id: ConnectorId): Promise<void>;
 };
@@ -40,9 +51,9 @@ export function useSync(): SyncState {
   return v;
 }
 
-const blank = (): Saved => ({ mode: "off", paused: false, since: new Date(Date.now() - LOOKBACK_MS).toISOString(), lastSyncAt: null, seen: [], log: [], problem: null });
+const blank = (): Saved => ({ mode: "off", paused: false, since: new Date(Date.now() - LOOKBACK_MS).toISOString(), lastSyncAt: null, seen: [], log: [], problem: null, found: [], autoRead: false });
 /** What a card shows before this desk's sources are loaded (no clock read, so the page can prerender). */
-const OFF: Saved = { mode: "off", paused: false, since: "", lastSyncAt: null, seen: [], log: [], problem: null };
+const OFF: Saved = { mode: "off", paused: false, since: "", lastSyncAt: null, seen: [], log: [], problem: null, found: [], autoRead: false };
 const storeKey = (ws: string) => `hrid-sources-v1:${ws}`;
 function readSaved(ws: string): Record<ConnectorId, Saved> {
   const base = { granola: blank(), tactiq: blank() };
@@ -53,11 +64,27 @@ function readSaved(ws: string): Record<ConnectorId, Saved> {
   } catch { return base; }
 }
 
-/** Pure: a meeting that was set aside without being read (nothing to read, or a failed read) gets another chance when the desk
- *  next opens. Only meetings read into proposals stay done. Exported for tests. */
+/** Pure: a meeting that was set aside without being read (nothing to read, or a failed read) can be listed again.
+ *  Only meetings read into proposals, or skipped on purpose, stay done. Exported for tests. */
 export function unstick(s: Saved): Saved {
   const unread = new Set(s.log.filter((r) => r.result !== "proposed").map((r) => r.externalId));
   return unread.size ? { ...s, seen: s.seen.filter((id) => !unread.has(id)), tries: {} } : s;
+}
+
+/** Pure: adds newly listed meetings to the pick list, newest first, never twice and never one already done. Exported for tests. */
+export function addFound(s: Saved, listed: MeetingRef[]): Saved {
+  const have = new Set([...(s.found ?? []).map((f) => f.externalId), ...s.seen]);
+  const fresh = listed.filter((m) => !have.has(m.externalId));
+  if (!fresh.length) return s;
+  const found = [...(s.found ?? []), ...fresh].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+  return { ...s, found };
+}
+
+/** Pure: marks meetings done (read or skipped): off the pick list and into seen, so they are never listed again. Exported for tests. */
+export function markDone(s: Saved, ids: string[]): Saved {
+  const done = new Set(ids);
+  const seen = [...s.seen, ...ids.filter((x) => !s.seen.includes(x))].slice(-500);
+  return { ...s, seen, found: (s.found ?? []).filter((f) => !done.has(f.externalId)) };
 }
 
 /** Pure: the status a card shows. Exported for tests. */
@@ -112,67 +139,96 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     }
   }, [serverOn, write]);
 
-  // Done meetings are seen at once; a miss is counted and set aside after MAX_TRIES checks.
-  const record = useCallback((id: ConnectorId, row: LogRow, done: boolean) => write(id, (s) => {
-    const tries = { ...(s.tries ?? {}) };
-    if (!done) tries[row.externalId] = (tries[row.externalId] ?? 0) + 1;
-    const seen = done || tries[row.externalId] >= MAX_TRIES;
-    if (seen) delete tries[row.externalId];
-    return {
-      ...s,
-      tries,
-      seen: seen && !s.seen.includes(row.externalId) ? [...s.seen, row.externalId].slice(-500) : s.seen,
-      log: [row, ...s.log.filter((r) => r.externalId !== row.externalId)].slice(0, LOG_MAX),
-    };
-  }), [write]);
+  const [reading, setReading] = useState<Record<string, number>>({});
+  const logRow = (row: LogRow) => (x: Saved): Saved => ({ ...x, log: [row, ...x.log.filter((r) => r.externalId !== row.externalId)].slice(0, LOG_MAX) });
 
+  const fail = useCallback((id: ConnectorId, code: string | undefined, quiet: boolean) => {
+    const problem = code === "reconnect" ? "reconnect" : "error";
+    write(id, (x) => ({ ...x, problem }));
+    if (!quiet) deskRef.current.say({ tone: "warn", text: problem === "reconnect" ? c.reconnectNote(c.names[id]) : c.down(c.names[id]) });
+  }, [write]);
+
+  // Step 2: read the meetings the person picked, a few per request, each into proposals. Done ones leave the list.
+  const read = useCallback(async (id: ConnectorId, externalIds: string[]) => {
+    const s = savedRef.current?.[id];
+    if (!s || s.mode === "off" || !deskRef.current.repo) return;
+    const picked = (s.found ?? []).filter((f) => externalIds.includes(f.externalId));
+    if (!picked.length) return;
+    const name = c.names[id];
+    let read = 0;
+    let left = picked.length;
+    setReading((r) => ({ ...r, [id]: left }));
+    try {
+      for (let i = 0; i < picked.length; i += READ_BATCH) {
+        const batch = picked.slice(i, i + READ_BATCH);
+        let meetings: SyncedMeeting[] = [];
+        let waiting: string[] = [];
+        let failed: string[] = [];
+        if (s.mode === "sample") {
+          const all = sampleMeetings(id);
+          meetings = batch.map((b) => all.find((m) => m.externalId === b.externalId)).filter((m): m is SyncedMeeting => !!m);
+        } else {
+          const res = await fetch(`/api/connectors/${id}/sync`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refs: batch.map(({ externalId, title, date, url }) => ({ externalId, title, date, url })) }), signal: AbortSignal.timeout(75_000) });
+          const out = (await res.json()) as { ok: boolean; code?: string; meetings?: SyncedMeeting[]; waiting?: string[]; failed?: string[] };
+          if (!out.ok) { fail(id, out.code, false); return; }
+          meetings = out.meetings ?? []; waiting = out.waiting ?? []; failed = out.failed ?? [];
+        }
+        const at = new Date().toISOString();
+        const note = (ids: string[], why: "empty" | "failed") => write(id, (x) => ({ ...x, found: (x.found ?? []).map((f) => (ids.includes(f.externalId) ? { ...f, note: why } : f)) }));
+        note(waiting, "empty");
+        note(failed, "failed");
+        for (const m of meetings) {
+          const r = await deskRef.current.ingest({ key: `${id}:${m.externalId}`, title: m.title, notes: m.text, date: m.date });
+          const row: LogRow = { externalId: m.externalId, title: m.title, date: m.date, at, url: m.url, result: r.ok ? "proposed" : "failed", ...(r.ok ? { found: r.found, sealed: r.sealed } : {}) };
+          write(id, (x) => logRow(row)(r.ok ? markDone(x, [m.externalId]) : x));
+          if (!r.ok) note([m.externalId], "failed");
+          if (r.ok) read += 1;
+        }
+        left -= batch.length;
+        setReading((r) => ({ ...r, [id]: Math.max(0, left) }));
+      }
+      write(id, (x) => ({ ...x, problem: null }));
+      deskRef.current.say(read ? { tone: "ok", text: c.pulled(name, read) } : { tone: "warn", text: c.nothingRead(name) });
+    } catch {
+      fail(id, undefined, false);
+    } finally {
+      setReading((r) => { const n = { ...r }; delete n[id]; return n; });
+    }
+  }, [fail, write]);
+
+  // Step 1: list new meetings (titles and dates only). Nothing is read unless the person turned auto-read on.
   const pull = useCallback(async (id: ConnectorId, quiet: boolean) => {
     const s = savedRef.current?.[id];
     if (!s || s.mode === "off" || lock.current.has(id) || !deskRef.current.repo) return;
     lock.current.add(id);
     setBusy((b) => new Set(b).add(id));
     const name = c.names[id];
+    let auto: string[] = [];
     try {
-      let meetings: SyncedMeeting[] = [];
-      let waiting: { externalId: string; title: string; date: string | null }[] = [];
-      let failed: string[] = [];
+      let listed: MeetingRef[] = [];
       if (s.mode === "sample") {
-        // One new sample meeting per check, so the second one arrives on its own, like a real day.
-        meetings = sampleMeetings(id).filter((m) => !s.seen.includes(m.externalId)).slice(0, 1);
+        listed = sampleMeetings(id).map(({ externalId, title, date, url }) => ({ externalId, title, date, url }));
       } else {
-        const res = await fetch(`/api/connectors/${id}/sync`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ since: s.since, skip: s.seen }), signal: AbortSignal.timeout(75_000) });
-        const out = (await res.json()) as { ok: boolean; code?: string; meetings?: SyncedMeeting[]; waiting?: typeof waiting; failed?: string[] };
-        if (!out.ok) {
-          const problem = out.code === "reconnect" ? "reconnect" : "error";
-          write(id, (x) => ({ ...x, problem }));
-          if (!quiet) deskRef.current.say({ tone: "warn", text: problem === "reconnect" ? c.reconnectNote(name) : c.down(name) });
-          return;
-        }
-        meetings = out.meetings ?? [];
-        waiting = out.waiting ?? [];
-        failed = out.failed ?? [];
+        const res = await fetch(`/api/connectors/${id}/sync`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ since: s.since, skip: s.seen }), signal: AbortSignal.timeout(45_000) });
+        const out = (await res.json()) as { ok: boolean; code?: string; found?: MeetingRef[] };
+        if (!out.ok) { fail(id, out.code, quiet); return; }
+        listed = out.found ?? [];
       }
-      const at = new Date().toISOString();
-      for (const w of waiting) record(id, { ...w, at, url: null, result: "empty" }, false);
-      for (const f of failed) record(id, { externalId: f, title: s.log.find((r) => r.externalId === f)?.title ?? c.names[id], date: null, at, url: null, result: "failed" }, false);
-      let read = 0;
-      for (const m of meetings) {
-        const r = await deskRef.current.ingest({ key: `${id}:${m.externalId}`, title: m.title, notes: m.text, date: m.date });
-        const row: LogRow = { externalId: m.externalId, title: m.title, date: m.date, at, url: m.url, result: r.ok ? "proposed" : "failed", ...(r.ok ? { found: r.found, sealed: r.sealed } : {}) };
-        record(id, row, r.ok);
-        if (r.ok) read += 1;
-      }
-      write(id, (x) => ({ ...x, lastSyncAt: at, problem: null }));
-      if (read) deskRef.current.say({ tone: "ok", text: c.pulled(name, read) });
+      const before = new Set((savedRef.current?.[id].found ?? []).map((f) => f.externalId));
+      write(id, (x) => ({ ...addFound(x, listed), lastSyncAt: new Date().toISOString(), problem: null }));
+      const now = savedRef.current?.[id];
+      const fresh = (now?.found ?? []).filter((f) => !before.has(f.externalId));
+      if (now?.autoRead) auto = fresh.filter((f) => !f.note).slice(0, AUTO_READ_MAX).map((f) => f.externalId);
+      else if (fresh.length) deskRef.current.say({ tone: "ok", text: c.listed(name, fresh.length) });
       else if (!quiet) deskRef.current.say({ tone: "ok", text: c.upToDate(name) });
     } catch {
-      write(id, (x) => ({ ...x, problem: "error" }));
-      if (!quiet) deskRef.current.say({ tone: "warn", text: c.down(name) });
+      fail(id, undefined, quiet);
     } finally {
       lock.current.delete(id);
       setBusy((b) => { const n = new Set(b); n.delete(id); return n; });
     }
-  }, [record, write]);
+    if (auto.length) await read(id, auto);
+  }, [fail, read, write]);
 
   const pullAll = useCallback(async (quiet: boolean) => {
     for (const id of CONNECTOR_IDS) {
@@ -217,20 +273,23 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     liveReady,
     sources: CONNECTOR_IDS.map((id) => {
       const s = saved?.[id] ?? OFF;
-      return { id, name: c.names[id], status: statusOf(s, busy.has(id)), lastSyncAt: s.lastSyncAt, log: s.log, mode: s.mode, paused: s.paused };
+      return { id, name: c.names[id], status: statusOf(s, busy.has(id) || id in reading), lastSyncAt: s.lastSyncAt, log: s.log, mode: s.mode, paused: s.paused, found: s.found ?? [], autoRead: Boolean(s.autoRead), reading: reading[id] ?? 0 };
     }),
     // A full page load on purpose: the server answers with a redirect to the source's own sign-in page.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     connect: (id) => { window.location.href = `/api/connectors/${id}/connect?back=${encodeURIComponent(window.location.pathname)}`; },
     sample: (id) => { write(id, (s) => ({ ...s, mode: "sample", paused: false, problem: null })); queueMicrotask(() => { void pull(id, false); }); },
     syncNow: (id) => pull(id, false),
+    read,
+    skip: (id, ids) => write(id, (s) => markDone(s, ids)),
+    setAutoRead: (id, on) => write(id, (s) => ({ ...s, autoRead: on })),
     setPaused: (id, paused) => write(id, (s) => ({ ...s, paused })),
     disconnect: async (id) => {
       if (savedRef.current?.[id].mode === "live") await fetch(`/api/connectors/${id}`, { method: "DELETE" }).catch(() => {});
       setServerOn((on) => { const n = new Set(on); n.delete(id); return n; });
-      write(id, (s) => ({ ...s, mode: "off", paused: false, problem: null }));
+      write(id, (s) => ({ ...s, mode: "off", paused: false, problem: null, found: [] }));
     },
-  }), [liveReady, saved, busy, pull, write]);
+  }), [liveReady, saved, busy, reading, pull, read, write]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

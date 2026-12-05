@@ -3,7 +3,9 @@
 // The meeting sources panel: connect Granola or Tactiq, see whether each one is live, paused or needs a sign-in,
 // and see what the desk pulled in. Every state is color plus words, never an icon alone.
 import Link from "next/link";
-import { CloudDownload, ExternalLink, Link2, Lock, Pause, Play, PlugZap, RefreshCw, Sparkles, Unplug } from "lucide-react";
+import { useState } from "react";
+import { BookOpenCheck, CloudDownload, ExternalLink, Link2, ListX, Lock, Pause, Play, PlugZap, RefreshCw, SkipForward, Sparkles, Unplug, Zap } from "lucide-react";
+import { useDesk } from "@/components/desk/DeskProvider";
 import { useSync, type SourceStatus, type SourceView } from "@/components/desk/MeetingSync";
 import { Button, Chip, Panel, type ChipTone } from "@/ui/kit";
 import { clock, shortDate } from "@/ui/format";
@@ -40,6 +42,8 @@ function SourceCard({ s, compact }: { s: SourceView; compact: boolean }) {
         </div>
       </div>
       {!compact ? <p className="mt-2.5 text-sm text-ink-body">{s.mode === "sample" ? c.sampleNote : c.blurbs[s.id]}</p> : null}
+      {!compact && on ? <p className="mt-1.5 text-sm text-muted">{c.autoReadNote(2)}</p> : null}
+      {!compact && s.found.length ? <p className="mt-1.5 text-sm font-semibold text-laurel-ink"><Link href="/intake#source-pick-title" className="underline-offset-2 hover:underline">{c.waitingPick(s.found.length)}</Link></p> : null}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {!on ? (
           <>
@@ -51,6 +55,7 @@ function SourceCard({ s, compact }: { s: SourceView; compact: boolean }) {
             {s.status === "reconnect" ? <Button size="sm" variant="primary" icon={Link2} onClick={() => sync.connect(s.id)}>{c.reconnect}</Button> : null}
             <Button size="sm" variant={s.status === "reconnect" ? "quiet" : "primary"} icon={busy ? CloudDownload : RefreshCw} disabled={busy} onClick={() => { void sync.syncNow(s.id); }}>{busy ? c.state.syncing : c.syncNow}</Button>
             <Button size="sm" icon={s.paused ? Play : Pause} aria-pressed={s.paused} onClick={() => sync.setPaused(s.id, !s.paused)}>{s.paused ? c.resume : c.pause}</Button>
+            <Button size="sm" icon={Zap} aria-pressed={s.autoRead} title={c.autoReadNote(2)} onClick={() => sync.setAutoRead(s.id, !s.autoRead)}>{s.autoRead ? c.autoOn : c.autoOff}</Button>
             <Button size="sm" variant="ghost" icon={Unplug} onClick={() => { void sync.disconnect(s.id); }}>{c.disconnect}</Button>
           </>
         )}
@@ -79,6 +84,83 @@ function SourceCard({ s, compact }: { s: SourceView; compact: boolean }) {
   );
 }
 
+/** The pick list: what the sources listed, waiting for the person to choose. Nothing here has been read yet. */
+function Picker() {
+  const sync = useSync();
+  const rows = sync.sources.flatMap((s) => s.found.map((f) => ({ ...f, src: s })));
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const key = (src: string, id: string) => `${src}:${id}`;
+  const picked = rows.filter((r) => sel.has(key(r.src.id, r.externalId)));
+  const reading = sync.sources.reduce((n, s) => n + s.reading, 0);
+  const toggle = (k: string) => setSel((x) => { const n = new Set(x); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const each = (fn: (id: (typeof sync.sources)[number]["id"], ids: string[]) => void) => {
+    for (const s of sync.sources) {
+      const ids = picked.filter((r) => r.src.id === s.id).map((r) => r.externalId);
+      if (ids.length) fn(s.id, ids);
+    }
+    setSel(new Set());
+  };
+  if (!sync.sources.some((s) => s.mode !== "off")) return null;
+  return (
+    <div className="mt-3 border-t border-line pt-3" data-testid="source-pick">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 id="source-pick-title" className="font-semibold text-ink">{c.pickTitle} {rows.length ? <span className="text-muted">({rows.length})</span> : null}</h3>
+        {reading ? <Chip tone="laurel">{c.readingLeft(reading)}</Chip> : null}
+      </div>
+      {rows.length ? (
+        <>
+          <p className="mt-1 text-sm text-muted">{c.pickNote}</p>
+          <ul className="mt-2 flex max-h-80 flex-col gap-1 overflow-y-auto pr-1">
+            {rows.map((r) => {
+              const k = key(r.src.id, r.externalId);
+              return (
+                <li key={k}>
+                  <label className="flex cursor-pointer items-start gap-2.5 rounded-md px-2 py-1.5 hover:bg-stone has-[:checked]:bg-laurel-soft">
+                    <input type="checkbox" className="mt-1 size-4 accent-laurel" checked={sel.has(k)} onChange={() => toggle(k)} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-ink">{r.title}</span>
+                      <span className="flex flex-wrap gap-x-2 text-xs text-muted">
+                        <span>{r.src.name}</span>
+                        {r.date ? <span>{shortDate(r.date)}</span> : null}
+                        {r.note ? <span className="text-warn">{r.note === "empty" ? c.noteEmpty : c.noteFailed}</span> : null}
+                      </span>
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            <Button size="sm" variant="primary" icon={BookOpenCheck} disabled={!picked.length || reading > 0} onClick={() => each((id, ids) => { void sync.read(id, ids); })}>{c.readPicked(picked.length)}</Button>
+            <Button size="sm" onClick={() => setSel(picked.length === rows.length ? new Set() : new Set(rows.map((r) => key(r.src.id, r.externalId))))}>{picked.length === rows.length ? c.pickNone : c.pickAll}</Button>
+            <Button size="sm" variant="ghost" icon={SkipForward} disabled={!picked.length} onClick={() => each((id, ids) => sync.skip(id, ids))}>{c.skipPicked(picked.length)}</Button>
+          </div>
+        </>
+      ) : <p className="mt-1 text-sm text-muted">{c.pickEmpty}</p>}
+      <ClearSourced />
+    </div>
+  );
+}
+
+/** Rejects every open proposal a source brought in. A two-step button, since it touches many proposals at once. */
+function ClearSourced() {
+  const desk = useDesk();
+  const [asking, setAsking] = useState(false);
+  const from = new Set(desk.meetings.filter((m) => m.source).map((m) => m.id));
+  const n = desk.proposals.filter((p) => from.has(p.meetingId)).length;
+  if (!n) return null;
+  const busy = desk.pending.has("clear-sourced");
+  return asking ? (
+    <div className="mt-3 rounded-md border border-warn bg-warn-soft p-2.5" role="group" aria-label={c.clearGo(n)}>
+      <p className="text-sm text-ink">{c.clearAsk(n)}</p>
+      <div className="mt-2 flex gap-2">
+        <Button size="sm" variant="primary" icon={ListX} disabled={busy} onClick={() => { setAsking(false); void desk.clearSourced(); }}>{c.clearYes}</Button>
+        <Button size="sm" onClick={() => setAsking(false)}>{c.cancel}</Button>
+      </div>
+    </div>
+  ) : <Button className="mt-3" size="sm" variant="ghost" icon={ListX} disabled={busy} onClick={() => setAsking(true)}>{c.clearGo(n)}</Button>;
+}
+
 export default function MeetingSources({ compact = false }: { compact?: boolean }) {
   const sync = useSync();
   return (
@@ -87,6 +169,7 @@ export default function MeetingSources({ compact = false }: { compact?: boolean 
       <div className={`grid grid-cols-1 gap-3 ${compact ? "" : "mt-3 md:grid-cols-2"}`}>
         {sync.sources.map((s) => <SourceCard key={s.id} s={s} compact={compact} />)}
       </div>
+      {compact ? <Picker /> : null}
       {!compact ? (
         <>
           <p className="mt-3 max-w-[70ch] text-sm text-muted">{c.how}</p>

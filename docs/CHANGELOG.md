@@ -91,3 +91,10 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - `sitemap.xml` and `robots.txt` (API routes disallowed).
 - Pattern reused from CrackedHR Blueprint (policy page layout, feedback types) and Talent Brand Studio (sitemap, copy in a lazy file); rewritten for this app's truth rather than copied.
 - Agent text is tidied before it is shown: card refs (c7) become the card title, unknown refs are cut, dashes become commas; prompt agent-v2.
+
+## Meeting sources: you pick what gets read (2026-12-05)
+- Sync is now two steps. Every five minutes the desk only lists new meetings from Granola and Tactiq (titles and dates). They wait in "New from your sources" on Intake with Select all, Read selected and Skip. Only picked meetings go to the reader.
+- Auto-read is an opt-in toggle per source, off by default, and reads at most 2 new meetings per check.
+- "Clear from sources" rejects every open proposal a source brought in (rejected, not deleted; approved cards stay).
+- Meetings now carry `source` (from the idempotency key), so the desk can tell pulled meetings from pasted ones.
+- Why: the first live sync read every meeting from the last 7 days and flooded Needs your yes with over 100 proposals.

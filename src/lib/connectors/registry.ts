@@ -118,7 +118,7 @@ export const CONNECTORS: Record<ConnectorId, Connector> = {
     name: "Granola",
     mcpUrl: "https://mcp.granola.ai/mcp",
     async list(call, since) {
-      const xml = await call("search_meetings", { from_date: since.slice(0, 10), to_date: new Date().toISOString(), limit: 10, intent: "Turning new meetings into proposed HR action items." });
+      const xml = await call("search_meetings", { from_date: since.slice(0, 10), to_date: new Date().toISOString(), limit: 25, intent: "Listing new meetings so the person can pick which to turn into HR action items." });
       // A meeting still being summarized is picked up on a later sync, once Granola has finished it.
       // evt_ ids are upcoming calendar events, not meetings yet.
       return parseGranolaList(xml).filter((m) => !m.inProgress && !m.externalId.startsWith("evt_")).map((m) => ({ externalId: m.externalId, title: m.title, date: m.date, url: m.url }));
@@ -134,7 +134,7 @@ export const CONNECTORS: Record<ConnectorId, Connector> = {
     name: "Tactiq",
     mcpUrl: "https://mcp.tactiq.io",
     async list(call, since) {
-      const rows = parseTactiqList(await call("list_recent_meetings", { limit: 10 }));
+      const rows = parseTactiqList(await call("list_recent_meetings", { limit: 25 }));
       const from = Date.parse(since);
       return rows.filter((r) => r.seconds >= MIN_SECONDS && (!r.at || Number.isNaN(from) || Date.parse(r.at) >= from))
         .map((r) => ({ externalId: r.externalId, title: r.title, date: r.date, url: r.url }));

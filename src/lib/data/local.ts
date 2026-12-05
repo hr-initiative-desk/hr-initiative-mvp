@@ -1,6 +1,6 @@
 // Local adapter: in-memory, optionally persisted to a Storage (localStorage in the browser). Enforces Repo rules in code.
 import type { Repo } from "./repo";
-import { projectName, rolesOf } from "./projects";
+import { projectName, rolesOf, sourceOf } from "./projects";
 import { AccessDenied, Conflict, MAX_PROJECT, NotFound, type Item, type ItemEvent, type Meeting, type StoredProposal, type UserId, type Workspace } from "./types";
 
 export type KV = { getItem(k: string): string | null; setItem(k: string, v: string): void };
@@ -108,7 +108,7 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
         if (prior) return clone(prior);
       }
       const project = projectName(input.project);
-      const m: Meeting = { id: id(), workspaceId, createdBy: actor, title: input.title, notes: input.notes, meetingDate: input.meetingDate ?? null, createdAt: now(), project };
+      const m: Meeting = { id: id(), workspaceId, createdBy: actor, title: input.title, notes: input.notes, meetingDate: input.meetingDate ?? null, createdAt: now(), project, source: sourceOf(ck) };
       s.meetings.push(m);
       if (slot) s.meetingKeys[slot] = m.id;
       save();
