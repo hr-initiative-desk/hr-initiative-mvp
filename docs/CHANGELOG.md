@@ -171,6 +171,8 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 
 ## Desk agent reads the real blocker (2026-12-05)
 - Found on the live demo walk: asked to "clear the bottlenecks", the OpenAI planner said one blocked card waited on the wrong card and proposed relinking it. Tools now spell out the card each blocked card waits on (title and status, from the cleaned shareable board only), `checkFinish` drops any link on a card that already waits on one, and the prompt says waits-on is a fact to read, never guess (agent-v3). Fresh-context review: clean; its suggested sealed-card test is added.
+- Re-walked on live after deploy: the facts were right and the bad links were held back, but the spoken summary still suggested those links and named the wrong owner for a card. `checkFinish` now drops a reason that names someone who is not on that card, the card it waits on, or a card waiting on it, and keeps only summary sentences that hold up (no held-back link, no owner on someone else's card). The finish tool's wording no longer invites linking a card that already waits.
+
 
 ## Built-in reader: owner named mid line (2026-12-05)
 - The built-in reader now finds an owner whose name starts a later sentence in a line ("Reminder goes out Monday. Dana Ortiz sends it by December 8"), but only when the notes show that name is a person: a transcript speaker, or a name on an `Attendees:` (or `Participants:`) line. Anything else stays blank, so a topic like "Open Enrollment will start Monday" never becomes an owner (Mo's review). "Priya Shah owns the guide" gives "Priya Shah", not "Shah".

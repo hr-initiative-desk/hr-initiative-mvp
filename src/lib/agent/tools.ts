@@ -123,11 +123,15 @@ export function checkFinish(input: Finish, board: AgentCard[]): Checked {
   };
   const owners = [...new Set(board.map((c) => c.owner).filter((o): o is string => !!o))];
   const first = (n: string) => n.trim().split(/\s+/)[0].toLowerCase();
-  const namesPerson = (t: string) => owners.some((o) => new RegExp(`\\b${first(o).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(t));
+  const says = (t: string, o: string) => new RegExp(`\\b${first(o).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(t);
+  const namesPerson = (t: string) => owners.some((o) => says(t, o));
   const safe = (t: string) => scanSensitivity(t).categories.length === 0 && !JUDGING.test(t) && !URLISH.test(t) && !(namesPerson(t) && COMPARE.test(t));
+  // A name in a reason must belong to the card, the card it waits on, or a card waiting on it: models swap owners between cards.
+  const ownersNear = (c: AgentCard) => new Set([c, c.waitsOn ? byRef.get(c.waitsOn) : undefined, ...board.filter((x) => x.waitsOn === c.ref)].map((x) => x?.owner).filter((o): o is string => !!o).map(first));
+  const wrongName = (t: string, allowed: Set<string>) => owners.some((o) => !allowed.has(first(o)) && says(t, o));
   const actions = f.actions.filter((a) => {
     const c = byRef.get(a.ref);
-    if (!c || !safe(a.why)) return false;
+    if (!c || !safe(a.why) || wrongName(a.why, ownersNear(c))) return false;
     if (a.kind === "move") return c.status !== a.to;
     // A link is only for a card that waits on nothing yet; relinking a card that already waits on one rewrites the board's facts.
     if (a.kind === "link") return !c.waitsOn && byRef.has(a.waitsOn) && a.waitsOn !== a.ref && byRef.get(a.waitsOn)?.waitsOn !== a.ref;
@@ -135,7 +139,18 @@ export function checkFinish(input: Finish, board: AgentCard[]): Checked {
   });
   const owner = (to: string) => owners.find((o) => o.toLowerCase() === to.trim().toLowerCase() || first(o) === first(to));
   const drafts = f.drafts.filter((d) => !!owner(d.to) && safe(d.text)).map((d) => ({ ...d, to: owner(d.to)!, about: d.about.filter((r) => byRef.has(r)) }));
-  const summary = safe(f.summary) ? f.summary : "";
+  // The spoken summary keeps only sentences that hold up: no suggestion of a link the rules held back, and no owner named
+  // next to a card they do not own.
+  const linked = actions.some((a) => a.kind === "link");
+  const titled = (t: string) => board.filter((c) => t.toLowerCase().includes(c.title.replace(/[.\s]+$/, "").toLowerCase()));
+  const holds = (sentence: string) => {
+    if (!linked && /\blink/i.test(sentence)) return false;
+    const cards = titled(sentence);
+    const allowed = new Set(cards.flatMap((c) => [...ownersNear(c)]));
+    return cards.length === 0 || !wrongName(sentence, allowed);
+  };
+  const kept = f.summary.split(/(?<=[.!?])\s+/).filter(holds).join(" ").trim();
+  const summary = kept && safe(kept) ? kept : "";
   const dropped = f.actions.length - actions.length + f.drafts.length - drafts.length;
   return { finish: { summary, actions, drafts }, dropped };
 }
@@ -158,7 +173,7 @@ export const TOOLS = [
   { name: "list_cards", description: "List cards on the shareable board, filtered. Use flags to find overdue work, cards with no owner or date, blocked cards (waiting on an open card), work due soon, or a project's cards. Returns at most 25.", schema: ListArgs },
   { name: "project_status", description: "Counts per project: total, done, in progress, overdue, no owner. Omit project for all.", schema: ProjectArgs },
   { name: "work_for", description: "Open cards a person is named owner on. A list of work, never a judgment of the person.", schema: PersonArgs },
-  { name: "finish", description: "End the run. Give a short spoken summary (2 to 4 sentences), up to 6 proposed actions on cards (move status, link a card that waits on another, or open a card for the person to look at) and up to 4 draft messages the person can copy and send. Every action and draft is only a proposal for a person to approve.", schema: Finish },
+  { name: "finish", description: "End the run. Give a short spoken summary (2 to 4 sentences), up to 6 proposed actions on cards (move status, link a card that waits on nothing yet to the card it should wait on, or open a card for the person to look at) and up to 4 draft messages the person can copy and send. Every action and draft is only a proposal for a person to approve.", schema: Finish },
 ] as const;
 
 export function runTool(name: string, args: unknown, board: AgentCard[], today: string): unknown {
