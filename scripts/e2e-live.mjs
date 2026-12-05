@@ -69,6 +69,13 @@ async function run(browser, round, width) {
   await page.waitForTimeout(700);
   const brief = await page.locator('section[aria-labelledby="brief-title"]').innerText();
   check(`${tag}: brief shows and leaves out sealed work`, brief.includes("Monday brief") && !/Jordan will pick one by Friday/.test(brief));
+  await page.getByRole("button", { name: "Open the full brief" }).click();
+  await page.waitForTimeout(900);
+  const paper = await page.locator("dialog.broadsheet").innerText();
+  check(`${tag}: full brief opens and leaves out sealed work`, /the monday brief/i.test(paper) && /by the numbers/i.test(paper) && !/Jordan will pick one by Friday/.test(paper));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  check(`${tag}: Escape closes the full brief`, !(await page.locator("dialog.broadsheet").evaluate((d) => d.open)));
 
   // Simulated outage: calm message, notes kept, hand entry works.
   await page.getByRole("link", { name: "Intake" }).first().click();

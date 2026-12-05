@@ -247,3 +247,26 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
   /* Project rings draw themselves to their share, and glide when it changes. */
   [data-ring] { transition: stroke-dasharray 800ms cubic-bezier(.2,.7,.2,1), stroke-dashoffset 800ms cubic-bezier(.2,.7,.2,1); }
 }
+
+/* The Monday brief broadsheet: the paper rises in, its parts land in reading order (under 1 s), off under reduced motion. */
+@keyframes paper-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  dialog.broadsheet[open] .paper { animation: fadein .2s ease-out; }
+  dialog.broadsheet[open] [data-paper-part] { animation: paper-in .38s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+}
+
+/* Print: with the broadsheet open, only the paper prints, on white, in the light palette, no toolbar. */
+@media print {
+  body:has(dialog.broadsheet[open]) > :not(dialog.broadsheet) { display: none !important; }
+  dialog.broadsheet[open] {
+    position: static; display: block; width: auto; height: auto; max-height: none; overflow: visible; background: #fff;
+    --surface: #fff; --raised: #fff; --stone: #f0ece4; --stone-2: #e7e1d5; --ink: #16181c; --ink-body: #33363c; --muted: #5a5d64;
+    --line: #cbc3b3; --line-strong: #9c9484; --laurel: #85620f; --laurel-ink: #5e450a; --laurel-soft: #f1e6cc; --danger: #9e2a1e; --danger-soft: #fbe7e3;
+    --warn: #7a5106; --warn-soft: #fbefd5; --ok: #1f5a3a; --ok-soft: #e0efe5; color-scheme: light;
+  }
+  dialog.broadsheet::backdrop { display: none; }
+  dialog.broadsheet [data-noprint] { display: none !important; }
+  dialog.broadsheet .paper { max-width: none; border: 0; box-shadow: none; padding: 0; }
+  dialog.broadsheet [data-paper-part], dialog.broadsheet article article, dialog.broadsheet figure { break-inside: avoid; animation: none !important; }
+  @page { margin: 14mm; }
+}

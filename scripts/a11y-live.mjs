@@ -59,6 +59,13 @@ for (const mode of ["light", "dark"]) {
     await page.waitForTimeout(600);
     await scan(page, `${mode} ${width} card drawer`);
     await page.keyboard.press("Escape");
+    // The Monday brief, unfolded into the broadsheet.
+    await page.goto(`${BASE}/`);
+    await page.waitForTimeout(1500);
+    await page.getByRole("button", { name: "Open the full brief" }).click();
+    await page.waitForTimeout(1200);
+    await scan(page, `${mode} ${width} Monday brief broadsheet`);
+    await page.keyboard.press("Escape");
     await page.locator("[data-tour-start]:visible").first().click();
     await page.waitForTimeout(2000);
     await scan(page, `${mode} ${width} tour stop`);

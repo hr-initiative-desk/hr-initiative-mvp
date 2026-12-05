@@ -105,6 +105,7 @@ export default function TodayPage() {
           </Panel>
         </div>
         <div className="flex flex-col gap-5">
+          {now ? <BriefPanel now={now} /> : null}
           <ProjectsPanel />
           <div data-advanced className="contents">
           <Panel title={copy.today.glance} icon={KanbanSquare}>
@@ -120,7 +121,6 @@ export default function TodayPage() {
             ) : <DeskEmpty>{copy.regions.board.empty}</DeskEmpty>}
             <p className="mt-3 text-xs text-muted">{copy.desk.shareable(desk.shareable)}</p>
           </Panel>
-          {now ? <BriefPanel now={now} /> : null}
           </div>
         </div>
       </div>
