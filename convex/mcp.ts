@@ -33,18 +33,18 @@ import { Item as ItemSchema } from "../src/lib/extraction/schema";
 export const TOOLS = ["list_my_commitments", "get_item", "search_board", "whats_waiting_on_me", "propose_items", "monday_brief"] as const;
 const tool = v.union(...TOOLS.map((t) => v.literal(t)));
 const scope = v.union(v.literal("read"), v.literal("propose"));
-const TOKEN = /^hrid_[A-Za-z0-9_-]{43}$/;
-const LIMIT = { perMinute: 60, proposesPerHour: 20, tokensPerDesk: 10, tokensPerDay: 20, label: 60, notes: 30_000, title: 120, proposals: 40, calls: 30, items: 2_000, openProposals: 500, callAgeMs: 600_000 };
+export const TOKEN = /^hrid_[A-Za-z0-9_-]{43}$/;
+export const LIMIT = { perMinute: 60, proposesPerHour: 20, tokensPerDesk: 10, tokensPerDay: 20, label: 60, notes: 30_000, title: 120, proposals: 40, calls: 30, items: 2_000, openProposals: 500, callAgeMs: 600_000 };
 const now = () => new Date().toISOString();
 
 export async function hashToken(token: string): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
   return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
 }
-const cleanLabel = (s: string) => s.normalize("NFC").replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩<>]/g, "").trim().slice(0, LIMIT.label);
+export const cleanLabel = (s: string) => s.normalize("NFC").replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩<>]/g, "").trim().slice(0, LIMIT.label);
 
 /** The live desk for a stored desk id: follows a reset desk to the desk that replaced it. */
-async function liveDesk(ctx: QueryCtx, id: Id<"workspaces">): Promise<Doc<"workspaces"> | null> {
+export async function liveDesk(ctx: QueryCtx, id: Id<"workspaces">): Promise<Doc<"workspaces"> | null> {
   let ws = await ctx.db.get(id);
   for (let n = 0; ws && ws.archivedAt !== undefined && n < 20; n++) ws = ws.replacedBy ? await ctx.db.get(ws.replacedBy) : null;
   return ws && ws.archivedAt === undefined ? ws : null;
@@ -56,7 +56,7 @@ async function byToken(ctx: QueryCtx, raw: string): Promise<Auth> {
   if (typeof raw !== "string" || !TOKEN.test(raw)) return { ok: false, code: "unauthorized" };
   const hash = await hashToken(raw);
   const token = await ctx.db.query("mcpTokens").withIndex("by_hash", (q) => q.eq("hash", hash)).first();
-  if (!token || token.revokedAt !== null) return { ok: false, code: "unauthorized" };
+  if (!token || token.revokedAt !== null || (token.expiresAt !== undefined && token.expiresAt < Date.now())) return { ok: false, code: "unauthorized" };
   const ws = await liveDesk(ctx, token.workspaceId);
   if (!ws || !(await isMember(ctx, token.userId, ws._id))) return { ok: false, code: "unauthorized" };
   return { ok: true, token, ws };
@@ -65,7 +65,7 @@ async function byToken(ctx: QueryCtx, raw: string): Promise<Auth> {
 // ---- Settings: create, list, revoke (signed in with Clerk) ----
 
 /** M8: the caller's tokens whose desk is now `wsId`, including tokens made on a desk that was reset into it. */
-async function tokensOn(ctx: QueryCtx, me: string, wsId: Id<"workspaces">) {
+export async function tokensOn(ctx: QueryCtx, me: string, wsId: Id<"workspaces">) {
   const rows = await ctx.db.query("mcpTokens").withIndex("by_user", (q) => q.eq("userId", me)).collect();
   const out: Doc<"mcpTokens">[] = [];
   for (const t of rows) if (t.revokedAt === null && (t.workspaceId === wsId || (await liveDesk(ctx, t.workspaceId))?._id === wsId)) out.push(t);

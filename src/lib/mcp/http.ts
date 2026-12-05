@@ -32,7 +32,8 @@ export function deskUrl(req: Request): string {
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
   if (!allow(`mcp-ip:${ip}`, 120, 60_000)) return rpcError(429, m.http.tooMany);
-  const challenge = { "www-authenticate": `Bearer realm="hr-initiative-desk", error="invalid_token"` };
+  // RFC 9728: point clients at the sign-in metadata, so Claude on the web and ChatGPT can start OAuth from a 401.
+  const challenge = { "www-authenticate": `Bearer realm="hr-initiative-desk", resource_metadata="${deps.deskUrl(req)}/.well-known/oauth-protected-resource/api/mcp"` };
   const token = bearer(req);
   if (!token) return rpcError(401, m.http.noToken, challenge);
   if (!allow(`mcp-token:${token.slice(0, 12)}`, 120, 60_000)) return rpcError(429, m.http.tooMany);

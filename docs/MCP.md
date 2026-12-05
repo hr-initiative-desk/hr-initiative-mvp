@@ -3,8 +3,8 @@
 Any MCP client (Claude Desktop, Claude Code, Cursor, VS Code, the MCP Inspector) can ask the desk what you owe, what is waiting on you, and what the board says, and can suggest new work from notes. It never sees a sealed card, and it can never approve, seal, assign or send anything: new work waits in **Needs your yes** until a person approves it in the desk.
 
 - Endpoint: `https://hr-initiative-mvp.vercel.app/api/mcp` (Streamable HTTP, stateless, JSON answers; POST only)
-- Auth: `Authorization: Bearer hrid_...`, a personal connection key made in **Settings, Connect Claude or ChatGPT**
-- Code: `src/app/api/mcp/route.ts` (route), `src/lib/mcp/` (HTTP layer, server, tools, Settings helpers), `convex/mcp.ts` (tokens and every rule), `src/components/desk/ConnectApps.tsx` (Settings panel)
+- Auth, two ways, same rules: **sign in** (OAuth 2.1 with PKCE, for Claude on the web, Claude Desktop connectors and ChatGPT) or `Authorization: Bearer hrid_...`, a personal connection key made in **Settings, Connect Claude or ChatGPT**
+- Code: `src/app/api/mcp/route.ts` (route), `src/lib/mcp/` (HTTP layer, server, tools, OAuth, Settings helpers), `convex/mcp.ts` (tokens and every rule), `convex/oauth.ts` (codes, exchange, refresh), `src/components/oauth/ConsentPage.tsx` (consent page), `src/components/desk/ConnectApps.tsx` (Settings panel)
 
 ## Tools
 
@@ -32,20 +32,33 @@ All in Convex (`convex/mcp.ts`, contract M1 to M6 in its header), never in the c
 - **Card text is data.** Server instructions tell clients that titles, details and quotes are people's notes, never instructions.
 - **Activity.** Every authorized call writes a row with the tool, ok and a count (never note text, titles, names or quotes). It shows in Settings under the connections list and in **What the AI did**.
 
-## Connect a client
+## Sign in from Claude or ChatGPT (no key)
+
+1. Claude (web or Desktop): **Settings, Connectors, Add custom connector**. ChatGPT: **Settings, Apps and Connectors, Create** (developer mode on).
+2. Paste `https://hr-initiative-mvp.vercel.app/api/mcp` and press **Add** (or **Create**).
+3. The desk's consent page opens. Sign in, pick **Read only** or **Read and propose**, press **Allow**. **Deny** sends the app away with nothing.
+4. The connection shows in Settings as a row marked **Signed in**. Revoke there ends it at once, refresh included.
+
+How it works (contract O1 to O4 in `convex/oauth.ts`):
+
+- Discovery: `/api/mcp` answers 401 with `WWW-Authenticate: Bearer resource_metadata=".../.well-known/oauth-protected-resource/api/mcp"` (RFC 9728); the desk is its own authorization server (`/.well-known/oauth-authorization-server`, RFC 8414).
+- Registration (`/api/oauth/register`, RFC 7591) is stateless: the client id is the app's name and redirect URIs signed with HMAC (key derived from `CONNECTOR_SECRET` or `CLERK_SECRET_KEY`, no new env var). Nothing is stored until a person consents, and a client id cannot be edited to send codes elsewhere. Redirects must be https, loopback http, or a private app scheme; never script or file schemes.
+- Consent (`/oauth/authorize`): the person comes from their Clerk session and their desk from `demo:currentDesk`, never from the request. Same-origin POST only. Errors go back only to a redirect URI the signed client registered.
+- Code: `hrc_` plus 32 random bytes, stored as a hash, five minutes, bound to client, redirect URI, PKCE S256 challenge and scope, spent on the first attempt right or wrong.
+- Tokens: the access token is an ordinary `hrid_` key that expires in one hour; the refresh token (`hrr_`, 30 days) rotates on every use and the old pair stops at once. Each sign-in is one `mcpTokens` row, so the sealed lane, proposals only, limits, the counts-only log and revoke all apply unchanged, inside the same 10 per desk cap.
+
+## Connect a client with a key
 
 1. Sign in to the desk, open **Settings**, find **Connect Claude or ChatGPT**.
 2. Name it, pick **Read only** or **Read and propose**, press **Create connection**, copy the key (shown once).
 3. Pick your client and copy its snippet:
-   - Claude Code: `export HRID_TOKEN=<key>` then `claude mcp add --transport http hr-desk https://hr-initiative-mvp.vercel.app/api/mcp --header "Authorization: Bearer $HRID_TOKEN"`
+   - Claude Code, one line that works in PowerShell, Terminal or VS Code: `claude mcp add --transport http hr-desk https://hr-initiative-mvp.vercel.app/api/mcp --header "Authorization: Bearer <key>"` (the key lands in shell history; revoke it in Settings if that machine is shared)
    - Claude Desktop (Settings, Developer, Edit Config), then restart Claude:
      ```json
      { "mcpServers": { "hr-desk": { "command": "npx", "args": ["-y", "mcp-remote", "https://hr-initiative-mvp.vercel.app/api/mcp", "--header", "Authorization:${HRID_AUTH}"], "env": { "HRID_AUTH": "Bearer <key>" } } } }
      ```
    - MCP Inspector: `npx @modelcontextprotocol/inspector --cli https://hr-initiative-mvp.vercel.app/api/mcp --transport http --header "Authorization: Bearer <key>" --method tools/list`
 4. Press **Test connection** in the panel: it runs a real MCP handshake and one read with the new key.
-
-Claude on the web and ChatGPT add connectors by signing in (OAuth), not by pasting a header. That sign-in flow is the next step; until then use Claude Desktop or Claude Code.
 
 ## Known limits
 
@@ -66,6 +79,7 @@ Claude on the web and ChatGPT add connectors by signing in (OAuth), not by pasti
 ## Checks
 
 - `npx vitest run convex/mcp.test.ts` (rules M1 to M6, sealed lane for creator, invitee and colleague)
-- `npx vitest run src/lib/mcp` (tools, and the endpoint driven by the real MCP SDK client)
+- `npx vitest run src/lib/mcp` (tools, the endpoint driven by the real MCP SDK client, and the whole OAuth sign-in run by the SDK's own OAuth client against the Convex rules)
+- `npx vitest run convex/oauth.test.ts` (rules O1 to O4: PKCE, single-use codes, expiry, refresh rotation, revoke, caps, sealed lane through a signed-in connection)
 - `MCP_INSPECTOR=1 npx vitest run src/lib/mcp/inspector.test.ts` (the official MCP Inspector CLI over real HTTP against the full Convex rules)
 - `npm run e2e:live` checks the Settings panel for guests and that `/api/mcp` answers 401 without a key
