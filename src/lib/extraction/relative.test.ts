@@ -39,3 +39,13 @@ describe("resolveRelative: the code does the date arithmetic, not the model", ()
     expect(resolveRelative("Tuesday", "not a date")).toBeNull();
   });
 });
+
+describe("resolveRelative: review fixes", () => {
+  it("week phrases on a weekend are too ambiguous to date", () => {
+    expect(resolveRelative("EOW", "2026-12-06")).toBeNull();
+    expect(resolveRelative("this week", "2026-12-05")).toBeNull();
+  });
+  it("a month and day far ahead of a meeting is not guessed", () => {
+    expect(resolveRelative("12/20", "2027-01-10")).toBeNull();
+  });
+});

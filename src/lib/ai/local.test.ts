@@ -80,3 +80,26 @@ describe("built-in reader on messy real-style notes", () => {
     expect(ps.some((p) => /HR leads wkly/.test(p.title))).toBe(false);
   });
 });
+
+describe("built-in reader: review fixes (no invented owners or dates)", () => {
+  const read = async (notes: string, meetingDate = "2026-12-03") => {
+    const r = await runExtraction({ notes, meetingDate }, localProvider, "");
+    return r.ok ? r.proposals : [];
+  };
+  it("pronouns, verbs and labels are never owners", async () => {
+    const ps = await read(["We'll send the enrollment reminder by Friday.", "- Needs to go to legal before launch", "Action: I'll circulate the draft by Tuesday."].join("\n"));
+    for (const p of ps) expect(p.owner.name).toBeNull();
+  });
+  it("two speakers with one first name: 'Sam, can you' keeps just Sam", async () => {
+    const ps = await read(["Sam Okafor: hi.", "Sam Lee: hi.", "Dana Reyes: Sam, can you send the guide by Friday?"].join("\n"));
+    expect(ps.find((p) => /guide/.test(p.title))?.owner.name).toBe("Sam");
+  });
+  it("a weekday or a fraction that is not a deadline gives no date", async () => {
+    const ps = await read(["Dana will prep the Friday report for the board.", "Jordan will make sure 3/4 of managers complete training."].join("\n"));
+    for (const p of ps) expect(p.due.date).toBeNull();
+  });
+  it("keeps a real commitment that starts with ok", async () => {
+    const ps = await read("Sam Okafor: ok so we need to ship the FAQ by Friday.");
+    expect(ps.some((p) => /FAQ/.test(p.title))).toBe(true);
+  });
+});

@@ -75,9 +75,18 @@ const SPEAKER = /^([A-Z][a-z]+(?: [A-Z][a-z]+)?):\s+(.*)$/;
 // Work words for shorthand bullets: "Elena posting", "Jordan owns", "-> Sam to publish", "no one took it", a numeric date.
 const SHORT = /(\b[A-Z][a-z]+ (?:owns|posting|is on it|to [a-z]+)\b|->|\bno one took it\b|\bnobody took it\b|\bby \d{1,2}\/\d{1,2}\b|\bEOW\b|\bneeds? (?:a )?refresh\b)/;
 const SOMEONE = /\b(somebody|someone) should\b/i;
-const DUE_EXTRA = /\b(?:by\s+)?(\d{1,2}\/\d{1,2}|EOW|end of next week|end of (?:the |this )?week|next week|tomorrow|today)\b/i;
-const BARE_DAY = /\b(?:by|on|before)?\s*(monday|tuesday|wednesday|thursday|friday)\b/i;
-const NOT_NAMES = new Set(["I", "So", "Ok", "Okay", "Yeah", "Yes", "No", "Great", "Cool", "Thanks", "Then", "And", "But", "Also", "Q1", "Q2", "Q3", "Q4", "AOB", "HR", "Jan", "Feb", "Dec", "Nov"]);
+const DUE_EXTRA = /\b(?:by\s+(\d{1,2}\/\d{1,2})(?![\d/]|\s+of\b)|(?:by\s+)?(EOW|end of next week|end of (?:the |this )?week|next week|tomorrow|today))\b/i;
+const BARE_DAY = /\b(?:by|on|before|until|due)\s+(monday|tuesday|wednesday|thursday|friday)\b/i;
+// Capitalized words that are never a person: pronouns, verbs, labels, days and months. An owner is only ever a name from the notes.
+const NOT_NAMES = new Set([
+  "I", "We", "They", "You", "He", "She", "It", "This", "That", "There", "Someone", "Somebody", "Everyone", "Everybody", "Nobody", "Team", "Please",
+  "So", "Ok", "Okay", "Yeah", "Yes", "Yep", "No", "Great", "Cool", "Thanks", "Then", "And", "But", "Also", "Next", "First", "Finally",
+  "Need", "Needs", "Has", "Have", "Going", "Ready", "Want", "Plan", "Make", "Get", "Send", "Remember", "Note", "Action", "Decision", "Update",
+  "Agenda", "Summary", "Owner", "Todo", "Follow", "Q1", "Q2", "Q3", "Q4", "AOB", "HR", "IT", "Payroll", "Legal", "Finance",
+  "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
+  "Jan", "January", "Feb", "February", "Mar", "March", "Apr", "April", "May", "Jun", "June", "Jul", "July", "Aug", "August", "Sep", "Sept", "September", "Oct", "October", "Nov", "November", "Dec", "December",
+]);
+const isLabel = (w: string) => w.split(" ").some((x) => NOT_NAMES.has(x));
 
 /** The clause that holds the commitment, with "I'll" or "I will" turned into a plain task title ("I'll finish the FAQ" -> "Finish the FAQ"). */
 function taskTitle(s: string): string {
@@ -97,10 +106,12 @@ export function localExtract(
   const items: ItemT[] = [];
   const lines = notes.split(/\n+/).map((x) => x.trim()).filter(Boolean);
   // Speakers named in a transcript, so "Jordan, can you" can become "Jordan Kim".
-  const speakers = [...new Set(lines.map((l) => l.match(SPEAKER)?.[1]).filter((x): x is string => !!x))];
-  const fullName = (first: string) => speakers.find((sp) => sp === first || sp.split(" ")[0] === first) ?? first;
+  const speakerOf = (l: string) => { const m = l.match(SPEAKER); return m && !isLabel(m[1]) ? m : null; };
+  const speakers = [...new Set(lines.map((l) => speakerOf(l)?.[1]).filter((x): x is string => !!x))];
+  // "Sam, can you" becomes "Sam Okafor" only when exactly one speaker is called Sam.
+  const fullName = (first: string) => { const m = speakers.filter((sp) => sp === first || sp.split(" ")[0] === first); return m.length === 1 ? m[0] : first; };
   for (const line of lines) {
-    const sp = line.match(SPEAKER);
+    const sp = speakerOf(line);
     const speaker = sp ? sp[1] : null;
     const body = sp ? sp[2] : line;
     // A short bullet is one thought ("laptops for Jan starts?? no one took it"), so it stays whole.
@@ -113,7 +124,7 @@ export function localExtract(
       const someone = SOMEONE.test(s);
       if ((!COMMIT.test(s) && !short && !someone) || items.length >= 40) continue;
       // "yeah I can do that" agrees to someone else's ask; it is not a new task.
-      if (speaker && /^(yeah|yes|yep|sure|ok)\b/i.test(s) && !/\b(I'll|I will)\b/.test(s)) continue;
+      if (speaker && /^(yeah|yes|yep|sure|ok)\b/i.test(s) && !/\b(I'll|I will)\b/.test(s) && s.split(/\s+/).length <= 8) continue;
       let owner: string | null = null;
       if (someone || /\b(no one|nobody) took it\b/i.test(s)) owner = null;
       else if (speaker && /\b(I'll|I will)\b/.test(s)) owner = speaker;
@@ -122,10 +133,13 @@ export function localExtract(
         const shortOwner = s.match(/\b([A-Z][a-z]+) (?:owns|posting|is on it|to [a-z]+)\b/);
         const lead = s.match(OWNER)?.[1];
         const pick = asked?.[1] ?? shortOwner?.[1] ?? lead ?? null;
-        owner = pick && !NOT_NAMES.has(pick) ? fullName(pick) : null;
+        owner = pick && !isLabel(pick) ? fullName(pick) : null;
       }
-      const due = s.match(DUE) ?? s.match(DUE_EXTRA) ?? s.match(BARE_DAY);
-      const title = taskTitle(s.replace(/^[-*]\s*/, "").replace(/^[A-Za-z0-9 ]{2,20}:\s+/, "")).slice(0, 90);
+      const extra = s.match(DUE_EXTRA);
+      const due = s.match(DUE) ?? (extra ? [extra[1] ? `by ${extra[1]}` : extra[2]] : null) ?? s.match(BARE_DAY);
+      const title0 = taskTitle(s.replace(/^[-*]\s*/, "").replace(/^[A-Za-z0-9 ]{2,20}:\s+/, "")).slice(0, 90);
+      const title = title0.trim();
+      if (!/[A-Za-z]/.test(title)) continue;
       items.push({
         temp_id: `i${items.length + 1}`,
         title,

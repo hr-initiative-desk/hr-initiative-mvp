@@ -21,7 +21,10 @@ function monthDay(meeting: Date, mo: number, day: number): string | null {
   let y = meeting.getUTCFullYear();
   if (!valid(y, mo, day)) return null;
   if (Date.UTC(y, mo - 1, day) < meeting.getTime() - 60 * 86_400_000) y += 1;
-  return valid(y, mo, day) ? iso(new Date(Date.UTC(y, mo - 1, day))) : null;
+  if (!valid(y, mo, day)) return null;
+  // More than about six months ahead is more likely a past date or a typo than a deadline: leave it to a person.
+  const at = Date.UTC(y, mo - 1, day);
+  return at > meeting.getTime() + 180 * 86_400_000 ? null : iso(new Date(at));
 }
 
 export function resolveRelative(raw: string, meetingDate: string): string | null {
@@ -33,7 +36,8 @@ export function resolveRelative(raw: string, meetingDate: string): string | null
 
   if (/^(today|eod|end of (the )?day|cob|close of business)$/.test(s)) return iso(meeting);
   if (/^tomorrow$/.test(s)) return iso(addDays(meeting, 1));
-  if (/^(eow|end of (the |this )?week|this week)$/.test(s)) return friday(0);
+  // Said on a weekend, "this week" could mean the one ending or the one starting: too unsure to date.
+  if (/^(eow|end of (the |this )?week|this week)$/.test(s)) return meeting.getUTCDay() % 6 === 0 ? null : friday(0);
   if (/^(end of next week|next week)$/.test(s)) return friday(1);
   if (/^(eom|end of (the |this )?month)$/.test(s)) return iso(new Date(Date.UTC(meeting.getUTCFullYear(), meeting.getUTCMonth() + 1, 0)));
 
