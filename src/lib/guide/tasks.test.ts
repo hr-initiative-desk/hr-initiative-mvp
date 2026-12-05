@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { CHANGED, GUIDE_TASKS, TASK_ORDER, asksNext, changedSelector, countDesk, findChange, nextTask, planTask, snapDesk } from "./tasks";
 import { speakable } from "@/lib/voice/script";
+import { routeOf } from "@/lib/desk/route";
+import { intentOf } from "@/lib/ask/answer";
 import { guide } from "@/ui/copy/guide";
 
 describe("guide task library", () => {
@@ -23,6 +25,10 @@ describe("guide task library", () => {
       expect(s.fallback, `${t.key}.${s.key}`).toBeTruthy();
       expect(t.steps.slice(0, i).some((p) => p.kind === "yours" && p.after), `${t.key}.${s.key} follows a change`).toBe(true);
     });
+  });
+
+  it("the sample question gets the instant answer, never an AI call", () => {
+    expect(routeOf(guide.askSample, { intent: intentOf(guide.askSample), hits: 0 })).toBe("answer");
   });
 
   it("after approving, the guide goes to the board and rings the new card", () => {

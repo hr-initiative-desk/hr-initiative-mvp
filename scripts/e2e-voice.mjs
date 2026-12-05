@@ -49,7 +49,7 @@ async function run(browser, cloud, width) {
   const toggle = page.getByRole("button", { name: /Speak answers/ });
   await toggle.click();
   check(`${tag}: speak toggle shows On with pressed state`, (await toggle.getAttribute("aria-pressed")) === "true" && /On/.test(await toggle.innerText()));
-  await page.getByRole("button", { name: "Where are the bottlenecks?" }).click();
+  await page.getByRole("button", { name: "What's stuck?" }).click();
   await page.waitForTimeout(800);
   await page.getByRole("button", { name: "Read the brief aloud" }).click();
   await page.waitForTimeout(800);

@@ -8,8 +8,8 @@ import { copy } from "@/ui/copy";
 
 /** Longest text the desk will say in one go. Keeps a spoken answer short and caps what one request can spend. */
 export const MAX_SPEECH = 1200;
-/** Lines read aloud before the desk sums up the rest. */
-const SPOKEN_LINES = 5;
+/** Lines read aloud before the desk sums up the rest. Three, like a colleague: the point, not the whole list. */
+const SPOKEN_LINES = 3;
 
 const clean = (t: string) => t.replace(/[“”"]/g, "").replace(/\s+/g, " ").replace(/[.\s]+$/, "").trim();
 const sentence = (t: string) => { const c = clean(t); return c ? `${c}.` : ""; };
@@ -25,12 +25,18 @@ export function speakable(text: string): Speech {
   return { ok: true, text: full.slice(0, MAX_SPEECH) };
 }
 
-/** An Ask the desk answer as speech: the lead, the first few lines, and a count of the rest. */
+/** A Desk answer as speech: the lead, the first few lines, and a count of the rest. The on-screen note is never spoken. */
 export function answerSpeech(a: Answer): Speech {
   const v = copy.voice;
   const lines = a.lines.slice(0, SPOKEN_LINES).map((l) => sentence(l.note ? `${l.text}, ${l.note}` : l.text));
   const more = a.lines.length - SPOKEN_LINES;
   return speakable([sentence(a.lead.replace(/:$/, "")), ...lines, more > 0 ? v.andMore(more) : ""].filter(Boolean).join(" "));
+}
+
+/** An agent plan's summary as speech: the first two sentences. The rest (steps, drafts) stays on screen. */
+export function summarySpeech(summary: string): Speech {
+  const parts = summary.replace(/\s+/g, " ").trim().match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [];
+  return speakable(parts.slice(0, 2).map((p) => p.trim()).join(" "));
 }
 
 /** The Monday brief as speech. Takes the brief built by buildBrief, which already dropped anything sealed. */

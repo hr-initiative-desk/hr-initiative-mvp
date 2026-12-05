@@ -53,6 +53,12 @@ export default function TeamPanel({ items }: { items: Item[] }) {
   return (
     <Panel title={c.team} icon={Users} id="team" meta={owner ? <Button size="sm" icon={Plus} onClick={() => setEditing("new")}>{c.add}</Button> : undefined}>
       <p className="mb-4 text-sm text-muted">{c.teamNote}{owner ? "" : ` ${c.memberNote}`}</p>
+      {owner && desk.profiles.length === 0 && rows.length > 0 ? (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-stone px-3 py-2.5 text-sm text-ink-body">
+          <span>{c.noProfilesYet}</span>
+          <Button size="sm" disabled={desk.demoBusy} onClick={() => desk.loadDemo()}>{c.fillDemo}</Button>
+        </div>
+      ) : null}
       {rows.length === 0 ? <DeskEmpty>{c.teamEmpty}</DeskEmpty> : (
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3" data-testid="team">
           {rows.map(({ name, profile: p, cards }, k) => {
@@ -132,7 +138,7 @@ function ProfileDialog({ start, onClose }: { start: Profile | null; onClose: () 
               const on = areas.includes(a);
               return (
                 <button key={a} type="button" aria-pressed={on} onClick={() => toggle(a)}
-                  className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[2px] border px-2.5 text-[13px] font-semibold transition-colors ${on ? "border-laurel bg-laurel-soft text-laurel-ink" : "border-line-strong bg-raised text-ink-body hover:border-muted hover:bg-stone active:bg-stone-2"}`}>
+                  className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[2px] border px-2.5 text-[0.8125rem] font-semibold transition-colors ${on ? "border-laurel bg-laurel-soft text-laurel-ink" : "border-line-strong bg-raised text-ink-body hover:border-muted hover:bg-stone active:bg-stone-2"}`}>
                   {areaName(a)}
                 </button>
               );

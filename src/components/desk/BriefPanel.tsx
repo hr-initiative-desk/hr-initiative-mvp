@@ -17,6 +17,7 @@ import BriefStats from "@/components/desk/BriefStats";
 import type { BriefFilter } from "@/lib/brief/filter";
 import { Button, Chip, Panel } from "@/ui/kit";
 import { copy } from "@/ui/copy";
+import { landOn } from "@/lib/land/land";
 
 const p = copy.brief.paper;
 
@@ -32,7 +33,7 @@ export default function BriefPanel({ now }: { now: Date }) {
   const any = edition.total > 0;
   const router = useRouter();
   // A tapped number opens Work showing exactly the cards it counted: every project, that status, the paper closed.
-  const go = (k: BriefFilter) => { desk.setProject(null); desk.setWorkFilter(k); setOpen(false); router.push("/work"); };
+  const go = (k: BriefFilter) => { desk.setProject(null); desk.setWorkFilter(k); setOpen(false); landOn({ id: "work-filter", kind: "element" }); router.push("/work"); };
 
   // The same three controls sit on the card and on the paper, so the voice and the copy note are shared.
   const actions = (where: "card" | "paper") => (

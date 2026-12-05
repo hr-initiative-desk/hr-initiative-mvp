@@ -1,9 +1,10 @@
 // ElevenLabs text to speech, server side only. The key never leaves the server; the browser gets audio bytes back.
-// Defaults: a premade voice every ElevenLabs account has ("Sarah", warm and professional) and the low-latency Flash model.
+// Defaults: a premade voice every ElevenLabs account has ("Sarah", warm and professional) and Multilingual v2, the more
+// natural read (Mo chose it over Flash on Dec 5; about double the credits per character, and repeat lines are cached).
 import "server-only";
 
 export const DEFAULT_VOICE_ID = "EXAVITQu4vr4xnSDxMaL";
-export const DEFAULT_MODEL = "eleven_flash_v2_5";
+export const DEFAULT_MODEL = "eleven_multilingual_v2";
 
 type Env = Record<string, string | undefined>;
 export const cloudVoiceOn = (env: Env) => Boolean(env.ELEVENLABS_API_KEY?.trim());
