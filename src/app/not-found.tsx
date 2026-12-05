@@ -2,12 +2,25 @@
 
 // Unknown links land here inside the app frame, with a way back and a way to search.
 import Link from "next/link";
+import { useEffect } from "react";
+import { copy } from "@/ui/copy";
 import { Search, SunMedium } from "lucide-react";
 import { openPalette } from "@/components/shell/CommandPalette";
 import { Button, PageHeader } from "@/ui/kit";
 import { errors } from "@/ui/copy/errors";
 
 export default function NotFound() {
+  // Next applies no metadata to its not-found page and writes the home title again after hydration, so the tab title is set here
+  // and kept while this page is showing: a tester with five tabs can tell this one apart. The watcher is removed on leaving.
+  useEffect(() => {
+    const want = `${errors.notFound.title} · ${copy.appName}`;
+    const set = () => { if (document.title !== want) document.title = want; };
+    set();
+    const el = document.querySelector("title");
+    const watch = new MutationObserver(set);
+    if (el) watch.observe(el, { childList: true, characterData: true, subtree: true });
+    return () => watch.disconnect();
+  }, []);
   return (
     <section className="max-w-[640px]">
       <PageHeader title={errors.notFound.title} subtitle={errors.notFound.body} />
