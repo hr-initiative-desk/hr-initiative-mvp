@@ -183,3 +183,9 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - PRD section 2.1 "Progress board": per item status, up to 2 owners, linked PRs and commits. Reads GitHub live (cached 5 minutes) plus `docs/product/ASSIGNMENTS.json`; shows the last published snapshot if GitHub is unreachable.
 - Claim an item by asking Claude, or by tagging a PR title, PR body or commit with `[item:ID]`. A merged tagged PR marks the item done.
 - `npm run check:assignments` (part of verify) enforces the 2 owner limit.
+## Built-in reader: owner named mid line (2026-12-05)
+- The built-in reader now finds an owner whose name starts a later sentence in a line ("Reminder goes out Monday. Dana Ortiz sends it by December 8"), but only when the notes show that name is a person: a transcript speaker, or a name on an `Attendees:` (or `Participants:`) line. Anything else stays blank, so a topic like "Open Enrollment will start Monday" never becomes an owner (Mo's review). "Priya Shah owns the guide" gives "Priya Shah", not "Shah".
+- The Granola sample meetings now open with an `Attendees:` line, so the 5 named owners that showed "Owner not stated" are filled on camera.
+- Labels and common HR topic words never become owners, at the start of a line too: "Legal will", "The Team will", "Monday will", "Open Enrollment will", "Benefits Fair will" stay blank. Before this, a line opening with "Open Enrollment will" gave "Open" on main.
+- Tests first (watched to fail, including Mo's probe line), `npm run verify` green (810 tests), `npm run eval` unchanged: 3 known safety failures, 91% items found, 90% quality.
+- Found in the Task 2 judge walkthrough by Akbari (Group 40).

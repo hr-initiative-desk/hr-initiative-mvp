@@ -9,11 +9,11 @@ export function sampleMeetings(id: ConnectorId): SyncedMeeting[] {
     return [
       {
         externalId: "sample-granola-1", kind: "summary", url: null, date: daysAgo(1), title: "Q1 onboarding refresh",
-        text: `### Onboarding refresh\n\n- New hire welcome kit is out of date; Priya Shah will update the kit and the first-week checklist by January 9.\n- Managers skip the 30-day check-in. Marcus Lee will add an automatic calendar reminder for every manager by next Friday.\n- IT laptop setup still takes three days. Someone should ask IT for a same-day setup plan (no owner agreed).\n\n### Decisions\n\n- Buddy program stays, but buddies get a one-page guide. Priya Shah owns the guide, due January 16.`,
+        text: `Attendees: Sam Okafor, Priya Shah, Marcus Lee\n\n### Onboarding refresh\n\n- New hire welcome kit is out of date; Priya Shah will update the kit and the first-week checklist by January 9.\n- Managers skip the 30-day check-in. Marcus Lee will add an automatic calendar reminder for every manager by next Friday.\n- IT laptop setup still takes three days. Someone should ask IT for a same-day setup plan (no owner agreed).\n\n### Decisions\n\n- Buddy program stays, but buddies get a one-page guide. Priya Shah owns the guide, due January 16.`,
       },
       {
         externalId: "sample-granola-2", kind: "summary", url: null, date: daysAgo(0), title: "People team weekly",
-        text: `### Benefits\n\n- Open enrollment reminder email goes out Monday. Dana Ortiz sends it by December 8.\n\n### Employee relations\n\n- An employee asked for a schedule change as a medical accommodation. Dana Ortiz will start the interactive process and meet the employee by December 10.\n\n### Hiring\n\n- Two recruiter seats are open. Marcus Lee will post both roles by December 12.`,
+        text: `Attendees: Sam Okafor, Dana Ortiz, Marcus Lee\n\n### Benefits\n\n- Open enrollment reminder email goes out Monday. Dana Ortiz sends it by December 8.\n\n### Employee relations\n\n- An employee asked for a schedule change as a medical accommodation. Dana Ortiz will start the interactive process and meet the employee by December 10.\n\n### Hiring\n\n- Two recruiter seats are open. Marcus Lee will post both roles by December 12.`,
       },
     ];
   }
