@@ -1,5 +1,7 @@
 # Loom demo script (about 5 minutes)
 
+The short narrated intro video (about 80 seconds) is described in `docs/VIDEO.md`.
+
 Follows the guest path on the live link: https://hr-initiative-mvp.vercel.app/?demo=1. Everyone in the demo desk is fictional. Backup screenshots of each station are in `/mnt/project-files/hrid-build/dec5/stations/`.
 
 ## Before recording (2 minutes)

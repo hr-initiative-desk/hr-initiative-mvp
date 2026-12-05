@@ -41,3 +41,9 @@ D-004 to D-020 are reserved for the main build thread. Runs G0 and later record 
 - Found and fixed: `GET /api/extract` was prerendered at build time under `cacheComponents`, so new keys were invisible until a rebuild.
 - NOT RUN: real Claude or OpenAI calls, LiveKit, Convex cloud (functions are pushed by `npx convex dev` locally or by the Vercel build), Codex adversarial review (not installed in the cloud environment).
 - Look at first: `src/lib/data/repo.ts` (R11 to R15), `src/lib/ai/chain.ts`, `src/lib/room/transcript.ts`.
+
+### 2026-12-04, intro video (PR 29)
+- Done: an 81 second narrated intro (`media/hr-initiative-desk-intro.mp4`) and everything needed to remake it: `docs/VIDEO.md` (purpose, rules, scenes, decisions, backlog), `prompts/video.md` (video-v1), `media/video/scenes.json` (all wording and timing) and the build scripts behind `npm run video:build`.
+- Run: `npm run dev`, then `npm run video:build`. Output goes to `media/video/.work/intro.mp4`, which git ignores.
+- NOT RUN: a teammate rebuilding it on another machine; the audio has only been checked by measurement, so a person should watch it with sound.
+- Look at first: `docs/VIDEO.md`.
