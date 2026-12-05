@@ -363,8 +363,6 @@ export const copy = {
       stat: { open: "Open", inProgress: "In progress", done: "Done", overdue: "Overdue", dueThisWeek: "Due in 7 days", noOwner: "Need an owner" },
       go: (n: number) => `Show ${n === 1 ? "this card" : "these cards"} on Work`,
       goNone: "Nothing to show",
-      goTo: (n: number, label: string) => `${n} ${label}. Show ${n === 1 ? "this card" : "these cards"} on Work`,
-      goNoneTitle: (label: string) => `0 ${label}. Nothing to show`,
       filter: {
         label: "Filter the cards by status",
         all: "All cards",

@@ -22,9 +22,9 @@ export default function BriefStats({ numbers, keys, size, onPick, label, classNa
         const hot = n.key === "overdue" && n.value > 0;
         return (
           <li key={n.key} className="contents">
-            <button type="button" disabled={n.value === 0} onClick={() => onPick(n.key)} title={n.value ? p.goTo(n.value, name) : p.goNoneTitle(name)}
+            <button type="button" disabled={n.value === 0} onClick={() => onPick(n.key)}
               data-stat={n.key}
-              className={`group relative flex cursor-pointer flex-col items-center bg-raised text-center transition-colors duration-150 hover:bg-stone active:bg-stone-2 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-raised ${lg ? "px-2 py-4" : "px-1 py-2"}`}>
+              className={`group relative flex cursor-pointer flex-col items-center bg-raised text-center transition-colors duration-150 hover:bg-stone focus-visible:-outline-offset-2 active:bg-stone-2 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-raised ${lg ? "px-2 py-4" : "px-1 py-2"}`}>
               <span className={`font-display leading-none font-bold tabular-nums ${lg ? "text-[clamp(2rem,4vw,2.75rem)]" : "text-2xl"} ${hot ? "text-danger" : "text-ink"}`}><CountUp value={n.value} from={lg ? 0 : undefined} /></span>
               <span className={`mt-1 font-semibold text-muted group-hover:text-ink group-disabled:group-hover:text-muted ${lg ? "text-[13px]" : "text-xs"}`}>{name}</span>
               <span className="sr-only">. {n.value ? p.go(n.value) : p.goNone}</span>

@@ -175,17 +175,16 @@ function FilterBar({ base, now, filter, onFilter }: { base: Item[]; now: Date | 
             <button key={k ?? "all"} type="button" aria-pressed={on} data-filter={k ?? "all"} onClick={() => onFilter(k)}
               className={`inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-colors ${on ? "border-laurel bg-laurel-soft text-laurel-ink" : "border-line-strong bg-raised text-ink hover:border-muted hover:bg-stone active:bg-stone-2"}`}>
               {k ? copy.brief.paper.stat[k] : f.all}
-              {k ? <span className="tabular-nums text-muted">{count(k)}</span> : null}
+              {k && now ? <span className="tabular-nums text-muted">{count(k)}</span> : null}
             </button>
           );
         })}
       </div>
-      {filter ? (
-        <p role="status" className="mt-2 text-sm text-muted">
-          {f.showing(count(filter), base.filter((i) => !i.sealed).length, what.toLowerCase())}{" "}
-          <button type="button" onClick={() => onFilter(null)} className="cursor-pointer font-semibold text-ink underline underline-offset-2 hover:text-laurel-ink">{f.clear}</button>
-        </p>
-      ) : null}
+      {/* The live region is always mounted, so a change of filter is announced; the clear button sits outside it. */}
+      <p className="mt-2 text-sm text-muted">
+        <span role="status">{filter && now ? f.showing(count(filter), base.filter((i) => i.sealed === false).length, what.toLowerCase()) : ""}</span>
+        {filter && now ? <>{" "}<button type="button" onClick={() => onFilter(null)} className="cursor-pointer font-semibold text-ink underline underline-offset-2 hover:text-laurel-ink">{f.clear}</button></> : null}
+      </p>
     </div>
   );
 }
@@ -195,14 +194,15 @@ export default function WorkPage() {
   const now = useNow();
   const [view, setView] = useState<WorkView>("board");
   const filter = desk.workFilter;
-  const filtering = !!filter && !!now;
+  const filtering = !!filter;
   const lanes: { key: ItemStatus | "sealed"; name: string }[] = [
     { key: "open", name: copy.lanes.open }, { key: "in_progress", name: copy.lanes.inProgress },
     { key: "done", name: copy.lanes.done }, ...(filtering ? [] : [{ key: "sealed" as const, name: copy.lanes.sealed }]),
   ];
   const base = inProject(desk.items, desk.project);
   // A tapped brief number shows only the shareable cards it counted, so the list always agrees with the number.
-  const items = applyFilter(base, filter, now);
+  // Until the clock is known a filter shows nothing, never everything, so the first frame can not flash the unfiltered board.
+  const items = filter && !now ? [] : applyFilter(base, filter, now);
   const inView = new Set(base.map((i) => i.id));
   const inLane = (k: ItemStatus | "sealed") => items.filter((i) => (k === "sealed" ? i.sealed : !i.sealed && i.status === k));
   const titleOf = (id: string) => desk.items.find((i) => i.id === id)?.title ?? "";
