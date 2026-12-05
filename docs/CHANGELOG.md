@@ -62,3 +62,11 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 ## Safety net terms-v3 (2026-12-05)
 - Added common HR terms the net missed, each with a test. Medical: injury, injured, workers comp, drug test, drug screen. Leave: maternity, paternity. Pay: severance, back pay, pay increase, pay adjustment. Discipline: demotion, demoted. Investigation: grievance, discrimination, bullying, hostile work environment.
 - Not added, by design: words used in the eval fixtures 06 to 08, so those still test the AI without help from the net. Layoffs, immigration and background checks have no matching category yet; adding one is a schema change for Mo to decide.
+
+## Live meeting sources: Granola and Tactiq over MCP (2026-12-05)
+- The desk is now an MCP client. "Connect Granola" and "Connect Tactiq" (Settings and Intake) sign the person in to each source's hosted MCP server (`mcp.granola.ai`, `mcp.tactiq.io`) with OAuth 2.1: protected resource discovery, dynamic client registration, PKCE (S256) and the resource indicator. No vendor app, client secret or API key to set up.
+- Tokens are sealed (AES-256-GCM, key from `CONNECTOR_SECRET` or `CLERK_SECRET_KEY`) in an httpOnly cookie per source, refreshed a minute before they expire. Page code never sees them.
+- Auto-sync: while the desk is open it checks each connected source on load, every five minutes and when the tab comes back. New meetings (Granola AI summary or notes; Tactiq detailed summary or transcript) go through `/api/extract` with the same reader, net and grounding as pasted notes, and land in "Needs your yes". Each meeting is keyed by its source id, so a second sync reuses the first meeting (R11).
+- Sample mode: "Try with sample meetings" runs fictional meetings through the same path, one per check, so judges see the loop without an account. One sample carries an accommodation request, which arrives sealed.
+- Adding a source is one entry in `src/lib/connectors/registry.ts`.
+- NOT RUN in CI: a real sign-in round trip (needs a person's account). Checked by hand: both authorize endpoints accept the request and show their sign-in pages.

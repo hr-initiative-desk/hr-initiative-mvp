@@ -7,6 +7,7 @@ import ProposalCard from "@/components/desk/ProposalCard";
 import HandItem from "@/components/desk/HandItem";
 import ImportFile, { useImport } from "@/components/desk/ImportFile";
 import DueRadar from "@/components/desk/DueRadar";
+import MeetingSources from "@/components/desk/MeetingSources";
 import { ProjectPicker, projectLabel } from "@/components/desk/Projects";
 import { NO_PROJECT, proposalProject } from "@/lib/projects/summary";
 import { MAX_PROJECT } from "@/lib/data/types";
@@ -32,6 +33,7 @@ export default function IntakePage() {
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         {/* Below xl the column dissolves into the grid so the radar can sit after "Needs your yes" on a phone. */}
         <div className="flex flex-col gap-5 max-xl:contents">
+          <MeetingSources compact />
           <Panel title={copy.intake.sources} icon={FileText} id="sources">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,11rem)]">
               <Field label={copy.desk.meetingTitle}><input value={draft.title} onChange={(e) => desk.setDraft({ title: e.target.value })} className={fieldClass} /></Field>

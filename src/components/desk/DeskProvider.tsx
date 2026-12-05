@@ -23,6 +23,10 @@ export type Who = "you" | "colleague";
 export type Notice = { tone: "ok" | "warn"; text: string } | null;
 export type Edits = { title?: string; ownerName?: string | null; dueDate?: string | null };
 export type Member = { userId: string; name: string };
+export type Ingest = { key: string; title: string; notes: string; date: string | null };
+export type IngestResult = { ok: true; found: number; sealed: number } | { ok: false; why: string };
+/** Guests read through a shorter notes cap on /api/extract (GUEST_NOTES_MAX). */
+const GUEST_INGEST_MAX = 7_900;
 export type Draft = { title: string; date: string; notes: string; project: string };
 
 /** What the live (signed-in) desk needs beyond the Repo. */
@@ -121,6 +125,8 @@ export type DeskState = {
   say(n: Notice): void;
 
   readNotes(): Promise<boolean>;
+  /** A meeting pulled by a connected source (Granola, Tactiq): read into proposals with the same reader, net and grounding. */
+  ingest(m: Ingest): Promise<IngestResult>;
   addHand(h: HandInput): Promise<boolean>;
   approve(p: StoredProposal, edits?: Edits): Promise<void>;
   reject(p: StoredProposal): Promise<void>;
@@ -325,6 +331,27 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     } finally { setBusy(false); inFlight.current.delete("read"); }
   };
 
+  const ingest = async (m: Ingest): Promise<IngestResult> => {
+    if (!repo || !meta) return { ok: false, why: "not_ready" };
+    const notes = live ? m.notes : m.notes.slice(0, GUEST_INGEST_MAX);
+    try {
+      const res = await fetch("/api/extract", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ notes, reader, meetingDate: m.date, knownPeople: live ? members.map((x) => x.name) : [DEMO_USERS.you.name, DEMO_USERS.colleague.name] }),
+      });
+      const out = (await res.json()) as ExtractResult;
+      if (!out.ok) return { ok: false, why: out.message };
+      // The key is the source's own meeting id, so a second sync of the same meeting reuses the first one (R11).
+      const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: m.title || out.meeting.title || copy.regions.paste.title, notes, meetingDate: m.date, clientKey: m.key, project: null });
+      await repo.saveProposals(actor.id, meeting.id, out.proposals).catch(() => { /* already read once */ });
+      await refresh();
+      return { ok: true, found: out.proposals.length, sealed: out.proposals.filter((p) => p.sensitivity.level === "sealed").length };
+    } catch {
+      return { ok: false, why: copy.desk.networkError };
+    }
+  };
+
   const addHand = async (h: HandInput): Promise<boolean> => {
     if (!repo || !meta || inFlight.current.has("hand")) return false;
     inFlight.current.add("hand"); setBusy(true);
@@ -390,7 +417,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     loadSample: () => setDraftState({ notes: SEED_MEETING.notes, title: SEED_MEETING.title, date: SEED_MEETING.meetingDate, project: copy.projects.sampleProject }),
     readers, reader, setReader, outage, setOutage, handOpen, setHandOpen,
     busy, pending, notice, say: setNotice,
-    readNotes, addHand,
+    readNotes, ingest, addHand,
     approve: (p, edits) => act(() => repo!.acceptProposal(actor.id, p.id, edits), copy.desk.approvedToast, `p:${p.id}`),
     reject: (p) => act(() => repo!.rejectProposal(actor.id, p.id), copy.desk.rejectedToast, `p:${p.id}`),
     approveAll: async () => {
