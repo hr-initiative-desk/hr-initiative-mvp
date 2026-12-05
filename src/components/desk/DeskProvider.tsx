@@ -58,6 +58,21 @@ export type LiveSource = {
   admin?: DeskAdmin;
   /** Connect Claude or ChatGPT (convex/mcp.ts). The server checks the caller on every call. */
   connect?: DeskConnect;
+  /** The weekly Monday brief email (convex/briefMail.ts). The server checks the owner role on every call. */
+  briefMail?: DeskBriefMail;
+};
+
+export type BriefMailLog = { id: string; kind: "scheduled" | "now" | "off"; status: "pending" | "sent" | "dry_run" | "failed" | "off"; email: string; cards: number; held: number; at: string };
+export type BriefMailSetup = { owner: false } | {
+  owner: true; live: boolean; myEmail: string | null;
+  setup: { email: string; enabled: boolean; tz: string; next: string | null } | null;
+  history: BriefMailLog[];
+};
+export type DeskBriefMail = {
+  get(): Promise<BriefMailSetup>;
+  save(email: string, tz: string, offsetMinutes: number): Promise<void>;
+  turnOff(): Promise<void>;
+  sendNow(): Promise<{ status: "sent" | "dry_run" | "failed"; cards: number }>;
 };
 
 export type McpToken = { id: string; label: string; scope: "read" | "propose"; prefix: string; createdAt: string; lastUsedAt: string | null };

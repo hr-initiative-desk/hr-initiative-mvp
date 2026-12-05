@@ -64,6 +64,20 @@ export default defineSchema({
     clerkId: v.union(v.string(), v.null()), link: v.union(v.string(), v.null()), emailed: v.boolean(),
     acceptedBy: v.union(v.string(), v.null()), acceptedAt: v.union(v.string(), v.null()),
   }).index("by_hash", ["tokenHash"]).index("by_ws", ["workspaceId"]).index("by_ws_status", ["workspaceId", "status"]).index("by_email", ["email"]),
+  // Weekly Monday brief email (convex/briefMail.ts). One row per desk, set by an owner. `email` is the one address that owner
+  // typed. `token` is the unsubscribe capability carried in each email (it can only turn the email off). Never a note or a score.
+  briefMail: defineTable({
+    workspaceId: v.id("workspaces"), email: v.string(), enabled: v.boolean(), tz: v.string(), offsetMinutes: v.number(),
+    token: v.string(), setBy: v.string(), updatedAt: v.string(), lastWeek: v.union(v.string(), v.null()),
+    // Addresses that turned the email off from their own link. An owner cannot switch them back on (only the person, signed in with that email).
+    optedOut: v.optional(v.array(v.string())),
+  }).index("by_ws", ["workspaceId"]).index("by_token", ["token"]).index("by_enabled", ["enabled"]),
+  // What the desk emailed: when, why, to whom, how many cards, and how it went. Counts only, never card text.
+  briefMailLog: defineTable({
+    workspaceId: v.id("workspaces"), kind: v.union(v.literal("scheduled"), v.literal("now"), v.literal("off")),
+    status: v.union(v.literal("pending"), v.literal("sent"), v.literal("dry_run"), v.literal("failed"), v.literal("off")),
+    email: v.string(), cards: v.number(), held: v.number(), at: v.number(), actor: v.string(), error: v.union(v.string(), v.null()),
+  }).index("by_ws_at", ["workspaceId", "at"]),
   // Admin audit trail: who did what to which invite, and when. Ids and actions only: no email, name or title.
   auditLog: defineTable({ workspaceId: v.id("workspaces"), actor: v.string(), action: v.string(), ref: v.string(), at: v.number() })
     .index("by_actor_at", ["actor", "at"]).index("by_ws", ["workspaceId"]),
