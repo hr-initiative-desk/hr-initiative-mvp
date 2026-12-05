@@ -16,12 +16,16 @@ export function writeAiLog(scope: string, e: Omit<Entry, "id" | "at">) {
   } catch { /* private mode: the log is a convenience, never a gate */ }
 }
 
-let cache: { raw: string | null; list: Entry[] } = { raw: null, list: [] };
+// One cached snapshot per scope, so React gets the same array until the stored log changes.
+const cache = new Map<string, { raw: string | null; list: Entry[] }>();
 const read = (scope: string) => {
   let raw: string | null = null;
   try { raw = localStorage.getItem(logKey(scope)); } catch { /* private mode */ }
-  if (raw !== cache.raw) cache = { raw, list: parseLog(raw) };
-  return cache.list;
+  const hit = cache.get(scope);
+  if (hit && hit.raw === raw) return hit.list;
+  const list = parseLog(raw);
+  cache.set(scope, { raw, list });
+  return list;
 };
 const EMPTY: Entry[] = [];
 

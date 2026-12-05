@@ -27,7 +27,7 @@ export default function AiActivity({ limit = 8 }: { limit?: number }) {
           {log.slice(0, limit).map((e) => {
             const Icon = e.ok ? ICON[e.kind] : TriangleAlert;
             const o = outcomes(e, waiting, onBoard);
-            const said = c.outcome(o.onBoard, o.waiting, o.gone);
+            const said = desk.loaded ? c.outcome(o.onBoard, o.waiting, o.gone) : "";
             return (
               <li key={e.id} className="grid grid-cols-[36px_minmax(0,1fr)] gap-3 rounded-lg border border-line bg-raised px-3 py-2.5">
                 <span className={`inline-flex size-9 items-center justify-center rounded-lg border border-line ${e.ok ? "bg-stone text-ink-body" : "bg-warn-soft text-warn"}`}><Icon size={18} aria-hidden /></span>

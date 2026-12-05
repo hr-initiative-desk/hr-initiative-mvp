@@ -11,6 +11,12 @@ describe("AI activity log", () => {
     expect(l[0].id).toBe(`e${KEEP + 4}`);
   });
 
+  it("never counts one proposal twice when a meeting is read again", () => {
+    const l = append(append([], e({ id: "a" })), e({ id: "b" }));
+    expect(l[0].proposalIds).toEqual([]);
+    expect(l[1].proposalIds).toEqual(["p1", "p2", "p3"]);
+  });
+
   it("drops malformed rows and unknown fields when reading", () => {
     const raw = JSON.stringify([{ ...e(), notes: "Ana is on medical leave", title: "secret" }, { id: 1 }, "x", { ...e({ id: "b" }), kind: "hack" }]);
     const l = parseLog(raw);

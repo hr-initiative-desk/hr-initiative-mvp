@@ -18,9 +18,12 @@ const KINDS: Kind[] = ["read", "sync", "agent"];
 const BYS: By[] = ["claude", "openai", "local"];
 const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : undefined);
 
-/** Newest first, capped. */
+/** Newest first, capped. A retried or re-synced meeting returns the proposals it already stored (R12):
+ *  those ids stay with the first entry, so one proposal's outcome is never counted twice. */
 export function append(list: Entry[], e: Entry): Entry[] {
-  return [e, ...list.filter((x) => x.id !== e.id)].slice(0, KEEP);
+  const seen = new Set(list.flatMap((x) => x.proposalIds ?? []));
+  const fresh = e.proposalIds ? { ...e, proposalIds: e.proposalIds.filter((id) => !seen.has(id)) } : e;
+  return [fresh, ...list.filter((x) => x.id !== e.id)].slice(0, KEEP);
 }
 
 /** Read a stored log, keeping only well-formed fields (anything else is dropped, never shown). */
