@@ -4,7 +4,9 @@
 // colleague can never find a sealed card here: `desk.items` holds only cards the viewer may read.
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowRight, CheckCheck, Compass, Keyboard, Lock, Moon, NotebookPen, Sparkles, Search, Sun, UserRound, Bot } from "lucide-react";
+import { ArrowRight, CheckCheck, Compass, Keyboard, Lock, MailCheck, Moon, NotebookPen, Sparkles, Search, Sun, UserRound, Bot } from "lucide-react";
+import { FOLLOWUPS_EVENT } from "@/components/desk/FollowupsPanel";
+import { followups as fu } from "@/ui/copy/followups";
 import type { LucideIcon } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { startTour } from "@/components/desk/Tour";
@@ -45,6 +47,8 @@ export default function CommandPalette() {
     if (desk.mode === "guest") out.push({ id: "do-demo", group: "do", label: c.actions.demo, keywords: ["sample", "fill"], icon: Sparkles, run: () => { void desk.loadDemo(); } });
     out.push({ id: "do-mode", group: "do", label: mode === "dark" ? c.actions.light : c.actions.dark, keywords: ["theme", "dark", "light"], icon: mode === "dark" ? Sun : Moon, run: toggleMode });
     if (waiting) out.push({ id: "do-review", group: "do", label: c.actions.review(waiting), hint: c.actions.reviewHint, keywords: ["approve", "accept", "proposals", "yes"], icon: CheckCheck, run: go("/intake") });
+    // Lands on the Today follow-up queue. It only lines drafts up; nothing is approved or sent from the palette.
+    if (desk.shareableItems.length) out.push({ id: "do-followups", group: "do", label: fu.palette.run, hint: fu.palette.hint, keywords: ["follow up", "nudge", "chase", "remind", "overdue", "late", "email", "overnight"], icon: MailCheck, run: () => { if (path !== "/") router.push("/#followups"); else window.dispatchEvent(new Event(FOLLOWUPS_EVENT)); } });
     out.push({ id: "do-ai", group: "do", label: c.actions.aiLog, hint: c.actions.aiLogHint, keywords: ["ai", "activity", "audit", "log", "model"], icon: Bot, run: go("/settings#ai-activity-title") });
     for (const href of Object.values(CHORDS)) out.push({ id: `go-${href}`, group: "go", label: c.pages[href], hint: c.pageHint, icon: ArrowRight, run: go(href) });
     for (const i of desk.items) {
