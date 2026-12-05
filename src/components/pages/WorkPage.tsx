@@ -146,7 +146,7 @@ export default function WorkPage() {
       ) : null}
       <div data-advanced className="contents"><TopThree items={items} /></div>
       <ViewToggle view={view} onView={setView} />
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div data-work-grid className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         {view === "map" ? <div className="min-w-0"><PressureMap items={items} /></div> : (
         <section aria-label={copy.regions.board.title} className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-4">
           {lanes.map((lane) => {

@@ -67,6 +67,8 @@ type Box = { ring: { left: number; top: number; width: number; height: number } 
 /** The overlay: rendered once in the app frame. */
 export function TourOverlay() {
   const t = useTour();
+  // Every stop needs its panel on screen: keep the Full view for as long as the tour runs, even if someone switches mid-way.
+  useEffect(() => { if (t.on) setView("full"); }, [t.on, t.k]);
   const desk = useDesk();
   const path = usePathname();
   const router = useRouter();

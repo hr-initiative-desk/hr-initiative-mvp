@@ -85,14 +85,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const density = (
     <div>
       <p className="mb-1.5 px-2.5 text-[13px] text-on-rail-muted">{viewCopy.label}</p>
-      <div role="radiogroup" aria-label={viewCopy.label} className="grid grid-cols-2 rounded-lg border border-[#2E3239] bg-rail-2 p-[3px]">
+      <div role="group" aria-label={viewCopy.label} className="grid grid-cols-2 rounded-lg border border-[#2E3239] bg-rail-2 p-[3px]">
         {(["simple", "full"] as const).map((v) => (
           <button
             key={v}
-            role="radio"
-            aria-checked={(view ?? "simple") === v}
+            aria-pressed={view === null ? undefined : view === v}
             onClick={() => setView(v)}
-            className={`min-h-9 cursor-pointer rounded-md border px-2 text-sm font-semibold transition-colors duration-150 ${(view ?? "simple") === v ? "border-rail-line bg-rail-sel text-[#F2EEE6]" : "border-transparent text-on-rail-muted hover:text-on-rail"}`}
+            className={`min-h-9 cursor-pointer rounded-md border px-2 text-sm font-semibold transition-colors duration-150 ${view === v ? "border-rail-line bg-rail-sel text-[#F2EEE6]" : "border-transparent text-on-rail-muted hover:text-on-rail"}`}
           >
             {v === "simple" ? viewCopy.simple : viewCopy.full}
           </button>
@@ -152,7 +151,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <p className="font-display text-base font-bold text-[#D9B45E]">{copy.appName}</p>
             <div className="flex items-center gap-2">
               <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel" onClick={openPalette} aria-label={palette.open}><Search size={16} aria-hidden /></button>
-              <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel" onClick={() => setView(view === "full" ? "simple" : "full")} aria-label={view === "full" ? viewCopy.toSimple : viewCopy.toFull} aria-pressed={view === "full"}>{view === "full" ? <LayoutList size={16} aria-hidden /> : <LayoutGrid size={16} aria-hidden />}</button>
+              <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel" onClick={() => setView(view === "full" ? "simple" : "full")} aria-label={viewCopy.fullToggle} aria-pressed={view === "full"}>{view === "full" ? <LayoutList size={16} aria-hidden /> : <LayoutGrid size={16} aria-hidden />}</button>
               <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45" onClick={startTour} data-tour-start aria-label={copy.tour.buttonLabel}><Compass size={16} aria-hidden /></button>
               <Link href="/settings" aria-label={copy.settings.nav} aria-current={path.startsWith("/settings") ? "page" : undefined} className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45"><Settings size={16} aria-hidden /></Link>
               <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45" onClick={toggleMode} aria-label={mode === "dark" ? copy.theme.toggleToLight : copy.theme.toggleToDark}>

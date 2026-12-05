@@ -231,3 +231,5 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
 /* Simple view (the default): panels marked data-advanced step aside until the person picks Full. */
 :root:not([data-view="full"]) [data-advanced] { display: none; }
 :root[data-view="full"] [data-simple-only] { display: none; }
+/* With history tucked away, the board takes the full width instead of leaving an empty column. */
+:root:not([data-view="full"]) [data-work-grid] { grid-template-columns: minmax(0, 1fr); }
