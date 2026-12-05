@@ -16,7 +16,6 @@ import { createLocalRepo } from "@/lib/data/local";
 import type { Repo } from "@/lib/data/repo";
 import { loadDemo } from "@/lib/demo/load";
 import { AccessDenied, Conflict, NotFound, type Item, type ItemEvent, type ItemStatus, type Meeting, type Profile, type StoredProposal } from "@/lib/data/types";
-import { upsertProfile } from "@/lib/people/profiles";
 import { DEMO_USERS, SEED_MEETING } from "@/lib/data/seed";
 import type { ExtractResult } from "@/lib/ai/extract";
 import type { Reader } from "@/lib/ai/select";
@@ -531,7 +530,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       }, copy.sources.cleared(mine.length), "clear-sourced");
     },
     areas, role, profiles, meImage: live?.me.image ?? null,
-    saveProfile: (pr) => act(async () => { if (meta) setProfilesState(await repo!.setProfiles(actor.id, meta.workspaceId, upsertProfile(profiles, pr))); }, profilesCopy.saved, "profiles"),
+    saveProfile: (pr) => act(async () => { if (meta) setProfilesState(await repo!.upsertProfile(actor.id, meta.workspaceId, pr)); }, profilesCopy.saved, "profiles"),
     setAreas: (list) => act(async () => { if (meta) setAreasState(await repo!.setAreas(actor.id, meta.workspaceId, list)); }, copy.areas.saved, "areas"),
     setArea: (i, area) => act(() => repo!.setArea(actor.id, i.id, area), undefined, `i:${i.id}`),
     move: (i, to) => undoable(i, () => repo!.moveItem(actor.id, i.id, to, { expected: i.status }), toast.moved(to === "done" ? copy.lanes.done : to === "in_progress" ? copy.lanes.inProgress : copy.lanes.open), (e) => e.action === "moved" && e.after?.status === to),

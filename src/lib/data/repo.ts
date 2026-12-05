@@ -60,8 +60,11 @@ export interface Repo {
   boardShareable(actor: UserId, workspaceId: string): Promise<Item[]>;
   /** R19 Profiles (Mo, Dec 5): who someone is on the desk (title, areas they own, start date), so the desk can suggest an owner.
    *  listProfiles: members get the desk's profiles ([] for non-members). setProfiles: owners only (else AccessDenied); the list is
-   *  cleaned by cleanProfiles (one per name, at most 200) and replaces the stored list; an archived desk throws Conflict.
+   *  cleaned by cleanProfiles (one per name, at most 200) and replaces the stored list; an archived Convex desk throws Conflict.
+   *  upsertProfile: owners only; changes the one profile with that name (case-insensitive) on the stored list, so two owners
+   *  editing different people never overwrite each other. A profile with no usable name: AccessDenied.
    *  A profile describes a role. It has no score, rating or note field, and no rule ranks people by it. */
   listProfiles(actor: UserId, workspaceId: string): Promise<Profile[]>;
   setProfiles(actor: UserId, workspaceId: string, profiles: Profile[]): Promise<Profile[]>;
+  upsertProfile(actor: UserId, workspaceId: string, profile: Profile): Promise<Profile[]>;
 }

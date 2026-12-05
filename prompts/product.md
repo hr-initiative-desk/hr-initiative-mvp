@@ -1,4 +1,4 @@
-version: product-v2.1 (2026-12-05)
+version: product-v2.2 (2026-12-05)
 
 The product brief for HR Initiative Desk, written as a prompt for Claude Code and for teammates. Part 1 is the current brief and changes as the product changes. Part 2 is the original kickoff prompt, trimmed to the product ask (personal framing removed). Keep both in step with `docs/PLAN.md` and `docs/DECISIONS.md`.
 
@@ -21,7 +21,8 @@ Why it wins: other entries ship a Kanban board with AI subtasks. This one shows 
 - Must-have flow: Intake (paste or load sample notes, read, review proposals with flagged blanks, sealed badge, RASCI, approve or reject), Work board with a sealed lane, history and undo.
 - Trust proof: "View as a colleague" on People shows zero sealed rows, filtered where the data is read.
 - Should-have done: Monday brief from shareable items only.
-- Beyond the brief: Today page with "Ask the desk", People (accountability web, counts never ratings), Work pressure map, Live room (typed or dictated lines, AI punctuation tidy as a proposal, send to desk), Settings and admin, guided tour, simulated AI outage with notes kept.
+- People profiles (R19): title, the areas each person owns, start date and an avatar chip; owners edit them on People. When the notes name no owner, Intake suggests one from area or title only, with its reason, and a person still clicks Use and approves (never workload, tenure or anything a person did). Fixtures: `evals/fixtures/owner-suggestions.md`.
+- Beyond the brief: Today page with "Ask the desk", People (accountability web with a second RACI table view, counts never ratings), Work pressure map, Live room (typed or dictated lines, AI punctuation tidy as a proposal, send to desk), Settings and admin, guided tour, simulated AI outage with notes kept.
 - Judging needs: guest demo with no sign-in at `/?demo=1` with a seeded open enrollment meeting that has a sealed item, live link https://hr-initiative-mvp.vercel.app/, calm errors and a fallback reader when the AI fails.
 
 ## Not built yet

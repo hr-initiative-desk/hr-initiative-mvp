@@ -1284,5 +1284,13 @@ export function repoContract(label: string, make: () => Repo): void {
       expect(await w.repo.listProfiles(STRANGER, w.ws.id)).toEqual([]);
       expect(await w.repo.setProfiles(OWNER, w.ws.id, [])).toEqual([]);
     });
+    it("upsertProfile changes one person and keeps the rest", async () => {
+      const w = await world(make());
+      await w.repo.setProfiles(OWNER, w.ws.id, [{ name: "Ann", title: "A", areas: [], startDate: null }, { name: "Bo", title: "B", areas: [], startDate: null }]);
+      await rejects(w.repo.upsertProfile(COLLEAGUE, w.ws.id, { name: "Ann", title: "X", areas: [], startDate: null }), AccessDenied);
+      await rejects(w.repo.upsertProfile(OWNER, w.ws.id, { name: "  ", title: "X", areas: [], startDate: null }), AccessDenied);
+      const out = await w.repo.upsertProfile(OWNER, w.ws.id, { name: "ann", title: "Lead", areas: ["ON"], startDate: null });
+      expect(out.map((p) => [p.name, p.title])).toEqual([["ann", "Lead"], ["Bo", "B"]]);
+    });
   });
 }

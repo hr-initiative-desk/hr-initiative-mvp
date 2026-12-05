@@ -41,7 +41,9 @@ export const profiles = {
   },
   use: (name: string) => `Use ${name}`,
   usedNote: "Filled in from the suggestion. It is not assigned until you approve.",
-  tie: (names: string) => `Could be ${names}. They both own this area, so the desk does not pick.`,
+  tie: (names: readonly string[]) => names.length === 2
+    ? `Could be ${names[0]} or ${names[1]}. They both own this area, so the desk does not pick.`
+    : `Could be ${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}. They all own this area, so the desk does not pick.`,
   suggestRule: "Suggested from titles and areas on the People page only. Never from workload, history or anything a person did.",
   // Views of the accountability data
   views: "Views",

@@ -29,8 +29,9 @@ export function teamRows(profiles: readonly Profile[], items: Item[]): Row[] {
 
 export function useAvatarImage() {
   const desk = useDesk();
+  // A profile linked to an account matches by id only; the name is a fallback for people with no linked profile.
   return (name: string, p: Profile | null) =>
-    desk.meImage && ((p?.userId && p.userId === desk.actor.id) || (desk.personName && desk.personName.toLowerCase() === name.toLowerCase())) ? desk.meImage : null;
+    desk.meImage && (p?.userId ? p.userId === desk.actor.id : !!desk.personName && desk.personName.toLowerCase() === name.toLowerCase()) ? desk.meImage : null;
 }
 
 export default function TeamPanel({ items }: { items: Item[] }) {
@@ -40,7 +41,14 @@ export default function TeamPanel({ items }: { items: Item[] }) {
   const rows = teamRows(desk.profiles, items);
   const owner = desk.role === "owner";
   const imageOf = useAvatarImage();
-  const [editing, setEditing] = useState<Profile | "new" | null>(null);
+  const [editing, setEditingRaw] = useState<Profile | "new" | null>(null);
+  // Focus goes back to the button that opened the editor.
+  const opener = useRef<HTMLElement | null>(null);
+  const setEditing = (v: Profile | "new" | null) => {
+    if (v) opener.current = document.activeElement as HTMLElement | null;
+    setEditingRaw(v);
+    if (!v) queueMicrotask(() => opener.current?.focus());
+  };
 
   return (
     <Panel title={c.team} icon={Users} id="team" meta={owner ? <Button size="sm" icon={Plus} onClick={() => setEditing("new")}>{c.add}</Button> : undefined}>
@@ -125,7 +133,7 @@ function ProfileDialog({ start, onClose }: { start: Profile | null; onClose: () 
               return (
                 <button key={a} type="button" aria-pressed={on} onClick={() => toggle(a)}
                   className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[2px] border px-2.5 text-[13px] font-semibold transition-colors ${on ? "border-laurel bg-laurel-soft text-laurel-ink" : "border-line-strong bg-raised text-ink-body hover:border-muted hover:bg-stone active:bg-stone-2"}`}>
-                  {areaName(a)}{on ? <span className="sr-only"> (selected)</span> : null}
+                  {areaName(a)}
                 </button>
               );
             })}

@@ -72,7 +72,15 @@ export default function AccountabilityWeb({ items }: { items: Item[] }) {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" aria-label={pc.views} className="inline-flex gap-1 rounded-lg border border-line bg-stone p-1">
           {([["web", pc.viewWeb, Network], ["table", pc.viewTable, Table2]] as const).map(([v, label, Icon]) => (
-            <button key={v} role="tab" id={`webview-${v}`} aria-selected={view === v} aria-controls={view === v ? `webview-${v}-panel` : undefined} onClick={() => setView(v)}
+            <button key={v} role="tab" id={`webview-${v}`} aria-selected={view === v} aria-controls={`webview-${v}-panel`} tabIndex={view === v ? 0 : -1} onClick={() => setView(v)}
+              onKeyDown={(e) => {
+                // WAI-ARIA tabs: arrows, Home and End move between the two views.
+                if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+                e.preventDefault();
+                const next: View = e.key === "Home" ? "web" : e.key === "End" ? "table" : view === "web" ? "table" : "web";
+                setView(next);
+                document.getElementById(`webview-${next}`)?.focus();
+              }}
               className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-sm font-semibold transition-colors duration-150 ${view === v ? "border-laurel bg-laurel-soft text-laurel-ink" : "border-transparent text-ink-body hover:bg-raised active:bg-stone-2"}`}>
               <Icon size={16} aria-hidden />{label}
             </button>
@@ -87,12 +95,11 @@ export default function AccountabilityWeb({ items }: { items: Item[] }) {
           ))}
         </ul>
       </div>
+      <div role="tabpanel" id={`webview-${view}-panel`} aria-labelledby={`webview-${view}`}>
       {web.links.length === 0 ? <DeskEmpty>{items.some((i) => i.status !== "done") ? copy.people.webNoNames : copy.people.webEmpty}</DeskEmpty> : view === "table" ? (
-        <div role="tabpanel" id="webview-table-panel" aria-labelledby="webview-table">
           <RaciTable web={web} imageOf={(n) => imageOf(n, profileFor(desk.profiles, n))} titleOf={(n) => profileFor(desk.profiles, n)?.title ?? null} open={desk.openItem} />
-        </div>
       ) : (
-        <div role="tabpanel" id="webview-web-panel" aria-labelledby="webview-web">
+        <>
           {/* Drawn web (tablet and up). The lines are decoration for the lists beside them, which carry the same facts as text. */}
           <div className="hidden grid-cols-[minmax(0,11rem)_minmax(3rem,1fr)_minmax(0,15rem)] sm:grid" style={{ height }}>
             <ul className="relative">
@@ -160,8 +167,9 @@ export default function AccountabilityWeb({ items }: { items: Item[] }) {
               </li>
             ))}
           </ul>
-        </div>
+        </>
       )}
+      </div>
     </Panel>
   );
 }
@@ -172,7 +180,7 @@ function RaciTable({ web, imageOf, titleOf, open }: { web: ReturnType<typeof bui
   return (
     <>
       <p className="mb-3 text-sm text-muted">{pc.tableNote}</p>
-      <div className="max-h-[70vh] overflow-auto rounded-lg border border-line" tabIndex={0} aria-label={pc.tableCaption}>
+      <div className="max-h-[70vh] overflow-auto rounded-lg border border-line" tabIndex={0} role="region" aria-label={pc.tableCaption}>
         <table className="w-full border-collapse text-sm" data-testid="raci-table">
           <caption className="sr-only">{pc.tableCaption}</caption>
           <thead className="sticky top-0 z-10 bg-stone">
@@ -210,7 +218,7 @@ function RaciTable({ web, imageOf, titleOf, open }: { web: ReturnType<typeof bui
           </tbody>
           <tfoot>
             <tr className="bg-stone">
-              <th scope="row" className="sticky left-0 bg-stone px-3 py-2 text-left font-semibold text-ink">{pc.tableTotal}</th>
+              <th scope="row" className="sticky left-0 z-[5] bg-stone px-3 py-2 text-left font-semibold text-ink">{pc.tableTotal}</th>
               {web.people.map((p) => <td key={p.name} className="border-l border-line px-2 py-2 text-center font-semibold tabular-nums text-ink">{p.cards}</td>)}
             </tr>
           </tfoot>

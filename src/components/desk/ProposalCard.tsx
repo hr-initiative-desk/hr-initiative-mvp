@@ -79,15 +79,15 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
             <Button size="sm" icon={User} disabled={busy} className="ml-auto" onClick={() => { setOwner(hint.name); setUsed(true); }}>{pc.use(hint.name)}</Button>
           </div>
         ) : hint?.kind === "tie" ? (
-          <p className="flex items-center gap-2 text-sm text-muted" title={pc.suggestRule}><Sparkles size={15} aria-hidden className="shrink-0" />{pc.tie(hint.names.join(" or "))}</p>
+          <p className="flex items-center gap-2 text-sm text-muted" title={pc.suggestRule}><Sparkles size={15} aria-hidden className="shrink-0" />{pc.tie(hint.names)}</p>
         ) : null}
-        {used && owner ? <p className="text-sm text-muted">{pc.usedNote}</p> : null}
+        {used && hint === null && owner ? <p className="text-sm text-muted">{pc.usedNote}</p> : null}
         {sealed ? <p className="text-sm text-porphyry">{d.flags.includes("review_meeting") ? copy.desk.reviewReason : d.flags.includes("sealed_by_net") ? copy.desk.netReason : d.sensitivity.reason}</p> : null}
         {shareable ? <p className="text-sm text-ink-body">{copy.desk.topicOnly}</p> : null}
         {editing ? (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Field label={copy.areas.label}><AreaSelect id={`${id}-area`} value={area} custom={areas} onChange={setArea} /></Field>
-            <Field label={copy.desk.owner}><input id={`${id}-owner`} value={owner} maxLength={80} placeholder={copy.desk.noOwner} onChange={(e) => setOwner(e.target.value)} className={fieldClass} /></Field>
+            <Field label={copy.desk.owner}><input id={`${id}-owner`} value={owner} maxLength={80} placeholder={copy.desk.noOwner} onChange={(e) => { setOwner(e.target.value); setUsed(false); }} className={fieldClass} /></Field>
             <Field label={copy.desk.due} hint={!d.due.date && d.due.raw ? copy.desk.dueSaid(d.due.raw) : undefined}><input id={`${id}-due`} type="date" value={due} onChange={(e) => setDue(e.target.value)} className={fieldClass} /></Field>
           </div>
         ) : null}

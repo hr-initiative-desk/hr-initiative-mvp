@@ -19,7 +19,7 @@ import { Item as ItemSchema } from "../src/lib/extraction/schema";
 import { scanSensitivity } from "../src/lib/sensitivity";
 import { projectName, rolesOf, sourceOf } from "../src/lib/data/projects";
 import { cleanAreas, isArea } from "../src/lib/data/areas";
-import { cleanProfiles } from "../src/lib/people/profiles";
+import { cleanProfile, cleanProfiles, upsertProfile as upsertInto } from "../src/lib/people/profiles";
 import { MAX_PROJECT } from "../src/lib/data/types";
 import { canRead, fail, isMember, load, loadMaybe, memberWorkspace, readableItem, who, whoMaybe } from "./lib/access";
 
@@ -512,6 +512,8 @@ export const roomAccess = query({
 
 // R19 profiles. Members read; owners write the whole list (cleaned on the server, so a client cannot store a field the schema lacks).
 const profileArg = v.object({ name: v.string(), title: v.union(v.string(), v.null()), areas: v.array(v.string()), startDate: v.union(v.string(), v.null()), userId: v.optional(v.union(v.string(), v.null())) });
+const tooBig = (p: { name: string; title: string | null; areas: string[]; startDate: string | null; userId?: string | null }) =>
+  p.name.length > 200 || (p.title?.length ?? 0) > 200 || p.areas.length > 20 || p.areas.some((a) => a.length > 200) || (p.startDate?.length ?? 0) > 20 || (p.userId?.length ?? 0) > 200;
 export const listProfiles = query({
   args: { workspaceId: v.string() },
   handler: async (ctx, { workspaceId }) => {
@@ -528,9 +530,24 @@ export const setProfiles = mutation({
     const ws = await memberWorkspace(ctx, me, workspaceId);
     if ((await roleIn(ctx, me, ws._id)) !== "owner") return fail("AccessDenied");
     if (ws.archivedAt !== undefined) return fail("Conflict");
-    if (profiles.length > 400) return fail("AccessDenied");
+    if (profiles.length > 400 || profiles.some(tooBig)) return fail("AccessDenied");
     const clean = cleanProfiles(profiles);
     await ctx.db.patch(ws._id, { profiles: clean });
     return clean;
+  },
+});
+export const upsertProfile = mutation({
+  args: { workspaceId: v.string(), profile: profileArg },
+  handler: async (ctx, { workspaceId, profile }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    if ((await roleIn(ctx, me, ws._id)) !== "owner") return fail("AccessDenied");
+    if (ws.archivedAt !== undefined) return fail("Conflict");
+    const p = tooBig(profile) ? null : cleanProfile(profile);
+    if (!p) return fail("AccessDenied");
+    // Read and write in one transaction: an edit to one person never drops another owner's edit to someone else.
+    const list = upsertInto(ws.profiles ?? [], p);
+    await ctx.db.patch(ws._id, { profiles: list });
+    return list;
   },
 });
