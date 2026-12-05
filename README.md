@@ -1,5 +1,103 @@
-# HR Initiative Desk (working name)
+# HR Initiative Desk
 
-Meeting notes in, approved HR action items out. Owners and dates only when stated. Sensitive items go to a sealed lane the database enforces. Nothing lands without a person's approval, and everything can be undone.
+**Meeting notes in, approved HR action items out.** Owners and dates are filled only when someone actually said them. Sensitive items go to a sealed lane. Nothing lands without a person's approval, and every change can be undone.
 
-Hackathon MVP. Start with `docs/PLAN.md`.
+**Live demo (no sign in, all fictional data):** https://hr-initiative-mvp.vercel.app/?demo=1
+
+Built for the Outskill hackathon, Task Management App track.
+
+## The problem
+
+HR is the only team whose meetings mix routine work and protected information in the same breath. "Send the enrollment reminder" sits one sentence away from "Jordan needs leave paperwork." A shared task board can't tell them apart, so HR leads keep the sensitive follow ups in a notebook or in their head. Those are often the ones with legal clocks. For example, under the FMLA an employer generally owes a leave eligibility notice within five business days of learning an employee may need leave ([29 CFR 825.300](https://www.ecfr.gov/current/title-29/subtitle-B/chapter-V/subchapter-C/part-825/subpart-C/section-825.300)).
+
+The most important promise in the meeting is the one least likely to be tracked.
+
+## Who it's for
+
+- **The HR lead or generalist** at a 50 to 500 person company who runs open enrollment, onboarding and policy rollouts with a small team.
+- **Their teammates** (benefits, payroll, recruiting) who need to see what's theirs without seeing what's confidential.
+
+It is **not** for scoring or evaluating employees. Ever.
+
+## How it works: one meeting, five stations
+
+| Station | What happens |
+|---|---|
+| 1. Capture | Paste meeting notes, or type them in the meeting room and send them to the desk. |
+| 2. Read | The AI proposes action items. It fills an owner or a due date only when the notes state one, and shows the exact sentence each item came from. |
+| 3. Check | Anything about one person's pay, leave, health, discipline or an investigation is sealed automatically. A keyword net double checks the AI. It can only make an item more private, never less. |
+| 4. Approve | A person reviews every proposal, fills the blanks, sees suggested roles (Responsible, Approve, Support, Consult, Inform) and approves. |
+| 5. Board | Approved items land on the board. Every move is logged, and undo adds a new event instead of erasing history. |
+
+## What's on the desk today
+
+- **Today:** projects at a glance, what is waiting for your approval, gaps that need a person, and a Monday brief built from shareable work only. The brief is never sent; you copy it and send it yourself.
+- **Ask the desk:** plain questions like "what is due this week" or "bottlenecks". No AI call, nothing leaves the browser, and sealed cards are never read.
+- **Intake:** paste notes, review proposals, and a due radar of open work.
+- **Work:** the board, a pressure map (how soon work is due against how many people it names) and the top three this week.
+- **People:** an accountability web showing who carries what by role. The number is a count of cards, never a rating.
+- **View as a colleague:** switch viewers and the sealed work disappears on every page. It is filtered where the data is read, not hidden on screen.
+- **Guided tour:** a two minute walk through every page.
+- **Meeting room:** typed notes today, sent straight to the desk. Live audio with per-person transcripts is in progress.
+
+## Red lines (enforced in the code and the tests)
+
+1. **No judging people.** The AI never scores, ranks or recommends action on an individual employee. The data model has no field to hold one.
+2. **Sealed stays sealed.** Sealed items are visible only to their creator and the people they invite. AI summaries never read them.
+3. **Humans approve.** Nothing reaches the board, and nothing is sent anywhere, without a person saying yes.
+4. **Fictional data only.** Every name in this repo and the demo is made up.
+
+## Try it in 3 minutes
+
+1. Open https://hr-initiative-mvp.vercel.app/?demo=1. The demo desk loads with five fictional HR projects.
+2. Go to **Intake**, load the sample notes and read them. Look for a blank owner, the source sentence and the sealed proposal.
+3. Approve two items, then go to **Work** and move a card. Undo it from History.
+4. Go to **People** and switch **Viewing as** to a colleague. The sealed work is gone everywhere.
+5. Back on **Today**, open the Monday brief and copy it.
+
+If something looks off, open Settings, reset the demo, then load the demo desk again.
+
+## How it's built
+
+| Piece | Choice | Why |
+|---|---|---|
+| App | Next.js on Vercel | One deploy. Server routes keep API keys off the browser. |
+| Data | Convex | Live updates to every open browser. The sealed rule is enforced in every query from the signed-in identity. |
+| Sign in | Clerk | Real identities, so sealing has an owner. Guests never hit a sign-in wall. |
+| AI | Anthropic Claude by default, OpenAI as an option | Structured output, then code checks that blank any owner or date the notes don't support. If the AI fails, a built-in reader takes over, and your notes are never lost. Notes are never rerouted to a vendor you didn't pick. |
+| Live audio | LiveKit | One mic track per person, so every line is credited to the right speaker. In progress; the notes-only room is the fallback. |
+
+**Quality checks:** safety rules are written as tests first, then the code is made to pass. Every feature gets a fresh code review. The suite had 455 passing tests at the last build log entry, an accessibility sweep found 0 violations across 36 scans, and the end-to-end demo flow runs twice in a row at laptop and phone width.
+
+## Run it locally
+
+You need Node.js.
+
+```
+npm install
+npm run dev
+```
+
+Open http://localhost:3000. With no keys set, the app runs as a guest demo in your browser with the built-in reader. To connect Convex, Clerk, Claude or LiveKit, follow `docs/VERCEL_SETUP.md`. Never commit keys.
+
+Before opening a pull request, run:
+
+```
+npm run verify
+```
+
+It runs the typecheck, lint, the no-long-dash check and the tests. CI runs the same check.
+
+## Project docs
+
+- `docs/PLAN.md`: the plan and the three founding decisions
+- `docs/contracts/`: the sealed lane and extraction rules
+- `docs/CHANGELOG.md`: what shipped, in order
+- `docs/DEMO_SCRIPT.md`: the 5 minute demo
+- `CONTRIBUTING.md`: how to add to the project
+
+## Team
+
+[Group 40 Cohort EST]
+
+Built by Mohales Deis and the HR Initiative Desk contributors. MIT License.
