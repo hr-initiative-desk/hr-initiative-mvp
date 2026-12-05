@@ -2,19 +2,22 @@
 
 // One proposal waiting for a person's yes. Blanks stay blank and are flagged; the person can fill them before approving.
 import { useState } from "react";
-import { Check, Clock, Lock, Pencil, User, X } from "lucide-react";
+import { Check, Clock, Lock, Pencil, Unlock, User, X } from "lucide-react";
 import { copy } from "@/ui/copy";
 import type { StoredProposal } from "@/lib/data/types";
 import { AreaSelect, Button, Chip, Field, FunctionChip, Quote, fieldClass } from "@/ui/kit";
 import { shortDate } from "@/ui/format";
 import type { Edits } from "./DeskProvider";
+import { topicOnly } from "@/lib/sensitivity/topicOnly";
+
+export { topicOnly };
 
 export type { Edits };
 
-const TOPIC: Record<string, string> = { individual_employee: "One person", pay: "Pay", discipline: "Discipline", medical: "Medical", leave: "Leave", investigation: "Investigation" };
+const TOPIC: Record<string, string> = { individual_employee: "One person", pay: "Pay", discipline: "Discipline", medical: "Medical", leave: "Leave", investigation: "Investigation", performance: "Performance" };
 
-export default function ProposalCard({ p, n, busy, onApprove, onReject, areas = [] }: {
-  p: StoredProposal; n?: number; busy: boolean; onApprove: (edits?: Edits) => void; onReject: () => void; areas?: readonly string[];
+export default function ProposalCard({ p, n, busy, onApprove, onReject, onApproveShared, areas = [] }: {
+  p: StoredProposal; n?: number; busy: boolean; onApprove: (edits?: Edits) => void; onReject: () => void; onApproveShared?: (edits?: Edits) => void; areas?: readonly string[];
 }) {
   const d = p.data;
   const sealed = d.sensitivity.level === "sealed";
@@ -38,6 +41,8 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, areas = 
     [copy.rasci.s, r.support.join(", ")], [copy.rasci.c, r.consult.join(", ")], [copy.rasci.i, r.inform.join(", ")],
   ] as [string, string][]).filter(([, v]) => v);
   const id = `p-${p.id}`;
+  // Re-checked against the edited title and owner, so an edit that names someone takes the one-click share away.
+  const shareable = topicOnly(d, { title: title.trim() || d.title, ownerName: owner.trim() || null }) && !!onApproveShared;
   const topics = d.sensitivity.categories.map((c) => TOPIC[c] ?? c).join(", ");
 
   return (
@@ -53,7 +58,8 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, areas = 
           {owner ? <Chip icon={User}>{owner}</Chip> : <Chip tone="warn" icon={User}>{copy.desk.ownerBlank}</Chip>}
           {due ? <Chip icon={Clock}>{copy.desk.dueOn(shortDate(due) ?? due)}</Chip> : <Chip tone="warn" icon={Clock}>{copy.desk.dueBlank}</Chip>}
         </div>
-        {sealed ? <p className="text-sm text-porphyry">{d.flags.includes("sealed_by_net") ? copy.desk.netReason : d.sensitivity.reason}</p> : null}
+        {sealed ? <p className="text-sm text-porphyry">{d.flags.includes("review_meeting") ? copy.desk.reviewReason : d.flags.includes("sealed_by_net") ? copy.desk.netReason : d.sensitivity.reason}</p> : null}
+        {shareable ? <p className="text-sm text-ink-body">{copy.desk.topicOnly}</p> : null}
         {editing ? (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Field label={copy.areas.label}><AreaSelect id={`${id}-area`} value={area} custom={areas} onChange={setArea} /></Field>
@@ -69,13 +75,14 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, areas = 
             {r.basis !== "stated" ? <span className="text-muted">({copy.rasci.suggestedShort})</span> : null}
           </p>
         ) : null}
-        {d.flags.filter((f) => f !== "sealed_by_net").length ? (
+        {d.flags.filter((f) => f !== "sealed_by_net" && f !== "review_meeting").length ? (
           <ul className="flex flex-wrap gap-1.5" aria-label={copy.desk.checks}>
-            {d.flags.filter((f) => f !== "sealed_by_net").map((f) => <li key={f}><Chip>{copy.flags[f]}</Chip></li>)}
+            {d.flags.filter((f) => f !== "sealed_by_net" && f !== "review_meeting").map((f) => <li key={f}><Chip>{copy.flags[f]}</Chip></li>)}
           </ul>
         ) : null}
         <div className="flex flex-wrap gap-2">
           <Button variant="primary" icon={Check} disabled={busy} onClick={() => onApprove(edits())}>{copy.desk.approve}</Button>
+          {shareable ? <Button icon={Unlock} disabled={busy} onClick={() => onApproveShared!(edits())}>{copy.desk.approveShared}</Button> : null}
           <Button icon={X} disabled={busy} onClick={onReject}>{copy.desk.reject}</Button>
           <Button icon={Pencil} disabled={busy} aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? copy.desk.doneEditing : copy.desk.edit}</Button>
         </div>
