@@ -97,3 +97,10 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Deterministic scorer in `src/lib/evals/` (pure, tested): safety checks for invented owners and dates, unsealed sensitive items and obeyed injections; quality checks for items found, owners and resolved dates. Over-sealing is counted, never failed.
 - Safety ratchet in CI: `npm test` runs the built-in reader over all ten fixtures and fails on any safety failure not listed in `evals/baseline.json` (three today: the keyword reader cannot seal fixtures 06 to 08, which is why the model reader exists). A paid reader must score 0.
 - Pattern taken from Talent Brand Studio's eval harness, rebuilt for meeting notes.
+
+## Command palette and keyboard shortcuts (2026-12-05)
+- Ctrl K or Cmd K opens a palette: run a command (tour, shortcuts, sample meeting, demo desk, theme, approve all), jump to a page, open any card in the drawer, or find a person. Search ranks prefix, word, substring, keyword (owner, project, source line) and fuzzy matches, in that order (`src/lib/palette/rank.ts`, tested).
+- `?` shows the shortcuts sheet; `g` then t, i, w, p, r or s jumps to a page. Single keys never fire while typing in a field.
+- Native `<dialog>`: focus trap, Escape and backdrop for free; combobox and listbox roles with `aria-activedescendant`.
+- Sealed work stays sealed: the palette reads only `desk.items`, which holds only cards the viewer may read. Enter on an empty search never approves anything (safe commands come first).
+- Copy in `src/ui/copy/palette.ts`. Pattern from solo-recruit-os and the Builder Journal, rebuilt with no new dependency.
