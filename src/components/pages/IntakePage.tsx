@@ -1,7 +1,9 @@
 "use client";
 
 // Intake: bring in a meeting, read it, and approve what belongs on the board.
-import { CheckCheck, Eye, FileText, ListChecks } from "lucide-react";
+import { CheckCheck, ChevronLeft, ChevronRight, Eye, FileText, ListChecks } from "lucide-react";
+import { useState } from "react";
+import { stack as stackCopy } from "@/ui/copy/stack";
 import { useDesk } from "@/components/desk/DeskProvider";
 import ProposalCard from "@/components/desk/ProposalCard";
 import HandItem from "@/components/desk/HandItem";
@@ -20,6 +22,9 @@ export default function IntakePage() {
   const { draft } = desk;
   const imp = useImport();
   const proposals = desk.project === null ? desk.proposals : desk.proposals.filter((p) => proposalProject(p, desk.meetings) === desk.project);
+  // Phone stack: which proposal is showing. Approving or rejecting one shrinks the list, so clamp.
+  const [stackAt, setAt] = useState(0);
+  const at = Math.max(0, Math.min(stackAt, proposals.length - 1));
   const standard = proposals.filter((p) => p.data.sensitivity.level !== "sealed");
   const stats = {
     actions: proposals.length,
@@ -112,10 +117,19 @@ export default function IntakePage() {
           {proposals.length === 0 ? (
             <Empty>{desk.viewerIsColleague ? copy.desk.colleagueProposals : copy.regions.review.empty}</Empty>
           ) : (
+            <>
+            {proposals.length > 1 ? (
+              <div role="group" aria-label={stackCopy.label} className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-line bg-stone px-2 py-1.5 sm:hidden">
+                <button className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg border border-line bg-raised text-ink transition-colors duration-150 hover:bg-stone-2 disabled:pointer-events-none disabled:opacity-45" aria-label={stackCopy.prev} disabled={at === 0} onClick={() => setAt(at - 1)}><ChevronLeft size={18} aria-hidden /></button>
+                <p aria-live="polite" className="text-sm font-semibold text-ink">{stackCopy.position(at + 1, proposals.length)}</p>
+                <button className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg border border-line bg-raised text-ink transition-colors duration-150 hover:bg-stone-2 disabled:pointer-events-none disabled:opacity-45" aria-label={stackCopy.next} disabled={at >= proposals.length - 1} onClick={() => setAt(at + 1)}><ChevronRight size={18} aria-hidden /></button>
+              </div>
+            ) : null}
             <ol className="flex flex-col">
               {proposals.map((p, k) => (
                 <ProposalCard
                   key={p.id}
+                  stack={k === at ? "current" : "hidden"}
                   n={k + 1}
                   p={p}
                   areas={desk.areas}
@@ -126,6 +140,7 @@ export default function IntakePage() {
                 />
               ))}
             </ol>
+            </>
           )}
         </Panel>
       </div>

@@ -16,8 +16,11 @@ export type { Edits };
 
 const TOPIC: Record<string, string> = { individual_employee: "One person", pay: "Pay", discipline: "Discipline", medical: "Medical", leave: "Leave", investigation: "Investigation", performance: "Performance" };
 
-export default function ProposalCard({ p, n, busy, onApprove, onReject, onApproveShared, areas = [] }: {
-  p: StoredProposal; n?: number; busy: boolean; onApprove: (edits?: Edits) => void; onReject: () => void; onApproveShared?: (edits?: Edits) => void; areas?: readonly string[];
+// On a phone the list becomes a stack: only the current proposal shows, and the stack bar on Intake steps through the rest.
+const STACK = { none: "", hidden: "max-sm:hidden", current: "max-sm:!border-t-0 max-sm:!pt-1 max-sm:motion-safe:animate-[land_.28s_cubic-bezier(.2,.8,.2,1)]" } as const;
+
+export default function ProposalCard({ p, n, busy, onApprove, onReject, onApproveShared, areas = [], stack }: {
+  p: StoredProposal; n?: number; stack?: "current" | "hidden"; busy: boolean; onApprove: (edits?: Edits) => void; onReject: () => void; onApproveShared?: (edits?: Edits) => void; areas?: readonly string[];
 }) {
   const d = p.data;
   const sealed = d.sensitivity.level === "sealed";
@@ -46,7 +49,7 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
   const topics = d.sensitivity.categories.map((c) => TOPIC[c] ?? c).join(", ");
 
   return (
-    <li data-testid="proposal" className={`grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 gap-y-1 ${sealed ? "my-2 rounded-xl border border-porphyry-line bg-porphyry-soft p-4" : "border-line py-4 [&+li]:border-t first:pt-1"}`}>
+    <li data-testid="proposal" className={`grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 gap-y-1 ${sealed ? "my-2 rounded-xl border border-porphyry-line bg-porphyry-soft p-4" : "border-line py-4 [&+li]:border-t first:pt-1"} ${STACK[stack ?? "none"]}`}>
       <span aria-hidden className="font-display text-lg font-bold leading-snug text-laurel">{n ?? ""}</span>
       <div className="flex min-w-0 flex-col gap-2.5">
         {editing ? (
