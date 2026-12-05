@@ -4,7 +4,7 @@
 // and the viewer controls. On a phone the rail becomes a top bar. Pages render inside <main>.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { legal } from "@/ui/copy/legal";
 import { Compass, Inbox, KanbanSquare, LayoutGrid, LayoutList, Moon, Radio, RotateCcw, Search, Settings, Sparkles, Sun, SunMedium, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -37,6 +37,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const desk = useDesk();
   const [mode, toggleMode] = useMode();
   const [view, setView] = useView();
+  // Motion is for changes, not for the first paint: arm it once the desk has settled.
+  useEffect(() => { const t = setTimeout(() => document.documentElement.setAttribute("data-ready", ""), 1200); return () => clearTimeout(t); }, []);
   const current = NAV.find((n) => (n.href === "/" ? path === "/" : path.startsWith(n.href)))?.key;
   const waiting = desk.proposals.length;
   const guest = desk.mode === "guest";

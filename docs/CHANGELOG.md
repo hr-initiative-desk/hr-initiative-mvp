@@ -136,3 +136,4 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Work gets a third view, **Cards**, beside Board and Pressure map: one calm grid in groups (Past due, Needs an owner or a date, Due this week, Later, Done), same cards and actions as the board. Order comes only from each card's own due date and gaps (`src/lib/cards/order.ts`, tested), never from who owns it.
 - Sealed cards keep a porphyry hairline wherever they show, so the sealed lane stays visibly different outside the board too.
 - Motion that says what changed: a card fades up 6 px when it lands (approved, moved, undone), 280 ms, off under reduced motion. CSS `@starting-style`, no library.
+- Card view review fixes: due groups use the local day (same as the rest of the app), sealed cards sit in their own lane group, and the fade-up only plays for cards that arrive after the page settles.

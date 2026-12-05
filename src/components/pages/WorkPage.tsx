@@ -106,11 +106,14 @@ const VIEW_LABEL: Record<WorkView, string> = { board: copy.pressure.views.board,
 
 /** Cards: one calm grid in groups, what needs you first. The same cards and actions as the board, fewer columns to scan. */
 function CardGrid({ items }: { items: Item[] }) {
+  const desk = useDesk();
   const now = useNow();
   if (!now) return null;
   if (!items.length) return <Empty>{cardsCopy.empty}</Empty>;
   const groups = new Map<CardState, Item[]>();
-  for (const i of cardOrder(items, now)) {
+  // Sealed work keeps its own lane here too, set apart in porphyry, never mixed into the open groups.
+  const sealed = cardOrder(items.filter((i) => i.sealed), now);
+  for (const i of cardOrder(items.filter((i) => !i.sealed), now)) {
     const k = cardState(i, now);
     groups.set(k, [...(groups.get(k) ?? []), i]);
   }
@@ -125,6 +128,16 @@ function CardGrid({ items }: { items: Item[] }) {
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">{list.map((i) => <ItemCard key={i.id} i={i} />)}</ul>
         </div>
       ))}
+      {sealed.length ? (
+        <div className="rounded-xl border border-porphyry-line bg-porphyry-soft p-3.5">
+          <h2 className="flex items-baseline gap-2 font-bold text-porphyry">
+            <Lock size={16} aria-hidden className="self-center" />{copy.lanes.sealed}
+            <span className="text-sm font-medium text-muted tabular-nums">{cardsCopy.count(sealed.length)}</span>
+          </h2>
+          <p className="mb-3 mt-1 text-xs text-muted">{desk.viewerIsColleague ? copy.desk.sealedHiddenNote : copy.lanes.sealedNote}</p>
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">{sealed.map((i) => <ItemCard key={i.id} i={i} />)}</ul>
+        </div>
+      ) : null}
     </section>
   );
 }

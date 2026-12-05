@@ -236,8 +236,9 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
 
 /* Motion that says what changed: a card fades up when it lands (approved, moved, undone). Off under reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
-  [data-testid="item"] { transition: opacity 280ms ease-out, transform 280ms ease-out; }
+  /* data-ready is set a moment after the first paint, so page loads stay still and only later arrivals move. */
+  :root[data-ready] [data-testid="item"] { transition: opacity 280ms ease-out, transform 280ms ease-out; }
   @starting-style {
-    [data-testid="item"] { opacity: 0; transform: translateY(6px); }
+    :root[data-ready] [data-testid="item"] { opacity: 0; transform: translateY(6px); }
   }
 }
