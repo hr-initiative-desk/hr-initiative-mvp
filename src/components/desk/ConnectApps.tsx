@@ -21,7 +21,7 @@ function CopyBlock({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
-      <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-line bg-stone px-3 py-2 font-mono text-[13px] leading-5 text-ink" aria-label={label}>{text}</pre>
+      <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-line bg-stone px-3 py-2 font-mono text-[0.8125rem] leading-5 text-ink" aria-label={label}>{text}</pre>
       <Button size="sm" icon={copied ? Check : ClipboardCopy} aria-label={`${c.copy}: ${label}`} onClick={async () => { try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* clipboard blocked */ } }}>{copied ? c.copied : c.copy}</Button>
     </div>
   );

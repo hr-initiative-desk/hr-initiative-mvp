@@ -6,18 +6,21 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { legal } from "@/ui/copy/legal";
-import { Compass, Inbox, KanbanSquare, LayoutGrid, LayoutList, Moon, Radio, RotateCcw, Search, Settings, Sparkles, Sun, SunMedium, Users } from "lucide-react";
+import { Compass, Inbox, KanbanSquare, LayoutGrid, LayoutList, Radio, RotateCcw, Search, Settings, Sparkles, SunMedium, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import AuthControls from "@/components/AuthControls";
 import { RailProjects } from "@/components/desk/Projects";
 import ItemDrawer from "@/components/desk/ItemDrawer";
 import { TourOverlay, startTour } from "@/components/desk/Tour";
+import { GuideOverlay, GuidePicker, GuideSwitch } from "@/components/desk/Guide";
+import { guide as guideCopy } from "@/ui/copy/guide";
 import { backendMode } from "@/lib/config";
-import { useMode } from "@/components/shell/useMode";
 import { copy } from "@/ui/copy";
 import CommandPalette, { openPalette } from "@/components/shell/CommandPalette";
 import UndoToast from "@/components/shell/UndoToast";
+import Landing from "@/components/shell/Landing";
+import A11yMenu from "@/components/shell/A11yMenu";
 import { useView } from "@/components/shell/useView";
 import { view as viewCopy } from "@/ui/copy/view";
 import { palette } from "@/ui/copy/palette";
@@ -35,7 +38,6 @@ const label = (k: NavKey) => (k === "room" ? copy.nav.room : copy.nav[k]);
 export default function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const desk = useDesk();
-  const [mode, toggleMode] = useMode();
   const [view, setView] = useView();
   // Motion is for changes, not for the first paint: arm it once the desk has settled.
   useEffect(() => { const t = setTimeout(() => document.documentElement.setAttribute("data-ready", ""), 1200); return () => clearTimeout(t); }, []);
@@ -69,7 +71,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
   const viewer = guest ? (
     <div data-tour="viewer">
-      <p className="mb-1.5 px-2.5 text-[13px] text-on-rail-muted">{copy.desk.viewingAs}</p>
+      <p className="mb-1.5 px-2.5 text-[0.8125rem] text-on-rail-muted">{copy.desk.viewingAs}</p>
       <div role="radiogroup" aria-label={copy.desk.viewingAs} className="grid grid-cols-2 rounded-lg border border-[#2E3239] bg-rail-2 p-[3px]">
         {(["you", "colleague"] as const).map((w) => (
           <button
@@ -90,7 +92,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
   const density = (
     <div>
-      <p className="mb-1.5 px-2.5 text-[13px] text-on-rail-muted">{viewCopy.label}</p>
+      <p className="mb-1.5 px-2.5 text-[0.8125rem] text-on-rail-muted">{viewCopy.label}</p>
       <div role="group" aria-label={viewCopy.label} className="grid grid-cols-2 rounded-lg border border-[#2E3239] bg-rail-2 p-[3px]">
         {(["simple", "full"] as const).map((v) => (
           <button
@@ -110,10 +112,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const tools = (
     <div className="flex flex-wrap gap-2">
       <button className={`${railBtn} basis-full`} onClick={startTour} data-tour-start title={copy.tour.buttonLabel}><Compass size={16} aria-hidden />{copy.tour.button}</button>
-      <button className={railBtn} onClick={toggleMode} aria-label={copy.theme.railLabel(mode === "dark" ? copy.theme.toggleToLight : copy.theme.toggleToDark)}>
-        {mode === "dark" ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}{copy.nav.theme}
-      </button>
-      <Link href="/settings" aria-current={path.startsWith("/settings") ? "page" : undefined} className={`${railBtn} no-underline ${path.startsWith("/settings") ? "border-rail-line bg-rail-sel text-on-rail" : ""}`}><Settings size={16} aria-hidden />{copy.settings.nav}</Link>
+      <Link href="/settings" aria-current={path.startsWith("/settings") ? "page" : undefined} className={`${railBtn} basis-full no-underline ${path.startsWith("/settings") ? "border-rail-line bg-rail-sel text-on-rail" : ""}`}><Settings size={16} aria-hidden />{copy.settings.nav}</Link>
       {guest ? <button className={railBtn} onClick={() => desk.reset()}><RotateCcw size={16} aria-hidden />{copy.desk.reset}</button> : null}
       {guest ? <button className={`${railBtn} basis-full`} disabled={desk.demoBusy} onClick={() => desk.loadDemo()}><Sparkles size={16} aria-hidden />{desk.demoBusy ? copy.demo.loading : copy.demo.load}</button> : null}
     </div>
@@ -150,8 +149,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <aside className="sticky top-0 hidden h-dvh flex-col gap-6 overflow-y-auto bg-rail px-3.5 py-5 text-on-rail lg:flex">
           <div className="px-2">
             <p className="font-display text-lg font-bold leading-tight tracking-[0.01em] text-[#D9B45E]">{copy.appName}</p>
-            {who ? <p className="mt-1 text-[13px] font-medium text-on-rail-muted">{who}</p> : null}
+            {who ? <p className="mt-1 text-[0.8125rem] font-medium text-on-rail-muted">{who}</p> : null}
           </div>
+          <A11yMenu />
           <button onClick={openPalette} title={palette.open} aria-keyshortcuts="Control+K Meta+K" className="flex min-h-[38px] w-full cursor-pointer items-center gap-2.5 rounded-lg border border-[#2E3239] px-2.5 text-sm text-on-rail-muted transition-colors duration-150 hover:bg-rail-2 hover:text-on-rail active:bg-rail-sel">
             <Search size={16} aria-hidden />{palette.railButton}<kbd aria-hidden className="ml-auto rounded border border-[#3A3D44] px-1.5 font-sans text-xs">{palette.railKey}</kbd>
           </button>
@@ -172,20 +172,20 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
         {/* Top bar (phone and tablet) */}
         <header className="bg-rail px-3 pb-2 pt-3 text-on-rail lg:hidden">
-          <div className="flex items-center justify-between gap-2">
+          {/* Wraps instead of running off screen when the text size is turned up. */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-display text-base font-bold text-[#D9B45E]">{copy.appName}</p>
-            <div className="flex items-center gap-2">
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+              <A11yMenu compact />
               <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel" onClick={openPalette} aria-label={palette.open}><Search size={16} aria-hidden /></button>
               <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel" onClick={() => setView(view === "full" ? "simple" : "full")} aria-label={viewCopy.fullToggle} aria-pressed={view === "full"}>{view === "full" ? <LayoutList size={16} aria-hidden /> : <LayoutGrid size={16} aria-hidden />}</button>
               <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45" onClick={startTour} data-tour-start aria-label={copy.tour.buttonLabel}><Compass size={16} aria-hidden /></button>
               <Link href="/settings" aria-label={copy.settings.nav} aria-current={path.startsWith("/settings") ? "page" : undefined} className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45"><Settings size={16} aria-hidden /></Link>
-              <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45" onClick={toggleMode} aria-label={mode === "dark" ? copy.theme.toggleToLight : copy.theme.toggleToDark}>
-                {mode === "dark" ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
-              </button>
               {backendMode ? <AuthControls /> : null}
             </div>
           </div>
           <div className="mt-2">{nav(true)}</div>
+          <div className="mt-2 flex justify-end"><GuideSwitch /></div>
           {guest ? (
             <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
               {viewer}
@@ -198,6 +198,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         <div className="min-w-0">
+          {/* Top bar (desktop): the Guide switch lives here, always in reach. */}
+          <section aria-label={guideCopy.barLabel} className="sticky top-0 z-[60] hidden items-center justify-end border-b border-line bg-surface px-[max(3vw,16px)] py-2.5 lg:flex"><GuideSwitch /></section>
           <main id="main" className="mx-auto w-full max-w-[1800px] px-[max(3vw,16px)] pb-16 pt-[clamp(20px,3vw,40px)]">
             <p role="status" aria-live="polite" className="empty:hidden">
               {desk.notice && !desk.notice.undo ? (
@@ -215,8 +217,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
           </main>
           <ItemDrawer />
           <TourOverlay />
+          <GuidePicker />
+          <GuideOverlay />
           <CommandPalette />
           <UndoToast />
+          <Landing />
         </div>
       </div>
     </>

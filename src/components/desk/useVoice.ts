@@ -3,7 +3,7 @@
 // The desk's voice in the browser. Tries the cloud voice (ElevenLabs through /api/speak) and falls back to the browser's own
 // speech when there is no key, the vendor fails, or the limit is hit. A refusal (sealed category words) is final: no fallback.
 // One voice at a time across the app: starting a new one stops the last.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { speakable } from "@/lib/voice/script";
 import { copy } from "@/ui/copy";
 
@@ -92,7 +92,8 @@ export function useVoice() {
     browserSay(said.text, id);
   }, [browserSay, release]);
 
-  return { state, source, note, speak, stop };
+  // One stable object per state change, so callers can list it in effect dependencies without re-running every render.
+  return useMemo(() => ({ state, source, note, speak, stop }), [state, source, note, speak, stop]);
 }
 
 /* ---------- Asking by voice: one question, browser speech recognition ---------- */

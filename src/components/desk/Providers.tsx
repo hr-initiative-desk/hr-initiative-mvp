@@ -50,7 +50,7 @@ function LiveDeskProvider({ children }: { children: ReactNode }) {
     if (!transport || !workspaceId || !user || !isAuthenticated) return null;
     return {
       repo: createConvexRepo(transport),
-      me: { id: user.id, name: name || user.id },
+      me: { id: user.id, name: name || user.id, image: user.hasImage ? user.imageUrl : null },
       workspaceId,
       listMembers: () => transport.query("", "desk:listMembers", { workspaceId }) as Promise<{ userId: string; name: string }[]>,
       myInvites: () => transport.query("", "desk:myInvites", {}) as Promise<{ itemId: string; from: string }[]>,

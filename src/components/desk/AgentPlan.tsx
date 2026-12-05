@@ -85,7 +85,7 @@ export default function AgentPlan({ run }: { run: Run }) {
 
   return (
     <div className="flex flex-col gap-4" data-testid="agent-run">
-      <p className="text-[15px] text-ink motion-safe:animate-[fadein_.3s_ease-out_both]">{run.finish.summary || a.nothing}</p>
+      <p className="text-[0.9375rem] text-ink motion-safe:animate-[fadein_.3s_ease-out_both]">{run.finish.summary || a.nothing}</p>
 
       {run.finish.actions.length ? (
         <div>
@@ -139,7 +139,7 @@ export default function AgentPlan({ run }: { run: Run }) {
               return (
                 <li key={k} className="rounded-lg border border-line bg-raised p-3 motion-safe:animate-[fadein_.3s_ease-out_both]" style={{ animationDelay: `${200 + k * 70}ms` }} data-testid="agent-draft">
                   <p className="text-sm font-semibold text-muted">{a.to(d.to)}</p>
-                  <p className="mt-1 whitespace-pre-wrap text-[15px] text-ink">{d.text}</p>
+                  <p className="mt-1 whitespace-pre-wrap text-[0.9375rem] text-ink">{d.text}</p>
                   {quotes.length ? <div className="mt-2 flex flex-col gap-1.5"><p className="text-xs font-semibold text-muted">{fu.source}</p>{quotes.map((q, n) => <Quote key={n}>{q}</Quote>)}</div> : null}
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <Button size="sm" icon={ClipboardCopy} aria-label={a.copyFor(d.to)} onClick={async () => { try { await navigator.clipboard.writeText(full); setCopied(k); setTimeout(() => setCopied(null), 2500); } catch { /* clipboard blocked */ } }}>{a.copy}</Button>

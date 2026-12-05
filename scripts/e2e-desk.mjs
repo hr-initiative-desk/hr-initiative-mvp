@@ -68,7 +68,7 @@ async function run(browser, width) {
   // 5. A job runs the agent; Approve all applies the changes.
   await box.fill(""); await page.getByRole("button", { name: "Clear the bottlenecks", exact: true }).click();
   await page.locator("[data-testid=agent-run]").waitFor({ timeout: 90_000 });
-  check(`${tag}: a job goes to the agent`, true, await turn.getByText(/Planned by/).innerText());
+  check(`${tag}: a job goes to the agent`, true, await turn.getByText(/AI-drafted plan|Built-in planner/).innerText());
   await page.waitForTimeout(1200);
   if (SHOTS) await page.locator("section[aria-labelledby=ask-title]").screenshot({ path: `${SHOTS}/desk-plan-${width}.png` });
 

@@ -13,6 +13,7 @@ import { startTour } from "@/components/desk/Tour";
 import { useMode } from "@/components/shell/useMode";
 import { chordTarget, CHORDS, isEditable, isPaletteKey, rankCommands, type Command } from "@/lib/palette/rank";
 import { palette as c } from "@/ui/copy/palette";
+import { landOn } from "@/lib/land/land";
 
 type Runnable = Command & { icon: LucideIcon; run: () => void };
 
@@ -46,7 +47,7 @@ export default function CommandPalette() {
     if (!desk.draft.notes.trim()) out.push({ id: "do-sample", group: "do", label: c.actions.sample, hint: c.actions.sampleHint, keywords: ["notes", "meeting", "read"], icon: NotebookPen, run: () => { desk.loadSample(); router.push("/intake"); } });
     if (desk.mode === "guest") out.push({ id: "do-demo", group: "do", label: c.actions.demo, keywords: ["sample", "fill"], icon: Sparkles, run: () => { void desk.loadDemo(); } });
     out.push({ id: "do-mode", group: "do", label: mode === "dark" ? c.actions.light : c.actions.dark, keywords: ["theme", "dark", "light"], icon: mode === "dark" ? Sun : Moon, run: toggleMode });
-    if (waiting) out.push({ id: "do-review", group: "do", label: c.actions.review(waiting), hint: c.actions.reviewHint, keywords: ["approve", "accept", "proposals", "yes"], icon: CheckCheck, run: go("/intake") });
+    if (waiting) out.push({ id: "do-review", group: "do", label: c.actions.review(waiting), hint: c.actions.reviewHint, keywords: ["approve", "accept", "proposals", "yes"], icon: CheckCheck, run: () => { landOn({ id: "needs-yes", kind: "element" }); router.push("/intake"); } });
     // Lands on the Today follow-up queue. It only lines drafts up; nothing is approved or sent from the palette.
     if (desk.shareableItems.length) out.push({ id: "do-followups", group: "do", label: fu.palette.run, hint: fu.palette.hint, keywords: ["follow up", "nudge", "chase", "remind", "overdue", "late", "email", "overnight"], icon: MailCheck, run: () => { if (path !== "/") router.push("/#followups"); else window.dispatchEvent(new Event(FOLLOWUPS_EVENT)); } });
     out.push({ id: "do-ai", group: "do", label: c.actions.aiLog, hint: c.actions.aiLogHint, keywords: ["ai", "activity", "audit", "log", "model"], icon: Bot, run: go("/settings#ai-activity-title") });
@@ -147,7 +148,7 @@ export default function CommandPalette() {
             value={query}
             onChange={(e) => { setQuery(e.target.value); setActive(0); }}
             onKeyDown={onInputKey}
-            className="min-h-12 w-full min-w-0 bg-transparent text-[15px] text-ink outline-none placeholder:text-muted focus-visible:outline-none"
+            className="min-h-12 w-full min-w-0 bg-transparent text-[0.9375rem] text-ink outline-none placeholder:text-muted focus-visible:outline-none"
           />
           <kbd className="hidden shrink-0 rounded border border-line px-1.5 text-xs text-muted sm:inline">{c.escKey}</kbd>
         </div>

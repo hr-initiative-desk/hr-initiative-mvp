@@ -4,7 +4,7 @@
 // and the sealed item stays sealed.
 import { SEED_MEETING } from "@/lib/data/seed";
 import type { ExtractionT, ItemT } from "@/lib/extraction/schema";
-import type { ItemStatus } from "@/lib/data/types";
+import type { ItemStatus, Profile } from "@/lib/data/types";
 
 /** Fictional people named in the demo notes. Nothing in the app scores or ranks them. */
 export const DEMO_PEOPLE = [
@@ -16,6 +16,19 @@ export const DEMO_PEOPLE = [
   { name: "Ravi Patel", role: "IT partner" },
   { name: "Maya Chen", role: "Employment counsel" },
 ] as const;
+
+/** The demo desk's people profiles (R19): title, the areas each person owns, and a start date. All fictional.
+ *  Noor is on the team but named in no meeting, so the demo shows a suggestion for work nobody took ("Book manager training"). */
+export const DEMO_PROFILES: Profile[] = [
+  { name: "Sam Okafor", title: "Head of People", areas: ["ER", "OPS"], startDate: "2019-03-04" },
+  { name: "Dana Reyes", title: "Benefits partner", areas: ["TR"], startDate: "2021-08-16" },
+  { name: "Priya Shah", title: "Payroll specialist", areas: ["PY"], startDate: "2022-01-10" },
+  { name: "Jordan Kim", title: "Onboarding coordinator", areas: ["ON"], startDate: "2023-06-05" },
+  { name: "Elena Park", title: "Recruiter", areas: ["TA"], startDate: "2024-02-12" },
+  { name: "Ravi Patel", title: "IT partner", areas: ["OFF"], startDate: "2020-11-02" },
+  { name: "Maya Chen", title: "Employment counsel", areas: ["ER"], startDate: "2018-05-21" },
+  { name: "Noor Haddad", title: "Learning and culture lead", areas: ["PD", "EX"], startDate: "2022-09-12" },
+];
 
 /** The first project. Its meeting keeps the original key, so desks loaded before projects existed only gain the new meetings. */
 export const DEMO_PROJECT = "Open enrollment 2027";

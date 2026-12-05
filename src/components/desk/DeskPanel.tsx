@@ -242,7 +242,7 @@ export default function DeskPanel({ now }: { now: Date }) {
         ) : (
           <div key={`${turn.kind}:${turn.q}`} className="rounded-lg border border-line bg-stone p-4 motion-safe:animate-[fadein_.25s_ease-out_both]" data-testid="desk-turn" data-kind={turn.kind}>
             <div className="flex flex-wrap items-center gap-2">
-              {turn.kind === "answer" ? <Chip tone="laurel" icon={Zap}>{d.instant}</Chip> : turn.kind === "agent" ? <Chip tone="laurel" icon={Workflow}>{copy.agent.by[turn.run.by]}</Chip> : null}
+              {turn.kind === "answer" ? <Chip tone="laurel" icon={Zap}>{d.instant}</Chip> : turn.kind === "agent" ? <Chip tone={turn.run.by === "local" ? "neutral" : "laurel"} icon={turn.run.by === "local" ? Workflow : Sparkles}>{copy.agent.by[turn.run.by]}</Chip> : null}
               <span className="min-w-0 text-sm text-muted">&ldquo;{turn.q}&rdquo;</span>
               {!speaking && (turn.kind === "answer" || (turn.kind === "agent" && turn.run.finish.summary)) ? (
                 <Button size="sm" variant="ghost" icon={Volume2} className="ml-auto" onClick={() => (turn.kind === "answer" ? sayAnswer(turn.a) : turn.kind === "agent" ? sayPlan(turn.run) : undefined)}>{copy.voice.read}</Button>
@@ -265,9 +265,9 @@ export default function DeskPanel({ now }: { now: Date }) {
             {turn.kind === "answer" ? (
               <div className="mt-3">
                 <div className="flex items-start gap-3">
-                  {count !== null ? <b className="desk-pop grid min-w-11 place-items-center rounded-lg border border-line bg-raised px-2 py-1 text-[26px] leading-none text-ink tabular-nums"><CountUp value={count} from={0} /></b> : null}
+                  {count !== null ? <b className="desk-pop grid min-w-11 place-items-center rounded-lg border border-line bg-raised px-2 py-1 text-[1.625rem] leading-none text-ink tabular-nums"><CountUp value={count} from={0} /></b> : null}
                   <div className="min-w-0">
-                    <p className="text-[15px] font-semibold text-ink">{turn.a.lead}</p>
+                    <p className="text-[0.9375rem] font-semibold text-ink">{turn.a.lead}</p>
                     {turn.a.note ? <p className="mt-0.5 text-sm text-muted">{turn.a.note}</p> : null}
                   </div>
                 </div>
@@ -277,11 +277,11 @@ export default function DeskPanel({ now }: { now: Date }) {
                       <li key={l.id} className="motion-safe:animate-[fadein_.3s_ease-out_both]" style={{ animationDelay: `${80 + k * 55}ms` }}>
                         {openable(l.id) ? (
                           <button type="button" onClick={() => desk.openItem(l.id)} aria-label={d.openCard(l.text)}
-                            className="group inline-flex max-w-full cursor-pointer items-baseline gap-1 rounded-md px-1.5 py-0.5 text-left text-[15px] text-ink transition-colors duration-150 hover:bg-raised active:bg-stone-2">
+                            className="group inline-flex max-w-full cursor-pointer items-baseline gap-1 rounded-md px-1.5 py-0.5 text-left text-[0.9375rem] text-ink transition-colors duration-150 hover:bg-raised active:bg-stone-2">
                             <span className="min-w-0">{l.text}{l.note ? <span className="text-muted">, {l.note}</span> : null}</span>
                             <ArrowUpRight size={14} aria-hidden className="shrink-0 self-center text-muted opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
                           </button>
-                        ) : <span className="px-1.5 text-[15px] text-ink">{l.text}{l.note ? <span className="text-muted">, {l.note}</span> : null}</span>}
+                        ) : <span className="px-1.5 text-[0.9375rem] text-ink">{l.text}{l.note ? <span className="text-muted">, {l.note}</span> : null}</span>}
                       </li>
                     ))}
                   </ul>

@@ -63,6 +63,12 @@ async function run(browser, round, width) {
   check(`${tag}: colleague sees zero sealed rows`, sealedThem === 0, `${sealedThem}`);
   await page.getByRole("button", { name: "Back to my view" }).click();
   await page.waitForTimeout(500);
+  // The same accountability data as a RACI table: one row per open card.
+  await page.getByRole("tab", { name: "RACI table" }).click();
+  await page.waitForTimeout(400);
+  const raciRows = await page.locator("[data-testid=raci-table] tbody tr").count();
+  check(`${tag}: RACI table lists the open named cards`, raciRows >= 1, `${raciRows}`);
+  await page.getByRole("tab", { name: "Web" }).click();
 
   // Today: the brief never names a sealed item.
   await page.getByRole("link", { name: "Today" }).first().click();

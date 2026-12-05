@@ -49,7 +49,7 @@ function Demo() {
       <div aria-hidden className="grid gap-4">
         <section>
           <h3 className="mb-2 flex min-h-9 items-center gap-2 pr-12 text-sm font-bold text-ink"><FileText size={16} className="text-muted" />{w.notesTitle}</h3>
-          <ul className="grid gap-1 rounded-lg border border-line bg-stone p-3 text-[15px] text-ink-body">
+          <ul className="grid gap-1 rounded-lg border border-line bg-stone p-3 text-[0.9375rem] text-ink-body">
             {w.notes.map((n, i) => (
               <li key={n} className={`rounded-md px-2 py-1 transition-colors duration-300 ${stage >= 1 && i === 1 ? "bg-laurel-soft text-ink" : ""} ${stage >= 1 && i === 2 ? "bg-porphyry-soft text-ink" : ""}`}>{n}</li>
             ))}
@@ -65,15 +65,15 @@ function Demo() {
                   <span className="min-w-0 basis-full font-semibold text-ink sm:basis-0 sm:flex-1">{w.cardA.title}</span>
                   <span className="text-sm text-muted">{w.cardA.owner}, {w.cardA.due}</span>
                   {stage >= 2 ? (
-                    <span key="ok" className={`inline-flex items-center gap-1 rounded-[2px] bg-ok-soft px-2 text-[13px] font-semibold leading-[22px] text-ok ${pop}`}><Check size={13} />{w.approved}</span>
+                    <span key="ok" className={`inline-flex items-center gap-1 rounded-[2px] bg-ok-soft px-2 text-[0.8125rem] font-semibold leading-[22px] text-ok ${pop}`}><Check size={13} />{w.approved}</span>
                   ) : (
-                    <span className="inline-flex items-center rounded-lg border border-line-strong px-2.5 text-[13px] font-semibold leading-[26px] text-ink">{w.approve}</span>
+                    <span className="inline-flex items-center rounded-lg border border-line-strong px-2.5 text-[0.8125rem] font-semibold leading-[26px] text-ink">{w.approve}</span>
                   )}
                 </div>
                 <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-porphyry-line bg-porphyry-soft px-3 py-2.5 ${pop}`}>
                   <span className="min-w-0 basis-full font-semibold text-ink sm:basis-0 sm:flex-1">{w.cardB.title}</span>
                   <span className="text-sm text-muted">{w.cardB.owner}, {w.cardB.due}</span>
-                  <span className="inline-flex items-center gap-1 rounded-[2px] bg-raised px-2 text-[13px] font-semibold leading-[22px] text-porphyry"><Lock size={13} />{w.sealed}</span>
+                  <span className="inline-flex items-center gap-1 rounded-[2px] bg-raised px-2 text-[0.8125rem] font-semibold leading-[22px] text-porphyry"><Lock size={13} />{w.sealed}</span>
                 </div>
               </>
             ) : null}
@@ -87,7 +87,7 @@ function Demo() {
               <div className={`flex items-center gap-3 rounded-lg border border-line bg-raised px-3 py-2 shadow-1 ${pop}`}>
                 <span className="min-w-0 flex-1 font-semibold text-ink">{w.cardA.title}</span>
                 <span className="text-sm text-muted">{w.cardA.owner}</span>
-                <span className="rounded-[2px] bg-warn-soft px-2 text-[13px] font-semibold leading-[22px] text-warn">{w.cardA.due}</span>
+                <span className="rounded-[2px] bg-warn-soft px-2 text-[0.8125rem] font-semibold leading-[22px] text-warn">{w.cardA.due}</span>
               </div>
             ) : null}
           </div>
