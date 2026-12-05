@@ -1,6 +1,6 @@
 // R-Tier 1. Sensitivity net: keyword and pattern list, versioned in terms.ts. Fail closed.
 import type { CategoryT } from "@/lib/extraction/schema";
-import { TERMS } from "./terms";
+import { SAFE_PHRASES, TERMS } from "./terms";
 
 export type Span = { start: number; end: number; category: CategoryT; text: string };
 export type Scan = { categories: CategoryT[]; spans: Span[] };
@@ -11,6 +11,8 @@ export type Scan = { categories: CategoryT[]; spans: Span[] };
  * - spans: non-overlapping, sorted by start, text === input.slice(start, end). Overlapping hits merge into the earliest category.
  * - Categories covered at minimum: medical (medical leave, diagnosis, surgery, therapy, disability, accommodation), leave (FMLA, leave of absence, parental leave, out on leave),
  *   pay (salary, raise, compensation for a named person, pay cut, bonus amount, garnishment), discipline (write-up, PIP, performance improvement plan, warning, termination, fired),
+ *   performance (90-day review, performance review, probation, not meeting expectations),
+ * - A hit that starts one of SAFE_PHRASES (terms.ts: "raise the topic", "warning about rate limits") is skipped.
  *   investigation (investigation, complaint against, harassment, allegation, whistleblower).
  * - individual_employee is left to the model; the net does not guess names.
  * - Empty or whitespace text -> { categories: [], spans: [] }.
@@ -27,6 +29,7 @@ export function scanSensitivity(text: string): Scan {
   for (const [category, re] of PATTERNS) {
     re.lastIndex = 0;
     for (let m = re.exec(text); m; m = re.exec(text)) {
+      if (m[0].length && SAFE_PHRASES.some((safe) => safe.test(text.slice(m!.index)))) continue;
       hits.push({ start: m.index, end: m.index + m[0].length, category, text: m[0] });
       if (m[0].length === 0) re.lastIndex++;
     }

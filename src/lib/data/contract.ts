@@ -1232,10 +1232,15 @@ export function repoContract(label: string, make: () => Repo): void {
     it("moves a card to a built-in or custom area, logs it, and undo puts it back", async () => {
       const w = await world(make());
       expect(await w.repo.listAreas(OWNER, w.ws.id)).toEqual([]);
-      expect(await w.repo.setAreas(COLLEAGUE, w.ws.id, ["Benefits renewal", " benefits  renewal ", "TA", "", "Policy <refresh>"])).toEqual(["Benefits renewal", "Policy refresh"]);
+      await rejects(w.repo.setAreas(COLLEAGUE, w.ws.id, ["Benefits renewal"]), AccessDenied);
+      expect(await w.repo.myRole(OWNER, w.ws.id)).toBe("owner");
+      expect(await w.repo.myRole(COLLEAGUE, w.ws.id)).toBe("member");
+      expect(await w.repo.myRole(STRANGER, w.ws.id)).toBe(null);
+      expect(await w.repo.setAreas(OWNER, w.ws.id, ["Benefits renewal", " benefits  renewal ", "TA", "", "Policy <refresh>"])).toEqual(["Benefits renewal", "Policy refresh"]);
       expect(await w.repo.listAreas(STRANGER, w.ws.id)).toEqual([]);
       await rejects(w.repo.setAreas(STRANGER, w.ws.id, ["X"]), AccessDenied, NotFound);
-      const moved = await w.repo.setArea(COLLEAGUE, w.standard.id, "Benefits renewal");
+      await rejects(w.repo.setArea(COLLEAGUE, w.standard.id, "Benefits renewal"), AccessDenied);
+      const moved = await w.repo.setArea(OWNER, w.standard.id, "Benefits renewal");
       expect(moved.hrFunction).toBe("Benefits renewal");
       const ev = (await w.repo.listEvents(OWNER, w.standard.id)).at(-1)!;
       expect(ev.action).toBe("area");
@@ -1256,6 +1261,11 @@ export function repoContract(label: string, make: () => Repo): void {
       await rejects(w.repo.acceptProposal(OWNER, p.id, { hrFunction: "Nope" }), AccessDenied);
       expect((await w.repo.acceptProposal(OWNER, p.id, { hrFunction: "Policy refresh" })).hrFunction).toBe("Policy refresh");
       expect((await w.repo.acceptProposal(OWNER, q.id, { hrFunction: "PD" })).hrFunction).toBe("PD");
+      const cm = await w.repo.saveMeeting(COLLEAGUE, w.ws.id, { title: "Mine", notes: "Priya will send the benefits guide to managers by Friday." });
+      const [cp] = await w.repo.saveProposals(COLLEAGUE, cm.id, [proposal({ temp_id: "c1" })]);
+      const mine = await w.repo.acceptProposal(COLLEAGUE, cp.id);
+      expect((await w.repo.setArea(COLLEAGUE, mine.id, "Policy refresh")).hrFunction).toBe("Policy refresh");
+      expect((await w.repo.setArea(OWNER, mine.id, "OPS")).hrFunction).toBe("OPS");
       await w.repo.setAreas(OWNER, w.ws.id, []);
       expect((await w.repo.listItems(OWNER, w.ws.id)).some((i) => i.hrFunction === "Policy refresh")).toBe(true);
     });

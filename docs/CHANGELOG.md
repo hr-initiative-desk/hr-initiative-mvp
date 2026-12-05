@@ -115,3 +115,10 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Settings has an Areas panel: the nine built-in areas plus up to 20 of the desk's own, shared by the whole desk. Removing one keeps the cards already in it.
 - The reader still picks from the nine built-in areas; custom ones are set by people.
 - Repo rule R18 (setArea, listAreas, setAreas, acceptProposal edits.hrFunction), tested on both adapters. Convex schema: workspaces.areas (optional).
+
+## Smarter locks and area roles (2026-12-05)
+- Net terms-v4: a "performance" category (90-day review, performance review, probation, not meeting expectations). Everyday phrases are skipped by a short SAFE_PHRASES list ("raise a concern", "raising awareness", "warning about rate limits"); "raise" and "warning" about a person still seal.
+- Review meetings (post-pass rule 3b): when the notes are a performance review, every item from that meeting is sealed with flag review_meeting. Known limit: the server net does not rerun 3b, so the flag is trusted from the reader; only the creator is affected and can unseal on the board anyway.
+- Approve as shared: a proposal the net sealed for a topic word, naming no one but its owner, can be approved and unsealed in one step. Checked again against edits. Never offered for review meetings, model seals or missing quotes.
+- Area roles (Mo, Dec 5): the reader picks the area; the card's creator or a desk owner changes it; only owners add or remove areas. Repo adds myRole.
+- Prompt extract-v2 adds performance to the sealed topics.

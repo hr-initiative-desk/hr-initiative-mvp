@@ -88,7 +88,7 @@ export function postPass(extraction: ExtractionT, ctx: PostPassContext): Proposa
     }
     // 3b A review meeting seals every item from it.
     if (reviewMeeting) {
-      if (item.sensitivity.level === "standard") flags.push("review_meeting");
+      if (!flags.includes("review_meeting")) flags.push("review_meeting");
       item.sensitivity.level = "sealed";
       if (!item.sensitivity.categories.includes("performance")) item.sensitivity.categories.push("performance");
     }

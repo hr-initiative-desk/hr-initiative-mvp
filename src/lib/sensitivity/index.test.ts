@@ -164,8 +164,12 @@ describe("terms-v4: fewer false locks on general topics", () => {
     expect(cats("Raise the topic at the next huddle.")).toEqual([]);
     expect(cats("The speaker gave a warning about API rate limits.")).toEqual([]);
   });
-  it("still locks pay raises and formal warnings", () => {
-    expect(cats("Approve the merit raise for Ana.")).toContain("pay");
-    expect(cats("Issue a written warning.")).toContain("discipline");
+  it("still locks pay raises and warnings about a person", () => {
+    for (const t of ["Approve the merit raise for Ana.", "Ana's raise starts in January.", "A 5% raise for Kim.", "Raise for Ana in the next cycle.", "Discuss raises."]) expect(cats(t)).toContain("pay");
+    for (const t of ["Issue a written warning.", "Gave him a warning.", "Issue a warning to Sam.", "A warning about his lateness."]) expect(cats(t)).toContain("discipline");
+  });
+  it("skips raise a concern and raising awareness", () => {
+    expect(cats("Maya raised a concern about the schedule.")).toEqual([]);
+    expect(cats("Raising awareness of the new portal.")).toEqual([]);
   });
 });

@@ -47,12 +47,15 @@ export interface Repo {
   listEvents(actor: UserId, itemId: string): Promise<ItemEvent[]>;
   undoEvent(actor: UserId, eventId: string): Promise<Item>;
   setWaitsOn(actor: UserId, itemId: string, waitsOn: string | null): Promise<Item>;
-  /** R18 Areas. setArea moves a readable card to a built-in area or one of the desk's custom areas (else AccessDenied), writes an
-   *  "area" event that undo can reverse, and a no-op writes nothing. acceptProposal takes the same check for edits.hrFunction.
-   *  listAreas returns the desk's custom areas ([] for non-members). setAreas lets any member save the list, cleaned by cleanAreas;
-   *  it never changes cards already in an area that is removed. */
+  /** R18 Areas (Mo, Dec 5: the reader picks; the creator or an owner changes it; only owners create areas).
+   *  setArea: the card's creator or a desk owner (members role "owner") moves a readable card to a built-in area or one of the
+   *  desk's custom areas; anyone else, or an unknown area: AccessDenied. It writes an "area" event that undo can reverse; a no-op
+   *  writes nothing. acceptProposal (creator only already) takes the same area check for edits.hrFunction.
+   *  listAreas returns the desk's custom areas ([] for non-members). setAreas: owners only, list cleaned by cleanAreas; it never
+   *  changes cards already in an area that is removed. myRole: "owner", "member" or null for non-members. */
   setArea(actor: UserId, itemId: string, area: string): Promise<Item>;
   listAreas(actor: UserId, workspaceId: string): Promise<string[]>;
   setAreas(actor: UserId, workspaceId: string, areas: string[]): Promise<string[]>;
+  myRole(actor: UserId, workspaceId: string): Promise<"owner" | "member" | null>;
   boardShareable(actor: UserId, workspaceId: string): Promise<Item[]>;
 }

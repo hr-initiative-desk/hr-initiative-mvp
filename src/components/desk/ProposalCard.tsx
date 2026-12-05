@@ -8,16 +8,13 @@ import type { StoredProposal } from "@/lib/data/types";
 import { AreaSelect, Button, Chip, Field, FunctionChip, Quote, fieldClass } from "@/ui/kit";
 import { shortDate } from "@/ui/format";
 import type { Edits } from "./DeskProvider";
+import { topicOnly } from "@/lib/sensitivity/topicOnly";
+
+export { topicOnly };
 
 export type { Edits };
 
 const TOPIC: Record<string, string> = { individual_employee: "One person", pay: "Pay", discipline: "Discipline", medical: "Medical", leave: "Leave", investigation: "Investigation", performance: "Performance" };
-
-/** Pure: a proposal sealed only because the net matched a topic word, with no one person in it. Such a proposal may be approved as shared. */
-export function topicOnly(d: StoredProposal["data"]): boolean {
-  return d.sensitivity.level === "sealed" && d.flags.includes("sealed_by_net") && !d.flags.includes("review_meeting")
-    && !d.sensitivity.categories.includes("individual_employee") && !d.flags.includes("quote_not_found");
-}
 
 export default function ProposalCard({ p, n, busy, onApprove, onReject, onApproveShared, areas = [] }: {
   p: StoredProposal; n?: number; busy: boolean; onApprove: (edits?: Edits) => void; onReject: () => void; onApproveShared?: (edits?: Edits) => void; areas?: readonly string[];
@@ -44,6 +41,8 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
     [copy.rasci.s, r.support.join(", ")], [copy.rasci.c, r.consult.join(", ")], [copy.rasci.i, r.inform.join(", ")],
   ] as [string, string][]).filter(([, v]) => v);
   const id = `p-${p.id}`;
+  // Re-checked against the edited title and owner, so an edit that names someone takes the one-click share away.
+  const shareable = topicOnly(d, { title: title.trim() || d.title, ownerName: owner.trim() || null }) && !!onApproveShared;
   const topics = d.sensitivity.categories.map((c) => TOPIC[c] ?? c).join(", ");
 
   return (
@@ -60,7 +59,7 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
           {due ? <Chip icon={Clock}>{copy.desk.dueOn(shortDate(due) ?? due)}</Chip> : <Chip tone="warn" icon={Clock}>{copy.desk.dueBlank}</Chip>}
         </div>
         {sealed ? <p className="text-sm text-porphyry">{d.flags.includes("review_meeting") ? copy.desk.reviewReason : d.flags.includes("sealed_by_net") ? copy.desk.netReason : d.sensitivity.reason}</p> : null}
-        {topicOnly(d) && onApproveShared ? <p className="text-sm text-ink-body">{copy.desk.topicOnly}</p> : null}
+        {shareable ? <p className="text-sm text-ink-body">{copy.desk.topicOnly}</p> : null}
         {editing ? (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Field label={copy.areas.label}><AreaSelect id={`${id}-area`} value={area} custom={areas} onChange={setArea} /></Field>
@@ -83,7 +82,7 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
         ) : null}
         <div className="flex flex-wrap gap-2">
           <Button variant="primary" icon={Check} disabled={busy} onClick={() => onApprove(edits())}>{copy.desk.approve}</Button>
-          {topicOnly(d) && onApproveShared ? <Button icon={Unlock} disabled={busy} onClick={() => onApproveShared(edits())}>{copy.desk.approveShared}</Button> : null}
+          {shareable ? <Button icon={Unlock} disabled={busy} onClick={() => onApproveShared!(edits())}>{copy.desk.approveShared}</Button> : null}
           <Button icon={X} disabled={busy} onClick={onReject}>{copy.desk.reject}</Button>
           <Button icon={Pencil} disabled={busy} aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? copy.desk.doneEditing : copy.desk.edit}</Button>
         </div>
