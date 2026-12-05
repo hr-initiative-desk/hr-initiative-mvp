@@ -260,6 +260,8 @@ export default function WorkPage() {
     end: () => { dragRef.current = null; setDragging(null); setOver(null); },
     blur: (i) => { if (held?.id === i.id) { setHeld(null); setSaid(dragCopy.cancelled); } },
     key: (i, e) => {
+      // Holding Space auto-repeats: one press picks up, the next separate press drops.
+      if (e.repeat) { if (e.key === " " || e.key === "Enter") e.preventDefault(); return; }
       const at = held?.id === i.id ? held : null;
       if (e.key === " " || e.key === "Enter") {
         e.preventDefault();

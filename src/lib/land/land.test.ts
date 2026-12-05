@@ -12,5 +12,6 @@ describe("landing targets", () => {
   it("builds a selector that can not break out of its quotes", () => {
     expect(selectorFor({ id: "abc", kind: "item" })).toBe('[data-land="abc"]');
     expect(selectorFor({ id: 'x"]', kind: "element" })).toBe('[id="x\\"]"]');
+    expect(selectorFor({ id: "a\nb", kind: "element" })).toBe('[id="a\\a b"]');
   });
 });

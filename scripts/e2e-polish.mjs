@@ -136,7 +136,7 @@ for (const width of [1280, 390]) {
   // 4. Accessibility menu: text size scales the root, and is remembered.
   const a11yBtn = page.getByRole("button", { name: /^Accessibility/ }).locator("visible=true").first();
   await a11yBtn.click();
-  await page.getByRole("radio", { name: /125%/ }).click();
+  await page.getByRole("button", { name: /125%/ }).click();
   const px = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
   check(`${tag}: text size 125% scales the root`, Math.abs(px - 20) < 0.5, `${px}px`);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/a11y-menu-125-${width}.png` });
@@ -148,6 +148,9 @@ for (const width of [1280, 390]) {
   check(`${tag}: no sideways scroll at 125%`, wide);
   await page.evaluate(() => { localStorage.removeItem("hrid-text"); document.documentElement.removeAttribute("data-text"); });
 
+  // Odd hashes (bad percent-encoding, a newline) must never crash the page.
+  for (const h of ["%E0", "a%0Ab", "%22%5D"]) { await page.goto(`${BASE}/work#${h}`); await page.waitForTimeout(700); }
+  check(`${tag}: odd #hashes do not crash the page`, (await page.locator("main h1").count()) >= 1);
   check(`${tag}: no page errors`, errors.length === 0, errors.join(" | "));
   await page.close();
 }

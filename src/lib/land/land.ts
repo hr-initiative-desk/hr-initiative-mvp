@@ -30,6 +30,8 @@ export function onLandRequest(fn: (t: LandTarget) => void): () => void {
 
 /** CSS selector for a target. Ids are escaped so an odd id can never become a selector of its own. */
 export function selectorFor(t: LandTarget): string {
-  const esc = t.id.replace(/["\\]/g, "\\$&");
+  // Escape quotes and backslashes, and turn control characters (newlines and the like) into CSS hex escapes,
+  // so no id can end the string or make querySelector throw.
+  const esc = t.id.replace(/["\\]/g, "\\$&").replace(/[\u0000-\u001f\u007f]/g, (c) => `\\${c.charCodeAt(0).toString(16)} `);
   return t.kind === "item" ? `[data-land="${esc}"]` : `[id="${esc}"]`;
 }

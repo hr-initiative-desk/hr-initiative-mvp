@@ -30,10 +30,16 @@ export default function A11yMenu({ compact = false }: { compact?: boolean }) {
     if (!open) return;
     const away = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); btn.current?.focus(); } };
+    // The rail menu is placed once when it opens: a resize or a scroll outside it closes it instead of leaving it adrift.
+    // The rail is sticky, so only its own scroll can move the button; the page scrolling under it does not.
+    const drift = () => setOpen(false);
+    const rail = compact ? null : btn.current?.closest("aside");
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
-  }, [open]);
+    window.addEventListener("resize", drift);
+    rail?.addEventListener("scroll", drift);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); window.removeEventListener("resize", drift); rail?.removeEventListener("scroll", drift); };
+  }, [open, compact]);
 
   return (
     <div ref={box} className={compact ? "relative" : "relative w-full"}>
@@ -58,9 +64,9 @@ export default function A11yMenu({ compact = false }: { compact?: boolean }) {
               className="ml-auto inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-stone hover:text-ink active:bg-stone-2"><X size={16} aria-hidden /></button>
           </div>
           <p className="mt-3 text-sm font-semibold">{a11y.textSize}</p>
-          <div role="radiogroup" aria-label={a11y.textSize} className="mt-1.5 grid grid-cols-4 gap-1.5">
+          <div role="group" aria-label={a11y.textSize} className="mt-1.5 grid grid-cols-4 gap-1.5">
             {TEXT_SIZES.map((s) => (
-              <button key={s} type="button" role="radio" aria-checked={size === s} onClick={() => setSize(s)} className={pick(size === s)} title={a11y.sizeName(s)}>
+              <button key={s} type="button" aria-pressed={size === s} onClick={() => setSize(s)} className={pick(size === s)} title={a11y.sizeName(s)}>
                 <span aria-hidden className="font-bold leading-none" style={{ fontSize: `${s * 0.15}px` }}>A</span>
                 <span className="flex items-center gap-0.5 text-xs font-semibold tabular-nums">{size === s ? <Check size={12} aria-hidden /> : null}{s}%</span>
               </button>
@@ -68,9 +74,9 @@ export default function A11yMenu({ compact = false }: { compact?: boolean }) {
           </div>
           <p className="mt-1.5 text-sm text-muted">{a11y.textHint}</p>
           <p className="mt-3 text-sm font-semibold">{a11y.theme}</p>
-          <div role="radiogroup" aria-label={a11y.theme} className="mt-1.5 grid grid-cols-2 gap-1.5">
+          <div role="group" aria-label={a11y.theme} className="mt-1.5 grid grid-cols-2 gap-1.5">
             {(["light", "dark"] as const).map((m) => (
-              <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => { if (mode !== m) toggleMode(); }}
+              <button key={m} type="button" aria-pressed={mode === m} onClick={() => { if (mode !== m) toggleMode(); }}
                 className={`${pick(mode === m)} !flex-row gap-2 text-sm font-semibold`}>
                 {m === "light" ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
                 {m === "light" ? copy.theme.labelLight : copy.theme.labelDark}

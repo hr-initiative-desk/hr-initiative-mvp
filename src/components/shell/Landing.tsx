@@ -2,9 +2,10 @@
 
 // Lands on what a click was about. After a navigation (or right away on the same page) it waits for the target to be
 // drawn and visible, scrolls it to the middle, and gives it a post-it glow that fades (globals: [data-landed]).
-// A link with a #hash gets the same landing. Focus moves to the target so a screen reader starts there too.
+// A link with a #hash gets the same landing. Focus moves to the target so a screen reader starts there too, unless the
+// person has already moved focus somewhere else while the page was loading.
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { clearLanding, onLandRequest, pendingLanding, selectorFor, type LandTarget } from "@/lib/land/land";
 import { copy } from "@/ui/copy";
 
@@ -17,18 +18,31 @@ function visible(el: Element): boolean {
   return el.getClientRects().length > 0;
 }
 
+/** The hash as an id, or null when it is empty, the skip link, or not valid percent-encoding. */
+function hashId(): string | null {
+  try {
+    const h = decodeURIComponent(window.location.hash.slice(1));
+    return h && h !== "main" ? h : null;
+  } catch { return null; }
+}
+
 export default function Landing() {
   const path = usePathname();
   const [said, setSaid] = useState("");
-  const timers = useRef<number[]>([]);
 
   useEffect(() => {
     let poll = 0;
+    const timers: number[] = [];
+    // Everything this run marked, so a cleanup (navigation, strict mode) never leaves a glow or a tabindex behind.
+    const marked = new Set<{ el: HTMLElement; tab: boolean }>();
+    const unmark = (m: { el: HTMLElement; tab: boolean }) => { m.el.removeAttribute("data-landed"); if (m.tab) m.el.removeAttribute("tabindex"); marked.delete(m); };
     const land = (t: LandTarget) => {
       window.clearInterval(poll);
       const started = Date.now();
+      const focusAtStart = document.activeElement;
       const tryNow = () => {
-        const el = [...document.querySelectorAll(selectorFor(t))].find(visible) as HTMLElement | undefined;
+        let el: HTMLElement | undefined;
+        try { el = [...document.querySelectorAll(selectorFor(t))].find(visible) as HTMLElement | undefined; } catch { el = undefined; }
         if (!el) { if (Date.now() - started > WAIT_MS) { window.clearInterval(poll); clearLanding(); } return; }
         window.clearInterval(poll);
         clearLanding();
@@ -38,25 +52,30 @@ export default function Landing() {
         el.removeAttribute("data-landed");
         void el.offsetWidth;
         el.setAttribute("data-landed", "");
-        if (!el.hasAttribute("tabindex") && !/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) el.setAttribute("tabindex", "-1");
-        el.focus({ preventScroll: true });
+        const tab = !el.hasAttribute("tabindex") && !/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(el.tagName);
+        if (tab) el.setAttribute("tabindex", "-1");
+        const moved = document.activeElement !== focusAtStart && document.activeElement !== document.body;
+        if (!moved) el.focus({ preventScroll: true });
         const name = el.getAttribute("data-land-name") ?? el.querySelector("h2,h3")?.textContent ?? "";
         setSaid(name ? copy.land.shown(name) : "");
-        timers.current.push(window.setTimeout(() => el.removeAttribute("data-landed"), GLOW_MS));
+        const m = { el, tab };
+        marked.add(m);
+        timers.push(window.setTimeout(() => unmark(m), GLOW_MS));
       };
       poll = window.setInterval(tryNow, 100);
       tryNow();
     };
-    // The skip link (#main) is a jump, not a landing: no glow for it.
-    const fromHash = () => { const h = decodeURIComponent(window.location.hash.slice(1)); if (h && h !== "main") land({ id: h, kind: "element" }); };
+    const fromHash = () => { const h = hashId(); if (h) land({ id: h, kind: "element" }); };
     const p = pendingLanding();
     if (p) land(p);
     else fromHash();
     const off = onLandRequest(land);
-    const onHash = fromHash;
-    window.addEventListener("hashchange", onHash);
-    const ts = timers.current;
-    return () => { off(); window.removeEventListener("hashchange", onHash); window.clearInterval(poll); ts.forEach((x) => window.clearTimeout(x)); };
+    window.addEventListener("hashchange", fromHash);
+    return () => {
+      off(); window.removeEventListener("hashchange", fromHash); window.clearInterval(poll);
+      timers.forEach((x) => window.clearTimeout(x));
+      [...marked].forEach(unmark);
+    };
   }, [path]);
 
   return <p role="status" aria-live="polite" className="sr-only">{said}</p>;
