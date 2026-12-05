@@ -1,6 +1,6 @@
 // Accessibility sweep with axe-core: every page, light and dark, at 1280 and 390 px, on the guest demo desk.
 // Usage: npm run a11y:live [-- https://other-url]. Needs Playwright with Chromium, like e2e:live.
-// Defaults to the live app. Also scans the quick yes offer and list, the pressure map, an open card drawer and a tour stop. Exits 1 on any violation.
+// Defaults to the live app. Also scans the quick yes offer and list, the pressure map and due radar (tooltip and enlarged view), an open card drawer and a tour stop. Exits 1 on any violation.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
@@ -49,11 +49,46 @@ for (const mode of ["light", "dark"]) {
     await page.waitForTimeout(800);
     await scan(page, `${mode} ${width} quick yes list`);
     await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith("hrid-trust-v1:")) localStorage.removeItem(k); });
+    // People: the RACI table view and the profile editor (the demo desk loads profiles for the guest owner).
+    await page.goto(`${BASE}/people`);
+    await page.waitForTimeout(1500);
+    await page.getByRole("tab", { name: "RACI table" }).click();
+    await page.waitForTimeout(500);
+    await scan(page, `${mode} ${width} /people RACI table`);
+    await page.getByRole("tab", { name: "Web" }).click();
+    const editBtn = page.getByRole("button", { name: /^Edit .+'s profile$/ }).first();
+    if (await editBtn.isVisible().catch(() => false)) {
+      await editBtn.click();
+      await page.waitForTimeout(500);
+      await scan(page, `${mode} ${width} /people profile editor`);
+      await page.keyboard.press("Escape");
+    }
     await page.goto(`${BASE}/work`);
     await page.waitForTimeout(1500);
     await page.getByRole("button", { name: "Pressure map", exact: true }).click();
     await page.waitForTimeout(1500);
     await scan(page, `${mode} ${width} /work pressure map`);
+    // Radar and pressure map: a dot's tooltip and blast radius, then the enlarged view with its filters.
+    await page.locator("section[aria-labelledby=pressure-map-title] [data-viz-dot]").first().focus();
+    await page.waitForTimeout(400);
+    await scan(page, `${mode} ${width} pressure map tooltip`);
+    await page.getByRole("button", { name: /Enlarge the pressure map/ }).click();
+    await page.waitForTimeout(800);
+    await scan(page, `${mode} ${width} pressure map enlarged`);
+    await page.keyboard.press("Escape");
+    await page.goto(`${BASE}/intake`);
+    await page.waitForTimeout(1200);
+    const everything = page.getByText("Show everything").first();
+    if (await everything.isVisible().catch(() => false)) { await everything.click(); await page.waitForTimeout(600); }
+    await page.locator("section[aria-labelledby=radar-title] [data-viz-dot]").first().focus();
+    await page.waitForTimeout(400);
+    await scan(page, `${mode} ${width} due radar tooltip`);
+    await page.getByRole("button", { name: /Enlarge the due radar/ }).click();
+    await page.waitForTimeout(800);
+    await scan(page, `${mode} ${width} due radar enlarged`);
+    await page.keyboard.press("Escape");
+    await page.goto(`${BASE}/work`);
+    await page.waitForTimeout(1500);
     await page.getByRole("button", { name: "Board", exact: true }).click();
     await page.locator("[data-testid=item] button").first().click();
     await page.waitForTimeout(600);
@@ -65,10 +100,35 @@ for (const mode of ["light", "dark"]) {
     await page.getByRole("button", { name: "Open the full brief" }).click();
     await page.waitForTimeout(1200);
     await scan(page, `${mode} ${width} Monday brief broadsheet`);
+    // A tapped number lands on Work with its filter.
+    await page.locator("dialog.broadsheet button[data-stat]:not([disabled])").first().click();
+    await page.waitForURL(/\/work$/);
+    await page.waitForTimeout(1200);
+    await scan(page, `${mode} ${width} Work filtered by a brief number`);
+    await page.getByRole("button", { name: "Show all cards", exact: true }).first().click();
+    await page.goto(`${BASE}/`);
+    await page.waitForTimeout(1500);
+    // Follow-ups: an approved draft (copy, open in mail, mark as sent) and a card drawer with its nudge.
+    await page.locator("[data-testid=followup]").first().getByRole("button", { name: /^Approve the follow-up/ }).click();
+    await page.waitForTimeout(500);
+    await scan(page, `${mode} ${width} follow-up approved`);
+    await page.locator("[data-testid=followup]").first().getByRole("button", { name: /^Open the card/ }).click();
+    await page.waitForTimeout(600);
+    await scan(page, `${mode} ${width} card drawer follow up`);
     await page.keyboard.press("Escape");
+    await page.locator("[data-testid=followup]").first().getByRole("button", { name: "Bring back" }).click();
     await page.locator("[data-tour-start]:visible").first().click();
     await page.waitForTimeout(2000);
     await scan(page, `${mode} ${width} tour stop`);
+    await page.keyboard.press("Escape");
+    // Guide mode: the picker, then a guided step with the hand and caption.
+    await page.getByRole("switch", { name: /Guide/ }).locator("visible=true").click();
+    await page.waitForTimeout(600);
+    await scan(page, `${mode} ${width} guide picker`);
+    await page.getByTestId("guide-picker").getByRole("button", { name: /^Ask the desk a question/ }).click();
+    await page.waitForTimeout(2500);
+    await scan(page, `${mode} ${width} guide step`);
+    await page.getByRole("switch", { name: /Guide/ }).locator("visible=true").click();
     await page.close();
   }
 }

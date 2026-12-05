@@ -4,14 +4,17 @@
 // steps and check-in drafts. Every step waits for a person's yes here; drafts are copied and sent by a person. Sealed work never
 // leaves this browser: only desk.shareableItems are sent, under short refs, and the server's net drops anything it flags.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ClipboardCopy, Loader2, Mic, Send, Sparkles, Square, Volume2, Workflow, X } from "lucide-react";
+import { Check, ClipboardCopy, Loader2, Mail, Mic, Send, Sparkles, Square, Volume2, Workflow, X } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { useListen, useVoice } from "@/components/desk/useVoice";
 import { people } from "@/lib/ask/answer";
 import type { AgentCard, Action, Finish } from "@/lib/agent/tools";
 import { speakable } from "@/lib/voice/script";
 import type { Item, ItemStatus } from "@/lib/data/types";
-import { Button, Chip, Panel, fieldClass } from "@/ui/kit";
+import { Button, Chip, Panel, Quote, fieldClass } from "@/ui/kit";
+import { scanSensitivity } from "@/lib/sensitivity";
+import { mailtoHref, touchesSensitive } from "@/lib/followups/rules";
+import { followups as fu } from "@/ui/copy/followups";
 import { copy } from "@/ui/copy";
 
 type Step = { tool: string; args: Record<string, unknown>; count: number };
@@ -37,7 +40,8 @@ export default function AgentPanel({ now }: { now: Date }) {
 
   // Shareable cards only, each under a short ref so no database id goes to the model.
   const { board, byRef } = useMemo(() => {
-    const items = desk.shareableItems.filter((i) => i.sealed === false);
+    // A card whose notes trip the net stays off the agent board too, so no plan or draft is ever about it.
+    const items = desk.shareableItems.filter((i) => i.sealed === false && !touchesSensitive(i));
     const refOf = new Map(items.map((i, k) => [i.id, `c${k + 1}`]));
     const byRef = new Map<string, Item>(items.map((i) => [refOf.get(i.id)!, i]));
     const board: AgentCard[] = items.map((i) => ({
@@ -175,16 +179,25 @@ export default function AgentPanel({ now }: { now: Date }) {
               <div>
                 <h3 className="text-sm font-bold text-ink">{a.draftsTitle}</h3>
                 <ul className="mt-1.5 flex flex-col gap-2">
-                  {run.finish.drafts.map((d, k) => (
-                    <li key={k} className="rounded-lg border border-line bg-raised p-3" data-testid="agent-draft">
-                      <p className="text-sm font-semibold text-muted">{a.to(d.to)}</p>
-                      <p className="mt-1 whitespace-pre-wrap text-[15px] text-ink">{d.text}</p>
-                      <div className="mt-2 flex items-center gap-2">
-                        <Button size="sm" icon={ClipboardCopy} aria-label={a.copyFor(d.to)} onClick={async () => { try { await navigator.clipboard.writeText(d.text); setCopied(k); setTimeout(() => setCopied(null), 2500); } catch { /* clipboard blocked */ } }}>{a.copy}</Button>
-                        <span role="status">{copied === k ? <Chip tone="ok" icon={Check}>{a.copied}</Chip> : null}</span>
-                      </div>
-                    </li>
-                  ))}
+                  {run.finish.drafts.map((d, k) => {
+                    // Every draft quotes the notes of the cards it is about (shareable cards only, and only quotes the net clears).
+                    const quotes = d.about.map((r) => run.cards.get(r)).map((c) => (c ? desk.shareableItems.find((i) => i.id === c.id && i.sealed === false)?.sourceQuote?.trim() : undefined))
+                      .filter((q): q is string => !!q && scanSensitivity(q).categories.length === 0);
+                    const full = quotes.length ? `${d.text}\n\n${fu.source}: ${quotes.map((q) => `"${q}"`).join(" ")}` : d.text;
+                    const subject = fu.agentSubject(d.about.length === 1 ? run.cards.get(d.about[0])?.title ?? null : null);
+                    return (
+                      <li key={k} className="rounded-lg border border-line bg-raised p-3" data-testid="agent-draft">
+                        <p className="text-sm font-semibold text-muted">{a.to(d.to)}</p>
+                        <p className="mt-1 whitespace-pre-wrap text-[15px] text-ink">{d.text}</p>
+                        {quotes.length ? <div className="mt-2 flex flex-col gap-1.5"><p className="text-xs font-semibold text-muted">{fu.source}</p>{quotes.map((q, n) => <Quote key={n}>{q}</Quote>)}</div> : null}
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <Button size="sm" icon={ClipboardCopy} aria-label={a.copyFor(d.to)} onClick={async () => { try { await navigator.clipboard.writeText(full); setCopied(k); setTimeout(() => setCopied(null), 2500); } catch { /* clipboard blocked */ } }}>{a.copy}</Button>
+                          <a href={mailtoHref({ subject, text: full })} aria-label={fu.mailFor(d.to)} title={fu.mailNote} className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border border-line-strong bg-raised px-3 text-sm font-semibold text-ink transition-colors duration-150 hover:border-muted hover:bg-stone active:bg-stone-2"><Mail size={16} aria-hidden />{fu.mail}</a>
+                          <span role="status">{copied === k ? <Chip tone="ok" icon={Check}>{a.copied}</Chip> : null}</span>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             ) : null}

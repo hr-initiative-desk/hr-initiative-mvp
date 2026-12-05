@@ -23,7 +23,7 @@ The biggest risk for judging is **Intake after "Try with sample meetings"**. A g
 | 5 | Phone menu hides People and Live room | **Fixed** in PR 85 (merged as 89) |
 | 6 | Viewing as resets to You on refresh | **Fixed** in PR 78 (merged as 81) |
 | 7 | Empty "Other work" project after the sample meetings | Open |
-| 8 | A quick double click moves a second card | Being fixed next |
+| 8 | A quick double click moves a second card | Fix in PR 95 (board item 40) |
 | 9 | Blank owners can be approved without a nudge | Open question for Mo |
 | 10 | Laptops card sits under Open enrollment 2027 | Open question for Mo (seed data, technically right) |
 

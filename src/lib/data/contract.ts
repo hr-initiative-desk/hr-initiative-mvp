@@ -1270,4 +1270,27 @@ export function repoContract(label: string, make: () => Repo): void {
       expect((await w.repo.listItems(OWNER, w.ws.id)).some((i) => i.hrFunction === "Policy refresh")).toBe(true);
     });
   });
+
+  describe(`${label}: R19 profiles`, () => {
+    it("members read, only owners write, and the list is cleaned", async () => {
+      const w = await world(make());
+      expect(await w.repo.listProfiles(OWNER, w.ws.id)).toEqual([]);
+      const dana = { name: " Dana  Reyes ", title: "Benefits partner", areas: ["tr", "Wellbeing"], startDate: "2021-08-16" };
+      await rejects(w.repo.setProfiles(COLLEAGUE, w.ws.id, [dana]), AccessDenied);
+      await rejects(w.repo.setProfiles(STRANGER, w.ws.id, [dana]), AccessDenied, NotFound);
+      const saved = await w.repo.setProfiles(OWNER, w.ws.id, [dana, { name: "", title: null, areas: [], startDate: null }, { name: "Ann", title: null, areas: ["ON"], startDate: "2024-02-30" }]);
+      expect(saved).toEqual([{ name: "Ann", title: null, areas: ["ON"], startDate: null }, { name: "Dana Reyes", title: "Benefits partner", areas: ["TR", "Wellbeing"], startDate: "2021-08-16" }]);
+      expect(await w.repo.listProfiles(COLLEAGUE, w.ws.id)).toEqual(saved);
+      expect(await w.repo.listProfiles(STRANGER, w.ws.id)).toEqual([]);
+      expect(await w.repo.setProfiles(OWNER, w.ws.id, [])).toEqual([]);
+    });
+    it("upsertProfile changes one person and keeps the rest", async () => {
+      const w = await world(make());
+      await w.repo.setProfiles(OWNER, w.ws.id, [{ name: "Ann", title: "A", areas: [], startDate: null }, { name: "Bo", title: "B", areas: [], startDate: null }]);
+      await rejects(w.repo.upsertProfile(COLLEAGUE, w.ws.id, { name: "Ann", title: "X", areas: [], startDate: null }), AccessDenied);
+      await rejects(w.repo.upsertProfile(OWNER, w.ws.id, { name: "  ", title: "X", areas: [], startDate: null }), AccessDenied);
+      const out = await w.repo.upsertProfile(OWNER, w.ws.id, { name: "ann", title: "Lead", areas: ["ON"], startDate: null });
+      expect(out.map((p) => [p.name, p.title])).toEqual([["ann", "Lead"], ["Bo", "B"]]);
+    });
+  });
 }

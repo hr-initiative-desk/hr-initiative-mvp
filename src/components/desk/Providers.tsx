@@ -9,7 +9,7 @@ import { makeFunctionReference } from "convex/server";
 import { convexClient } from "@/components/ConvexClerk";
 import { createConvexRepo, type Transport } from "@/lib/data/convex";
 import { backendMode } from "@/lib/config";
-import { DeskCore, type DeskInfo, type DeskPerson, type LiveSource, type Notice } from "./DeskProvider";
+import { DeskCore, type DeskInfo, type DeskPerson, type LiveSource, type McpCall, type McpToken, type Notice } from "./DeskProvider";
 import { copy } from "@/ui/copy";
 
 function LiveDeskProvider({ children }: { children: ReactNode }) {
@@ -50,10 +50,16 @@ function LiveDeskProvider({ children }: { children: ReactNode }) {
     if (!transport || !workspaceId || !user || !isAuthenticated) return null;
     return {
       repo: createConvexRepo(transport),
-      me: { id: user.id, name: name || user.id },
+      me: { id: user.id, name: name || user.id, image: user.hasImage ? user.imageUrl : null },
       workspaceId,
       listMembers: () => transport.query("", "desk:listMembers", { workspaceId }) as Promise<{ userId: string; name: string }[]>,
       myInvites: () => transport.query("", "desk:myInvites", {}) as Promise<{ itemId: string; from: string }[]>,
+      connect: {
+        tokens: () => transport.query("", "mcp:myTokens", { workspaceId }) as Promise<McpToken[]>,
+        create: async (label, scope, token) => ((await transport.mutation("", "mcp:createToken", { workspaceId, label, scope, token })) as { id: string }).id,
+        revoke: async (tokenId) => { await transport.mutation("", "mcp:revokeToken", { tokenId }); },
+        calls: () => transport.query("", "mcp:myCalls", { workspaceId }) as Promise<McpCall[]>,
+      },
       admin: {
         currentDesk: () => transport.query("", "demo:currentDesk", {}) as Promise<DeskInfo | null>,
         people: () => transport.query("", "admin:deskPeople", {}) as Promise<DeskPerson[]>,

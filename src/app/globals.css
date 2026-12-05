@@ -43,6 +43,12 @@
   --w-ex: #ddebf1; --w-ex-ink: #164a5e; --w-ex-mark: #2b7a99;
   --w-ops: #e4e8ee; --w-ops-ink: #2f3b4c; --w-ops-mark: #55657d;
   --w-off: #efe5de; --w-off-ink: #5a3a28; --w-off-mark: #8a5e44;
+  /* Accountability roles (R, A, S, C, I): one hue each, plus a line pattern and a letter, so color is never the only cue. */
+  --role-r: #e1ecf5; --role-r-ink: #164a6c; --role-r-mark: #1d6fa5;
+  --role-a: #f7e4d9; --role-a-ink: #6e2e0e; --role-a-mark: #b04f1c;
+  --role-s: #e0efe5; --role-s-ink: #1f5a3a; --role-s-mark: #2d7a4f;
+  --role-c: #ede3f3; --role-c-ink: #4e2a6b; --role-c-mark: #7b4ba3;
+  --role-i: #eceae5; --role-i-ink: #3f4248; --role-i-mark: #6b6f78;
   color-scheme: light;
 }
 
@@ -86,6 +92,11 @@
     --w-ex: #13303b; --w-ex-ink: #a9d8ea; --w-ex-mark: #6ec3e0;
     --w-ops: #1e2530; --w-ops-ink: #bcc7d6; --w-ops-mark: #8fa1ba;
     --w-off: #2e2119; --w-off-ink: #e3c8b6; --w-off-mark: #c49a80;
+    --role-r: #142a3a; --role-r-ink: #b5d8f2; --role-r-mark: #7cb8e4;
+    --role-a: #3a1e12; --role-a-ink: #f3bc9f; --role-a-mark: #f0a072;
+    --role-s: #14301f; --role-s-ink: #a8ddbc; --role-s-mark: #7fd3a2;
+    --role-c: #2a1e36; --role-c-ink: #d7c2ea; --role-c-mark: #b993db;
+    --role-i: #262a31; --role-i-ink: #d7d3cb; --role-i-mark: #a7a9ae;
     color-scheme: dark;
   }
 }
@@ -129,6 +140,11 @@
   --w-ex: #13303b; --w-ex-ink: #a9d8ea; --w-ex-mark: #6ec3e0;
   --w-ops: #1e2530; --w-ops-ink: #bcc7d6; --w-ops-mark: #8fa1ba;
   --w-off: #2e2119; --w-off-ink: #e3c8b6; --w-off-mark: #c49a80;
+  --role-r: #142a3a; --role-r-ink: #b5d8f2; --role-r-mark: #7cb8e4;
+  --role-a: #3a1e12; --role-a-ink: #f3bc9f; --role-a-mark: #f0a072;
+  --role-s: #14301f; --role-s-ink: #a8ddbc; --role-s-mark: #7fd3a2;
+  --role-c: #2a1e36; --role-c-ink: #d7c2ea; --role-c-mark: #b993db;
+  --role-i: #262a31; --role-i-ink: #d7d3cb; --role-i-mark: #a7a9ae;
   color-scheme: dark;
 }
 
@@ -187,6 +203,21 @@
   --color-w-off: var(--w-off);
   --color-w-off-ink: var(--w-off-ink);
   --color-w-off-mark: var(--w-off-mark);
+  --color-role-r: var(--role-r);
+  --color-role-r-ink: var(--role-r-ink);
+  --color-role-r-mark: var(--role-r-mark);
+  --color-role-a: var(--role-a);
+  --color-role-a-ink: var(--role-a-ink);
+  --color-role-a-mark: var(--role-a-mark);
+  --color-role-s: var(--role-s);
+  --color-role-s-ink: var(--role-s-ink);
+  --color-role-s-mark: var(--role-s-mark);
+  --color-role-c: var(--role-c);
+  --color-role-c-ink: var(--role-c-ink);
+  --color-role-c-mark: var(--role-c-mark);
+  --color-role-i: var(--role-i);
+  --color-role-i-ink: var(--role-i-ink);
+  --color-role-i-mark: var(--role-i-mark);
   --shadow-1: var(--sh-1);
   --shadow-2: var(--sh-2);
   --font-display: var(--font-cinzel), Georgia, serif;
@@ -270,3 +301,17 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
   dialog.broadsheet [data-paper-part], dialog.broadsheet article article, dialog.broadsheet figure { break-inside: avoid; animation: none !important; }
   @page { margin: 14mm; }
 }
+
+/* Radar and pressure map dots (src/components/desk/viz): a 2 px focus ring for keyboard focus only; lines draw themselves. */
+.viz-dot:focus { outline: none; }
+.viz-dot .viz-focus { opacity: 0; }
+.viz-dot:focus-visible .viz-focus { opacity: 1; }
+@keyframes viz-draw { from { stroke-dashoffset: 120; opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .viz-dialog { animation: none; } }
+
+/* Guide mode: the hand taps once (a small press and one 2 px ring that opens and fades). Off under reduced motion. */
+@keyframes guide-tap { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.7); opacity: 0; } }
+@keyframes guide-press { 0%, 100% { transform: scale(1); } 45% { transform: scale(.86); } }
+.guide-tap { animation: guide-tap .5s ease-out forwards; }
+.guide-hand { animation: guide-press .32s ease-out; transform-origin: 36% 8%; }
+@media (prefers-reduced-motion: reduce) { .guide-tap, .guide-hand { animation: none; } .guide-tap { opacity: 0; } }

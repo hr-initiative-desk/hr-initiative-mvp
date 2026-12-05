@@ -11,16 +11,18 @@ import { trust as trustCopy } from "@/ui/copy/trust";
 import { topicOnly } from "@/lib/sensitivity/topicOnly";
 import { copy } from "@/ui/copy";
 import { toast } from "@/ui/copy/toast";
+import { profiles as profilesCopy } from "@/ui/copy/profiles";
 import { createLocalRepo } from "@/lib/data/local";
 import type { Repo } from "@/lib/data/repo";
 import { loadDemo } from "@/lib/demo/load";
-import { AccessDenied, Conflict, NotFound, type Item, type ItemEvent, type ItemStatus, type Meeting, type StoredProposal } from "@/lib/data/types";
+import { AccessDenied, Conflict, NotFound, type Item, type ItemEvent, type ItemStatus, type Meeting, type Profile, type StoredProposal } from "@/lib/data/types";
 import { DEMO_USERS, SEED_MEETING } from "@/lib/data/seed";
 import type { ExtractResult } from "@/lib/ai/extract";
 import type { Reader } from "@/lib/ai/select";
 import { DESK_HANDOFF_KEY } from "@/lib/room/transcript";
 import { handNotes, handProposal, type HandInput } from "@/lib/extraction/hand";
 import { NO_PROJECT, summarize, type ProjectSummary } from "@/lib/projects/summary";
+import type { BriefFilter } from "@/lib/brief/filter";
 import { readWho, saveWho, tabStore } from "@/lib/viewer/stored";
 
 const DATA_KEY = "hrid-data-v1";
@@ -40,12 +42,24 @@ export type Draft = { title: string; date: string; notes: string; project: strin
 /** What the live (signed-in) desk needs beyond the Repo. */
 export type LiveSource = {
   repo: Repo;
-  me: { id: string; name: string };
+  /** image: the sign-in picture (Clerk), shown on this person's own avatar chip. */
+  me: { id: string; name: string; image?: string | null };
   workspaceId: string;
   listMembers(): Promise<Member[]>;
   myInvites(): Promise<{ itemId: string; from: string }[]>;
   /** Settings and admin (convex/demo.ts, convex/admin.ts). The server checks the owner role on every call. */
   admin?: DeskAdmin;
+  /** Connect Claude or ChatGPT (convex/mcp.ts). The server checks the caller on every call. */
+  connect?: DeskConnect;
+};
+
+export type McpToken = { id: string; label: string; scope: "read" | "propose"; prefix: string; createdAt: string; lastUsedAt: string | null };
+export type McpCall = { id: string; tool: string; ok: boolean; count: number; at: string; app: string };
+export type DeskConnect = {
+  tokens(): Promise<McpToken[]>;
+  create(label: string, scope: "read" | "propose", token: string): Promise<string>;
+  revoke(id: string): Promise<void>;
+  calls(): Promise<McpCall[]>;
 };
 
 export type DeskInfo = { workspaceId: string; name: string; role: "owner" | "member"; generation: number };
@@ -118,6 +132,9 @@ export type DeskState = {
   /** The project picked in the rail; null shows every project. */
   project: string | null;
   setProject(p: string | null): void;
+  /** A Monday brief number tapped through to Work: show only the cards it counted. Null shows everything. */
+  workFilter: BriefFilter | null;
+  setWorkFilter(f: BriefFilter | null): void;
   loadSample(): void;
   readers: Reader[];
   reader: Reader;
@@ -154,6 +171,12 @@ export type DeskState = {
   /** The viewer's role on this desk: owners create areas and can change any card's area. */
   role: "owner" | "member" | null;
   setAreas(list: string[]): Promise<boolean>;
+  /** R19 people profiles (title, owned areas, start date). Everyone reads; owners edit. They drive owner suggestions. */
+  profiles: Profile[];
+  /** Saves one profile (replacing the one with the same name). Owners only; the server checks. */
+  saveProfile(p: Profile): Promise<boolean>;
+  /** The viewer's own sign-in picture, when signed in. */
+  meImage: string | null;
   /** Moves a card to another area; written to history and undoable. */
   setArea(i: Item, area: string): Promise<boolean>;
   /** Resolves true only when the change was saved (false on a conflict, a refusal, or a click while the card is busy). */
@@ -195,6 +218,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
 
   const [draft, setDraftState] = useState<Draft>({ title: "", date: "", notes: "", project: "" });
   const [project, setProject] = useState<string | null>(null);
+  const [workFilter, setWorkFilter] = useState<BriefFilter | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [readers, setReaders] = useState<Reader[]>(["local"]);
@@ -213,6 +237,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [proposals, setProposals] = useState<StoredProposal[]>([]);
   const [areas, setAreasState] = useState<string[]>([]);
+  const [profiles, setProfilesState] = useState<Profile[]>([]);
   const [role, setRole] = useState<"owner" | "member" | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   // False until the first snapshot lands, so panels never read an empty desk as "nothing here".
@@ -235,16 +260,17 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     return () => { alive = false; };
   }, [live, joining]);
 
-  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: Item[]; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[]; ar: string[]; role: "owner" | "member" | null };
+  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: Item[]; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[]; ar: string[]; role: "owner" | "member" | null; pf: Profile[] };
   const load = useCallback(async (): Promise<Snap | null> => {
     if (!repo || !meta) return null;
-    const [ms, ps, is, sh, ar, role] = await Promise.all([
+    const [ms, ps, is, sh, ar, role, pf] = await Promise.all([
       repo.listMeetings(actor.id, meta.workspaceId),
       repo.listProposals(actor.id, meta.workspaceId, { status: "open" }),
       repo.listItems(actor.id, meta.workspaceId),
       repo.boardShareable(actor.id, meta.workspaceId),
       repo.listAreas(actor.id, meta.workspaceId).catch(() => [] as string[]),
       repo.myRole(actor.id, meta.workspaceId).catch(() => null),
+      repo.listProfiles(actor.id, meta.workspaceId).catch(() => [] as Profile[]),
     ]);
     const evs: Record<string, ItemEvent | undefined> = {};
     const all: Record<string, ItemEvent[]> = {};
@@ -257,12 +283,12 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       if (list.some((e) => e.action === "invited")) inv.add(i.id);
     });
     const [mem, pend] = live ? await Promise.all([live.listMembers(), live.myInvites()]) : [[], []];
-    return { ms, ps, is, evs, all, sh, inv, mem, pend, ar, role };
+    return { ms, ps, is, evs, all, sh, inv, mem, pend, ar, role, pf };
   }, [repo, meta, actor.id, live]);
   const apply = useCallback((s: Snap | null) => {
     if (!s) return;
     setLoaded(true);
-    setMeetings(s.ms); setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setHistory(s.all); setShareable(s.sh.length); setShareableItems(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend); setAreasState(s.ar); setRole(s.role);
+    setMeetings(s.ms); setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setHistory(s.all); setShareable(s.sh.length); setShareableItems(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend); setAreasState(s.ar); setRole(s.role); setProfilesState(s.pf);
   }, []);
   const refresh = useCallback(async () => apply(await load()), [apply, load]);
 
@@ -468,12 +494,12 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     mode: live ? "live" : joining ? "joining" : repo ? "guest" : "loading",
     live, repo, workspaceId: meta?.workspaceId ?? null,
     actor, personName: live ? live.me.name : null,
-    who, setWho: (w) => { setWhoState(w); setShareableItems([]); setNotice(null); setOpenId(null); }, other,
+    who, setWho: (w) => { setWhoState(w); setShareableItems([]); setNotice(null); setOpenId(null); setWorkFilter(null); }, other,
     viewerIsColleague: !live && who === "colleague",
     members, nameOf,
     meetings, proposals, items, history, lastEvent, shareable, shareableItems, invited, sharedLocal: meta?.shared ?? [], pendingShares,
     draft, setDraft: (d) => setDraftState((s) => ({ ...s, ...d })),
-    projects, project: picked, setProject,
+    projects, project: picked, setProject, workFilter, setWorkFilter,
     openId: openId && items.some((i) => i.id === openId) ? openId : null, openItem: setOpenId,
     loadSample: () => setDraftState({ notes: SEED_MEETING.notes, title: SEED_MEETING.title, date: SEED_MEETING.meetingDate, project: copy.projects.sampleProject }),
     readers, reader, setReader, outage, setOutage, handOpen, setHandOpen,
@@ -514,7 +540,8 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
         for (let i = 0; i < mine.length; i += 10) await Promise.all(mine.slice(i, i + 10).map((p) => repo.rejectProposal(actor.id, p.id)));
       }, copy.sources.cleared(mine.length), "clear-sourced");
     },
-    areas, role,
+    areas, role, profiles, meImage: live?.me.image ?? null,
+    saveProfile: (pr) => act(async () => { if (meta) setProfilesState(await repo!.upsertProfile(actor.id, meta.workspaceId, pr)); }, profilesCopy.saved, "profiles"),
     setAreas: (list) => act(async () => { if (meta) setAreasState(await repo!.setAreas(actor.id, meta.workspaceId, list)); }, copy.areas.saved, "areas"),
     setArea: (i, area) => act(() => repo!.setArea(actor.id, i.id, area), undefined, `i:${i.id}`),
     move: (i, to) => undoable(i, () => repo!.moveItem(actor.id, i.id, to, { expected: i.status }), toast.moved(to === "done" ? copy.lanes.done : to === "in_progress" ? copy.lanes.inProgress : copy.lanes.open), (e) => e.action === "moved" && e.after?.status === to),
@@ -536,7 +563,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     reset: async () => {
       try { localStorage.removeItem(DATA_KEY); localStorage.removeItem(META_KEY); } catch { /* demo only */ }
       const b = await boot();
-      setRepo(b.repo); setMeta(b.meta); setWhoState("you"); setDraftState({ title: "", date: "", notes: "", project: "" }); setProject(null); setNotice(null);
+      setRepo(b.repo); setMeta(b.meta); setWhoState("you"); setDraftState({ title: "", date: "", notes: "", project: "" }); setProject(null); setWorkFilter(null); setNotice(null);
     },
     loadDemo: loadDemoNow, demoBusy,
     refresh,
