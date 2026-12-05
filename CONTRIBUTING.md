@@ -45,4 +45,6 @@ You can add real work without touching Git. Pick a task from the menu (test meet
 
 The full menu, with a copy-paste prompt, time estimate, hand-in route and "done" check for each task, is in the team document "Ways to contribute to HR Initiative Desk" and summarized in section 19 of `docs/product/PRD.html`. Ground rules: fictional data only, nothing that scores or ranks a person, no long dashes.
 
+Have Claude Code (or another coding AI) and a local copy of the repo? There is a code lane too: add edge-case tests to a helper that already has tests, apply a copy review to `src/ui/copy.ts`, add fixtures to `evals/fixtures/all-fixtures.md`, make one small accessibility fix, or add a translation file. One task per pull request, about 3 files, and `npm run verify` must pass. Off limits: `convex/`, `src/lib/sensitivity`, `src/lib/envelope.ts`, `src/lib/ai`, sign-in and keys, `package.json`, the lockfile and `.github/`. Write those up and post them instead. Never paste a key or add a `.env` file.
+
 Curious about GitHub? A first pull request is three steps: click the pencil icon on a file on GitHub, choose "Create a new branch and start a pull request", and post the link. The Saturday PR clinic playbook has screenshots.

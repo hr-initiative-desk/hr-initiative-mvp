@@ -158,6 +158,8 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Settings, Team: the only owner no longer sees "Make member" (the server already refused it).
 - Settings, Demo desk: the lock and sealed color sat on "15 cards on the board"; they now sit on "2 sealed cards".
 - Checked: `npm run verify`, `e2e:live` 60/60 and `a11y:live` 0 violations on a local production build.
+- Code lane added to the contributor menu (tests, copy, fixtures, a11y fix, translation) with off-limits paths.
+
 
 ## Shorter titles from the built-in reader (2026-12-05)
 - The free built-in reader now titles a proposal with the action, not the whole sentence: "Two recruiter seats are open. Marcus Lee will post both roles by December 12" becomes "Post both roles". It drops a trailing due date (the date has its own field), turns "it" into what it points at, never cuts a word in half (80 characters), keeps the whole sentence when the action alone is under three words, and never turns a negation into a command. The source quote is unchanged, and the sensitivity net still reads the whole quote.
