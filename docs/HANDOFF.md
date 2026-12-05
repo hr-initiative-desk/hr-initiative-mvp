@@ -7,8 +7,13 @@ History below is append-only. Newest entry at the bottom.
 D-004 to D-020 are reserved for the main build thread. Runs G0 and later record new decisions in `docs/DECISIONS.md` only with ids from that range, assigned by the main thread.
 
 ## Current state
-- Merged to main: PR 4 (G2), PR 5 (G3), PR 6 (OpenAI second reader), PR 7 (safe retries and races), PR 8 (AI fallback and reader dropdown), PR 9 (room typed notes). Draft PR 3 (mockups) is still open.
-- Next: Mo follows `docs/VERCEL_SETUP.md` for the public link; LiveKit keys tomorrow; a signed-in two-person check on the live link.
+Updated Sat Dec 5, 2026, 2 AM ET. Open flags are as of the Dec 4 evening handoff; Mo, please correct any that are already done.
+- Live: https://hr-initiative-mvp.vercel.app/ (production deploys from `main`). Latest on `main`: PR 33, "Room: mute pauses dictation, one listener, clear state colors".
+- Merged since the Dec 4 evening handoff (details in `docs/CHANGELOG.md`): five demo projects (R16), Ask the desk and Top three, accountability web, card drawer and due radar, pressure map, guided tour and welcome banner, accessibility sweep (0 violations in 36 scans), Loom demo script, room updates. Draft PR 3 (mockups) stays open on purpose.
+- Tests: 455 at the last `docs/BUILD_LOG.md` row; `npm run verify` green.
+- Still NOT RUN: real Claude or OpenAI reading on live, a signed-in two person walk on live, LiveKit audio, Codex review.
+- Waiting on Mo: turn off Clerk open sign-up before judges get the link; scope `CONVEX_DEPLOY_KEY` to Production only; add `ANTHROPIC_API_KEY` in Vercel; branch protection.
+- Next (team PR plan, Sat Dec 5): README for judges; eval fixtures in `evals/fixtures/`; an eval runner; the real Claude check; the signed-in check; the LiveKit room with notes-only as the fallback; review leftovers (`myInvites` after a reset, M4); this update. All PRs merged by about 8 PM; freeze Saturday night; submit Sun Dec 6, 9:30 AM ET.
 
 ## History
 
