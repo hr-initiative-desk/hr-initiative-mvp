@@ -189,3 +189,8 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Labels and common HR topic words never become owners, at the start of a line too: "Legal will", "The Team will", "Monday will", "Open Enrollment will", "Benefits Fair will" stay blank. Before this, a line opening with "Open Enrollment will" gave "Open" on main.
 - Tests first (watched to fail, including Mo's probe line), `npm run verify` green (810 tests), `npm run eval` unchanged: 3 known safety failures, 91% items found, 90% quality.
 - Found in the Task 2 judge walkthrough by Akbari (Group 40).
+
+## Phone menu shows every page (2026-12-05)
+- On a phone the top menu row scrolled sideways, so People was cut in half and Live room was off screen with no hint. Below 640 px the five pages now share the row, icon over a short label, so all five show at once (a long label wraps to two lines at 320 px instead of being cut). The Intake count sits in the corner of its tab. From 640 px up and on the laptop side rail nothing changes.
+- Checked by hand on `npm run dev` at 320, 390, 768 and 1280 px: no sideways scroll, no label cut, every tab at least 42 px tall. NOT RUN: `a11y:live` (Playwright is not installed on this machine), `e2e:live`.
+- Found in the Task 2 judge walkthrough by Akbari (Group 40).

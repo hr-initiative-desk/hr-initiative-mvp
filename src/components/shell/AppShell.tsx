@@ -43,21 +43,25 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const waiting = desk.proposals.length;
   const guest = desk.mode === "guest";
 
+  // Compact (top bar): on a phone the five pages share the row, icon over a short label, so none hides off screen.
+  // From sm up the row has room for icon and label side by side.
   const nav = (compact: boolean) => (
-    <nav aria-label={copy.nav.label} data-tour="nav" className={compact ? "flex gap-1 overflow-x-auto" : "flex flex-col gap-0.5"}>
+    <nav aria-label={copy.nav.label} data-tour="nav" className={compact ? "grid grid-cols-5 gap-1 sm:flex sm:overflow-x-auto" : "flex flex-col gap-0.5"}>
       {NAV.map(({ key, href, icon: Icon }) => (
         <Link
           key={key}
           href={href}
           title={copy.nav.hints[key]}
           aria-current={current === key ? "page" : undefined}
-          className={`flex min-h-[42px] shrink-0 items-center gap-3 rounded-lg border px-2.5 font-semibold no-underline transition-colors ${
+          className={`relative flex min-h-[42px] min-w-0 shrink-0 items-center rounded-lg border font-semibold no-underline transition-colors ${
+            compact ? "flex-col justify-center gap-0.5 px-1 py-1 text-xs sm:flex-row sm:gap-3 sm:px-2.5 sm:py-0 sm:text-base" : "gap-3 px-2.5"
+          } ${
             current === key ? "border-rail-line bg-rail-sel text-on-rail" : "border-transparent text-on-rail-muted hover:bg-rail-2 hover:text-on-rail"
           }`}
         >
           <Icon size={18} aria-hidden className={current === key ? "text-[#D9B45E]" : undefined} />
-          <span>{label(key)}</span>
-          {key === "intake" && waiting ? <b className="ml-auto rounded-[2px] bg-[#D9B45E] px-1.5 text-xs leading-5 text-[#16181C]">{waiting}</b> : null}
+          <span className={compact ? "max-w-full text-center leading-tight sm:text-left" : undefined}>{label(key)}</span>
+          {key === "intake" && waiting ? <b className={`rounded-[2px] bg-[#D9B45E] px-1.5 text-xs leading-5 text-[#16181C] ${compact ? "absolute right-0.5 top-0.5 leading-4 sm:static sm:ml-auto sm:leading-5" : "ml-auto"}`}>{waiting}</b> : null}
         </Link>
       ))}
     </nav>
