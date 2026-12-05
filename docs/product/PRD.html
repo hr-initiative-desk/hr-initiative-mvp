@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HR Initiative Desk PRD v2.1</title>
+<title>HR Initiative Desk PRD v2.2</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
@@ -159,7 +159,7 @@ td .chip{margin:0}
 <div class="wrap">
 <h1>HR Initiative Desk: product requirements</h1>
 <p class="lede">Meeting notes in, approved HR action items out, with sealed work that stays sealed. This version reflects what is live on main today, what is being built now, and what comes after the hackathon. New here? Read sections 1 and 2.</p>
-<div class="meta"><span class="chip">Version 2.0</span><span class="chip n">Status: ready for the team</span><span class="chip n">Author: Mohales Deis, drafted with Claude</span><span class="chip n">Sat Dec 5, 2026</span><span class="chip n">Task Management App track</span></div>
+<div class="meta"><span class="chip">Version 2.2</span><span class="chip n">Status: ready for the team</span><span class="chip n">Author: Mohales Deis, drafted with Claude</span><span class="chip n">Sat Dec 5, 2026</span><span class="chip n">Task Management App track</span></div>
 <div class="share"><a class="btn" href="https://hr-initiative-mvp.vercel.app/?demo=1">Open the live demo</a><span class="small muted">No sign in. Every name in the demo is fictional.</span></div>
 <div class="kpis">
 <div class="kpi"><b>0</b><span>sealed items a colleague can read, on any page</span></div>
@@ -192,8 +192,8 @@ td .chip{margin:0}
 <div class="two" style="margin-top:22px;align-items:start">
 <div class="callout s"><b class="big">Not yet verified</b>
 <ul style="margin:0;padding-left:20px">
-<li>A signed-in, two person walk through the whole flow on the live link.</li>
-<li>Live Granola and Tactiq sync against real accounts (the OAuth flow is built and tested, but needs a person to sign in).</li>
+<li>A signed-in, two person walk on the live link. A one person signed-in walk and a desk reset were done on Dec 5 (PR 72, 73 fixed what it found).</li>
+
 <li>Spoken audio heard by a person (the voice is verified as valid audio and by script, not by ear), and a real microphone question.</li>
 <li>Claude reading on the live link (OpenAI is the live reader, so no Anthropic key is set).</li>
 <li>Real Google transcription from browser dictation. It can't be tested headless; the room test uses a fake speech engine.</li>
@@ -507,7 +507,7 @@ td .chip{margin:0}
 <li><b>OQ-04, AI vendor:</b> OpenAI is the live reader (D-004); Claude stays a switch.</li>
 <li><b>HR function tag:</b> built. Every item carries one, and the radar and pressure map color by it.</li>
 </ul>
-<p class="small muted" style="margin-top:24px">Changelog: v2.1, Sat Dec 5, 2026, 10 AM: through pull request 48. Desk voice built (PR 44), desk agent built (PR 46, 47), live Granola and Tactiq built (PR 45), Privacy, Terms, Feedback and sitemap built (PR 48); US-21, US-22, FR-32 to FR-34 added. v2.0, Sat Dec 5, 2026: rewritten against main through pull request 43. Adds "Where it stands", status on every story, requirement and task, US-12 to US-20, FR-25 to FR-31, the voice and connector roadmap, and new risks; moves analytics to the roadmap, since it isn't wired yet. v1.1, Dec 4: fallbacks and race conditions. v1.0, Dec 4: first draft. Names in examples are fictional.</p>
+<p class="small muted" style="margin-top:24px">Changelog: v2.2, Sat Dec 5, 2026, 1 PM: status map brought up to pull request 73 (evals, palette, areas, cards, quick yes, AI activity, landing page, rings, source pick list). v2.1, Sat Dec 5, 2026, 10 AM: through pull request 48. Desk voice built (PR 44), desk agent built (PR 46, 47), live Granola and Tactiq built (PR 45), Privacy, Terms, Feedback and sitemap built (PR 48); US-21, US-22, FR-32 to FR-34 added. v2.0, Sat Dec 5, 2026: rewritten against main through pull request 43. Adds "Where it stands", status on every story, requirement and task, US-12 to US-20, FR-25 to FR-31, the voice and connector roadmap, and new risks; moves analytics to the roadmap, since it isn't wired yet. v1.1, Dec 4: fallbacks and race conditions. v1.0, Dec 4: first draft. Names in examples are fictional.</p>
 </div></section>
 
 <section class="band sec" id="s19"><div class="wrap">
@@ -545,7 +545,8 @@ const areas=[
 ["Live room: one mic per signed-in person, lines tagged by name","b","PR 5, 30"],
 ["Browser dictation, mute stops it, live, paused and muted states","b","PR 31, 33"],
 ["Tidy with AI: punctuation only, checked word for word","b","PR 32, D-005"],
-["Live pulls from Granola and Tactiq over MCP, auto-sync into Needs your yes","b","PR 45"],
+["Live Granola and Tactiq over MCP: lists new meetings, you pick which to read; auto-read opt in","b","PR 45, 49, 52, 53"],
+["Clear proposals from sources (rejected, never deleted); pause kept across a fresh desk","b","PR 53, 73"],
 ["Dictation topic channels","r","Backlog"],
 ["In-person room: push to talk, per-mic credit, consent banner per person","r","Backlog"],
 ["Otter, Fireflies and Fathom","r","Backlog"]]],
@@ -554,9 +555,10 @@ const areas=[
 ["Built-in reader fallback, breaker, no cross-vendor reroute","b","PR 8"],
 ["Grounding pass; relative dates worked out in code","b","PR 5, 42"],
 ["Sealed lane checked in every Convex function","b","PR 5"],
-["Keyword net terms-v3, fail closed","b","PR 37, Ricky"],
+["Keyword net terms-v4, fail closed; topic-only seals can be approved as shared","b","PR 37, 58, Ricky"],
 ["Ten fictional meeting fixtures and a reading test","b","PR 40, 42"],
-["Eval runner over all ten fixtures, scored","r","Next"],
+["Eval runner over the fixtures, scored, with a CI ratchet","b","PR 51"],
+["Built-in reader writes short action titles, never cut mid word","b","PR 73"],
 ["Categories for layoffs, immigration, background checks","r","OQ-07"]]],
 ["Approve and work",[
 ["Review: fill blanks, approve all, history, add by hand","b","PR 12"],
@@ -565,7 +567,12 @@ const areas=[
 ["Card drawer with source sentence and history","b","PR 23"],
 ["Waits-on chips: one card waits on another","b","PR 42"],
 ["Pressure map and top three this week","b","PR 21, 24"],
-["Due radar on Intake","b","PR 23"]]],
+["Due radar on Intake","b","PR 23"],
+["HR areas: nine built in, owners add their own, move a card between areas","b","PR 56, 58"],
+["Card view on Work, cards fade up when they land","b","PR 60"],
+["Quick yes: earned per HR area, opt in, never sealed or personal","b","PR 63, 67"],
+["Phone Intake: one proposal at a time","b","PR 62"],
+["Undo toast on moves and seals","b","PR 57"]]],
 ["Today and People",[
 ["Five demo projects, project rail and focus","b","PR 20"],
 ["Ask the desk: no model call, never reads sealed","b","PR 21"],
@@ -573,18 +580,25 @@ const areas=[
 ["Accountability web: counts, never ratings","b","PR 22"],
 ["View as a colleague on every page","b","PR 5, 14"],
 ["Desk voice: ask by voice, hear answers and the brief (ElevenLabs, browser fallback)","b","PR 44"],
-["Desk agent: plans with read-only tools, proposes steps and check-in drafts, you approve","b","PR 46, 47"]]],
+["Desk agent: plans with read-only tools, proposes steps and check-in drafts, you approve","b","PR 46, 47, 50"],
+["Project rings that draw themselves; counts that count up","b","PR 68, 72"]]],
 ["Platform",[
 ["Guest demo with no sign in, ?demo=1","b","PR 5, 13"],
 ["Clerk sign-in, invite only; team roles and settings","b","PR 5, 17"],
 ["Guided tour and welcome banner","b","PR 25"],
-["Accessibility: 0 violations, light and dark, 390 and 1280 px","b","PR 26"],
+["Accessibility: 0 violations in 52 axe scans, light and dark, 390 and 1280 px","b","PR 26, 66"],
+["Color contrast tests on the real tokens, light and dark","b","PR 66"],
+["Ctrl K command palette, g chords, shortcuts sheet","b","PR 54"],
+["Simple and Full views","b","PR 59"],
+["Landing page at /welcome with a looping demo","b","PR 61"],
+["Not found and error pages; no false empty states while loading","b","PR 57, 72"],
 ["Hover, pressed, focus and disabled states on every button","b","PR 42"],
 ["81 second narrated intro video","b","PR 29, Amith"],
 ["Privacy, Terms, Feedback (opens a GitHub issue), sitemap and robots","b","PR 48"],
 ["Help center and a richer settings page reused from Mo's builds","r","After Sunday"],
 ["Design polish pass against current agentic UX patterns","r","After Sunday"],
-["Analytics events and an AI call log","r","Section 14"],
+["What the AI did: every AI call and what people decided, counts only (per browser)","b","PR 64"],
+["Analytics events; AI activity and quick yes kept on the server","r","Section 14"],
 ["Shared rate limit store","r","Section 15"]]]];
 
 const all=areas.flatMap(a=>a[1]);
