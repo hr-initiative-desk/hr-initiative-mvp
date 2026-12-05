@@ -365,11 +365,14 @@
     {
       "n": 39,
       "id": "desk-mcp-server",
-      "title": "Desk as an MCP server (PR 100) (in flight in a build thread)",
+      "title": "Desk as an MCP server (PR 100)",
       "size": "L",
-      "status": "doing",
+      "status": "done",
       "owners": [],
-      "moscow": "Could"
+      "moscow": "Could",
+      "prs": [
+        100
+      ]
     }
   ]
 }
