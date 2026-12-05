@@ -130,7 +130,8 @@ export function draftProblem(text: string, c: FollowCard, owners: string[]): "no
 
 /** Takes an AI draft only if it holds every rule; a missing quote is added back, anything else falls back to the built-in draft. */
 export function acceptDraft(ai: { subject?: string; text: string }, c: FollowCard, tone: Tone, channel: Channel, owners: string[]): { draft: Draft; fellBack: boolean } {
-  let text = ai.text.replace(/\r\n/g, "\n").replace(/\s*[\u2014\u2013]\s*/g, ", ").trim().slice(0, 1200);
+  // Models sometimes repeat the subject as a first line; the subject has its own field.
+  let text = ai.text.replace(/\r\n/g, "\n").replace(/^\s*subject:[^\n]*\n+/i, "").replace(/\s*[\u2014\u2013]\s*/g, ", ").trim().slice(0, 1200);
   if (text && !text.includes(c.quote)) text = `${text}\n\nFrom the notes: "${c.quote}"`;
   const subject = clean(ai.subject ?? "").slice(0, 120);
   const subjectOk = !!subject && !draftProblem(`${subject} "${c.quote}"`, c, owners);
