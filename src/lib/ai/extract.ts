@@ -24,7 +24,7 @@ export function buildUserMessage(input: ExtractInput): string {
   const people = (input.knownPeople ?? []).map(cleanName).filter(Boolean).slice(0, 200);
   const lines = [
     date ? `Meeting date: ${date}` : "Meeting date: not given",
-    people.length ? `Workspace members (for matching names only): ${people.join(", ")}` : "",
+    people.length ? `People on this desk (match owners to these names): ${people.join(", ")}` : "",
     wrapSource(input.notes, { label: "meeting notes" }),
   ];
   return lines.filter(Boolean).join("\n\n");

@@ -264,3 +264,13 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 
 ## Documents: a date or name needs its cue word (2026-12-05)
 - On the live site OpenAI put the card's due date ("by Dec 11", when the offer is sent) into the offer's "Reply by" slot. It was in the card word for word, so it passed. Now a date or name slot also needs its cue word just before the value in the card: "start" for a start date, "reply" or "accept" for a reply by date, "effective" for an effective date, "acknowledge" or "sign" for a sign by date, "report" or "manager" for a manager, "questions" or "contact" for a contact. Checked in code, so it holds for every reader. Prompt documents-v2 says the same. Two new no-invention fixtures cover it.
+
+## Owners and dates read like a colleague would (2026-12-05)
+- Problem seen on a real Tactiq summary: most cards had no owner or date, and owners that were set were tools ("Code", "Claude"). Cause: the built-in reader never saw the desk's people, took any capitalized word before "to" as a name, and ignored "Name:" headings, "(Name)" tags, "Name (role) will", "Name already did X and will do Y", and dates given in headings.
+- New `src/lib/extraction/people.ts`: one list of tools, AIs and teams that never own a card, and a matcher that maps first names, last names and short forms ("Mo", "Jas", "Okonkwo") to exactly one desk person or to no one.
+- Post-pass step 0 (both readers): a tool or team owner is removed (flag "Owner removed: a tool or team, not a person"); a short form becomes the person's full name, grounded on the words the notes used.
+- Built-in reader: owner headings, inline "Name: task", "(Name)" tags, roles in brackets, two people's tasks split on a semicolon, present tense ("Ricky prepares"), dates from headings ("By Friday:", "Immediate (today):"), "end of month", and undated events kept as words ("by launch").
+- Tactiq and Granola readings now start with an "Attendees:" line from the meeting's participant list. The desk passes members and People profiles to the reader.
+- Prompt extract-v3: the same owner and date rules for the paid reader (people only, roster full names, heading dates, split lines).
+- Proposal card: calm dashed "Needs an owner" and "Needs a date" chips (with the notes' words when there are some), date quick picks (Today, Tomorrow, Friday, Next Friday, End of month) and "Named in this line" owner picks. Nothing is set until a person approves.
+- Evals: fixtures 11 to 15 and two new measures. Built-in reader, before and after on all 15: owners right 64% to 92%, dates right 66% to 89%, items found 77% to 94%, safety failures 10 to 3 (the 3 are the known keyword-only sealing cases). Paid reader with extract-v3: NOT RUN (no key in this environment).

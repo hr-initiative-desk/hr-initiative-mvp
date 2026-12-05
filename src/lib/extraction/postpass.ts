@@ -2,8 +2,9 @@
 import { resolveRelative } from "./relative";
 import type { ExtractionT, ItemT } from "./schema";
 import { scanSensitivity } from "@/lib/sensitivity";
+import { isNotPerson, nameInNotes, resolveName } from "./people";
 
-export type Flag = "owner_not_in_text" | "due_not_in_text" | "quote_not_found" | "date_unresolved" | "sealed_by_net" | "rasci_dropped" | "review_meeting";
+export type Flag = "owner_not_in_text" | "owner_not_person" | "due_not_in_text" | "quote_not_found" | "date_unresolved" | "sealed_by_net" | "rasci_dropped" | "review_meeting";
 
 export type Proposal = ItemT & { flags: Flag[] };
 
@@ -11,12 +12,15 @@ export type PostPassContext = {
   notes: string;
   /** ISO yyyy-mm-dd from the form, if the user gave one. */
   meetingDate?: string | null;
-  /** Workspace members' display names, for RASCI matching only. */
+  /** The desk's people (members, profiles, meeting attendees): owners and RASCI names are matched to them. */
   knownPeople?: string[];
 };
 
 /**
  * Contract (see docs/contracts/extraction-schema.md section 3):
+ * 0 People: an owner that is a tool, an AI or a team ("Claude", "Code", "Payroll") is removed, flag owner_not_person.
+ *   An owner said as a first name, last name or short form that fits exactly one known person ("Mo", "Jas") becomes that person's
+ *   full name; the words in the notes stay as evidence.
  * 1 Grounding: owner.name not found in notes as whole words (case-insensitive, whitespace-normalized) -> name null, status "missing", flag owner_not_in_text.
  *   due.raw not found in notes as whole words, a date with no raw text, or a date that is not ISO yyyy-mm-dd -> raw null, date null, status "missing", flag due_not_in_text.
  *   source_quote not a normalized substring of notes -> flag quote_not_found (item kept).
@@ -44,8 +48,10 @@ export function postPass(extraction: ExtractionT, ctx: PostPassContext): Proposa
   const notes = norm(ctx.notes);
   const inNotes = (s: string | null | undefined) => !!s && hasWords(notes, s);
   const quoteInNotes = (s: string) => norm(s).length > 0 && notes.includes(norm(s));
-  const known = new Set((ctx.knownPeople ?? []).map(norm));
-  const allowedName = (n: string) => inNotes(n) || known.has(norm(n));
+  const roster = ctx.knownPeople ?? [];
+  const known = new Set(roster.map(norm));
+  const toRoster = (n: string) => resolveName(n, roster) ?? n;
+  const allowedName = (n: string) => !isNotPerson(n) && (inNotes(n) || known.has(norm(n)));
   const reviewMeeting = scanSensitivity(ctx.notes).categories.includes("performance");
   const hasDate = (!!ctx.meetingDate && ISO_DATE.test(ctx.meetingDate)) || Boolean(extraction.meeting.date_stated);
 
@@ -53,8 +59,17 @@ export function postPass(extraction: ExtractionT, ctx: PostPassContext): Proposa
     const item: ItemT = structuredClone(src);
     const flags: Flag[] = [];
 
+    // 0 People
+    if (item.owner.name !== null && isNotPerson(item.owner.name)) {
+      item.owner = { name: null, status: "missing", evidence: null };
+      flags.push("owner_not_person");
+    } else if (item.owner.name !== null) {
+      const full = toRoster(item.owner.name);
+      if (full !== item.owner.name && inNotes(item.owner.name)) item.owner = { ...item.owner, name: full, evidence: item.owner.evidence ?? item.owner.name };
+    }
+
     // 1 Grounding
-    if (item.owner.name !== null && !inNotes(item.owner.name)) {
+    if (item.owner.name !== null && !nameInNotes(item.owner.name, ctx.notes, roster)) {
       item.owner = { name: null, status: "missing", evidence: null };
       flags.push("owner_not_in_text");
     }
@@ -95,8 +110,8 @@ export function postPass(extraction: ExtractionT, ctx: PostPassContext): Proposa
 
     // 4 RASCI sanity
     let dropped = false;
-    const keep = (n: string | null) => { if (n === null) return null; if (allowedName(n)) return n; dropped = true; return null; };
-    const keepAll = (xs: string[]) => xs.filter((n) => { const ok = allowedName(n); if (!ok) dropped = true; return ok; });
+    const keep = (n: string | null) => { if (n === null) return null; if (allowedName(n)) return toRoster(n); dropped = true; return null; };
+    const keepAll = (xs: string[]) => xs.filter((n) => { const ok = allowedName(n); if (!ok) dropped = true; return ok; }).map(toRoster);
     item.rasci = { ...item.rasci, responsible: keep(item.rasci.responsible), approve: keep(item.rasci.approve), consult: keepAll(item.rasci.consult), support: keepAll(item.rasci.support), inform: keepAll(item.rasci.inform) };
     if (dropped) flags.push("rasci_dropped");
 

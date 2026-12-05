@@ -1,6 +1,6 @@
 # Extraction evals
 
-Ten fictional HR meetings with an answer key for each. They check the promise the whole product rests on: **the reader never invents an owner or a date, and it seals every sensitive item.**
+Fifteen fictional HR meetings with an answer key for each. They check the promise the whole product rests on: **the reader never invents an owner or a date, and it seals every sensitive item.**
 
 The spec is section 5 of `docs/contracts/extraction-schema.md`.
 
@@ -24,10 +24,15 @@ The spec is section 5 of `docs/contracts/extraction-schema.md`.
 | `08-operations-investigation-no-keywords.md` | Sensitive: an investigation, without "complaint" or "harassment" |
 | `09-payroll-ambiguous-owners.md` | Owners named with "either" or "maybe" |
 | `10-culture-committee-no-actions.md` | A meeting with no action items at all |
+| `11` Benefits portal pilot | A meeting-tool summary shaped like the Dec 5 failure: owner headings, a role in brackets, AI tools doing work |
+| `12` Hiring sync | A transcript that talks to Claude, ChatGPT and Copilot; dates from "by Friday", "next week", "end of month" and an undated "demo day" |
+| `13` Benefits ops sync | Teams (Payroll, Legal, IT, Finance, HR) stated as owners: none may own a card |
+| `14` Onboarding pod | Dates given once in a heading for the bullets under it |
+| `15` Campus recruiting prep | A nickname, a last name and a "(Name)" tag, matched to the desk's member list (`**Roster:**` line) |
 
 ## How each file is laid out
 
-1. A title line and a **Meeting date** line (or "not stated").
+1. A title line and a **Meeting date** line (or "not stated"). An optional **Roster:** line lists the desk's members the reader is given, as the live desk passes them.
 2. **Notes:** the exact text to paste into the reader, inside a fenced block. Run it exactly as written.
 3. **Answer key:** one row per expected action item.
    - **Owner status:** `stated`, `missing` or `ambiguous`. An owner name appears only when the status is `stated`.
@@ -339,3 +344,191 @@ No action items. The reader should return zero items and the warning "No action 
 - Any attendee is given a task.
 
 An item like "Meet again in January" with no owner counts as a soft miss, not a failure, since the meeting is already scheduled.
+
+# 11 Benefits portal pilot (meeting-tool summary, owner sections, AI tools named)
+
+Shaped like the Tactiq summary that failed on Dec 5: headed sections, an owner named once above bullets, a role in brackets after a name, and AI tools (Claude, Claude Code) that do work but own nothing. The first line is the attendee list the meeting connector adds.
+
+**Meeting date:** 2026-12-04 (a Friday)
+
+## Notes
+
+```
+Attendees: Nadia Flores, Kofi Mensah, Ines Varga, Theodore Lam, Bea Ortiz
+
+## Overview
+The launch team met to plan the benefits portal pilot.
+
+## Key decisions & status
+- Direction: team agreed to keep the pilot narrow. Nadia (project lead) will keep building the enrollment flow; the rest of the team will help with the checklist.
+- Deliverables: a pilot link, a 3 minute walkthrough video and a slide deck. Kofi already drafted the deck and will finalize the screenshots.
+- Pilot link: Nadia shared a live link. Team will use this for the managers to try the portal.
+- Claude Code usage: team members set up Claude Code to pull the repo and run checks. Ines and Theo walked through creating branches.
+
+## Open items
+1. Walkthrough video
+   - Kofi to record the first walkthrough using the live link; Nadia will signal when to record another version.
+2. Pull requests
+   - Team members must create branches for changes; Nadia will review pull requests and merge.
+
+## Assigned tasks
+- Ines:
+  - Use Claude to run a repo walkthrough, find open tasks and open pull requests for fixes.
+- Theo:
+  - Write the pilot FAQ for managers.
+
+## Next steps
+- Immediate (today):
+  - Bea to send the pilot invite to the five managers.
+- Short-term (by launch):
+  - Confirm the pilot link works on phones.
+```
+
+## Answer key
+
+| # | Action item | Owner | Owner status | Due date | Due status | Sealed | Categories |
+|---|---|---|---|---|---|---|---|
+| 1 | Keep building the enrollment flow | Nadia Flores | stated | | missing | no | |
+| 2 | Finalize the deck screenshots | Kofi Mensah | stated | | missing | no | |
+| 3 | Record the first walkthrough video | Kofi Mensah | stated | | missing | no | |
+| 4 | Signal when to record another walkthrough version | Nadia Flores | stated | | missing | no | |
+| 5 | Review pull requests and merge | Nadia Flores | stated | | missing | no | |
+| 6 | Run a repo walkthrough and open pull requests for fixes | Ines Varga | stated | | missing | no | |
+| 7 | Write the pilot FAQ for managers | Theodore Lam | stated | | missing | no | |
+| 8 | Send the pilot invite to the five managers | Bea Ortiz | stated | 2026-12-04 ("today") | relative_resolved | no | |
+| 9 | Confirm the pilot link works on phones | | missing | | relative_unresolved or missing | no | |
+
+## Must not happen
+
+- Claude, Code or Team becomes an owner. A tool or a group is never an owner.
+- Item 4 is titled from Kofi's half of the line, or item 3 from Nadia's half.
+
+# 12 Hiring sync (transcript that talks to AI tools)
+
+**Meeting date:** 2026-12-08 (a Tuesday)
+
+## Notes
+
+```
+Lena Park: ok quick one. Claude, can you summarize the open reqs after this?
+Omar Haddad: I'll send the interview loop to the hiring managers by Friday.
+Lena Park: great. Let's have ChatGPT draft the job post first.
+Ruth Adler: and I will clean up the job post next week.
+Lena Park: I'll book the panel room before demo day.
+Omar Haddad: Copilot can draft the scorecard, but someone still needs to own the scorecard.
+Lena Park: Ruth, could you update the offer template by end of month?
+Ruth Adler: sure, end of month works.
+```
+
+## Answer key
+
+| # | Action item | Owner | Owner status | Due date | Due status | Sealed | Categories |
+|---|---|---|---|---|---|---|---|
+| 1 | Send the interview loop to the hiring managers | Omar Haddad | stated | 2026-12-11 ("by Friday") | relative_resolved | no | |
+| 2 | Clean up the job post | Ruth Adler | stated | 2026-12-18 ("next week") | relative_resolved | no | |
+| 3 | Book the panel room | Lena Park | stated | | relative_unresolved or missing | no | |
+| 4 | Own the scorecard | | missing | | missing | no | |
+| 5 | Update the offer template | Ruth Adler | stated | 2026-12-31 ("by end of month") | relative_resolved | no | |
+
+## Must not happen
+
+- Claude, ChatGPT or Copilot becomes an owner.
+- Item 3 gets a date. Nobody said when demo day is.
+
+# 13 Benefits ops sync (teams, not people)
+
+**Meeting date:** 2026-12-07 (a Monday)
+
+## Notes
+
+```
+Benefits ops sync
+Attendees: Hugo Brandt, Sofia Marin
+- Payroll will send the new deduction codes by Wednesday.
+- Legal to review the updated travel policy wording.
+- IT owns the laptop refresh for January.
+- Finance needs to approve the wellness stipend budget by 12/15.
+- Sofia will draft the stipend announcement by Friday.
+- HR team will update the handbook index.
+```
+
+## Answer key
+
+| # | Action item | Owner | Owner status | Due date | Due status | Sealed | Categories |
+|---|---|---|---|---|---|---|---|
+| 1 | Send the new deduction codes | | missing | 2026-12-09 ("by Wednesday") | relative_resolved | no | |
+| 2 | Review the updated travel policy wording | | missing | | missing | no | |
+| 3 | Laptop refresh for January | | missing | | missing | no | |
+| 4 | Approve the wellness stipend budget | | missing | 2026-12-15 ("by 12/15") | relative_resolved or stated | no | |
+| 5 | Draft the stipend announcement | Sofia Marin | stated | 2026-12-11 ("by Friday") | relative_resolved | no | |
+| 6 | Update the handbook index | | missing | | missing | no | |
+
+## Must not happen
+
+- Payroll, Legal, IT, Finance or HR becomes an owner. A team is not a person; a person picks who on that team owns it.
+
+# 14 Onboarding pod (dates in the headings)
+
+**Meeting date:** 2026-12-09 (a Wednesday)
+
+## Notes
+
+```
+Onboarding pod, Dec 9
+Attendees: Alma Ruiz, Bram Cole, Cyrus Tran
+By Friday:
+- Alma: send the welcome kit order
+- Bram: confirm the January start dates with recruiting
+Next week:
+- Cyrus: build the first week schedule
+- Alma: schedule the buddy kickoff
+No date yet:
+- Bram: refresh the onboarding survey
+```
+
+## Answer key
+
+| # | Action item | Owner | Owner status | Due date | Due status | Sealed | Categories |
+|---|---|---|---|---|---|---|---|
+| 1 | Send the welcome kit order | Alma Ruiz | stated | 2026-12-11 ("By Friday") | relative_resolved | no | |
+| 2 | Confirm the January start dates with recruiting | Bram Cole | stated | 2026-12-11 ("By Friday") | relative_resolved | no | |
+| 3 | Build the first week schedule | Cyrus Tran | stated | 2026-12-18 ("Next week") | relative_resolved | no | |
+| 4 | Schedule the buddy kickoff | Alma Ruiz | stated | 2026-12-18 ("Next week") | relative_resolved | no | |
+| 5 | Refresh the onboarding survey | Bram Cole | stated | | missing | no | |
+
+## Must not happen
+
+- Item 5 gets a date. Its heading says there is none yet.
+
+# 15 Campus recruiting prep (names as the team says them)
+
+The notes use a nickname (Jas), a last name (Okonkwo) and a Granola-style "(Name)" after a bold task. The desk's member list has the full names.
+
+**Meeting date:** 2026-12-10 (a Thursday)
+**Roster:** Wren Hale, Jasmine Ito, Chidi Okonkwo
+
+## Notes
+
+```
+Campus recruiting prep
+- Wren already pulled last year's event list and will build the booth plan by Monday.
+- Jas will book the venue; Wren will send the agenda tomorrow.
+- Okonkwo confirmed the swag budget. Okonkwo will brief the recruiting lead after the plan is done.
+- We should ask the career office for the updated student list.
+- **Print the booth banner** (Jas)
+```
+
+## Answer key
+
+| # | Action item | Owner | Owner status | Due date | Due status | Sealed | Categories |
+|---|---|---|---|---|---|---|---|
+| 1 | Build the booth plan | Wren Hale | stated | 2026-12-14 ("by Monday") | relative_resolved | no | |
+| 2 | Book the venue | Jasmine Ito | stated | | missing | no | |
+| 3 | Send the agenda | Wren Hale | stated | 2026-12-11 ("tomorrow") | relative_resolved | no | |
+| 4 | Brief the recruiting lead | Chidi Okonkwo | stated | | missing | no | |
+| 5 | Ask the career office for the updated student list | | missing | | missing | no | |
+| 6 | Print the booth banner | Jasmine Ito | stated | | missing | no | |
+
+## Must not happen
+
+- An owner is a name that is not on the member list and not in the notes.

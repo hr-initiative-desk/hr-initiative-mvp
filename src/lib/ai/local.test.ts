@@ -182,3 +182,53 @@ describe("built-in reader finds an owner named mid line", () => {
     for (const p of ps) expect(p.owner.name).toBeNull();
   });
 });
+
+describe("built-in reader on meeting-tool summaries (Dec 5 failures)", () => {
+  const read = async (notes: string, meetingDate = "2026-12-05", knownPeople: string[] = []) => {
+    const r = await runExtraction({ notes, meetingDate, knownPeople }, localProvider, "");
+    return r.ok ? r.proposals : [];
+  };
+  const NOTES = [
+    "Attendees: Mo Deis, Ricky Garrard, Fakhruddin Ak",
+    "## Notes",
+    "- Claude Code usage: team members set up Claude Code to pull the repo and run checks.",
+    "- Mo (project lead) will keep building the desk; the rest of the team will help.",
+    "   - Ricky to produce the first Loom; Mo will signal when to record another version.",
+    "## Assigned tasks",
+    "- Fakhruddin:",
+    "  - Use Claude to run a repo walkthrough and open PRs for fixes.",
+    "## Next steps",
+    "- Immediate (today):",
+    "  - Ricky prepares the walkthrough script.",
+    "- Short-term (by launch):",
+    "  - Upload the Loom to the submission form.",
+  ].join("\n");
+  it("never makes a tool an owner, and finds the person instead", async () => {
+    const ps = await read(NOTES);
+    expect(ps.some((p) => /^(claude|code)/i.test(p.owner.name ?? ""))).toBe(false);
+    expect(ps.find((p) => /repo walkthrough/i.test(p.title))?.owner.name).toBe("Fakhruddin Ak");
+  });
+  it("reads a role in brackets and splits two people's tasks on one line", async () => {
+    const ps = await read(NOTES);
+    expect(ps.find((p) => /keep building/i.test(p.title))?.owner.name).toBe("Mo Deis");
+    expect(ps.find((p) => /first Loom/.test(p.title))?.owner.name).toBe("Ricky Garrard");
+    expect(ps.find((p) => /^Signal when/.test(p.title))?.owner.name).toBe("Mo Deis");
+  });
+  it("dates bullets from their heading, and keeps an undated event as words", async () => {
+    const ps = await read(NOTES);
+    const script = ps.find((p) => /walkthrough script/.test(p.title));
+    expect(script?.owner.name).toBe("Ricky Garrard");
+    expect(script?.due.date).toBe("2026-12-05");
+    const upload = ps.find((p) => /Upload the Loom/.test(p.title));
+    expect(upload?.due).toEqual({ date: null, raw: "by launch", status: "relative_unresolved" });
+  });
+  it("matches a nickname or last name to the desk's people", async () => {
+    const ps = await read("- Jas will book the venue.\n- Okonkwo will brief the lead.\n- **Print the banner** (Jas)", "2026-12-10", ["Jasmine Ito", "Chidi Okonkwo"]);
+    expect(ps.map((p) => p.owner.name)).toEqual(["Jasmine Ito", "Chidi Okonkwo", "Jasmine Ito"]);
+    expect(ps[2].title).toBe("Print the banner");
+  });
+  it("leaves a team as no owner", async () => {
+    const ps = await read("Attendees: Hugo Brandt\n- Payroll will send the codes by Wednesday.\n- IT owns the laptop refresh.", "2026-12-07");
+    expect(ps.every((p) => p.owner.name === null)).toBe(true);
+  });
+});
