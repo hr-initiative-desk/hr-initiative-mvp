@@ -1271,6 +1271,29 @@ export function repoContract(label: string, make: () => Repo): void {
     });
   });
 
+  describe(`${label}: R20 meeting stats`, () => {
+    it("owners get one row per meeting with times only; sealed cards never count; members are refused", async () => {
+      const w = await world(make());
+      await rejects(w.repo.meetingStats(COLLEAGUE, w.ws.id), AccessDenied);
+      await rejects(w.repo.meetingStats(STRANGER, w.ws.id), AccessDenied, NotFound);
+      const rows = await w.repo.meetingStats(OWNER, w.ws.id);
+      expect(rows.length).toBeGreaterThanOrEqual(1);
+      for (const r of rows) expect(Object.keys(r).sort()).toEqual(["at", "firstApprovedAt"]);
+      const m = await w.repo.saveMeeting(OWNER, w.ws.id, { title: "Secret title", notes: "Priya will send the benefits guide to managers by Friday." });
+      const [p] = await w.repo.saveProposals(OWNER, m.id, [proposal({ temp_id: "z1" })]);
+      const it = await w.repo.acceptProposal(OWNER, p.id);
+      const after = await w.repo.meetingStats(OWNER, w.ws.id);
+      expect(after.length).toBe(rows.length + 1);
+      expect(after.some((r) => r.firstApprovedAt !== null)).toBe(true);
+      expect(JSON.stringify(after)).not.toContain("Secret");
+      const before = JSON.stringify(after);
+      await w.repo.setSealed(OWNER, it.id, true);
+      const sealedNow = await w.repo.meetingStats(OWNER, w.ws.id);
+      expect(sealedNow.filter((r) => r.firstApprovedAt !== null).length).toBe(after.filter((r) => r.firstApprovedAt !== null).length - 1);
+      expect(JSON.stringify(sealedNow)).not.toBe(before);
+    });
+  });
+
   describe(`${label}: R19 profiles`, () => {
     it("members read, only owners write, and the list is cleaned", async () => {
       const w = await world(make());

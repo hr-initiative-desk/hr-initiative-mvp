@@ -738,6 +738,7 @@ export const copy = {
     signedOutDesk: "Sign in to open your team's desk. Each person signs in, so the sealed lane is enforced for real.",
     demoBadge: "Demo mode",
     liveBadge: "Live",
+    loadingBadge: "Loading",
   },
   room: {
     title: "Live room",

@@ -164,8 +164,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
             {viewer}
             {tools}
             <div className="flex items-center justify-between gap-2 px-1">
-              <span className={`rounded-[2px] border px-1.5 py-0.5 text-xs ${backendMode ? "border-[#D9B45E] text-[#D9B45E]" : "border-[#3A3D44] text-on-rail-muted"}`}>
-                {backendMode ? copy.auth.liveBadge : copy.auth.demoBadge}
+              {/* The badge follows what this tab is doing, not what the server offers: a guest on a live site is still in demo mode. */}
+              <span data-testid="mode-badge" className={`rounded-[2px] border px-1.5 py-0.5 text-xs font-semibold ${desk.mode === "live" ? "border-[#D9B45E] text-[#D9B45E]" : desk.mode === "guest" ? "border-[#F0A0A0] bg-[#5A1F1F] text-[#FFD9D9]" : "border-[#3A3D44] text-on-rail-muted"}`}>
+                {desk.mode === "live" ? copy.auth.liveBadge : desk.mode === "guest" ? copy.auth.demoBadge : copy.auth.loadingBadge}
               </span>
               {backendMode ? <AuthControls /> : null}
             </div>

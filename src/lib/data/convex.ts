@@ -54,6 +54,7 @@ export function createConvexRepo(t: Transport): Repo {
     boardShareable: (a, workspaceId) => q<Item[]>(a, "boardShareable", { workspaceId }),
     listProfiles: (a, workspaceId) => q<Profile[]>(a, "listProfiles", { workspaceId }),
     setProfiles: (a, workspaceId, profiles) => m<Profile[]>(a, "setProfiles", { workspaceId, profiles }),
+    meetingStats: (a, workspaceId) => q<{ at: string; firstApprovedAt: string | null }[]>(a, "meetingStats", { workspaceId }),
     upsertProfile: (a, workspaceId, profile) => m<Profile[]>(a, "upsertProfile", { workspaceId, profile }),
   };
 }
