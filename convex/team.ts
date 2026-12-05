@@ -98,7 +98,7 @@ async function linkFits(link: string, inv: Doc<"deskInvites">) {
   if (u.protocol !== "https:" || u.username || u.password) return false;
   if (u.hostname === portalHost() && u.searchParams.has("__clerk_ticket")) return true;
   const t = u.searchParams.get("invite");
-  return u.pathname === "/" && t !== null && TOKEN.test(t) && (await hashInviteToken(t)) === inv.tokenHash;
+  return (u.pathname === "/" || u.pathname === "/join") && t !== null && TOKEN.test(t) && (await hashInviteToken(t)) === inv.tokenHash;
 }
 
 /** The route records what the provider made: its invitation id, the sign-up link, and whether it sent the email. */

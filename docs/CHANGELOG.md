@@ -306,3 +306,9 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - New favicon: a gold tile with an ink tray and a check (notes go in, approved work comes out), replacing the default Next.js mark. SVG, 32 px PNG, a 16/32/48 ICO, a 180 px Apple touch icon, 192 and 512 px icons, and `site.webmanifest`. Theme color matches the ink rail.
 - Every screen has its own tab title ("Work · HR Initiative Desk"); pages give only their short name and the root layout adds the product.
 - `node scripts/brand/make-brand.mjs` regenerates the whole set from `public/favicon.svg` and `scripts/brand/og-card.html` (`--shot` refreshes the screenshot). Change the card's file name (home-v2.jpg) when it changes, so share caches refetch.
+
+## Invite links land on sign-up (2026-12-05)
+- Invited teammates clicked the Clerk email and landed on the guest demo: Clerk sends the person to the invite's redirect address with a sign-up ticket, and nothing on the home page read it.
+- New `/join` page renders Clerk's sign-up (or sign-in) form, which reads the ticket and fills in the invited email. After sign-up the desk accepts the invite and the person lands with the role the owner picked.
+- New invites point at `/join?invite=...`. Links already emailed (`/?invite=...&__clerk_ticket=...`) forward to `/join`, so teammates can click the same email again.
+- `scripts/e2e-invites.mjs` checks the join page and the forward (24 checks).
