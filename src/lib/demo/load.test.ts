@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { createLocalRepo } from "@/lib/data/local";
-import { DEMO_MEETINGS, DEMO_PEOPLE } from "./script";
-import { demoProposals } from "./load";
+import { DEMO_MEETINGS, DEMO_PEOPLE, DEMO_PROFILES } from "./script";
+import { demoProposals, loadDemo } from "./load";
+import { suggestOwner } from "@/lib/people/suggest";
 import { demoSuite, ME, MATE } from "./suite";
 
 
@@ -51,5 +52,30 @@ describe("demo script", () => {
   it("has no field that scores or rates a person", () => {
     const text = JSON.stringify(DEMO_MEETINGS.map((m) => m.extraction)).toLowerCase();
     for (const w of ["score", "rating", "performance", "risk of"]) expect(text.includes(w)).toBe(false);
+  });
+
+  it("loads the demo profiles for an owner, keeps edits, and gives a member none", async () => {
+    const repo = createLocalRepo();
+    const w = await repo.createWorkspace(ME, "Demo");
+    await repo.addMember(ME, w.id, MATE);
+    await repo.setProfiles(ME, w.id, [{ name: "Dana Reyes", title: "Total rewards lead", areas: ["TR"], startDate: null }]);
+    await loadDemo(repo, ME, w.id);
+    const ps = await repo.listProfiles(ME, w.id);
+    expect(ps).toHaveLength(DEMO_PROFILES.length);
+    expect(ps.find((p) => p.name === "Dana Reyes")?.title).toBe("Total rewards lead");
+    const other = await repo.createWorkspace(ME, "Other");
+    await repo.addMember(ME, other.id, MATE);
+    await loadDemo(repo, MATE, other.id);
+    expect(await repo.listProfiles(MATE, other.id)).toEqual([]);
+  });
+
+  it("every demo card nobody took gets a suggestion or an honest blank, from the profiles only", () => {
+    const got = Object.fromEntries(all().filter((p) => !p.owner.name).map((p) => {
+      const s = suggestOwner({ title: p.title, detail: p.detail, sourceQuote: p.source_quote, hrFunction: p.hr_function }, DEMO_PROFILES);
+      return [p.temp_id, s?.kind === "pick" ? s.name : s?.kind ?? null];
+    }));
+    expect(got.laptops).toBe("Jordan Kim");
+    expect(got.training).toBe("Noor Haddad");
+    expect(got.publish).toBe("Noor Haddad");
   });
 });

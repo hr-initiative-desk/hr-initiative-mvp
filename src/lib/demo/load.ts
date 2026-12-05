@@ -4,7 +4,8 @@
 import type { Repo } from "@/lib/data/repo";
 import { AccessDenied, Conflict, type ItemStatus } from "@/lib/data/types";
 import { postPass } from "@/lib/extraction/postpass";
-import { DEMO_MEETINGS, DEMO_PEOPLE, type DemoMeeting } from "./script";
+import { DEMO_MEETINGS, DEMO_PEOPLE, DEMO_PROFILES, type DemoMeeting } from "./script";
+import { cleanProfiles } from "@/lib/people/profiles";
 
 export type DemoResult = { approved: number; waiting: number; sealed: number };
 
@@ -29,7 +30,18 @@ export function loadDemo(repo: Repo, actor: string, workspaceId: string): Promis
 async function loadOnce(repo: Repo, actor: string, workspaceId: string): Promise<DemoResult> {
   const out: DemoResult = { approved: 0, waiting: 0, sealed: 0 };
   for (const m of DEMO_MEETINGS) await loadMeeting(repo, actor, workspaceId, m, out);
+  await loadProfiles(repo, actor, workspaceId);
   return out;
+}
+
+/** Adds the demo profiles a desk does not have yet; a profile someone already edited is left as it is.
+ *  Only owners write profiles (R19), so a member loading the demo simply gets none. */
+async function loadProfiles(repo: Repo, actor: string, workspaceId: string) {
+  const have = await repo.listProfiles(actor, workspaceId);
+  const missing = DEMO_PROFILES.filter((p) => !have.some((h) => h.name.toLowerCase() === p.name.toLowerCase()));
+  if (!missing.length) return;
+  try { await repo.setProfiles(actor, workspaceId, cleanProfiles([...have, ...missing])); }
+  catch (e) { if (!(e instanceof AccessDenied)) throw e; }
 }
 
 async function loadMeeting(repo: Repo, actor: string, workspaceId: string, m: DemoMeeting, out: DemoResult) {

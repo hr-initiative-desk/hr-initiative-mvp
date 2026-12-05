@@ -610,7 +610,7 @@ export const copy = {
     stepsTitle: "What it looked at",
     step: (tool: string, args: Record<string, unknown>, n: number) => {
       const f = Object.entries(args).filter(([, v]) => v !== undefined && v !== false && v !== "").map(([k, v]) => (v === true ? k.replace(/([A-Z])/g, " $1").toLowerCase() : `${k.replace(/([A-Z])/g, " $1").toLowerCase()} ${String(v)}`)).join(", ");
-      const what = tool === "project_status" ? "Project status" : tool === "work_for" ? "Open work for a person" : "Cards";
+      const what = tool === "project_status" ? "Project status" : tool === "work_for" ? "Open work for a person" : tool === "follow_ups" ? "Commitments to follow up" : "Cards";
       return `${what}${f ? ` (${f})` : ""}: ${n} found`;
     },
     actionsTitle: "Proposed next steps",
