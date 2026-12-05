@@ -3,7 +3,7 @@
 // Work: the board (Open, In progress, Done, Sealed) and the history ledger with undo.
 import { useState } from "react";
 import PressureMap from "@/components/desk/PressureMap";
-import { ArrowLeft, ArrowRight, Columns3, Gauge, History, ListOrdered, Lock, LockOpen, Share2, Undo2, User, Clock, Link2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Columns3, Gauge, LayoutGrid, History, ListOrdered, Lock, LockOpen, Share2, Undo2, User, Clock, Link2 } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { eventText } from "@/components/desk/ItemHistory";
 import { ProjectDot, ProjectPicker, projectLabel } from "@/components/desk/Projects";
@@ -15,6 +15,8 @@ import { clock, shortDate } from "@/ui/format";
 import type { Item, ItemEvent, ItemStatus } from "@/lib/data/types";
 import { copy } from "@/ui/copy";
 import { openBlocker, shortTitle } from "@/lib/waits/waits";
+import { cardOrder, cardState, type CardState } from "@/lib/cards/order";
+import { cards as cardsCopy } from "@/ui/copy/cards";
 
 const ORDER: ItemStatus[] = ["open", "in_progress", "done"];
 const laneName = (s: ItemStatus) => (s === "in_progress" ? copy.lanes.inProgress : s === "done" ? copy.lanes.done : copy.lanes.open);
@@ -32,7 +34,7 @@ function ItemCard({ i }: { i: Item }) {
   const blocker = openBlocker(i, desk.items);
   const others = desk.live ? desk.members.filter((m) => m.userId !== desk.actor.id) : [{ userId: desk.other.id, name: desk.other.name }];
   return (
-    <li data-testid="item" className="rounded-xl border border-line bg-raised p-3.5 shadow-1">
+    <li data-testid="item" className={`rounded-xl border bg-raised p-3.5 shadow-1 ${i.sealed ? "border-porphyry-line" : "border-line"}`}>
       <p className="font-semibold leading-snug text-ink">
         <button onClick={() => desk.openItem(i.id)} title={copy.drawer.open(i.title)} className="cursor-pointer text-left underline-offset-2 hover:underline hover:text-laurel-ink">{i.title}</button>
       </p>
@@ -99,8 +101,36 @@ function TopThree({ items }: { items: Item[] }) {
   );
 }
 
-function ViewToggle({ view, onView }: { view: "board" | "map"; onView: (v: "board" | "map") => void }) {
-  const opts = [{ v: "board" as const, icon: Columns3 }, { v: "map" as const, icon: Gauge }];
+type WorkView = "board" | "cards" | "map";
+const VIEW_LABEL: Record<WorkView, string> = { board: copy.pressure.views.board, cards: cardsCopy.view, map: copy.pressure.views.map };
+
+/** Cards: one calm grid in groups, what needs you first. The same cards and actions as the board, fewer columns to scan. */
+function CardGrid({ items }: { items: Item[] }) {
+  const now = useNow();
+  if (!now) return null;
+  if (!items.length) return <Empty>{cardsCopy.empty}</Empty>;
+  const groups = new Map<CardState, Item[]>();
+  for (const i of cardOrder(items, now)) {
+    const k = cardState(i, now);
+    groups.set(k, [...(groups.get(k) ?? []), i]);
+  }
+  return (
+    <section aria-label={cardsCopy.label} className="flex min-w-0 flex-col gap-6">
+      {[...groups].map(([k, list]) => (
+        <div key={k}>
+          <h2 className="mb-2.5 flex items-baseline gap-2 font-bold text-ink">
+            {cardsCopy.groups[k]}
+            <span className="text-sm font-medium text-muted tabular-nums">{cardsCopy.count(list.length)}</span>
+          </h2>
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">{list.map((i) => <ItemCard key={i.id} i={i} />)}</ul>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function ViewToggle({ view, onView }: { view: WorkView; onView: (v: WorkView) => void }) {
+  const opts = [{ v: "board" as const, icon: Columns3 }, { v: "cards" as const, icon: LayoutGrid }, { v: "map" as const, icon: Gauge }];
   return (
     <div role="group" aria-label={copy.pressure.viewLabel} data-tour="views" className="mb-4 inline-flex gap-1 rounded-xl border border-line bg-raised p-1">
       {opts.map(({ v, icon: Icon }) => {
@@ -108,7 +138,7 @@ function ViewToggle({ view, onView }: { view: "board" | "map"; onView: (v: "boar
         return (
           <button key={v} type="button" aria-pressed={on} onClick={() => onView(v)}
             className={`inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-colors ${on ? "border-laurel/40 bg-laurel-soft text-ink" : "border-transparent text-muted hover:border-line hover:bg-stone hover:text-ink active:bg-stone-2"} cursor-pointer`}>
-            <Icon size={18} aria-hidden />{copy.pressure.views[v]}
+            <Icon size={18} aria-hidden />{VIEW_LABEL[v]}
           </button>
         );
       })}
@@ -118,7 +148,7 @@ function ViewToggle({ view, onView }: { view: "board" | "map"; onView: (v: "boar
 
 export default function WorkPage() {
   const desk = useDesk();
-  const [view, setView] = useState<"board" | "map">("board");
+  const [view, setView] = useState<WorkView>("board");
   const lanes: { key: ItemStatus | "sealed"; name: string }[] = [
     { key: "open", name: copy.lanes.open }, { key: "in_progress", name: copy.lanes.inProgress },
     { key: "done", name: copy.lanes.done }, { key: "sealed", name: copy.lanes.sealed },
@@ -147,7 +177,7 @@ export default function WorkPage() {
       <div data-advanced className="contents"><TopThree items={items} /></div>
       <ViewToggle view={view} onView={setView} />
       <div data-work-grid className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-        {view === "map" ? <div className="min-w-0"><PressureMap items={items} /></div> : (
+        {view === "map" ? <div className="min-w-0"><PressureMap items={items} /></div> : view === "cards" ? <CardGrid items={items} /> : (
         <section aria-label={copy.regions.board.title} className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-4">
           {lanes.map((lane) => {
             const list = inLane(lane.key);
