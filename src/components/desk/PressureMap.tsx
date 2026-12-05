@@ -1,23 +1,22 @@
 "use client";
 
-// Work: the pressure map from the Version 3 mockup. Urgency across, reach (people a card names) up, four quadrants.
-// The drawing is sized to its box so text stays readable at every width. Dots are numbered to match the list under
-// it, which is the accessible version (cards open the drawer). Sealed and done work never gets a dot (src/lib/pressure).
+// Work: the pressure map from the Version 3 mockup. Urgency across, reach (people a card names) up, four tinted quadrants.
+// Point at or focus a dot for its details and its blast radius; click (or tap twice) to open the card. The drawing is
+// sized to its box so text stays readable at every width. The list under it is the accessible version and lights its
+// dot on hover. Sealed and done work never gets a dot (src/lib/viz/nodes, src/lib/pressure).
 import { DeskEmpty } from "@/components/desk/DeskEmpty";
-import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { Gauge } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { useNow } from "@/components/desk/useNow";
-import { Panel } from "@/ui/kit";
-import { QUADRANTS, SOON_DAYS, WIDE_REACH, pressurePoints, type PressureInput, type PressurePoint, type Quadrant } from "@/lib/pressure/map";
-import { people } from "@/lib/ask/answer";
+import { VizDot, VizFrame, VizLinks, type DotBind, type VizCtx } from "@/components/desk/viz/Viz";
+import { QUADRANTS, SOON_DAYS, WIDE_REACH, pressurePoints, type PressurePoint, type Quadrant } from "@/lib/pressure/map";
+import { buildNodes, type VizNode } from "@/lib/viz/nodes";
 import { proposalProject } from "@/lib/projects/summary";
-import { shortDate } from "@/ui/format";
 import type { Item } from "@/lib/data/types";
 import { copy } from "@/ui/copy";
 
-const MARK: Record<string, string> = { TA: "--w-ta-mark", ON: "--w-on-mark", TR: "--w-tr-mark", PY: "--w-py-mark", PD: "--w-pd-mark", ER: "--w-er-mark", EX: "--w-ex-mark", OPS: "--w-ops-mark", OFF: "--w-off-mark" };
+/** Quadrant tints. Each always has its name and rule written inside it. */
+export const QUAD_TINT: Record<Quadrant, string> = { act: "var(--danger-soft)", clear: "var(--warn-soft)", protect: "var(--w-ex)", warm: "var(--ok-soft)" };
 
 /** The quadrant badge from the mockup: four small squares, the one for this quadrant filled. */
 export function QuadIcon({ q }: { q: Quadrant }) {
@@ -35,150 +34,127 @@ export function QuadIcon({ q }: { q: Quadrant }) {
 const order = (a: PressurePoint, b: PressurePoint) =>
   QUADRANTS.indexOf(a.quadrant) - QUADRANTS.indexOf(b.quadrant) || (a.days ?? 9999) - (b.days ?? 9999) || b.reach - a.reach || a.title.localeCompare(b.title);
 
-function useWidth() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [w, setW] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    // A zero width (hidden for a moment) keeps the last drawing instead of replaying it.
-    const ro = new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w > 0) setW(w); });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, w] as const;
-}
-
 export default function PressureMap({ items }: { items: Item[] }) {
   const desk = useDesk();
   const now = useNow();
-  const [box, W] = useWidth();
-  const cards: PressureInput[] = items.map((i) => ({ id: i.id, title: i.title, dueDate: i.dueDate, sealed: i.sealed, done: i.status === "done", kind: "card", reach: people(i), fn: i.hrFunction }));
-  const props: PressureInput[] = (desk.project === null ? desk.proposals : desk.proposals.filter((p) => proposalProject(p, desk.meetings) === desk.project)).map((p) => {
-    const r = p.data.rasci;
-    const reach = new Set([r.responsible, r.approve, ...r.consult, ...r.support, ...r.inform].filter(Boolean)).size || (p.data.owner.name ? 1 : 0);
-    return { id: p.id, title: p.data.title, dueDate: p.data.due.date, sealed: p.data.sensitivity.level !== "standard", done: false, kind: "proposal", reach, fn: p.data.hr_function };
-  });
-  const pts = now ? pressurePoints([...cards, ...props], now).sort(order) : [];
+  const props = desk.project === null ? desk.proposals : desk.proposals.filter((p) => proposalProject(p, desk.meetings) === desk.project);
+  const raw = buildNodes(items, props);
+  const pts = now ? pressurePoints(raw.map((n) => ({ id: n.id, title: n.title, dueDate: n.dueDate, sealed: false, done: false, kind: n.kind, reach: n.people.length, fn: n.fn })), now).sort(order) : [];
+  const byId = new Map(raw.map((n) => [n.id, n]));
+  const nodes: VizNode[] = pts.map((p) => byId.get(p.id)!).filter(Boolean);
+  const pt = new Map(pts.map((p) => [p.id, p]));
 
-  const narrow = W < 560;
-  const H = narrow ? 400 : 440;
-  const DOT = narrow ? 9 : 11;
-  const st = DOT * 2 + 2;
-  const m = { l: narrow ? 40 : 56, r: 16, t: 34, b: 56 };
-  const iw = Math.max(0, W - m.l - m.r), ih = H - m.t - m.b;
-  const X = (v: number) => m.l + ((v + 4) / 25) * iw;
-  const Y = (v: number) => m.t + ih - ((v - 0.5) / 4) * ih;
-  // Place dots, nudging any that would sit on top of another within its own band.
-  const placed: { id: string; x: number; y: number }[] = [];
-  pts.forEach((p, k) => {
-    const x0 = p.x === null ? X(-2) : X(p.x), y0 = Y(p.y);
-    // Sideways first, then a small step up or down that never crosses into the next band or quadrant.
-    const tries: [number, number][] = [[0, 0], [st, 0], [-st, 0], [st / 2, -16], [-st / 2, 16], [st / 2, 16], [-st / 2, -16], [1.5 * st, 0], [-1.5 * st, 0], [st, -16], [-st, 16], [st, 16], [-st, -16], [2 * st, 0], [-2 * st, 0]];
-    const free = tries.find(([dx, dy]) => placed.every((o) => Math.hypot(o.x - (x0 + dx), o.y - (y0 + dy)) >= st));
-    const [dx, dy] = free ?? [((k % 3) - 1) * 8, 0];
-    // Clamp to the dot's own band: a dated dot never slides into the no-date band, or the other way round.
-    const [lo, hi] = p.x === null ? [X(-4) + DOT, X(0) - DOT] : [X(0) + DOT, Math.min(X(21), W - m.r - DOT)];
-    placed.push({ id: p.id, x: Math.min(hi, Math.max(lo, x0 + dx)), y: y0 + dy });
-  });
-  const at = new Map(placed.map((p) => [p.id, p]));
-  const quadLabels: [Quadrant, number, number, "start" | "end"][] = [
-    ["protect", X(0.4), m.t + 14, "start"], ["act", X(21), m.t + 14, "end"],
-    ["warm", X(0.4), m.t + ih - (narrow ? 6 : 20), "start"], ["clear", X(21), m.t + ih - (narrow ? 6 : 20), "end"],
-  ];
+  const drawing = (ctx: VizCtx, bind: DotBind) => {
+    const W = Math.max(300, ctx.width);
+    const narrow = W < 560;
+    const H = Math.round((narrow ? 420 : ctx.expanded ? 560 : 460) * (ctx.expanded ? ctx.zoom : 1));
+    const DOT = narrow ? 10 : 11;
+    const st = DOT * 2 + 6;
+    const m = { l: narrow ? 40 : 56, r: 18, t: 18, b: 56 };
+    const iw = Math.max(0, W - m.l - m.r), ih = H - m.t - m.b;
+    // The no-date band keeps a fixed, modest width; the dated range gets the rest, so a wide screen spreads the dates.
+    const nd = Math.min(iw * 0.16, 120), gap = 6;
+    const X = (v: number) => (v <= 0 && v >= -4 && v !== 0 ? m.l + ((v + 4) / 4) * nd : m.l + nd + gap + (v / 21) * (iw - nd - gap));
+    const Y = (v: number) => m.t + ih - ((v - 0.5) / 4) * ih;
+    // Place dots, nudging any that would sit on top of another within its own band.
+    const placed: { id: string; x: number; y: number }[] = [];
+    pts.forEach((p, k) => {
+      const x0 = p.x === null ? X(-2) : X(p.x), y0 = Y(p.y);
+      const tries: [number, number][] = [[0, 0], [st, 0], [-st, 0], [st / 2, -18], [-st / 2, 18], [st / 2, 18], [-st / 2, -18], [1.5 * st, 0], [-1.5 * st, 0], [st, -18], [-st, 18], [st, 18], [-st, -18], [2 * st, 0], [-2 * st, 0]];
+      const free = tries.find(([dx, dy]) => placed.every((o) => Math.hypot(o.x - (x0 + dx), o.y - (y0 + dy)) >= st));
+      const [dx, dy] = free ?? [((k % 3) - 1) * 8, 0];
+      // Clamp to the dot's own band: a dated dot never slides into the no-date band, or the other way round.
+      const [lo, hi] = p.x === null ? [X(-4) + DOT + 4, X(-4) + nd - DOT - 4] : [X(0) + DOT + 4, Math.min(X(21), W - m.r - DOT)];
+      placed.push({ id: p.id, x: Math.min(hi, Math.max(lo, x0 + dx)), y: Math.min(m.t + ih - DOT - 4, Math.max(m.t + DOT + 4, y0 + dy)) });
+    });
+    const at = new Map(placed.map((p) => [p.id, { x: p.x, y: p.y }]));
+    const xs = X(21 - SOON_DAYS), ys = Y(WIDE_REACH - 0.5);
+    const quads: [Quadrant, number, number, number, number][] = [
+      ["protect", X(0), m.t, xs, ys], ["act", xs, m.t, X(21), ys],
+      ["warm", X(0), ys, xs, m.t + ih], ["clear", xs, ys, X(21), m.t + ih],
+    ];
+    return (
+      <svg width={W} height={H} className="block">
+        <g aria-hidden>
+          {quads.map(([q, x1, y1, x2, y2]) => <rect key={q} x={x1} y={y1} width={x2 - x1} height={y2 - y1} fill={QUAD_TINT[q]} stroke="var(--line-strong)" strokeOpacity={0.6} />)}
+          <rect x={X(-4)} y={m.t} width={nd} height={ih} rx={8} fill="var(--stone)" stroke="var(--line-strong)" strokeDasharray="3 4" />
+          <text x={X(-2)} y={m.t + ih - 10} textAnchor="middle" className="fill-muted text-[11px] font-semibold">{copy.pressure.noDate}</text>
+          {quads.map(([q, x1, y1, x2, y2]) => {
+            const right = q === "act" || q === "clear";
+            const tx = right ? x2 - 10 : x1 + 10;
+            const top = q === "act" || q === "protect";
+            const ty = top ? y1 + 20 : y2 - (narrow ? 10 : 24);
+            const n = pts.filter((p) => p.quadrant === q).length;
+            return (
+              <g key={`l-${q}`}>
+                <text x={tx} y={ty} textAnchor={right ? "end" : "start"} className="fill-ink text-[13px] font-bold">{`${copy.pressure.quadrants[q].name} ${n}`}</text>
+                {!narrow ? <text x={tx} y={ty + 15} textAnchor={right ? "end" : "start"} className="fill-ink-body text-[11px]">{copy.pressure.quadrants[q].rule}</text> : null}
+              </g>
+            );
+          })}
+          {[0, 7, 14, 21].map((v, k) => (
+            <g key={v}>
+              <line x1={X(v)} y1={m.t + ih} x2={X(v)} y2={m.t + ih + 5} stroke="var(--line-strong)" />
+              <text x={X(v)} y={m.t + ih + 19} textAnchor={v === 21 ? "end" : v === 0 ? "start" : "middle"} className="fill-muted text-[11px]">{copy.pressure.ticks[k]}</text>
+            </g>
+          ))}
+          {[1, 2, 3, 4].map((t) => <text key={t} x={m.l - 10} y={Y(t) + 4} textAnchor="end" className="fill-muted text-[11px]">{t === 4 ? copy.pressure.mostPeople : t}</text>)}
+          <text x={(X(0) + X(21)) / 2} y={H - 10} textAnchor="middle" className="fill-ink-body text-[12px] font-semibold">{copy.pressure.across}</text>
+          <text transform={`translate(12 ${m.t + ih / 2}) rotate(-90)`} textAnchor="middle" className="fill-ink-body text-[12px] font-semibold">{copy.pressure.up}</text>
+        </g>
+        <VizLinks ctx={ctx} at={at} />
+        {nodes.map((n, k) => <VizDot key={n.id} n={n} k={k} x={at.get(n.id)!.x} y={at.get(n.id)!.y} r={DOT} ctx={ctx} bind={bind} />)}
+      </svg>
+    );
+  };
+
+  const keyExtra = (
+    <>
+      <p className="mt-3 text-xs font-semibold text-muted">{copy.pressure.quadsKey}</p>
+      <ul className="mt-1.5 grid grid-cols-1 gap-1.5 text-xs text-ink-body sm:grid-cols-2">
+        {QUADRANTS.map((q) => (
+          <li key={q} className="flex items-center gap-1.5">
+            <span aria-hidden className="size-3.5 shrink-0 rounded-[2px] border border-line-strong" style={{ background: QUAD_TINT[q] }} />
+            <span><span className="font-semibold">{copy.pressure.quadrants[q].name}</span>: {copy.pressure.quadrants[q].rule}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
 
   return (
-    <Panel title={copy.pressure.title} icon={Gauge} id="pressure-map">
-      <p className="-mt-1 mb-2 text-sm text-muted">{copy.pressure.note}</p>
-      <div ref={box} className="w-full">
-        {!now || !W ? <div style={{ height: H }} /> : pts.length === 0 ? <DeskEmpty>{copy.pressure.empty}</DeskEmpty> : (
-          <svg width={W} height={H} aria-hidden className="block">
-            <rect x={X(-4)} y={m.t} width={X(0) - X(-4)} height={ih} rx={8} fill="var(--stone)" />
-            <text x={X(-2)} y={m.t + ih - 10} textAnchor="middle" className="fill-muted text-[11px]">{copy.pressure.noDate}</text>
-            <line x1={X(21 - SOON_DAYS)} y1={m.t} x2={X(21 - SOON_DAYS)} y2={m.t + ih} stroke="var(--line-strong)" strokeDasharray="4 4" />
-            <line x1={X(0)} y1={Y(WIDE_REACH - 0.5)} x2={X(21)} y2={Y(WIDE_REACH - 0.5)} stroke="var(--line-strong)" strokeDasharray="4 4" />
-            <line x1={X(0)} y1={m.t + ih} x2={X(21)} y2={m.t + ih} stroke="var(--line-strong)" />
-            <line x1={X(0)} y1={m.t} x2={X(0)} y2={m.t + ih} stroke="var(--line-strong)" />
-            {quadLabels.map(([q, x, y, a]) => (
-              <g key={q}>
-                <text x={x} y={y} textAnchor={a} className="fill-ink-body text-[13px] font-bold">{copy.pressure.quadrants[q].name}</text>
-                {!narrow ? <text x={x} y={y + 15} textAnchor={a} className="fill-muted text-[11px]">{copy.pressure.quadrants[q].rule}</text> : null}
-              </g>
-            ))}
-            {[0, 7, 14, 21].map((v, k) => (
-              <g key={v}>
-                <line x1={X(v)} y1={m.t + ih} x2={X(v)} y2={m.t + ih + 5} stroke="var(--line-strong)" />
-                <text x={X(v)} y={m.t + ih + 19} textAnchor={v === 21 ? "end" : v === 0 ? "start" : "middle"} className="fill-muted text-[11px]">{copy.pressure.ticks[k]}</text>
-              </g>
-            ))}
-            {[1, 2, 3, 4].map((t) => <text key={t} x={m.l - 10} y={Y(t) + 4} textAnchor="end" className="fill-muted text-[11px]">{t === 4 ? copy.pressure.mostPeople : t}</text>)}
-            <text x={(X(0) + X(21)) / 2} y={H - 10} textAnchor="middle" className="fill-ink-body text-[12px] font-semibold">{copy.pressure.across}</text>
-            <text transform={`translate(12 ${m.t + ih / 2}) rotate(-90)`} textAnchor="middle" className="fill-ink-body text-[12px] font-semibold">{copy.pressure.up}</text>
-            {pts.map((p, k) => {
-              const c = at.get(p.id)!;
-              const mk = `var(${MARK[p.fn] ?? "--muted"})`;
-              const filled = p.kind === "card";
-              return (
-                <g key={p.id} transform={`translate(${c.x} ${c.y})`}>
-                  <g className="motion-safe:animate-[radar-in_.35s_ease-out_both]" style={{ animationDelay: `${Math.min(k * 40, 700)}ms` }}>
-                    <circle r={DOT} fill={filled ? mk : "var(--raised)"} stroke={mk} strokeWidth={2.5} strokeDasharray={filled ? undefined : "3 2.5"} />
-                    <text y={4} textAnchor="middle" className={`${narrow ? "text-[10px]" : "text-[11px]"} font-semibold ${filled ? "fill-[var(--raised)]" : "fill-ink"}`}>{k + 1}</text>
-                  </g>
-                </g>
-              );
-            })}
-          </svg>
-        )}
-      </div>
-      {pts.length ? (
-        <div className="mt-4 grid grid-cols-1 gap-5 border-t border-line pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <div>
-            <h3 className="font-semibold text-ink">{copy.pressure.howTitle}</h3>
-            <ul className="mt-2 flex flex-col gap-1.5 text-sm text-ink-body">
-              <li>{copy.pressure.howAcross}</li>
-              <li>{copy.pressure.howUp}</li>
-              <li>{copy.pressure.howSplit}</li>
-              <li>{copy.pressure.howMarks}</li>
-            </ul>
-          </div>
-          <div className="flex flex-col gap-3">
-            {QUADRANTS.map((q) => {
-              const list = pts.map((p, k) => ({ p, k })).filter(({ p }) => p.quadrant === q);
-              const Q = copy.pressure.quadrants[q];
-              return (
-                <div key={q}>
-                  <h3 className="flex items-center gap-2.5">
-                    <QuadIcon q={q} />
-                    <span className="font-semibold text-ink">{Q.name}</span>
-                    <span className="ml-auto text-xs text-muted tabular-nums">{copy.pressure.count(list.length)}</span>
-                  </h3>
-                  <p className="mt-0.5 text-xs text-muted">{Q.rule}. {Q.note}</p>
-                  {list.length ? (
-                    <ol className="mt-1 flex flex-col">
-                      {list.map(({ p, k }) => {
-                        const body = (
-                          <>
-                            <span className="grid size-6 shrink-0 place-items-center rounded-full border border-line-strong text-[11px] font-semibold text-ink tabular-nums">{k + 1}</span>
-                            <span className="min-w-0 flex-1 truncate">{p.title}</span>
-                            <span className="shrink-0 text-xs text-muted">{p.kind === "card" ? (shortDate(p.dueDate) ?? copy.pressure.noDue) : copy.pressure.waiting}</span>
-                          </>
-                        );
-                        return (
-                          <li key={p.id}>
-                            {p.kind === "card" ? (
-                              <button type="button" onClick={() => desk.openItem(p.id)} title={copy.drawer.open(p.title)} className="flex min-h-9 w-full items-center gap-2.5 rounded-lg px-1.5 text-left text-sm text-ink-body cursor-pointer transition-colors hover:bg-stone active:bg-stone-2">{body}</button>
-                            ) : <Link href="/intake#needs-yes" title={copy.pressure.toIntake} className="flex min-h-9 items-center gap-2.5 rounded-lg px-1.5 text-sm text-ink-body transition-colors hover:bg-stone active:bg-stone-2">{body}</Link>}
-                          </li>
-                        );
-                      })}
-                    </ol>
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
+    <VizFrame
+      id="pressure-map" title={copy.pressure.title} icon={Gauge} note={copy.pressure.note} empty={<DeskEmpty>{copy.pressure.empty}</DeskEmpty>}
+      nodes={nodes} now={now} maxInline={4000} drawing={drawing} keyExtra={keyExtra}
+      why={(n) => { const q = copy.pressure.quadrants[pt.get(n.id)?.quadrant ?? "warm"]; return copy.pressure.why(q.name, q.rule); }}
+      groups={QUADRANTS.map((q) => {
+        const Q = copy.pressure.quadrants[q];
+        const ids = nodes.filter((n) => pt.get(n.id)?.quadrant === q).map((n) => n.id);
+        return {
+          key: q, ids,
+          head: (
+            <>
+              <h3 className="flex items-center gap-2.5">
+                <QuadIcon q={q} />
+                <span className="font-semibold text-ink">{Q.name}</span>
+                <span className="ml-auto text-xs text-muted tabular-nums">{copy.pressure.count(ids.length)}</span>
+              </h3>
+              <p className="mt-0.5 text-xs text-muted">{Q.rule}. {Q.note}</p>
+            </>
+          ),
+        };
+      })}
+      footer={nodes.length ? (
+        <div className="mt-4 border-t border-line pt-4">
+          <h3 className="font-semibold text-ink">{copy.pressure.howTitle}</h3>
+          <ul className="mt-2 flex flex-col gap-1.5 text-sm text-ink-body">
+            <li>{copy.pressure.howAcross}</li>
+            <li>{copy.pressure.howUp}</li>
+            <li>{copy.pressure.howSplit}</li>
+            <li>{copy.pressure.howMarks}</li>
+          </ul>
         </div>
       ) : null}
-    </Panel>
+    />
   );
 }

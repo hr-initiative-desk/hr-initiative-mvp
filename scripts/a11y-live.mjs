@@ -1,6 +1,6 @@
 // Accessibility sweep with axe-core: every page, light and dark, at 1280 and 390 px, on the guest demo desk.
 // Usage: npm run a11y:live [-- https://other-url]. Needs Playwright with Chromium, like e2e:live.
-// Defaults to the live app. Also scans the quick yes offer and list, the pressure map, an open card drawer and a tour stop. Exits 1 on any violation.
+// Defaults to the live app. Also scans the quick yes offer and list, the pressure map and due radar (tooltip and enlarged view), an open card drawer and a tour stop. Exits 1 on any violation.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
@@ -54,6 +54,27 @@ for (const mode of ["light", "dark"]) {
     await page.getByRole("button", { name: "Pressure map", exact: true }).click();
     await page.waitForTimeout(1500);
     await scan(page, `${mode} ${width} /work pressure map`);
+    // Radar and pressure map: a dot's tooltip and blast radius, then the enlarged view with its filters.
+    await page.locator("section[aria-labelledby=pressure-map-title] [data-viz-dot]").first().focus();
+    await page.waitForTimeout(400);
+    await scan(page, `${mode} ${width} pressure map tooltip`);
+    await page.getByRole("button", { name: /Open a larger pressure map/ }).click();
+    await page.waitForTimeout(800);
+    await scan(page, `${mode} ${width} pressure map enlarged`);
+    await page.keyboard.press("Escape");
+    await page.goto(`${BASE}/intake`);
+    await page.waitForTimeout(1200);
+    const everything = page.getByText("Show everything").first();
+    if (await everything.isVisible().catch(() => false)) { await everything.click(); await page.waitForTimeout(600); }
+    await page.locator("section[aria-labelledby=radar-title] [data-viz-dot]").first().focus();
+    await page.waitForTimeout(400);
+    await scan(page, `${mode} ${width} due radar tooltip`);
+    await page.getByRole("button", { name: /Open a larger due radar/ }).click();
+    await page.waitForTimeout(800);
+    await scan(page, `${mode} ${width} due radar enlarged`);
+    await page.keyboard.press("Escape");
+    await page.goto(`${BASE}/work`);
+    await page.waitForTimeout(1500);
     await page.getByRole("button", { name: "Board", exact: true }).click();
     await page.locator("[data-testid=item] button").first().click();
     await page.waitForTimeout(600);
