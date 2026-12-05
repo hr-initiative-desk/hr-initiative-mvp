@@ -26,3 +26,8 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Meetings and items carry an optional `project` (R16). Items also keep the RASCI names from their proposal as `roles`. A blank project stays null (shown as "Other work"); it never borrows the creator-only meeting title, and a name the sensitivity net flags is dropped.
 - Projects in the rail with open counts, a Projects panel on Today (progress and gaps per project), and a project picker on Today, Intake, Work and People. Picking a project focuses every page on it. Colors come from the project name, so every viewer sees the same color.
 - Fresh review: 1 high fixed (meeting title could leak as a project name, now null plus a contract test), 1 medium fixed (a vanished project was still applied to new readings), lows fixed except old demo desks keeping their first meeting without a project (start a fresh desk to fix).
+
+## Ask the desk and top three (2026-12-05)
+- Today: "Ask the desk" answers plain questions (what is waiting, bottlenecks, project summary, due this week, open cards by owner, title search) from the shareable board and your own waiting proposals. No model call, nothing leaves the browser. It drops anything not explicitly unsealed before it reads, so a sealed card never appears, even as a search hit. It follows the picked project.
+- Work: "Top three this week": open cards due within 7 days (or up to 2 weeks late), soonest first, then the most people involved. Never sealed.
+- Fresh review (Sonnet): 0 high, 0 medium; 8 lows fixed (whole-word intents, stopwords, wording, empty states, project focus, no empty flash).

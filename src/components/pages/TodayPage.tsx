@@ -1,12 +1,13 @@
 "use client";
 
 // Today: what needs the person, what is stuck, and the board at a glance.
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowRight, Sparkles, Check, Clock, Inbox, KanbanSquare, User } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import BriefPanel from "@/components/desk/BriefPanel";
+import AskPanel from "@/components/desk/AskPanel";
+import { useNow } from "@/components/desk/useNow";
 import { ProjectPicker, ProjectsPanel } from "@/components/desk/Projects";
 import { NO_PROJECT, inProject, proposalProject } from "@/lib/projects/summary";
 import { Button, Chip, Empty, FN_MARK, FunctionChip, PageHeader, Panel, Progress, Row, Rows, isFn } from "@/ui/kit";
@@ -15,16 +16,6 @@ import { daysUntil, shortDate } from "@/ui/format";
 import { copy } from "@/ui/copy";
 
 const projectName = (k: string) => (k === NO_PROJECT ? copy.projects.none : k);
-
-function useNow() {
-  const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => {
-    queueMicrotask(() => setNow(new Date()));
-    const t = setInterval(() => setNow(new Date()), 60_000);
-    return () => clearInterval(t);
-  }, []);
-  return now;
-}
 
 export default function TodayPage() {
   const desk = useDesk();
@@ -60,6 +51,7 @@ export default function TodayPage() {
       ) : null}
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="flex flex-col gap-5">
+          {now && !empty ? <AskPanel now={now} /> : null}
           <Panel title={copy.today.waiting} icon={Check} meta={copy.today.waitingCount(proposals.length)} id="waiting">
             {proposals.length === 0 ? <Empty>{copy.today.waitingEmpty}</Empty> : (
               <Rows label={copy.today.waiting}>
