@@ -233,3 +233,12 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
 :root[data-view="full"] [data-simple-only] { display: none; }
 /* With history tucked away, the board takes the full width instead of leaving an empty column. */
 :root:not([data-view="full"]) [data-work-grid] { grid-template-columns: minmax(0, 1fr); }
+
+/* Motion that says what changed: a card fades up when it lands (approved, moved, undone). Off under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  /* data-ready is set a moment after the first paint, so page loads stay still and only later arrivals move. */
+  :root[data-ready] [data-testid="item"] { transition: opacity 280ms ease-out, transform 280ms ease-out; }
+  @starting-style {
+    :root[data-ready] [data-testid="item"] { opacity: 0; transform: translateY(6px); }
+  }
+}
