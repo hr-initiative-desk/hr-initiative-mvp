@@ -5,6 +5,7 @@ import { CheckCheck, Eye, FileText, ListChecks } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import ProposalCard from "@/components/desk/ProposalCard";
 import HandItem from "@/components/desk/HandItem";
+import DueRadar from "@/components/desk/DueRadar";
 import { ProjectPicker, projectLabel } from "@/components/desk/Projects";
 import { NO_PROJECT, proposalProject } from "@/lib/projects/summary";
 import { MAX_PROJECT } from "@/lib/data/types";
@@ -27,7 +28,8 @@ export default function IntakePage() {
     <>
       <PageHeader title={copy.intake.title} subtitle={copy.intake.subtitle} actions={<ProjectPicker />} />
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div className="flex flex-col gap-5">
+        {/* Below xl the column dissolves into the grid so the radar can sit after "Needs your yes" on a phone. */}
+        <div className="flex flex-col gap-5 max-xl:contents">
           <Panel title={copy.intake.sources} icon={FileText} id="sources">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,11rem)]">
               <Field label={copy.desk.meetingTitle}><input value={draft.title} onChange={(e) => desk.setDraft({ title: e.target.value })} className={fieldClass} /></Field>
@@ -84,6 +86,7 @@ export default function IntakePage() {
               <Stat value={stats.sealed} label={copy.intake.statSealed} />
             </div>
           </Panel>
+          <div className="max-xl:order-last"><DueRadar /></div>
         </div>
         <Panel
           title={copy.intake.needsYes}

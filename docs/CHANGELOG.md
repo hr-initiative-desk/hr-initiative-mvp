@@ -35,3 +35,8 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 ## Accountability web (2026-12-05)
 - People: the mockup's accountability web. People on the left, open cards on the right, one line per role (Responsible, Approves, Supporting, Consulted, Informed) from the RASCI names kept on each card. Tap a person to trace their cards. The badge is a count of cards, never a rating. Built only from cards the viewer can read, so a colleague never sees sealed cards. On a phone it becomes a list with the same facts.
 - Fresh review (Sonnet): 0 high; medium fixed (roles as screen reader text at every width); lows fixed (count in the button name, dimming by color not opacity, name spacing and case, empty state wording).
+
+## Card drawer and due radar (2026-12-05)
+- Every card now opens in a side drawer (Work titles, Today "Needs a person", People sealed titles, the radar list): project, chips, the sentence it came from word for word, who is named, and its history. It opens only cards the viewer can already read, and closes for good if a card leaves their board.
+- Intake: the mockup's due radar. Open cards and waiting proposals in rings (this week or late, next week, later, no date), dots colored by HR function and numbered to match the list under the drawing, which is the accessible version. Dashed dots still miss an owner or a date. Sealed work never gets a dot. On a phone it sits after "Needs your yes".
+- Fresh review (Sonnet): 0 high, 0 medium; lows fixed (drawer state cleared when a card leaves the board, drawer animation scoped to the drawer).
