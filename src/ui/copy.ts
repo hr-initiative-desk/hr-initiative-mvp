@@ -364,7 +364,7 @@ export const copy = {
       owner: (n: string) => `Owner: ${n}.`,
       noOwnerYet: "No owner yet.",
       late: (n: number) => `${n} ${n === 1 ? "day" : "days"} late`,
-      dueIn: (n: number) => (n === 0 ? "due today" : n === 1 ? "due tomorrow" : `due in ${n} days`),
+      dueIn: (n: number) => (n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`),
       dueOn: (d: string, rel: string) => `Due ${d}, ${rel}.`,
       inArea: (a: string) => `Filed under ${a}.`,
       inProject: (p: string) => `Part of ${p}.`,

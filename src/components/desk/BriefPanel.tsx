@@ -60,7 +60,7 @@ export default function BriefPanel({ now }: { now: Date }) {
             {edition.lead ? (
               <div className="mt-3">
                 <button type="button" onClick={() => desk.openItem(edition.lead!.id)} title={p.openCard(edition.lead.title)}
-                  className="cursor-pointer text-left font-display text-xl leading-snug font-bold text-ink transition-colors duration-150 hover:text-laurel-ink">
+                  className="line-clamp-3 cursor-pointer text-left font-display text-xl leading-snug font-bold text-ink transition-colors duration-150 hover:text-laurel-ink">
                   {edition.lead.title}
                 </button>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -69,7 +69,7 @@ export default function BriefPanel({ now }: { now: Date }) {
                 <p className="mt-1.5 text-sm text-ink-body">{storyFacts(edition.lead)}</p>
               </div>
             ) : null}
-            <dl className="mt-3 grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-line bg-line">
+            <dl className="mt-3 grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-line bg-line">
               {(["overdue", "dueThisWeek", "noOwner"] as const).map((k) => (
                 <div key={k} className="flex flex-col-reverse items-center bg-raised px-1 py-2 text-center">
                   <dt className="text-xs font-semibold text-muted">{p.stat[k]}</dt>

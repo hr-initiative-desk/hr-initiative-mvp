@@ -71,9 +71,11 @@ export default function Broadsheet({ open, onClose, edition, dateLabel, actions 
   if (typeof document === "undefined") return null;
   const { lead, stories, pull, numbers, areas, brief } = edition;
   const shown = featured(edition);
-  const rest = (ls: BriefLine[]) => ls.filter((l) => !shown.has(l.id)).slice(0, 6);
+  // Each card appears once on the page: overdue first, then the nearest work, then the rest.
+  const placed = new Set(shown);
+  const rest = (ls: BriefLine[]) => { const out = ls.filter((l) => !placed.has(l.id)).slice(0, 6); out.forEach((l) => placed.add(l.id)); return out; };
   const briefs: [string, BriefLine[]][] = ([
-    [copy.brief.dueThisWeek, rest(brief.dueThisWeek)], [copy.brief.noOwner, rest(brief.noOwner)],
+    [copy.brief.overdue, rest(brief.overdue)], [copy.brief.dueThisWeek, rest(brief.dueThisWeek)], [copy.brief.noOwner, rest(brief.noOwner)],
     [copy.brief.inProgress, rest(brief.inProgress)], [copy.brief.done, rest(brief.done)],
   ] as [string, BriefLine[]][]).filter(([, l]) => l.length);
   let part = 0;
@@ -81,7 +83,6 @@ export default function Broadsheet({ open, onClose, edition, dateLabel, actions 
 
   return createPortal(
     <dialog ref={ref} aria-labelledby="paper-title" onClose={onClose}
-      onClick={(e) => { if (e.target === ref.current) onClose(); }}
       className="broadsheet fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto bg-surface p-0 text-ink backdrop:bg-[rgb(22_24_28/0.45)]">
       {open ? (
         <article className="paper mx-auto min-h-full w-full max-w-[1200px] border-x border-line bg-raised px-5 pt-3 pb-10 shadow-2 sm:px-10 2xl:max-w-[1320px]">
@@ -117,7 +118,7 @@ export default function Broadsheet({ open, onClose, edition, dateLabel, actions 
               <Rule id="paper-lead">{p.lead}</Rule>
               {lead ? (
                 <>
-                  <Headline s={lead} className="text-[clamp(1.9rem,4.2vw,3.25rem)] leading-[1.08]" />
+                  <h4><Headline s={lead} className="text-[clamp(1.9rem,4.2vw,3.25rem)] leading-[1.08]" /></h4>
                   <div className="mt-3 flex flex-wrap gap-1.5"><Chip tone={TONE[lead.kicker]}>{p.kicker[lead.kicker]}</Chip><FunctionChip fn={lead.area} /></div>
                   <p className="mt-4 text-lg leading-relaxed text-ink-body">{storyFacts(lead)}</p>
                   <figure className="mt-6">
@@ -166,7 +167,7 @@ export default function Broadsheet({ open, onClose, edition, dateLabel, actions 
                 {stories.map((s) => (
                   <article key={s.id} className="flex flex-col gap-2.5 bg-raised p-5">
                     <div className="flex flex-wrap gap-1.5"><Chip tone={TONE[s.kicker]}>{p.kicker[s.kicker]}</Chip><FunctionChip fn={s.area} /></div>
-                    <Headline s={s} className="text-[1.35rem] leading-tight" />
+                    <h4><Headline s={s} className="text-[1.35rem] leading-tight" /></h4>
                     <p className="text-[15px] text-ink-body">{storyFacts(s)}</p>
                     {s.quote && s.id !== pull?.id ? <blockquote className="mt-auto text-[15px] text-muted italic"><span className="sr-only">{copy.desk.quote}: </span>&ldquo;{s.quote}&rdquo;</blockquote> : null}
                   </article>
