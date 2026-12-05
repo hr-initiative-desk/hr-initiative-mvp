@@ -67,3 +67,16 @@ describe("the agentic dial", () => {
     expect(ready(card({ sensitivity: { level: "sealed", categories: [], reason: "x" } }), "Priya Shah", "2026-12-18")).toBe(false);
   });
 });
+
+describe("fill and the project goal date", () => {
+  const base = { profiles: [] as Profile[], meetingDate: "2026-12-05", today: "2026-12-05", level: "fill" as const };
+  it("uses the goal date when the default lands after it, and says so", () => {
+    const f = fillFor(card(), { ...base, goal: { project: "Launch", date: "2026-12-10" } });
+    expect(f.due?.date).toBe("2026-12-10");
+    expect(f.due?.why).toEqual({ kind: "goal", project: "Launch", date: "2026-12-10" });
+  });
+  it("keeps the default when it fits, and ignores a goal in the past", () => {
+    expect(fillFor(card(), { ...base, goal: { project: "Launch", date: "2027-01-30" } }).due?.why.kind).toBe("none");
+    expect(fillFor(card(), { ...base, goal: { project: "Launch", date: "2026-12-01" } }).due?.why.kind).toBe("none");
+  });
+});

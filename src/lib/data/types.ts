@@ -7,7 +7,11 @@ export type UserId = string;
 export type Role = "owner" | "member";
 export type ItemStatus = "open" | "in_progress" | "done";
 
-export type Workspace = { id: string; name: string; ownerId: UserId; areas?: string[]; profiles?: Profile[] };
+export type Workspace = { id: string; name: string; ownerId: UserId; areas?: string[]; profiles?: Profile[]; goals?: Goal[] };
+/** R22: a project's goal date (the critical date a desk owner sets). Deadline suggestions are worked back from it. */
+export type Goal = { project: string; date: string };
+/** At most this many goal dates per desk. */
+export const MAX_GOALS = 200;
 /** Who does what on an item, copied from the approved proposal's RASCI. Names only; never a score. */
 export type Roles = { responsible: string | null; approve: string | null; consult: string[]; support: string[]; inform: string[] };
 /** Project names are free text (at most 80 characters). A reading with no project uses its meeting title. */
@@ -25,7 +29,7 @@ export type Item = {
   /** R17: id of the item this one waits on (same workspace). Reads return null when the actor may not see the link. */
   waitsOn?: string | null;
 };
-export type ItemEvent = { id: string; itemId: string; actor: UserId; action: "created" | "moved" | "sealed" | "unsealed" | "undo" | "invited" | "linked" | "area"; before: Partial<Item> | null; after: Partial<Item> | null; at: string; undoes?: string };
+export type ItemEvent = { id: string; itemId: string; actor: UserId; action: "created" | "moved" | "sealed" | "unsealed" | "undo" | "invited" | "linked" | "area" | "due"; before: Partial<Item> | null; after: Partial<Item> | null; at: string; undoes?: string };
 
 export class AccessDenied extends Error { constructor(msg = "Not allowed") { super(msg); this.name = "AccessDenied"; } }
 export class NotFound extends Error { constructor(msg = "Not found") { super(msg); this.name = "NotFound"; } }

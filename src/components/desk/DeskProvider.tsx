@@ -16,7 +16,10 @@ import { createLocalRepo } from "@/lib/data/local";
 import type { InviteApi } from "@/lib/team/client";
 import type { Repo } from "@/lib/data/repo";
 import { loadDemo } from "@/lib/demo/load";
-import { AccessDenied, Conflict, NotFound, type Item, type ItemEvent, type ItemStatus, type Meeting, type Profile, type StoredProposal } from "@/lib/data/types";
+import { AccessDenied, Conflict, NotFound, type Goal, type Item, type ItemEvent, type ItemStatus, type Meeting, type Profile, type StoredProposal } from "@/lib/data/types";
+import { planDeadlines, type Plan } from "@/lib/deadlines/suggest";
+import { shortDate } from "@/ui/format";
+import { deadlines as dlCopy } from "@/ui/copy/deadlines";
 import { DEMO_USERS, SEED_MEETING } from "@/lib/data/seed";
 import type { ExtractResult } from "@/lib/ai/extract";
 import type { Reader } from "@/lib/ai/select";
@@ -203,6 +206,16 @@ export type DeskState = {
   meImage: string | null;
   /** Moves a card to another area; written to history and undoable. */
   setArea(i: Item, area: string): Promise<boolean>;
+  /** R22 goal dates per project (everyone reads; owners set). */
+  goals: Goal[];
+  /** Sets or clears a project's goal date, with an Undo that puts back exactly the old date. Owners only; the server checks. */
+  setGoal(project: string, date: string | null): Promise<boolean>;
+  /** Suggested deadlines worked back from the goals, one per open shareable card a goal reaches (lib/deadlines). */
+  plans: Map<string, Plan>;
+  /** R21: sets a card's due date by a person's tap; written to history, with Undo. */
+  setDue(i: Item, date: string | null): Promise<boolean>;
+  /** Sets several cards' dates in one tap; one Undo reverses each that is still as this set it. */
+  setDues(list: { item: Item; date: string }[]): Promise<boolean>;
   /** Resolves true only when the change was saved (false on a conflict, a refusal, or a click while the card is busy). */
   move(i: Item, to: ItemStatus): Promise<boolean>;
   toggleSeal(i: Item): Promise<unknown>;
@@ -262,6 +275,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   const [proposals, setProposals] = useState<StoredProposal[]>([]);
   const [areas, setAreasState] = useState<string[]>([]);
   const [profiles, setProfilesState] = useState<Profile[]>([]);
+  const [goals, setGoals] = useState<Goal[]>([]);
   const [role, setRole] = useState<"owner" | "member" | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   // False until the first snapshot lands, so panels never read an empty desk as "nothing here".
@@ -284,10 +298,10 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     return () => { alive = false; };
   }, [live, joining]);
 
-  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: Item[]; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[]; ar: string[]; role: "owner" | "member" | null; pf: Profile[] };
+  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: Item[]; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[]; ar: string[]; role: "owner" | "member" | null; pf: Profile[]; gl: Goal[] };
   const load = useCallback(async (): Promise<Snap | null> => {
     if (!repo || !meta) return null;
-    const [ms, ps, is, sh, ar, role, pf] = await Promise.all([
+    const [ms, ps, is, sh, ar, role, pf, gl] = await Promise.all([
       repo.listMeetings(actor.id, meta.workspaceId),
       repo.listProposals(actor.id, meta.workspaceId, { status: "open" }),
       repo.listItems(actor.id, meta.workspaceId),
@@ -295,6 +309,8 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       repo.listAreas(actor.id, meta.workspaceId).catch(() => [] as string[]),
       repo.myRole(actor.id, meta.workspaceId).catch(() => null),
       repo.listProfiles(actor.id, meta.workspaceId).catch(() => [] as Profile[]),
+      // Older backends without goal dates answer with an error: no goals, no suggestions.
+      repo.listGoals(actor.id, meta.workspaceId).catch(() => [] as Goal[]),
     ]);
     const evs: Record<string, ItemEvent | undefined> = {};
     const all: Record<string, ItemEvent[]> = {};
@@ -307,12 +323,12 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       if (list.some((e) => e.action === "invited")) inv.add(i.id);
     });
     const [mem, pend] = live ? await Promise.all([live.listMembers(), live.myInvites()]) : [[], []];
-    return { ms, ps, is, evs, all, sh, inv, mem, pend, ar, role, pf };
+    return { ms, ps, is, evs, all, sh, inv, mem, pend, ar, role, pf, gl };
   }, [repo, meta, actor.id, live]);
   const apply = useCallback((s: Snap | null) => {
     if (!s) return;
     setLoaded(true);
-    setMeetings(s.ms); setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setHistory(s.all); setShareable(s.sh.length); setShareableItems(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend); setAreasState(s.ar); setRole(s.role); setProfilesState(s.pf);
+    setMeetings(s.ms); setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setHistory(s.all); setShareable(s.sh.length); setShareableItems(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend); setAreasState(s.ar); setRole(s.role); setProfilesState(s.pf); setGoals(s.gl);
   }, []);
   const refresh = useCallback(async () => apply(await load()), [apply, load]);
 
@@ -389,6 +405,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     return () => clearInterval(t);
   }, []);
   const projects = useMemo(() => (day ? summarize(items, proposals, meetings, new Date(day)) : []), [items, proposals, meetings, day]);
+  const plans = useMemo(() => (day ? planDeadlines(items, goals, new Date(day)) : new Map<string, Plan>()), [items, goals, day]);
   // A picked project that no longer exists (after a reset or a switch of viewer) falls back to every project.
   const picked = project !== null && projects.some((p) => p.key === project) ? project : null;
   const pickedName = picked && picked !== NO_PROJECT ? picked : "";
@@ -593,6 +610,38 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       return ok;
     },
     setArea: (i, area) => act(() => repo!.setArea(actor.id, i.id, area), undefined, `i:${i.id}`),
+    goals, plans,
+    setGoal: async (project, date) => {
+      const prev = goals.find((g) => g.project.toLowerCase() === project.trim().toLowerCase())?.date ?? null;
+      const ok = await act(async () => { if (meta) setGoals(await repo!.setGoal(actor.id, meta.workspaceId, project, date)); }, undefined, "goals");
+      if (ok && prev !== date) setNotice({ tone: "ok", text: date ? dlCopy.goalSaved(shortDate(date) ?? date) : dlCopy.goalCleared, back: { id: `goal:${project}:${Date.now()}`, lock: "goals", run: () => act(async () => {
+        if (!meta) return;
+        // Like card undo (R15): put the old date back only if the goal is still what this change made it.
+        const cur = (await repo!.listGoals(actor.id, meta.workspaceId)).find((g) => g.project.toLowerCase() === project.trim().toLowerCase())?.date ?? null;
+        if (cur !== date) throw new Error(dlCopy.goalChangedSince);
+        setGoals(await repo!.setGoal(actor.id, meta.workspaceId, project, prev));
+      }, dlCopy.goalRestored, "goals") } });
+      return ok;
+    },
+    setDue: (i, date) => undoable(i, () => repo!.setDue(actor.id, i.id, date), dlCopy.setOne(shortDate(date) ?? ""), (e) => e.action === "due" && (e.after?.dueDate ?? null) === date),
+    setDues: async (list) => {
+      const wrote: ItemEvent[] = [];
+      const ok = await act(async () => {
+        for (const { item, date } of list) {
+          const before = new Set((await repo!.listEvents(actor.id, item.id)).map((e) => e.id));
+          await repo!.setDue(actor.id, item.id, date);
+          const ev = (await repo!.listEvents(actor.id, item.id)).filter((e) => !before.has(e.id) && e.actor === actor.id && e.action === "due").pop();
+          if (ev) wrote.push(ev);
+        }
+      }, undefined, "set-dues");
+      if (wrote.length) setNotice({ tone: ok ? "ok" : "warn", text: ok ? dlCopy.setAllDone(wrote.length) : dlCopy.setSome(wrote.length, list.length), back: { id: `dues:${wrote.map((e) => e.id).join(",")}`, lock: "set-dues", run: async () => {
+        // Each card goes back only if it still has the date this set gave it (R15 refuses the rest, and they stay as they are).
+        let back = 0;
+        await act(async () => { for (const ev of wrote) if (await repo!.undoEvent(actor.id, ev.id).then(() => true, () => false)) back++; }, undefined, "set-dues");
+        setNotice({ tone: back ? "ok" : "warn", text: back ? toast.undone : dlCopy.undoneNone });
+      } } });
+      return ok;
+    },
     move: (i, to) => undoable(i, () => repo!.moveItem(actor.id, i.id, to, { expected: i.status }), toast.moved(to === "done" ? copy.lanes.done : to === "in_progress" ? copy.lanes.inProgress : copy.lanes.open), (e) => e.action === "moved" && e.after?.status === to),
     link: (i, waitsOn) => act(async () => {
       try { await repo!.setWaitsOn(actor.id, i.id, waitsOn); }

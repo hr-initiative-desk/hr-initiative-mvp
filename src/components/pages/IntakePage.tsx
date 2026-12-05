@@ -17,6 +17,7 @@ import { useNow } from "@/components/desk/useNow";
 import { canFill, fillFor, ready as isReady, type Fill } from "@/lib/agentic/level";
 import { agentic as ac } from "@/ui/copy/agentic";
 import type { Edits } from "@/components/desk/DeskProvider";
+import { goalFor } from "@/lib/deadlines/suggest";
 import HandItem from "@/components/desk/HandItem";
 import ImportFile, { useImport } from "@/components/desk/ImportFile";
 import DueRadar from "@/components/desk/DueRadar";
@@ -46,7 +47,7 @@ export default function IntakePage() {
   const now = useNow();
   const today = now ? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}` : null;
   const meetingDate = new Map(desk.meetings.map((m) => [m.id, m.meetingDate]));
-  const fills = new Map<string, Fill>(proposals.map((p) => [p.id, today ? fillFor({ ...p.data, hr_function: (picks[p.id]?.area ?? p.data.hr_function) as typeof p.data.hr_function }, { level, profiles: desk.profiles, meetingDate: meetingDate.get(p.meetingId), today }) : {}]));
+  const fills = new Map<string, Fill>(proposals.map((p) => [p.id, today ? fillFor({ ...p.data, hr_function: (picks[p.id]?.area ?? p.data.hr_function) as typeof p.data.hr_function }, { level, profiles: desk.profiles, meetingDate: meetingDate.get(p.meetingId), today, goal: goalFor(desk.goals, proposalProject(p, desk.meetings)) }) : {}]));
   const shown = (p: (typeof proposals)[number]) => {
     const f = fills.get(p.id) ?? {}, k = picks[p.id] ?? {};
     return { owner: k.owner ?? p.data.owner.name ?? f.owner?.name ?? "", due: k.due ?? p.data.due.date ?? f.due?.date ?? "" };
@@ -210,6 +211,7 @@ export default function IntakePage() {
                   n={k + 1}
                   p={p}
                   areas={desk.areas}
+                  goal={p.data.sensitivity.level === "standard" ? goalFor(desk.goals, proposalProject(p, desk.meetings)) : null}
                   busy={desk.pending.has(`p:${p.id}`) || desk.pending.has("approve-all") || (readyIds.has(p.id) && desk.pending.has("approve-quick"))}
                   fill={fills.get(p.id)}
                   picks={picks[p.id]}

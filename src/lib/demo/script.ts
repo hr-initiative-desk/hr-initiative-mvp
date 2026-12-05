@@ -147,6 +147,9 @@ Elena will book interview panels for the support roles by Dec 22, with Sam appro
 Elena will send the offer to Nina Alvarez for the Support Specialist role, starting January 12, reporting to Jordan Kim, by Dec 11.`;
 
 /** Every demo meeting, first one first. Everything here is fictional. */
+/** Goal dates a desk owner would set (R22), so the Project page shows suggested deadlines worked back from them. */
+export const DEMO_GOALS = [{ project: "Year-end reviews", date: "2026-12-12" }, { project: "Handbook refresh", date: "2026-12-16" }];
+
 export const DEMO_MEETINGS: DemoMeeting[] = [
   { key: DEMO_KEY, project: DEMO_PROJECT, title: SEED_MEETING.title, meetingDate: SEED_MEETING.meetingDate, notes: SEED_MEETING.notes, extraction: DEMO_EXTRACTION, plan: DEMO_PLAN },
   {

@@ -25,7 +25,9 @@ export function canFill(p: Proposal): boolean {
 }
 
 export type OwnerWhy = { kind: "area"; area: string } | { kind: "area_title"; area: string; word: string } | { kind: "title"; word: string };
-export type DueWhy = { kind: "asap"; raw: string } | { kind: "soon"; raw: string } | { kind: "vague"; raw: string } | { kind: "none" };
+export type DueWhy = { kind: "asap"; raw: string } | { kind: "soon"; raw: string } | { kind: "vague"; raw: string } | { kind: "none" }
+  /** The default would land after the project's goal date (R22), so the goal date is used instead. */
+  | { kind: "goal"; project: string; date: string };
 export type Fill = { owner?: { name: string; why: OwnerWhy }; due?: { date: string; why: DueWhy; days: number } };
 
 const DAY = 86_400_000;
@@ -60,7 +62,7 @@ export function suggestDue(raw: string | null | undefined, meetingDate: string |
 }
 
 /** What the desk fills on one proposal at this level. Empty when the level is "suggest" or the card is not fillable. */
-export function fillFor(p: Proposal, o: { level: Level; profiles: readonly Profile[]; meetingDate: string | null | undefined; today: string }): Fill {
+export function fillFor(p: Proposal, o: { level: Level; profiles: readonly Profile[]; meetingDate: string | null | undefined; today: string; goal?: { project: string; date: string } | null }): Fill {
   if (!fills(o.level) || !canFill(p)) return {};
   const out: Fill = {};
   if (!p.owner.name?.trim()) {
@@ -70,7 +72,12 @@ export function fillFor(p: Proposal, o: { level: Level; profiles: readonly Profi
       out.owner = { name: s.name, why };
     }
   }
-  if (!p.due.date) { const d = suggestDue(p.due.raw, o.meetingDate, o.today); if (d) out.due = d; }
+  if (!p.due.date) {
+    const d = suggestDue(p.due.raw, o.meetingDate, o.today);
+    // Never past the project's goal date: nothing waits on a new card yet, so the goal is its latest safe day.
+    if (d && o.goal && o.goal.date >= o.today && d.date > o.goal.date) out.due = { date: o.goal.date, why: { kind: "goal", project: o.goal.project, date: o.goal.date }, days: d.days };
+    else if (d) out.due = d;
+  }
   return out;
 }
 
