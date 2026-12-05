@@ -172,3 +172,9 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 ## Desk agent reads the real blocker (2026-12-05)
 - Found on the live demo walk: asked to "clear the bottlenecks", the OpenAI planner said one blocked card waited on the wrong card and proposed relinking it. Tools now spell out the card each blocked card waits on (title and status, from the cleaned shareable board only), `checkFinish` drops any link on a card that already waits on one, and the prompt says waits-on is a fact to read, never guess (agent-v3). Fresh-context review: clean; its suggested sealed-card test is added.
 - Re-walked on live after deploy: the facts were right and the bad links were held back, but the spoken summary still suggested those links and named the wrong owner for a card. `checkFinish` now drops a reason that names someone who is not on that card, the card it waits on, or a card waiting on it, and keeps only summary sentences that hold up (no held-back link, no owner on someone else's card). The finish tool's wording no longer invites linking a card that already waits.
+
+
+## Viewing as survives a refresh (2026-12-05)
+- Guest "Viewing as: A colleague" is kept for the browser tab (sessionStorage `hrid-viewer-v1`), so a refresh mid demo no longer flips back to "You" and makes the sealed cards look like they came back. A new visit or a new tab still starts as "You". Reset demo and Load the demo desk still switch to "You". Signed-in desks never read it.
+- `src/lib/viewer/stored.ts` with tests first (watched to fail); `npm run verify` green (808 tests). Checked by hand on `npm run dev`: colleague, refresh, still colleague; You, refresh, still You.
+- Found in the Task 2 judge walkthrough by Akbari (Group 40).

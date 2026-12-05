@@ -21,6 +21,7 @@ import type { Reader } from "@/lib/ai/select";
 import { DESK_HANDOFF_KEY } from "@/lib/room/transcript";
 import { handNotes, handProposal, type HandInput } from "@/lib/extraction/hand";
 import { NO_PROJECT, summarize, type ProjectSummary } from "@/lib/projects/summary";
+import { readWho, saveWho, tabStore } from "@/lib/viewer/stored";
 
 const DATA_KEY = "hrid-data-v1";
 const META_KEY = "hrid-desk-v1";
@@ -182,7 +183,10 @@ export function useDesk(): DeskState {
 export function DeskCore({ live, joining = false, startNotice = null, children }: { live: LiveSource | null; joining?: boolean; startNotice?: Notice; children: ReactNode }) {
   const [repo, setRepo] = useState<Repo | null>(null);
   const [meta, setMeta] = useState<Meta | null>(null);
-  const [who, setWhoState] = useState<Who>("you");
+  const [who, setWhoRaw] = useState<Who>("you");
+  // Guests keep "Viewing as" for this tab, so a refresh mid demo stays on the colleague view (src/lib/viewer/stored.ts).
+  const setWhoState = useCallback((w: Who) => { setWhoRaw(w); if (!live) saveWho(tabStore(), w); }, [live]);
+  useEffect(() => { if (!live && readWho(tabStore()) === "colleague") queueMicrotask(() => setWhoRaw("colleague")); }, [live]);
   const actor = live ? live.me : DEMO_USERS[who];
   const other = DEMO_USERS[who === "you" ? "colleague" : "you"];
   const [members, setMembers] = useState<Member[]>([]);
@@ -450,7 +454,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       setNotice({ tone: "ok", text: copy.demo.loaded(r.approved, r.waiting) });
     } catch { setNotice({ tone: "warn", text: copy.demo.failed }); }
     finally { setDemoBusy(false); await refresh().catch(() => { /* next poll retries */ }); }
-  }, [repo, meta, live, refresh]);
+  }, [repo, meta, live, refresh, setWhoState]);
 
   // Guests can open /?demo=1 to land on a filled desk (showcase links and recordings).
   useEffect(() => {
