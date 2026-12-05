@@ -165,3 +165,9 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - The free built-in reader now titles a proposal with the action, not the whole sentence: "Two recruiter seats are open. Marcus Lee will post both roles by December 12" becomes "Post both roles". It drops a trailing due date (the date has its own field), turns "it" into what it points at, never cuts a word in half (80 characters), keeps the whole sentence when the action alone is under three words, and never turns a negation into a command. The source quote is unchanged, and the sensitivity net still reads the whole quote.
 - Fresh-context review: no high findings; the negation case it found is fixed with a test.
 - Found while resetting the signed-in desk for the demo: Start a fresh desk switched paused Granola and Tactiq back to live, so new real meetings could be listed mid demo. A pause now belongs to the person (kept per browser across desks), and going live never clears it. Today's summary line and the Waiting count wait for the desk to load instead of saying "0 projects".
+
+## Built-in reader: owner named mid line (2026-12-05)
+- The built-in reader now finds an owner whose name starts any sentence in a line, not only the first ("Reminder goes out Monday. Dana Ortiz sends it by December 8"). Before, 5 of the 7 Granola sample proposals showed "Owner not stated" although the notes named the person. "Priya Shah owns the guide" now gives "Priya Shah", not "Shah".
+- Labels never become owners: "Legal will", "The Team will" and "Monday will" stay blank ("The", "A" and "An" joined the not-a-name list).
+- Tests first (watched to fail), `npm run verify` green (805 tests), `npm run eval` unchanged: 3 known safety failures, 91% items found, 90% quality.
+- Found in the Task 2 judge walkthrough by Akbari (Group 40).

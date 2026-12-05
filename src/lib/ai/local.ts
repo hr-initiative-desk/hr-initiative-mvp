@@ -8,6 +8,9 @@ const DUE =
   /\b(by|on|before)\s+((monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}|the\s+\d{1,2}(st|nd|rd|th)?)\b/i;
 const OWNER =
   /^(?:[-*]\s*)?([A-Z][a-z]+)(?:\s+[A-Z][a-z]+)?\s*(?::|will|to|can|'ll)\b/;
+// A name that starts any sentence in the line, not only the first: "Email goes out Monday. Dana Ortiz sends it by Dec 8."
+const MID_OWNER =
+  /(?:^|[.;]\s+)(?:[-*]\s*)?([A-Z][a-z]+(?: [A-Z][a-z]+)?) (?:will|'ll|is going to|sends|owns)\b/;
 
 function guessFunction(t: string): ItemT["hr_function"] {
   const s = t.toLowerCase();
@@ -79,7 +82,7 @@ const DUE_EXTRA = /\b(?:by\s+(\d{1,2}\/\d{1,2})(?![\d/]|\s+of\b)|(?:by\s+)?(EOW|
 const BARE_DAY = /\b(?:by|on|before|until|due)\s+(monday|tuesday|wednesday|thursday|friday)\b/i;
 // Capitalized words that are never a person: pronouns, verbs, labels, days and months. An owner is only ever a name from the notes.
 const NOT_NAMES = new Set([
-  "I", "We", "They", "You", "He", "She", "It", "This", "That", "There", "Someone", "Somebody", "Everyone", "Everybody", "Nobody", "Team", "Please",
+  "I", "The", "A", "An", "We", "They", "You", "He", "She", "It", "This", "That", "There", "Someone", "Somebody", "Everyone", "Everybody", "Nobody", "Team", "Please",
   "So", "Ok", "Okay", "Yeah", "Yes", "Yep", "No", "Great", "Cool", "Thanks", "Then", "And", "But", "Also", "Next", "First", "Finally",
   "Need", "Needs", "Has", "Have", "Going", "Ready", "Want", "Plan", "Make", "Get", "Send", "Remember", "Note", "Action", "Decision", "Update",
   "Agenda", "Summary", "Owner", "Todo", "Follow", "Q1", "Q2", "Q3", "Q4", "AOB", "HR", "IT", "Payroll", "Legal", "Finance",
@@ -167,7 +170,9 @@ export function localExtract(
         const asked = s.match(/\b([A-Z][a-z]+),\s+(?:can|could|would|will) you\b/);
         const shortOwner = s.match(/\b([A-Z][a-z]+) (?:owns|posting|is on it|to [a-z]+)\b/);
         const lead = s.match(OWNER)?.[1];
-        const pick = asked?.[1] ?? shortOwner?.[1] ?? lead ?? null;
+        const midName = s.match(MID_OWNER)?.[1];
+        const mid = midName && !isLabel(midName) ? midName : undefined;
+        const pick = asked?.[1] ?? mid ?? shortOwner?.[1] ?? lead ?? null;
         owner = pick && !isLabel(pick) ? fullName(pick) : null;
       }
       const extra = s.match(DUE_EXTRA);

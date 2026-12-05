@@ -130,3 +130,34 @@ describe("taskTitle", () => {
     expect(taskTitle("Marcus Lee will not post the roles by Friday")).toBe("Marcus Lee will not post the roles by Friday");
   });
 });
+
+describe("built-in reader finds an owner named mid line", () => {
+  const read = async (notes: string) => {
+    const r = await runExtraction({ notes, meetingDate: "2026-12-05" }, localProvider, "");
+    expect(r.ok).toBe(true);
+    return r.ok ? r.proposals : [];
+  };
+
+  it("names the owner when the name starts the second sentence of a bullet (Granola sample meetings)", async () => {
+    const { sampleMeetings } = await import("@/lib/connectors/samples");
+    const ps = await read(sampleMeetings("granola").map((m) => m.text).join("\n\n"));
+    const owner = (re: RegExp) => ps.find((p) => re.test(p.source_quote))?.owner.name;
+    expect(owner(/reminder email goes out Monday/)).toBe("Dana Ortiz");
+    expect(owner(/interactive process/)).toBe("Dana Ortiz");
+    expect(owner(/Two recruiter seats/)).toBe("Marcus Lee");
+    expect(owner(/welcome kit is out of date/)).toBe("Priya Shah");
+    expect(owner(/30-day check-in/)).toBe("Marcus Lee");
+    expect(owner(/one-page guide/)).toBe("Priya Shah");
+    // Nobody was named, so the owner stays blank.
+    expect(owner(/same-day setup plan/)).toBeNull();
+  });
+
+  it("never takes a label or a team as the owner mid line", async () => {
+    const ps = await read([
+      "- The draft is late. Legal will review the new state notices by December 11.",
+      "- Policy is stale. The Team will refresh it by December 12.",
+      "- Kickoff moved. Monday will be the new date for the review by December 14.",
+    ].join("\n"));
+    for (const p of ps) expect(p.owner.name).toBeNull();
+  });
+});
