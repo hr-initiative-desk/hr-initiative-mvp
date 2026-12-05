@@ -6,7 +6,7 @@ export const MAX_LINE = 2000;
 export const HIDDEN = "[sensitive, hidden]";
 export const DESK_HANDOFF_KEY = "hrid-room-notes-v1";
 
-export type Line = { id: string; who: string; name: string; text: string; at: number; mine: boolean; typed: boolean };
+export type Line = { id: string; who: string; name: string; text: string; at: number; mine: boolean; typed: boolean; raw?: string };
 
 const newId = () => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `l${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`);
 export const clean = (s: string) => s.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_LINE);
