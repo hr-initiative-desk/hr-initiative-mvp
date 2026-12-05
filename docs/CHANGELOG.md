@@ -226,6 +226,9 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Never: sealed cards, cards whose notes touch private matters (held, with a count), per-person counts or rankings, sending without a click.
 - Checks: rules tests (21), route tests (5), agent tool tests (2 new), `npm run e2e:followups` (new), a11y sweep scans an approved follow-up and the drawer section, contrast unchanged. Fresh-context review: 2 high, 6 medium fixed (prompt file bundled for Vercel, approved text frozen, stale AI drafts after an owner change, flagged quotes on the agent board, sealed titles in the overnight list, empty-board snapshot on a viewer switch, Run it now keeping the morning list, focus after Approve).
 
+## Follow-ups: no repeated subject line (2026-12-05)
+- An AI draft that repeats "Subject: ..." as its first line has that line dropped (seen on live with OpenAI in Chat mode); the subject keeps its own field.
+
 ## Guide mode (2026-12-05)
 - A Guide switch at the top of the app (desktop top bar, phone header) shows Off, On, Talking or Paused in colour and words, and remembers its setting.
 - When it is on, a pointing hand walks a person through a whole task: it glides to each control, taps it, rings it with a 2 px hairline and explains the step out loud (cloud voice, then the browser voice). Captions always show. Back, Next, Pause, Voice on or off, End guide, and progress dots.
