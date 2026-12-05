@@ -25,6 +25,9 @@ export type FieldDef = {
   kind?: "text" | "date" | "long";
   /** Remembered in this browser after a person types it once (the company name). */
   remember?: boolean;
+  /** A word that must appear just before the value in the card (within 40 characters), so a date or name is only taken when the
+   *  card says what it is: "by Dec 11" alone is when the work is due, not when a candidate must reply. */
+  cue?: RegExp;
 };
 
 export type Block =
@@ -46,12 +49,12 @@ const OFFER: Template = {
   fields: [
     { key: "candidate", label: "Candidate name", required: true, from: ["title", "quote", "detail"] },
     { key: "role", label: "Role title", required: true, from: ["title", "quote", "detail"] },
-    { key: "start_date", label: "Start date", required: true, from: ["quote", "detail", "title"], kind: "date" },
-    { key: "manager", label: "Reports to", required: true, from: ["quote", "detail", "title"] },
+    { key: "start_date", label: "Start date", required: true, from: ["quote", "detail", "title"], kind: "date", cue: /\b(start|first day|begin|join)/i },
+    { key: "manager", label: "Reports to", required: true, from: ["quote", "detail", "title"], cue: /\b(report|manager|managed by|under)/i },
     { key: "location", label: "Work location", required: false, from: ["quote", "detail", "title"] },
     { key: "employment_type", label: "Employment type", required: false, from: ["quote", "detail", "title"], hint: "For example full time or part time." },
     { key: "pay", label: "Pay", required: true, from: [], hint: "Always typed by you. The desk never reads pay from the board, and sealed cards are never used." },
-    { key: "respond_by", label: "Reply by", required: false, from: ["quote", "detail"], kind: "date" },
+    { key: "respond_by", label: "Reply by", required: false, from: ["quote", "detail"], kind: "date", cue: /\b(respond|reply|accept|answer|return|decide|decision)/i },
     { key: "company", label: "Company name", required: true, from: [], remember: true, hint: "Typed once, then remembered in this browser." },
     { key: "sender", label: "Signed by", required: true, from: ["owner", "quote"] },
   ],
@@ -78,9 +81,9 @@ const POLICY: Template = {
   legal: false,
   fields: [
     { key: "policy", label: "Policy name", required: true, from: ["title", "quote", "detail", "project"] },
-    { key: "effective_date", label: "Effective date", required: false, from: ["quote", "detail"], kind: "date" },
-    { key: "ack_by", label: "Sign by", required: false, from: ["quote", "detail"], kind: "date" },
-    { key: "contact", label: "Questions go to", required: false, from: ["quote", "detail"] },
+    { key: "effective_date", label: "Effective date", required: false, from: ["quote", "detail"], kind: "date", cue: /\b(effective|takes effect|starts? applying|in force)/i },
+    { key: "ack_by", label: "Sign by", required: false, from: ["quote", "detail"], kind: "date", cue: /\b(acknowledg|sign)/i },
+    { key: "contact", label: "Questions go to", required: false, from: ["quote", "detail"], cue: /\b(question|contact|ask)/i },
     { key: "summary", label: "What changed, in your words", required: true, from: [], kind: "long", hint: "Typed by you. The desk does not summarize a policy it has not read." },
     { key: "company", label: "Company name", required: true, from: [], remember: true, hint: "Typed once, then remembered in this browser." },
   ],
