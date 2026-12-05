@@ -78,7 +78,7 @@ export default function PressureMap({ items }: { items: Item[] }) {
         <g aria-hidden>
           {quads.map(([q, x1, y1, x2, y2]) => <rect key={q} x={x1} y={y1} width={x2 - x1} height={y2 - y1} fill={QUAD_TINT[q]} stroke="var(--line-strong)" strokeOpacity={0.6} />)}
           <rect x={X(-4)} y={m.t} width={nd} height={ih} rx={8} fill="var(--stone)" stroke="var(--line-strong)" strokeDasharray="3 4" />
-          <text x={X(-2)} y={m.t + ih - 10} textAnchor="middle" className="fill-muted text-[11px] font-semibold">{copy.pressure.noDate}</text>
+          <text x={X(-2)} y={m.t + ih - 10} textAnchor="middle" className="fill-muted text-[12.5px] font-semibold">{copy.pressure.noDate}</text>
           {quads.map(([q, x1, y1, x2, y2]) => {
             const right = q === "act" || q === "clear";
             const tx = right ? x2 - 10 : x1 + 10;
@@ -88,19 +88,19 @@ export default function PressureMap({ items }: { items: Item[] }) {
             return (
               <g key={`l-${q}`}>
                 <text x={tx} y={ty} textAnchor={right ? "end" : "start"} className="fill-ink text-[13px] font-bold">{`${copy.pressure.quadrants[q].name} ${n}`}</text>
-                {!narrow ? <text x={tx} y={ty + 15} textAnchor={right ? "end" : "start"} className="fill-ink-body text-[11px]">{copy.pressure.quadrants[q].rule}</text> : null}
+                {!narrow ? <text x={tx} y={ty + 15} textAnchor={right ? "end" : "start"} className="fill-ink-body text-[12.5px]">{copy.pressure.quadrants[q].rule}</text> : null}
               </g>
             );
           })}
           {[0, 7, 14, 21].map((v, k) => (
             <g key={v}>
               <line x1={X(v)} y1={m.t + ih} x2={X(v)} y2={m.t + ih + 5} stroke="var(--line-strong)" />
-              <text x={X(v)} y={m.t + ih + 19} textAnchor={v === 21 ? "end" : v === 0 ? "start" : "middle"} className="fill-muted text-[11px]">{copy.pressure.ticks[k]}</text>
+              <text x={X(v)} y={m.t + ih + 19} textAnchor={v === 21 ? "end" : v === 0 ? "start" : "middle"} className="fill-muted text-[12.5px]">{copy.pressure.ticks[k]}</text>
             </g>
           ))}
-          {[1, 2, 3, 4].map((t) => <text key={t} x={m.l - 10} y={Y(t) + 4} textAnchor="end" className="fill-muted text-[11px]">{t === 4 ? copy.pressure.mostPeople : t}</text>)}
-          <text x={(X(0) + X(21)) / 2} y={H - 10} textAnchor="middle" className="fill-ink-body text-[12px] font-semibold">{copy.pressure.across}</text>
-          <text transform={`translate(12 ${m.t + ih / 2}) rotate(-90)`} textAnchor="middle" className="fill-ink-body text-[12px] font-semibold">{copy.pressure.up}</text>
+          {[1, 2, 3, 4].map((t) => <text key={t} x={m.l - 10} y={Y(t) + 4} textAnchor="end" className="fill-muted text-[12.5px]">{t === 4 ? copy.pressure.mostPeople : t}</text>)}
+          <text x={(X(0) + X(21)) / 2} y={H - 10} textAnchor="middle" className="fill-ink-body text-[13px] font-semibold">{copy.pressure.across}</text>
+          <text transform={`translate(12 ${m.t + ih / 2}) rotate(-90)`} textAnchor="middle" className="fill-ink-body text-[13px] font-semibold">{copy.pressure.up}</text>
         </g>
         <VizLinks ctx={ctx} at={at} />
         {nodes.map((n, k) => <VizDot key={n.id} n={n} k={k} x={at.get(n.id)!.x} y={at.get(n.id)!.y} r={DOT} ctx={ctx} bind={bind} />)}
@@ -110,8 +110,8 @@ export default function PressureMap({ items }: { items: Item[] }) {
 
   const keyExtra = (
     <>
-      <p className="mt-3 text-xs font-semibold text-muted">{copy.pressure.quadsKey}</p>
-      <ul className="mt-1.5 grid grid-cols-1 gap-1.5 text-xs text-ink-body sm:grid-cols-2">
+      <p className="mt-3 text-sm font-semibold text-muted">{copy.pressure.quadsKey}</p>
+      <ul className="mt-1.5 grid grid-cols-1 gap-1.5 text-sm text-ink-body sm:grid-cols-2">
         {QUADRANTS.map((q) => (
           <li key={q} className="flex items-center gap-1.5">
             <span aria-hidden className="size-3.5 shrink-0 rounded-[2px] border border-line-strong" style={{ background: QUAD_TINT[q] }} />
@@ -137,13 +137,17 @@ export default function PressureMap({ items }: { items: Item[] }) {
               <h3 className="flex items-center gap-2.5">
                 <QuadIcon q={q} />
                 <span className="font-semibold text-ink">{Q.name}</span>
-                <span className="ml-auto text-xs text-muted tabular-nums">{copy.pressure.count(ids.length)}</span>
+                <span className="ml-auto text-sm text-muted tabular-nums">{copy.pressure.count(ids.length)}</span>
               </h3>
-              <p className="mt-0.5 text-xs text-muted">{Q.rule}. {Q.note}</p>
+              <p className="mt-0.5 text-sm text-muted">{Q.rule}. {Q.note}</p>
             </>
           ),
         };
       })}
+      counts={QUADRANTS.map((q) => ({
+        key: q, label: copy.pressure.quadrants[q].name, value: nodes.filter((n) => pt.get(n.id)?.quadrant === q).length,
+        swatch: <QuadIcon q={q} />,
+      }))}
       footer={nodes.length ? (
         <div className="mt-4 border-t border-line pt-4">
           <h3 className="font-semibold text-ink">{copy.pressure.howTitle}</h3>

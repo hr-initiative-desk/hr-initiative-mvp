@@ -60,12 +60,12 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
   const topics = d.sensitivity.categories.map((c) => TOPIC[c] ?? c).join(", ");
 
   return (
-    <li data-testid="proposal" data-guide="proposal" className={`grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 gap-y-1 ${sealed ? "my-2 rounded-xl border border-porphyry-line bg-porphyry-soft p-4" : "border-line py-4 [&+li]:border-t first:pt-1"} ${STACK[stack ?? "none"]}`}>
+    <li data-testid="proposal" data-guide="proposal" data-land={p.id} data-land-name={d.title} className={`grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 gap-y-1 ${sealed ? "my-2 rounded-xl border border-porphyry-line bg-porphyry-soft p-4" : "border-line py-4 [&+li]:border-t first:pt-1"} ${STACK[stack ?? "none"]}`}>
       <span aria-hidden className="font-display text-lg font-bold leading-snug text-laurel">{n ?? ""}</span>
       <div className="flex min-w-0 flex-col gap-2.5">
         {editing ? (
           <Field label={copy.desk.titleLabel}><input value={title} maxLength={90} onChange={(e) => setTitle(e.target.value)} className={fieldClass} /></Field>
-        ) : <h3 className="text-[17px] font-bold leading-snug text-ink">{title}</h3>}
+        ) : <h3 className="text-[1.0625rem] font-bold leading-snug text-ink">{title}</h3>}
         <div className="flex flex-wrap gap-1.5">
           <FunctionChip fn={area} />
           {sealed ? <Chip tone="seal" icon={Lock}>{topics ? copy.desk.sealedTopics(topics) : copy.desk.sealedBadge}</Chip> : null}

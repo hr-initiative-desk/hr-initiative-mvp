@@ -4,6 +4,8 @@ export const profiles = {
   teamNote: "Who owns what. Titles and areas are what the desk uses to suggest an owner when the notes name no one. Nothing here rates anyone.",
   teamEmpty: "No profiles yet. Load the demo desk, or add the people on your team.",
   memberNote: "A desk owner edits profiles.",
+  noProfilesYet: "This desk was loaded before profiles existed, so titles and areas are blank.",
+  fillDemo: "Add the demo profiles",
   add: "Add a person",
   edit: (name: string) => `Edit ${name}'s profile`,
   editTitle: "Profile",

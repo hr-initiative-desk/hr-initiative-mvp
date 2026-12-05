@@ -70,7 +70,7 @@ export default function ItemDrawer() {
             <AreaSelect id="drawer-area" value={item.hrFunction} custom={desk.areas} disabled={desk.pending.has(`i:${item.id}`) || (item.createdBy !== desk.actor.id && desk.role !== "owner")} onChange={(v) => { void desk.setArea(item, v); }} />
           </Field>
           {item.sealed ? <p className="rounded-lg border border-porphyry-line bg-porphyry-soft px-3 py-2 text-sm text-ink">{copy.drawer.sealedNote}</p> : null}
-          {item.detail ? <p className="text-[15px] text-ink-body">{item.detail}</p> : null}
+          {item.detail ? <p className="text-[0.9375rem] text-ink-body">{item.detail}</p> : null}
           <section aria-labelledby="drawer-source">
             <h3 id="drawer-source" className="mb-1.5 text-sm font-semibold text-muted">{copy.drawer.source}</h3>
             <Quote>{item.sourceQuote}</Quote>
@@ -80,7 +80,7 @@ export default function ItemDrawer() {
           {named.length ? (
             <section aria-labelledby="drawer-roles">
               <h3 id="drawer-roles" className="mb-1.5 text-sm font-semibold text-muted">{copy.drawer.roles}</h3>
-              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-[15px]">
+              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-[0.9375rem]">
                 {named.map(({ k, list }) => (
                   <div key={k} className="contents"><dt className="text-muted">{copy.people.webRoles[k]}</dt><dd className="text-ink">{list.join(", ")}</dd></div>
                 ))}
@@ -97,7 +97,7 @@ export default function ItemDrawer() {
                   value={blocker?.id ?? ""}
                   aria-busy={busy}
                   onChange={(e) => { if (!busy) void desk.link(item, e.target.value || null); }}
-                  className="min-h-10 w-full cursor-pointer rounded-lg border border-line-strong bg-raised px-2.5 text-[15px] text-ink transition-colors hover:border-muted aria-busy:opacity-60"
+                  className="min-h-10 w-full cursor-pointer rounded-lg border border-line-strong bg-raised px-2.5 text-[0.9375rem] text-ink transition-colors hover:border-muted aria-busy:opacity-60"
                 >
                   <option value="">{copy.waits.pick}</option>
                   {choices.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}

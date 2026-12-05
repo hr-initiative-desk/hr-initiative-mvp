@@ -10,6 +10,7 @@ import { Conflict } from "@/lib/data/types";
 import MeetingSources from "@/components/desk/MeetingSources";
 import AreasPanel from "@/components/desk/AreasPanel";
 import AiActivity from "@/components/desk/AiActivity";
+import InsightsPanel from "@/components/desk/InsightsPanel";
 import ConnectApps from "@/components/desk/ConnectApps";
 import { errorCode } from "@/lib/data/convex";
 import { copy } from "@/ui/copy";
@@ -150,6 +151,8 @@ export default function SettingsPage() {
             </ul>
             <p className="mt-4 rounded-lg border border-line bg-stone px-3 py-2 text-sm text-muted">{c.shareable(desk.shareable, visible)}</p>
           </Panel>
+
+          <InsightsPanel />
 
           <AiActivity />
 

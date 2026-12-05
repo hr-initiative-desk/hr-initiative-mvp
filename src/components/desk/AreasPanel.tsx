@@ -32,7 +32,7 @@ export default function AreasPanel() {
       {desk.areas.length ? (
         <ul className="mt-1.5 flex flex-wrap gap-1.5">
           {desk.areas.map((a) => (
-            <li key={a} className="inline-flex items-center gap-1 rounded-[2px] bg-stone pl-2.5 text-[13px] font-semibold leading-[22px] text-ink-body">
+            <li key={a} className="inline-flex items-center gap-1 rounded-[2px] bg-stone pl-2.5 text-[0.8125rem] font-semibold leading-[22px] text-ink-body">
               {a}
               {owner ? <button type="button" aria-label={c.remove(a)} disabled={busy} onClick={() => { void desk.removeArea(a); }} className="grid size-[22px] cursor-pointer place-items-center rounded-[2px] hover:bg-line focus-visible:outline-2 disabled:opacity-45"><X size={12} aria-hidden /></button> : <span className="w-2" />}
             </li>

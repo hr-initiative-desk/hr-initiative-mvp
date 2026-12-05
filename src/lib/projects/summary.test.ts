@@ -21,8 +21,14 @@ describe("project summaries", () => {
     const s = summarize(items, [prop(), prop({ status: "approved" })], meetings, now);
     expect(s.map((x) => x.name)).toEqual(["Annual", "Benefits", null]);
     const b = s[1];
-    expect(b).toMatchObject({ total: 3, done: 1, inProgress: 1, open: 1, noOwner: 1, overdue: 1, waiting: 1 });
+    expect(b).toMatchObject({ total: 3, done: 1, inProgress: 1, open: 1, noOwner: 1, overdue: 1, waiting: 1, sealed: 0 });
     expect(s[2].key).toBe(NO_PROJECT);
+  });
+
+  it("keeps sealed cards out of every card number, and counts them only in `sealed`", () => {
+    const items = [it_({ project: "Benefits", status: "done" }), it_({ project: "Benefits", sealed: true, ownerName: null, dueDate: "2026-12-01" })];
+    const [b] = summarize(items, [], meetings, now);
+    expect(b).toMatchObject({ total: 1, done: 1, open: 0, overdue: 0, noOwner: 0, sealed: 1 });
   });
 
   it("leaves sealed work out when asked, items and proposals alike", () => {
