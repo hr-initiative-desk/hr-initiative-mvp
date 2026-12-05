@@ -5,6 +5,7 @@
 // Live mode runs on Convex as the signed-in Clerk user; the server enforces the sealed lane, the client only displays it.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { copy } from "@/ui/copy";
+import { toast } from "@/ui/copy/toast";
 import { createLocalRepo } from "@/lib/data/local";
 import type { Repo } from "@/lib/data/repo";
 import { loadDemo } from "@/lib/demo/load";
@@ -20,7 +21,8 @@ const DATA_KEY = "hrid-data-v1";
 const META_KEY = "hrid-desk-v1";
 type Meta = { workspaceId: string; shared: string[] };
 export type Who = "you" | "colleague";
-export type Notice = { tone: "ok" | "warn"; text: string } | null;
+/** `undo` makes the notice a toast with an Undo button for that event (a move or a seal). */
+export type Notice = { tone: "ok" | "warn"; text: string; undo?: ItemEvent } | null;
 export type Edits = { title?: string; ownerName?: string | null; dueDate?: string | null };
 export type Member = { userId: string; name: string };
 export type Ingest = { key: string; title: string; notes: string; date: string | null };
@@ -286,6 +288,14 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     return saved;
   }, [refresh]);
 
+  // A reversible change: save it, then offer Undo for the event it wrote (newest last), as a toast.
+  const undoable = (i: Item, run: () => Promise<unknown>, text: string) => act(async () => {
+    await run();
+    const events = await repo!.listEvents(actor.id, i.id).catch(() => [] as ItemEvent[]);
+    const ev = events[events.length - 1];
+    setNotice({ tone: "ok", text, ...(ev && ev.itemId === i.id ? { undo: ev } : {}) });
+  }, undefined, `i:${i.id}`);
+
   // Counts are made from what this viewer can read; the clock only matters for "overdue", so a day boundary is close enough.
   const [day, setDay] = useState<string | null>(null);
   useEffect(() => {
@@ -438,7 +448,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
         for (let i = 0; i < mine.length; i += 10) await Promise.all(mine.slice(i, i + 10).map((p) => repo.rejectProposal(actor.id, p.id)));
       }, copy.sources.cleared(mine.length), "clear-sourced");
     },
-    move: (i, to) => act(() => repo!.moveItem(actor.id, i.id, to, { expected: i.status }), undefined, `i:${i.id}`),
+    move: (i, to) => undoable(i, () => repo!.moveItem(actor.id, i.id, to, { expected: i.status }), toast.moved(to === "done" ? copy.lanes.done : to === "in_progress" ? copy.lanes.inProgress : copy.lanes.open)),
     link: (i, waitsOn) => act(async () => {
       try { await repo!.setWaitsOn(actor.id, i.id, waitsOn); }
       catch (e) { if (e instanceof Conflict || e instanceof AccessDenied || e instanceof NotFound) throw new Error(copy.waits.refused); throw e; }
@@ -446,14 +456,14 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     toggleSeal: (i) => {
       // Sealing takes the item out of the brief at once, before the server round trip.
       if (!i.sealed) setShareableItems((prev) => prev.filter((x) => x.id !== i.id));
-      return act(() => repo!.setSealed(actor.id, i.id, !i.sealed), undefined, `i:${i.id}`);
+      return undoable(i, () => repo!.setSealed(actor.id, i.id, !i.sealed), i.sealed ? toast.unsealed : toast.sealed);
     },
     share: (i, userId) => act(async () => {
       await repo!.inviteToItem(actor.id, i.id, userId);
       if (!live && meta) saveMeta({ ...meta, shared: [...meta.shared, i.id] });
     }, live ? copy.desk.sharedToast(nameOf(userId)) : undefined),
     acceptInvite: (itemId) => act(() => repo!.acceptInvite(actor.id, itemId)),
-    undo: (ev) => act(() => repo!.undoEvent(actor.id, ev.id), undefined, `i:${ev.itemId}`),
+    undo: (ev) => act(() => repo!.undoEvent(actor.id, ev.id), toast.undone, `i:${ev.itemId}`),
     reset: async () => {
       try { localStorage.removeItem(DATA_KEY); localStorage.removeItem(META_KEY); } catch { /* demo only */ }
       const b = await boot();

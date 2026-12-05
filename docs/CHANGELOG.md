@@ -110,3 +110,8 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Native `<dialog>`: focus trap, Escape and backdrop for free; combobox and listbox roles with `aria-activedescendant`.
 - Sealed work stays sealed: the palette reads only `desk.items`, which holds only cards the viewer may read. The palette never approves: "Review waiting proposals" only opens Intake. Shortcuts pause while the card drawer or another modal is open; "Read the sample meeting" hides when a draft has notes; people show by name only, with no counts.
 - Copy in `src/ui/copy/palette.ts`. Pattern from solo-recruit-os and the Builder Journal, rebuilt with no new dependency.
+
+## Undo toast, error and not-found pages (2026-12-05)
+- Moving a card or sealing and unsealing one now shows a toast with **Undo** at the bottom of the screen. It lasts 10 seconds and pauses while hovered or focused. Undo appends an "undo" event, so the history keeps both steps (R9, R15). Agent moves get the same toast. Pattern from Talent Brand Studio's Toasts.
+- `not-found.tsx` keeps unknown links inside the app frame with a way back and a search button; `error.tsx` keeps a page crash inside that page and says nothing on the board changed; `global-error.tsx` covers a failed root layout.
+- Copy in `src/ui/copy/toast.ts` and `src/ui/copy/errors.ts`.
