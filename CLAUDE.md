@@ -14,7 +14,7 @@ Mode: Fast. Build type: Micro. Tags: project: hrid.
 - No em or en dashes in UI strings, docs or commits. UI strings live in `src/ui/copy.ts`.
 
 ## Prompts
-- `prompts/product.md` is the product brief: read it before planning a feature. Part 2 is the original kickoff prompt; never edit it.
+- `prompts/product.md` is the product brief: read it before planning a feature. Part 2 is the original kickoff prompt (trimmed to the product ask); do not rewrite it.
 - `prompts/README.md` lists every prompt, what kind it is and who reads it.
 - Keep them current in the same PR: a change to scope, features or stack updates Part 1 of `product.md` and bumps its version; a change to extraction or dictation behaviour updates `extract.md` or `polish.md`. A new prompt gets a row in `prompts/README.md`.
 

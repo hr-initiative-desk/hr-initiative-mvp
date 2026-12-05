@@ -1,6 +1,6 @@
-version: product-v2 (2026-12-05)
+version: product-v2.1 (2026-12-05)
 
-The product brief for HR Initiative Desk, written as a prompt for Claude Code and for teammates. Part 1 is the current brief and changes as the product changes. Part 2 is the original kickoff prompt, kept word for word. Keep both in step with `docs/PLAN.md` and `docs/DECISIONS.md`.
+The product brief for HR Initiative Desk, written as a prompt for Claude Code and for teammates. Part 1 is the current brief and changes as the product changes. Part 2 is the original kickoff prompt, trimmed to the product ask (personal framing removed). Keep both in step with `docs/PLAN.md` and `docs/DECISIONS.md`.
 
 # Part 1: Current brief
 
@@ -34,7 +34,7 @@ Playbook library, HR calendar, jurisdiction overlay, multi-client mode, living d
 ## Stack (see `docs/DECISIONS.md`)
 Next.js on Vercel. Convex for data and live sync (no row level security, so the sealed lane is enforced in every Convex function through `convex/lib/access.ts`). Clerk for sign-in, with a guest path. LiveKit for the live room. AI through `/api/extract`: Claude or OpenAI when a key is set (OpenAI is the live reader, D-004), otherwise the free built-in reader. Runtime prompts live in `prompts/` (see `prompts/README.md`).
 
-# Part 2: Original kickoff prompt (product-v1, 2026-12-04, word for word)
+# Part 2: Original kickoff prompt (product-v1, 2026-12-04, trimmed to the product ask on 2026-12-05)
 
 Plan Mode. 48-hour hackathon build, new standalone repo named hr-initiative-mvp. Working product name: "HR Initiative Desk" (rename later).
 
@@ -50,16 +50,9 @@ Judging and demo requirements: a no-login demo path with one pre-seeded meeting 
 
 Decide with me before writing code: (1) stack, defaulting to Next.js on Vercel plus Supabase with row-level security and the Anthropic API; (2) how the sealed lane is enforced at the database level, not just hidden in the UI; (3) the extraction output schema. Then produce the build plan, a turn cap, and a build log file. Use Sonnet for mechanical steps.
 
-What I really want to do is take this HRPM artifact and match it to a hackathon idea related to the task manager option so you can see the options. I'm narrowing the scope to meet the requirements of the hackathon, but going beyond because I want to win! We must be glorious!
-
-I do want to see how good you can be with new elements and things I haven't considered. You have a lot of MCPs and skills we could pull from 21st.dev, plus my design skills.
-
-Mainly, I want you to be highly aware of and attuned to my harness.
-
-The hackathon hasn't launched yet, and I haven't even been put on a team, but there's no need to wait. By the time I step onto a team, I want to already have a very nice mockup that can be judged fairly. It doesn't need sign-in just yet, but we should have a solid mockup showing persistence, how it works, and how it looks. The wiring can always be hooked up later if they choose what I show them.
-
 # Changelog
 | Version | Date | Change |
 |---|---|---|
 | product-v1 | 2026-12-04 | Original kickoff prompt (Part 2) |
 | product-v2 | 2026-12-05 | Added Part 1, the current brief: Convex, Clerk and LiveKit stack, what is built, magic link still open |
+| product-v2.1 | 2026-12-05 | Part 2 trimmed to the product ask: removed the personal framing from the end of the kickoff prompt |

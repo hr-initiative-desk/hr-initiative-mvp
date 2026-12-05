@@ -4,7 +4,7 @@ Every prompt the project depends on lives here as a file whose first line is `ve
 
 | File | Kind | Who reads it | What it does |
 |---|---|---|---|
-| `product.md` | Build brief | Claude Code and teammates | The product brief: current scope, red lines, what is built and not, and the original kickoff prompt word for word |
+| `product.md` | Build brief | Claude Code and teammates | The product brief: current scope, red lines, what is built and not, and the original kickoff prompt (trimmed to the product ask) |
 | `extract.md` | Runtime | `src/app/api/extract/route.ts` | Tells the AI how to turn meeting notes into proposed action items |
 | `polish.md` | Runtime | `src/lib/ai/polish.ts` | Tells the AI how to tidy dictated lines without changing any words |
 | `video.md` | Build brief | Claude Code and teammates | How to make the next cut of the intro video (arrives with PR 29) |
@@ -16,5 +16,5 @@ Every prompt the project depends on lives here as a file whose first line is `ve
 ## Keeping them current
 - When a pull request changes scope, adds or removes a feature, or changes the stack, update Part 1 of `product.md` in the same pull request and bump its version.
 - When a pull request changes what the AI extracts or how it tidies text, update `extract.md` or `polish.md` and the tests that cover them.
-- Never edit Part 2 of `product.md`; it is the record of the original ask.
+- Part 2 of `product.md` is the record of the original ask; do not rewrite it.
 - A new prompt gets a row in the table above.
