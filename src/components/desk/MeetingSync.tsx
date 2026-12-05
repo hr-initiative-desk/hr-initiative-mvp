@@ -30,6 +30,8 @@ export type SourceView = { id: ConnectorId; name: string; status: SourceStatus; 
 type SyncState = {
   /** False when the server has no secret for sealing tokens; sample mode still works. */
   liveReady: boolean;
+  /** False until this browser's saved sources and the server's sign-ins have both been read. */
+  checked: boolean;
   sources: SourceView[];
   connect(id: ConnectorId): void;
   sample(id: ConnectorId): void;
@@ -271,6 +273,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<SyncState>(() => ({
     liveReady,
+    checked: saved !== null && serverOn !== null,
     sources: CONNECTOR_IDS.map((id) => {
       const s = saved?.[id] ?? OFF;
       return { id, name: c.names[id], status: statusOf(s, busy.has(id) || id in reading), lastSyncAt: s.lastSyncAt, log: s.log, mode: s.mode, paused: s.paused, found: s.found ?? [], autoRead: Boolean(s.autoRead), reading: reading[id] ?? 0 };
@@ -289,7 +292,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       setServerOn((on) => { const n = new Set(on); n.delete(id); return n; });
       write(id, (s) => ({ ...s, mode: "off", paused: false, problem: null, found: [] }));
     },
-  }), [liveReady, saved, busy, reading, pull, read, write]);
+  }), [liveReady, saved, serverOn, busy, reading, pull, read, write]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

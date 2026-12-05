@@ -2,9 +2,10 @@
 
 // Projects: the rail list, the Today panel and the page picker. Picking a project focuses Today, Intake, Work and People on it.
 // Every count comes from items this viewer can already read, so a colleague never sees sealed work counted.
+import { DeskEmpty } from "@/components/desk/DeskEmpty";
 import { Clock, FolderKanban, User } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
-import { Chip, Empty, Panel, Progress, ProgressRing } from "@/ui/kit";
+import { Chip, Panel, Progress, ProgressRing } from "@/ui/kit";
 import type { ProjectSummary } from "@/lib/projects/summary";
 import { copy } from "@/ui/copy";
 
@@ -73,7 +74,7 @@ export function ProjectsPanel() {
   const desk = useDesk();
   return (
     <Panel title={copy.projects.panel} icon={FolderKanban} id="projects">
-      {desk.projects.length === 0 ? <Empty>{copy.projects.empty}</Empty> : (
+      {desk.projects.length === 0 ? <DeskEmpty>{copy.projects.empty}</DeskEmpty> : (
         <ul className="divide-y divide-line">
           {desk.projects.map((p) => {
             const on = desk.project === p.key;

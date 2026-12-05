@@ -147,7 +147,14 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 
 ## Ways to contribute (2026-12-05)
 - PRD section 19 and a CONTRIBUTING pointer: a task menu teammates can do with their own AI and hand in without GitHub. Docs only; no product code touched.
+
 ## Project rings and demo script (2026-12-05)
 - Today, Projects: each project has a ring that draws itself on load (done, then in progress, end to end like the bar) with the done share counting up in the middle. It glides when work moves and is still under reduced motion. Geometry in `src/ui/kit/ring.ts` (tested), component `ProgressRing` in the kit. `CountUp` takes an optional `from`.
 - `docs/DEMO_SCRIPT.md` rewritten for the app as it is today, with reset steps for a guest window and the signed-in desk (PR 70).
 - Checked: `npm run verify` (799 tests), `a11y:live` on a local production build (0 violations), screenshots at 390, 1280 and 2560 px in the project files (`hrid-build/dec5/ring/`).
+
+## Signed-in walk fixes (2026-12-05)
+- Found on a read-only walk of the live signed-in desk. While a signed-in desk loads, its panels said "Nothing here yet" and Meeting sources said "Not connected" for a second or two. Panels now show a quiet loading line until the first snapshot lands (`DeskEmpty`, kit `Pending`), and sources show "Checking your meeting sources" until the saved state and the server's sign-ins are both read.
+- Settings, Team: the only owner no longer sees "Make member" (the server already refused it).
+- Settings, Demo desk: the lock and sealed color sat on "15 cards on the board"; they now sit on "2 sealed cards".
+- Checked: `npm run verify`, `e2e:live` 60/60 and `a11y:live` 0 violations on a local production build.

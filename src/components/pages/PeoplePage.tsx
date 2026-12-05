@@ -1,9 +1,10 @@
 "use client";
 
 // People and access: who carries what (a count, never a rating), and who can read sealed work.
+import { DeskEmpty } from "@/components/desk/DeskEmpty";
 import { Eye, EyeOff, Lock, Users } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
-import { Button, Empty, FN_MARK, PageHeader, Panel, isFn } from "@/ui/kit";
+import { Button, FN_MARK, PageHeader, Panel, isFn } from "@/ui/kit";
 import { ProjectPicker } from "@/components/desk/Projects";
 import AccountabilityWeb from "@/components/desk/AccountabilityWeb";
 import { inProject } from "@/lib/projects/summary";
@@ -29,7 +30,7 @@ export default function PeoplePage() {
         <AccountabilityWeb items={items} />
         <Panel title={copy.people.load} icon={Users} id="load">
           <p className="mb-3 text-sm text-muted">{copy.people.loadNote}</p>
-          {people.length === 0 ? <Empty>{copy.people.loadEmpty}</Empty> : (
+          {people.length === 0 ? <DeskEmpty>{copy.people.loadEmpty}</DeskEmpty> : (
             <ul className="flex flex-col gap-3">
               {people.map(([name, list]) => (
                 <li key={name || "none"} className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_2rem] items-center gap-3">
@@ -46,7 +47,7 @@ export default function PeoplePage() {
         </div>
         <Panel title={copy.people.sealedWork} icon={Lock} id="sealed">
           <p className="mb-3 text-sm text-ink-body">{copy.people.sealedBody}</p>
-          {sealed.length === 0 ? <Empty>{desk.viewerIsColleague ? copy.desk.sealedHiddenNote : copy.people.sealedEmpty}</Empty> : (
+          {sealed.length === 0 ? <DeskEmpty>{desk.viewerIsColleague ? copy.desk.sealedHiddenNote : copy.people.sealedEmpty}</DeskEmpty> : (
             <ul className="flex flex-col gap-2.5">
               {sealed.map((i) => (
                 <li key={i.id} className="rounded-xl border border-porphyry-line bg-porphyry-soft p-3.5">

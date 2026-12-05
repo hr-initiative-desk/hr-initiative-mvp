@@ -178,6 +178,11 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="rounded-lg border border-dashed border-line-strong bg-stone p-4 text-sm text-muted">{children}</p>;
 }
 
+/* ---------- Pending: data on its way. Same footprint as Empty, solid border, a soft pulse (still under reduced motion) ---------- */
+export function Pending({ children }: { children: ReactNode }) {
+  return <p role="status" className="rounded-lg border border-line bg-stone p-4 text-sm text-muted"><span aria-hidden className="mr-2 inline-block size-2 rounded-full bg-line-strong motion-safe:animate-pulse" />{children}</p>;
+}
+
 /* ---------- Progress bar: segments by share ---------- */
 export function Progress({ parts, label, total: of }: { parts: { value: number; className?: string; color?: string }[]; label: string; total?: number }) {
   const total = of ?? (parts.reduce((a, p) => a + p.value, 0) || 1);

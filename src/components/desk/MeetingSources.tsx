@@ -7,9 +7,10 @@ import { useState } from "react";
 import { BookOpenCheck, CloudDownload, ExternalLink, Link2, ListX, Lock, Pause, Play, PlugZap, RefreshCw, SkipForward, Sparkles, Unplug, Zap } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { useSync, type SourceStatus, type SourceView } from "@/components/desk/MeetingSync";
-import { Button, Chip, Panel, type ChipTone } from "@/ui/kit";
+import { Button, Chip, Panel, Pending, type ChipTone } from "@/ui/kit";
 import { clock, shortDate } from "@/ui/format";
 import { copy } from "@/ui/copy";
+import { loading } from "@/ui/copy/loading";
 
 const c = copy.sources;
 const TONE: Record<SourceStatus, ChipTone> = { off: "neutral", live: "ok", syncing: "laurel", paused: "warn", reconnect: "danger", error: "warn", sample: "laurel" };
@@ -167,7 +168,7 @@ export default function MeetingSources({ compact = false }: { compact?: boolean 
     <Panel title={compact ? c.intakeTitle : c.title} icon={CloudDownload} id="meeting-sources" meta={compact ? <Link href="/settings#meeting-sources-title" className="text-sm text-laurel-ink underline-offset-2 hover:underline">{c.manage}</Link> : undefined}>
       {!compact ? <p className="max-w-[66ch] text-ink-body">{c.subtitle}</p> : null}
       <div className={`grid grid-cols-1 gap-3 ${compact ? "" : "mt-3 md:grid-cols-2"}`}>
-        {sync.sources.map((s) => <SourceCard key={s.id} s={s} compact={compact} />)}
+        {sync.checked ? sync.sources.map((s) => <SourceCard key={s.id} s={s} compact={compact} />) : <Pending>{loading.sources}</Pending>}
       </div>
       {compact ? <Picker /> : null}
       {!compact ? (
