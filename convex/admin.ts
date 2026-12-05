@@ -15,10 +15,10 @@ import { mutation, query, type QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
 import { fail, who, whoMaybe } from "./lib/access";
 
-const currentDemo = (ctx: QueryCtx) => ctx.db.query("workspaces").withIndex("by_demo", (q) => q.eq("demo", true)).first();
+export const currentDemo = (ctx: QueryCtx) => ctx.db.query("workspaces").withIndex("by_demo", (q) => q.eq("demo", true)).first();
 
 /** The current demo desk and the caller's members row there, or AccessDenied unless the caller is an owner of it. */
-async function ownerOfCurrent(ctx: QueryCtx) {
+export async function ownerOfCurrent(ctx: QueryCtx) {
   const me = await who(ctx);
   const ws = await currentDemo(ctx);
   if (!ws) return fail("AccessDenied");

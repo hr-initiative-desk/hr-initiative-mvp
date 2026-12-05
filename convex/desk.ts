@@ -17,10 +17,11 @@ import { z } from "zod";
 import type { Doc, Id } from "./_generated/dataModel";
 import { Item as ItemSchema } from "../src/lib/extraction/schema";
 import { scanSensitivity } from "../src/lib/sensitivity";
-import { projectName, rolesOf, sourceOf } from "../src/lib/data/projects";
+import { projectName, rolesOf, sourceIdOf, sourceOf } from "../src/lib/data/projects";
 import { cleanAreas, isArea } from "../src/lib/data/areas";
 import { cleanProfile, cleanProfiles, upsertProfile as upsertInto } from "../src/lib/people/profiles";
 import { MAX_PROJECT } from "../src/lib/data/types";
+import { applyInvite, inviteForEmail, nameFromInvite } from "./team";
 import { canRead, fail, isMember, load, loadMaybe, memberWorkspace, readableItem, who, whoMaybe } from "./lib/access";
 
 const status = v.union(v.literal("open"), v.literal("in_progress"), v.literal("done"));
@@ -38,7 +39,7 @@ const tooLong = (s: string | null | undefined, n: number) => typeof s === "strin
 
 // Domain shapes (id, not _id), matching src/lib/data/types.ts.
 const wsOut = (w: Doc<"workspaces">) => ({ id: w._id as string, name: w.name, ownerId: w.ownerId });
-const meetingOut = (m: Doc<"meetings">) => ({ id: m._id as string, workspaceId: m.workspaceId as string, createdBy: m.createdBy, title: m.title, notes: m.notes, meetingDate: m.meetingDate, createdAt: m.createdAt, project: m.project ?? null, source: sourceOf(m.clientKey) });
+const meetingOut = (m: Doc<"meetings">) => ({ id: m._id as string, workspaceId: m.workspaceId as string, createdBy: m.createdBy, title: m.title, notes: m.notes, meetingDate: m.meetingDate, createdAt: m.createdAt, project: m.project ?? null, source: sourceOf(m.clientKey), sourceId: sourceIdOf(m.clientKey) });
 const proposalOut = (p: Doc<"proposals">) => ({ id: p._id as string, meetingId: p.meetingId as string, workspaceId: p.workspaceId as string, createdBy: p.createdBy, status: p.status, data: p.data });
 const itemOut = (i: Doc<"items">) => ({
   id: i._id as string, workspaceId: i.workspaceId as string, createdBy: i.createdBy, proposalId: i.proposalId as string | null,
@@ -104,7 +105,8 @@ async function ownProposal(ctx: MutationCtx, me: string, raw: string) {
 async function upsertUser(ctx: MutationCtx, subject: string, name: string) {
   const u = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", subject)).first();
   if (!u) await ctx.db.insert("users", { subject, name });
-  else if (u.name !== name) await ctx.db.patch(u._id, { name });
+  // A bare subject (no name claim) never replaces a real name, such as the one an invite gave.
+  else if (u.name !== name && name !== subject) await ctx.db.patch(u._id, { name });
 }
 
 export const joinDemo = mutation({
@@ -122,8 +124,15 @@ export const joinDemo = mutation({
       const id = await ctx.db.insert("workspaces", { name: "People team (demo)", ownerId: me, demo: true });
       await ctx.db.insert("members", { workspaceId: id, userId: me, role: "owner" });
       ws = (await ctx.db.get(id))!;
-    } else if (!(await isMember(ctx, me, ws._id))) {
-      await ctx.db.insert("members", { workspaceId: ws._id, userId: me, role: "member" });
+    } else {
+      // T4 (convex/team.ts): an open invite for this verified sign-in email sets the role the owner chose, even when the link was lost.
+      const inv = await inviteForEmail(ctx, ident.email, ident.emailVerified, ws);
+      if (inv) {
+        await applyInvite(ctx, inv, me, ws);
+        if (!ident.name) await nameFromInvite(ctx, me, inv.name);
+      } else if (!(await isMember(ctx, me, ws._id))) {
+        await ctx.db.insert("members", { workspaceId: ws._id, userId: me, role: "member" });
+      }
     }
     return wsOut(ws);
   },
@@ -266,6 +275,19 @@ export const rejectProposal = mutation({
     if (p.status === "rejected") return null;
     if (p.status !== "open") return fail("Conflict");
     await ctx.db.patch(p._id, { status: "rejected" });
+    return null;
+  },
+});
+
+/** Undo for a reject: the creator's own rejected proposal goes back to open. Same creator-only lane as reject. */
+export const reopenProposal = mutation({
+  args: { proposalId: v.string() },
+  handler: async (ctx, { proposalId }) => {
+    const me = await who(ctx);
+    const p = await ownProposal(ctx, me, proposalId);
+    if (p.status === "open") return null;
+    if (p.status !== "rejected") return fail("Conflict");
+    await ctx.db.patch(p._id, { status: "open" });
     return null;
   },
 });

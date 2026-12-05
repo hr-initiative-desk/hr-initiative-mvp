@@ -133,4 +133,36 @@ describe("the pick list", () => {
     expect(addFound(s, [ref("x", "2026-12-05")]).found!.map((f) => f.externalId)).toEqual(["y"]);
     expect(base.autoRead).toBeFalsy();
   });
+  it("Not now moves meetings to Skipped with their titles; a check never lists them; Put back returns exactly those", async () => {
+    const { addFound, markSkipped, restoreSkipped } = await import("@/components/desk/MeetingSync");
+    const listed = [ref("ricky", "2026-12-05"), ref("y", "2026-12-04"), ref("z", "2026-12-03")];
+    const s = markSkipped(addFound(base, listed), ["ricky", "z"]);
+    expect(s.found!.map((f) => f.externalId)).toEqual(["y"]);
+    expect(s.skipped!.map((f) => f.title)).toEqual(["ricky", "z"]);
+    expect(addFound(s, listed).found!.map((f) => f.externalId)).toEqual(["y"]);
+    const back = restoreSkipped(s, ["ricky"]);
+    expect(back.found!.map((f) => f.externalId)).toEqual(["ricky", "y"]);
+    expect(back.skipped!.map((f) => f.externalId)).toEqual(["z"]);
+    expect(back.seen).not.toContain("ricky");
+    expect(back.seen).toContain("z");
+    expect(restoreSkipped(back, ["nope"])).toBe(back);
+    expect(markSkipped(back, ["not-listed"])).toBe(back);
+  });
+  it("a meeting read after Put back leaves Skipped and the pick list for good", async () => {
+    const { addFound, markDone, markSkipped, restoreSkipped } = await import("@/components/desk/MeetingSync");
+    const s = markDone(restoreSkipped(markSkipped(addFound(base, [ref("a", "2026-12-05")]), ["a"]), ["a"]), ["a"]);
+    expect(s.found).toEqual([]);
+    expect(s.skipped).toEqual([]);
+    expect(s.seen).toContain("a");
+  });
+  it("finds older skips once on a desk saved before skips were kept, and never touches read meetings", async () => {
+    const { recoverSkipped } = await import("@/components/desk/MeetingSync");
+    const row = (externalId: string) => ({ externalId, title: externalId, date: null, at: "", url: null, result: "proposed" as const });
+    const old: Saved = { ...base, seen: ["read-logged", "read-on-desk", "skipped-old"], log: [row("read-logged")] };
+    const listed = [ref("read-logged", "2026-12-05"), ref("read-on-desk", "2026-12-05"), ref("skipped-old", "2026-12-04"), ref("brand-new", "2026-12-05")];
+    const out = recoverSkipped(old, listed, ["read-on-desk"]);
+    expect(out.skipped!.map((f) => f.externalId)).toEqual(["skipped-old"]);
+    expect(out.skipTracked).toBe(true);
+    expect(out.seen).toEqual(old.seen);
+  });
 });

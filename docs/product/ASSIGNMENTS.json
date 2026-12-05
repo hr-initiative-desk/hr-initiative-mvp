@@ -149,8 +149,10 @@
       "id": "phone-a11y-check",
       "title": "Phone and accessibility check (task 3)",
       "size": "S",
-      "status": "todo",
-      "owners": [],
+      "status": "doing",
+      "owners": [
+        "rickg-art"
+      ],
       "moscow": "Should"
     },
     {
@@ -176,8 +178,10 @@
       "id": "proofread-docs",
       "title": "Proofread the README, FAQ and demo script (task 5)",
       "size": "S",
-      "status": "todo",
-      "owners": [],
+      "status": "doing",
+      "owners": [
+        "rickg-art"
+      ],
       "moscow": "Should"
     },
     {
@@ -424,11 +428,14 @@
     {
       "n": 42,
       "id": "unified-desk-stop",
-      "title": "Unified Desk with a Stop button (in flight in a build thread)",
+      "title": "Unified Desk with a Stop button",
       "size": "M",
-      "status": "doing",
+      "status": "done",
       "owners": [],
-      "moscow": "Should"
+      "moscow": "Should",
+      "prs": [
+        112
+      ]
     },
     {
       "n": 43,
@@ -447,20 +454,26 @@
     {
       "n": 44,
       "id": "today-projects-clarity",
-      "title": "Today projects and board panels clarity, with project pages (in flight in a build thread)",
+      "title": "Today projects and board panels clarity, with project pages",
       "size": "M",
-      "status": "doing",
+      "status": "done",
       "owners": [],
-      "moscow": "Should"
+      "moscow": "Should",
+      "prs": [
+        113
+      ]
     },
     {
       "n": 45,
       "id": "skip-undo",
-      "title": "Undo for Skip, a Skipped list and an undo audit (in flight in a build thread)",
+      "title": "Undo for Skip, a Skipped list and an undo audit",
       "size": "S",
-      "status": "doing",
+      "status": "done",
       "owners": [],
-      "moscow": "Should"
+      "moscow": "Should",
+      "prs": [
+        118
+      ]
     }
   ]
 }

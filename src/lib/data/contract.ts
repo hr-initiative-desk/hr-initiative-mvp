@@ -620,6 +620,24 @@ export function repoContract(label: string, make: () => Repo): void {
       expect(await repo.listItems(OWNER, ws.id)).toEqual([]);
     });
 
+    it("reopening a rejected proposal puts it back to open, once; reopening an approved one is a Conflict", async () => {
+      const { repo, ws, p } = await base();
+      await repo.rejectProposal(OWNER, p.id);
+      await repo.reopenProposal(OWNER, p.id);
+      await repo.reopenProposal(OWNER, p.id);
+      expect((await repo.listProposals(OWNER, ws.id))[0].status).toBe("open");
+      const item = await repo.acceptProposal(OWNER, p.id);
+      await rejects(repo.reopenProposal(OWNER, p.id), Conflict);
+      expect((await repo.getItem(OWNER, item.id)).id).toBe(item.id);
+    });
+
+    it("only the creator can reopen a rejected proposal", async () => {
+      const { repo, p } = await base();
+      await repo.rejectProposal(OWNER, p.id);
+      await rejects(repo.reopenProposal(COLLEAGUE, p.id), NotFound);
+      await rejects(repo.reopenProposal(STRANGER, p.id), NotFound);
+    });
+
     it("accepting a rejected proposal throws Conflict and creates nothing", async () => {
       const { repo, ws, p } = await base();
       await repo.rejectProposal(OWNER, p.id);

@@ -314,7 +314,10 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
 @keyframes guide-press { 0%, 100% { transform: scale(1); } 45% { transform: scale(.86); } }
 .guide-tap { animation: guide-tap .5s ease-out forwards; }
 .guide-hand { animation: guide-press .32s ease-out; transform-origin: 36% 8%; }
-@media (prefers-reduced-motion: reduce) { .guide-tap, .guide-hand { animation: none; } .guide-tap { opacity: 0; } }
+/* A changed thing flashes twice under its ring, then the ring and its label stay. */
+@keyframes guide-flash { 0%, 50%, 100% { opacity: 0; } 25%, 75% { opacity: .55; } }
+.guide-flash { opacity: 0; animation: guide-flash 1.6s ease-in-out .3s 1; }
+@media (prefers-reduced-motion: reduce) { .guide-tap, .guide-hand, .guide-flash { animation: none; } .guide-tap { opacity: 0; } }
 
 /* Document studio (src/components/desk/Documents.tsx): fields arrive one by one, the paper's parts land in reading order, the
    approval stamp presses down, and the skeleton breathes while the card is read. All off under reduced motion. */
@@ -366,3 +369,187 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
 .desk-pop { animation: desk-pop .32s ease-out both; }
 .desk-talk { animation: desk-talk .8s ease-in-out infinite; transform-origin: bottom; }
 @media (prefers-reduced-motion: reduce) { .desk-pop, .desk-talk { animation: none; } .desk-talk { transform: scaleY(.7); } }
+
+/* TONES: the Accessibility menu's color choices. Set on <html data-tone>; they sit after the light and dark palettes so they win, and compose with either. Warm trims the blue (amber-tinted surfaces and inks); High contrast pushes text to near-black on white or white on black with stronger lines. */
+/* TONE warm light */
+:root[data-tone="warm"] {
+  --surface: #f8efdc;
+  --raised: #fffaf0;
+  --stone: #f2e6cd;
+  --stone-2: #eadbbb;
+  --ink: #1f1a12;
+  --ink-body: #3b3326;
+  --muted: #5c513f;
+  --line: #e0cfab;
+  --line-strong: #c9b389;
+  --rail: #1f1a12;
+  --rail-2: #2a231a;
+  --on-rail: #f8efdc;
+  --on-rail-muted: #b4a78d;
+}
+/* TONE warm dark */
+@media (prefers-color-scheme: dark) {
+  :root[data-tone="warm"]:not([data-mode="light"]) {
+    --surface: #1a1610;
+    --raised: #221d15;
+    --stone: #1d1912;
+    --stone-2: #2d261b;
+    --ink: #f4e8d2;
+    --ink-body: #dccfb8;
+    --muted: #b2a58d;
+    --line: #3a3123;
+    --line-strong: #55482f;
+    --rail: #130f0a;
+    --rail-2: #1d1810;
+    --on-rail: #f4e8d2;
+    --on-rail-muted: #b2a58d;
+  }
+}
+:root[data-tone="warm"][data-mode="dark"] {
+  --surface: #1a1610;
+  --raised: #221d15;
+  --stone: #1d1912;
+  --stone-2: #2d261b;
+  --ink: #f4e8d2;
+  --ink-body: #dccfb8;
+  --muted: #b2a58d;
+  --line: #3a3123;
+  --line-strong: #55482f;
+  --rail: #130f0a;
+  --rail-2: #1d1810;
+  --on-rail: #f4e8d2;
+  --on-rail-muted: #b2a58d;
+}
+/* TONE contrast light */
+:root[data-tone="contrast"] {
+  --surface: #ffffff;
+  --raised: #ffffff;
+  --stone: #f1f1f1;
+  --stone-2: #dedede;
+  --ink: #000000;
+  --ink-body: #0a0a0a;
+  --muted: #333333;
+  --line: #595959;
+  --line-strong: #262626;
+  --laurel: #6b4900;
+  --laurel-ink: #3f2b00;
+  --laurel-soft: #f6e8c4;
+  --porphyry: #4a1020;
+  --porphyry-soft: #f3e8ea;
+  --porphyry-line: #8a4a5c;
+  --warn: #5c3a00;
+  --warn-soft: #fbe6b8;
+  --ok: #0f4020;
+  --ok-soft: #d5ecdc;
+  --danger: #7d1409;
+  --danger-soft: #fad9d3;
+  --rail: #000000;
+  --rail-2: #141414;
+  --on-rail: #ffffff;
+  --on-rail-muted: #d4d4d4;
+  --rail-sel: #2a1f00;
+  --rail-line: #8a8a8a;
+  --w-ta-ink: #2d0f45;
+  --w-on-ink: #2c2e08;
+  --w-tr-ink: #3f2b00;
+  --w-py-ink: #0f3d24;
+  --w-pd-ink: #1a1c63;
+  --w-er-ink: #561f08;
+  --w-ex-ink: #08364a;
+  --w-ops-ink: #1a2433;
+  --w-off-ink: #3d2314;
+  --role-r-ink: #08344f;
+  --role-a-ink: #521f06;
+  --role-s-ink: #0f3d24;
+  --role-c-ink: #2d0f45;
+  --role-i-ink: #1f2125;
+}
+/* TONE contrast dark */
+@media (prefers-color-scheme: dark) {
+  :root[data-tone="contrast"]:not([data-mode="light"]) {
+    --surface: #000000;
+    --raised: #0a0a0a;
+    --stone: #000000;
+    --stone-2: #1a1a1a;
+    --ink: #ffffff;
+    --ink-body: #ffffff;
+    --muted: #d4d4d4;
+    --line: #8a8a8a;
+    --line-strong: #c0c0c0;
+    --laurel: #ffd45e;
+    --laurel-ink: #ffe49a;
+    --laurel-soft: #2a2000;
+    --porphyry: #ffb3c6;
+    --porphyry-soft: #2a0f18;
+    --porphyry-line: #b05a72;
+    --warn: #ffd27a;
+    --warn-soft: #2a1f00;
+    --ok: #9af0b8;
+    --ok-soft: #0b2a17;
+    --danger: #ffb0a3;
+    --danger-soft: #330f0b;
+    --rail: #000000;
+    --rail-2: #0d0d0d;
+    --on-rail: #ffffff;
+    --on-rail-muted: #d4d4d4;
+    --rail-sel: #2a2000;
+    --rail-line: #8a8a8a;
+    --w-ta-ink: #ecd9ff;
+    --w-on-ink: #f0f2b8;
+    --w-tr-ink: #ffe49a;
+    --w-py-ink: #b9f5cf;
+    --w-pd-ink: #d8daff;
+    --w-er-ink: #ffd2bc;
+    --w-ex-ink: #c4ecfb;
+    --w-ops-ink: #d8e2f0;
+    --w-off-ink: #f2d9c6;
+    --role-r-ink: #cbe6fa;
+    --role-a-ink: #ffd2bc;
+    --role-s-ink: #b9f5cf;
+    --role-c-ink: #ecd9ff;
+    --role-i-ink: #e6e6e6;
+  }
+}
+:root[data-tone="contrast"][data-mode="dark"] {
+  --surface: #000000;
+  --raised: #0a0a0a;
+  --stone: #000000;
+  --stone-2: #1a1a1a;
+  --ink: #ffffff;
+  --ink-body: #ffffff;
+  --muted: #d4d4d4;
+  --line: #8a8a8a;
+  --line-strong: #c0c0c0;
+  --laurel: #ffd45e;
+  --laurel-ink: #ffe49a;
+  --laurel-soft: #2a2000;
+  --porphyry: #ffb3c6;
+  --porphyry-soft: #2a0f18;
+  --porphyry-line: #b05a72;
+  --warn: #ffd27a;
+  --warn-soft: #2a1f00;
+  --ok: #9af0b8;
+  --ok-soft: #0b2a17;
+  --danger: #ffb0a3;
+  --danger-soft: #330f0b;
+  --rail: #000000;
+  --rail-2: #0d0d0d;
+  --on-rail: #ffffff;
+  --on-rail-muted: #d4d4d4;
+  --rail-sel: #2a2000;
+  --rail-line: #8a8a8a;
+  --w-ta-ink: #ecd9ff;
+  --w-on-ink: #f0f2b8;
+  --w-tr-ink: #ffe49a;
+  --w-py-ink: #b9f5cf;
+  --w-pd-ink: #d8daff;
+  --w-er-ink: #ffd2bc;
+  --w-ex-ink: #c4ecfb;
+  --w-ops-ink: #d8e2f0;
+  --w-off-ink: #f2d9c6;
+  --role-r-ink: #cbe6fa;
+  --role-a-ink: #ffd2bc;
+  --role-s-ink: #b9f5cf;
+  --role-c-ink: #ecd9ff;
+  --role-i-ink: #e6e6e6;
+}

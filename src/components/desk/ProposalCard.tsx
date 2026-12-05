@@ -60,7 +60,7 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
   const topics = d.sensitivity.categories.map((c) => TOPIC[c] ?? c).join(", ");
 
   return (
-    <li data-testid="proposal" data-guide="proposal" data-land={p.id} data-land-name={d.title} className={`grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 gap-y-1 ${sealed ? "my-2 rounded-xl border border-porphyry-line bg-porphyry-soft p-4" : "border-line py-4 [&+li]:border-t first:pt-1"} ${STACK[stack ?? "none"]}`}>
+    <li data-testid="proposal" data-guide="proposal" data-proposal={p.id} data-land={p.id} data-land-name={d.title} className={`grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 gap-y-1 ${sealed ? "my-2 rounded-xl border border-porphyry-line bg-porphyry-soft p-4" : "border-line py-4 [&+li]:border-t first:pt-1"} ${STACK[stack ?? "none"]}`}>
       <span aria-hidden className="font-display text-lg font-bold leading-snug text-laurel">{n ?? ""}</span>
       <div className="flex min-w-0 flex-col gap-2.5">
         {editing ? (

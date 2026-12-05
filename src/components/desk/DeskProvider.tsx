@@ -13,6 +13,7 @@ import { copy } from "@/ui/copy";
 import { toast } from "@/ui/copy/toast";
 import { profiles as profilesCopy } from "@/ui/copy/profiles";
 import { createLocalRepo } from "@/lib/data/local";
+import type { InviteApi } from "@/lib/team/client";
 import type { Repo } from "@/lib/data/repo";
 import { loadDemo } from "@/lib/demo/load";
 import { AccessDenied, Conflict, NotFound, type Item, type ItemEvent, type ItemStatus, type Meeting, type Profile, type StoredProposal } from "@/lib/data/types";
@@ -30,7 +31,10 @@ const META_KEY = "hrid-desk-v1";
 type Meta = { workspaceId: string; shared: string[] };
 export type Who = "you" | "colleague";
 /** `undo` makes the notice a toast with an Undo button for that event (a move or a seal). */
-export type Notice = { tone: "ok" | "warn"; text: string; undo?: ItemEvent } | null;
+/** undo: an item event to reverse (moves, seals). back: any other one-click reversal (a reject, a skipped meeting, a clear);
+ *  its id keys the toast, and run puts back exactly what that one action changed. */
+export type Back = { id: string; run: () => Promise<unknown> | void; lock?: string };
+export type Notice = { tone: "ok" | "warn"; text: string; undo?: ItemEvent; back?: Back } | null;
 export type Edits = { title?: string; ownerName?: string | null; dueDate?: string | null; hrFunction?: string };
 export type Member = { userId: string; name: string };
 export type Ingest = { key: string; title: string; notes: string; date: string | null };
@@ -71,6 +75,8 @@ export type DeskAdmin = {
   rename(name: string): Promise<string>;
   /** Archives this desk and opens an empty one with the same people; the app then follows the new desk. */
   reset(): Promise<void>;
+  /** Invite teammates (convex/team.ts and /api/team/invites). Owners only; the server checks every call. */
+  invites?: InviteApi;
 };
 
 /** randomUUID is missing outside secure contexts (plain http on a phone) and in older Safari. */
@@ -171,6 +177,8 @@ export type DeskState = {
   /** The viewer's role on this desk: owners create areas and can change any card's area. */
   role: "owner" | "member" | null;
   setAreas(list: string[]): Promise<boolean>;
+  /** Removes one custom area, with an Undo that adds back exactly that area (cards keep their area text either way). */
+  removeArea(area: string): Promise<boolean>;
   /** R19 people profiles (title, owned areas, start date). Everyone reads; owners edit. They drive owner suggestions. */
   profiles: Profile[];
   /** Saves one profile (replacing the one with the same name). Owners only; the server checks. */
@@ -511,7 +519,12 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       const item = await repo!.acceptProposal(actor.id, p.id, edits);
       if (item.sealed && topicOnly(p.data, { title: edits?.title, ownerName: edits?.ownerName })) await repo!.setSealed(actor.id, item.id, false);
     }, copy.desk.approvedShared, `p:${p.id}`),
-    reject: (p) => act(() => repo!.rejectProposal(actor.id, p.id), copy.desk.rejectedToast, `p:${p.id}`),
+    reject: async (p) => {
+      const ok = await act(() => repo!.rejectProposal(actor.id, p.id), undefined, `p:${p.id}`);
+      // Undo reopens only this proposal, and only if it is still the creator's and still rejected (the server checks both).
+      if (ok) setNotice({ tone: "ok", text: copy.desk.rejectedToast, back: { id: `reject:${p.id}`, lock: `p:${p.id}`, run: () => act(() => repo!.reopenProposal(actor.id, p.id), toast.reopened, `p:${p.id}`) } });
+      return ok;
+    },
     approveAll: async () => {
       // Same gate as the quick yes: sealed work and anything about one person get a one-by-one look.
       const standard = proposals.filter((p) => canGraduate(p.data));
@@ -536,13 +549,28 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       const from = new Set(meetings.filter((m) => m.source).map((m) => m.id));
       const mine = proposals.filter((p) => from.has(p.meetingId));
       if (!repo || !mine.length) return;
-      await act(async () => {
-        for (let i = 0; i < mine.length; i += 10) await Promise.all(mine.slice(i, i + 10).map((p) => repo.rejectProposal(actor.id, p.id)));
-      }, copy.sources.cleared(mine.length), "clear-sourced");
+      const done: string[] = [];
+      const ok = await act(async () => {
+        for (let i = 0; i < mine.length; i += 10) await Promise.all(mine.slice(i, i + 10).map(async (p) => { await repo.rejectProposal(actor.id, p.id); done.push(p.id); }));
+      }, undefined, "clear-sourced");
+      // Undo reopens exactly the proposals this clear rejected, never ones rejected earlier by hand.
+      if (done.length) setNotice({ tone: ok ? "ok" : "warn", text: copy.sources.cleared(done.length), back: { id: `clear:${done[0]}:${done.length}`, lock: "clear-sourced", run: () => act(async () => {
+        for (let i = 0; i < done.length; i += 10) await Promise.all(done.slice(i, i + 10).map((id) => repo.reopenProposal(actor.id, id)));
+      }, toast.reopenedMany(done.length), "clear-sourced") } });
     },
     areas, role, profiles, meImage: live?.me.image ?? null,
     saveProfile: (pr) => act(async () => { if (meta) setProfilesState(await repo!.upsertProfile(actor.id, meta.workspaceId, pr)); }, profilesCopy.saved, "profiles"),
     setAreas: (list) => act(async () => { if (meta) setAreasState(await repo!.setAreas(actor.id, meta.workspaceId, list)); }, copy.areas.saved, "areas"),
+    removeArea: async (area) => {
+      const ok = await act(async () => { if (meta) setAreasState(await repo!.setAreas(actor.id, meta.workspaceId, areas.filter((x) => x !== area))); }, undefined, "areas");
+      if (ok) setNotice({ tone: "ok", text: copy.areas.removed(area), back: { id: `area:${area}:${Date.now()}`, lock: "areas", run: () => act(async () => {
+        // Reads the list at undo time, so an area added in between is kept; only the removed one comes back.
+        if (!meta) return;
+        const now = await repo!.listAreas(actor.id, meta.workspaceId);
+        if (!now.includes(area)) setAreasState(await repo!.setAreas(actor.id, meta.workspaceId, [...now, area]));
+      }, copy.areas.restored(area), "areas") } });
+      return ok;
+    },
     setArea: (i, area) => act(() => repo!.setArea(actor.id, i.id, area), undefined, `i:${i.id}`),
     move: (i, to) => undoable(i, () => repo!.moveItem(actor.id, i.id, to, { expected: i.status }), toast.moved(to === "done" ? copy.lanes.done : to === "in_progress" ? copy.lanes.inProgress : copy.lanes.open), (e) => e.action === "moved" && e.after?.status === to),
     link: (i, waitsOn) => act(async () => {
@@ -561,9 +589,19 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     acceptInvite: (itemId) => act(() => repo!.acceptInvite(actor.id, itemId)),
     undo: (ev) => act(() => repo!.undoEvent(actor.id, ev.id), toast.undone, `i:${ev.itemId}`),
     reset: async () => {
-      try { localStorage.removeItem(DATA_KEY); localStorage.removeItem(META_KEY); } catch { /* demo only */ }
-      const b = await boot();
-      setRepo(b.repo); setMeta(b.meta); setWhoState("you"); setDraftState({ title: "", date: "", notes: "", project: "" }); setProject(null); setWorkFilter(null); setNotice(null);
+      // A guest reset wipes this browser's demo desk, so it keeps the old copy for one Undo (in memory, this tab only).
+      let kept: { data: string | null; meta: string | null } | null = null;
+      try { kept = { data: localStorage.getItem(DATA_KEY), meta: localStorage.getItem(META_KEY) }; localStorage.removeItem(DATA_KEY); localStorage.removeItem(META_KEY); } catch { /* demo only */ }
+      const fresh = async (text: string | null, back?: Back) => {
+        const b = await boot();
+        setRepo(b.repo); setMeta(b.meta); setWhoState("you"); setDraftState({ title: "", date: "", notes: "", project: "" }); setProject(null); setWorkFilter(null);
+        setNotice(text ? { tone: "ok", text, back } : null);
+      };
+      const had = kept && kept.data !== null ? kept : null;
+      await fresh(had ? copy.desk.resetDone : null, had ? { id: `reset:${Date.now()}`, run: async () => {
+        try { localStorage.setItem(DATA_KEY, had.data!); if (had.meta !== null) localStorage.setItem(META_KEY, had.meta); else localStorage.removeItem(META_KEY); } catch { /* demo only */ }
+        await fresh(copy.desk.resetUndone);
+      } } : undefined);
     },
     loadDemo: loadDemoNow, demoBusy,
     refresh,

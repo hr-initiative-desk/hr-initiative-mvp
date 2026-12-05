@@ -34,7 +34,7 @@ export const viewport: Viewport = {
 };
 
 // Our own fixed script: restores a saved light or dark choice, Simple or Full view, and the text size, before first paint.
-const modeScript = `try{var m=localStorage.getItem("hrid-mode");if(m==="dark"||m==="light"){document.documentElement.setAttribute("data-mode",m)}var v=localStorage.getItem("hrid-view");if(v==="full"||v==="simple"){document.documentElement.setAttribute("data-view",v)}var t=localStorage.getItem("hrid-text");if(t==="112"||t==="125"||t==="150"){document.documentElement.setAttribute("data-text",t)}}catch(e){}`;
+const modeScript = `try{var m=localStorage.getItem("hrid-mode");if(m==="dark"||m==="light"){document.documentElement.setAttribute("data-mode",m)}var v=localStorage.getItem("hrid-view");if(v==="full"||v==="simple"){document.documentElement.setAttribute("data-view",v)}var t=localStorage.getItem("hrid-text");if(t==="112"||t==="125"||t==="150"){document.documentElement.setAttribute("data-text",t)}var o=localStorage.getItem("hrid-tone");if(o==="warm"||o==="contrast"){document.documentElement.setAttribute("data-tone",o)}}catch(e){}`;
 
 export default function RootLayout({
   children,

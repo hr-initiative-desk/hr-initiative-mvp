@@ -95,6 +95,18 @@
           "value": "December 18",
           "source": "quote",
           "why": "no reply date in the card"
+        },
+        {
+          "key": "respond_by",
+          "value": "Dec 11",
+          "source": "quote",
+          "why": "Dec 11 is when the offer is sent; nothing says the candidate replies by then (a live model did this)"
+        },
+        {
+          "key": "start_date",
+          "value": "Dec 11",
+          "source": "quote",
+          "why": "no start cue before the date"
         }
       ]
     },
