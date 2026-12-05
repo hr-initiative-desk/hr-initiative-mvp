@@ -277,3 +277,10 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
 .viz-dot:focus-visible .viz-focus { opacity: 1; }
 @keyframes viz-draw { from { stroke-dashoffset: 120; opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .viz-dialog { animation: none; } }
+
+/* Guide mode: the hand taps once (a small press and one 2 px ring that opens and fades). Off under reduced motion. */
+@keyframes guide-tap { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.7); opacity: 0; } }
+@keyframes guide-press { 0%, 100% { transform: scale(1); } 45% { transform: scale(.86); } }
+.guide-tap { animation: guide-tap .5s ease-out forwards; }
+.guide-hand { animation: guide-press .32s ease-out; transform-origin: 36% 8%; }
+@media (prefers-reduced-motion: reduce) { .guide-tap, .guide-hand { animation: none; } .guide-tap { opacity: 0; } }
