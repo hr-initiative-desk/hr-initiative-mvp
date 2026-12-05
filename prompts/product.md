@@ -1,4 +1,4 @@
-version: product-v2.1 (2026-12-05)
+version: product-v2.2 (2026-12-05)
 
 The product brief for HR Initiative Desk, written as a prompt for Claude Code and for teammates. Part 1 is the current brief and changes as the product changes. Part 2 is the original kickoff prompt, trimmed to the product ask (personal framing removed). Keep both in step with `docs/PLAN.md` and `docs/DECISIONS.md`.
 
@@ -22,9 +22,11 @@ Why it wins: other entries ship a Kanban board with AI subtasks. This one shows 
 - Trust proof: "View as a colleague" on People shows zero sealed rows, filtered where the data is read.
 - Should-have done: Monday brief from shareable items only.
 - Beyond the brief: Today page with "Ask the desk", People (accountability web, counts never ratings), Work pressure map, Live room (typed or dictated lines, AI punctuation tidy as a proposal, send to desk), Settings and admin, guided tour, simulated AI outage with notes kept.
+- Desk as an MCP server (`/api/mcp`, `docs/MCP.md`): Claude or any MCP client reads shared cards (never sealed) with source quotes and proposes new work that waits for a person's yes; keys are made, tested and revoked in Settings; calls are logged with counts only.
 - Judging needs: guest demo with no sign-in at `/?demo=1` with a seeded open enrollment meeting that has a sealed item, live link https://hr-initiative-mvp.vercel.app/, calm errors and a fallback reader when the AI fails.
 
 ## Not built yet
+- OAuth sign-in for the MCP server, so Claude on the web and ChatGPT can connect without pasting a key.
 - Should-have: approve by magic link for a guest approver (planned as run G8 in `docs/PLAN.md`).
 - Speaker credited live audio in the room depends on LiveKit keys on the live link.
 
