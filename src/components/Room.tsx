@@ -9,14 +9,22 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Room as LkRoom, RoomEvent, type Participant, type RemoteParticipant } from "livekit-client";
 import { copy } from "@/ui/copy";
-import { FileText, LogOut, Mic, MicOff, Plus, Send, Sparkles, Undo2, Users } from "lucide-react";
+import { AudioLines, FileAudio, FileText, LogOut, Mic, MicOff, Plus, Send, Sparkles, Undo2, Users } from "lucide-react";
 import { Button, Empty, fieldClass } from "@/ui/kit";
 import type { PolishRow } from "@/lib/room/polish";
+import { dictationState, shouldListen } from "@/lib/room/controls";
 import { DESK_HANDOFF_KEY, MAX_LINE, clean, shown, toDeskNotes, typedLine, type Line } from "@/lib/room/transcript";
 
 type Person = { id: string; name: string; speaking: boolean; mine: boolean };
-type SpeechRec = { continuous: boolean; interimResults: boolean; lang: string; start(): void; stop(): void; onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
+type SpeechRec = { continuous: boolean; interimResults: boolean; lang: string; start(): void; stop(): void; abort?(): void; onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
 type Phase = "consent" | "joining" | "in" | "solo" | "error";
+
+// State colours, always with words beside them: green means capturing, amber means paused, porphyry means muted or stopped.
+const STATE = {
+  live: "border-ok! bg-ok-soft! text-ok! hover:brightness-95",
+  paused: "border-warn! bg-warn-soft! text-warn! hover:brightness-95",
+  stopped: "border-porphyry-line! bg-porphyry-soft! text-porphyry! hover:brightness-95",
+};
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -35,14 +43,16 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
   const [people, setPeople] = useState<Person[]>([]);
   const [lines, setLines] = useState<Line[]>([]);
   const [muted, setMuted] = useState(false);
-  const [notes, setNotes] = useState(false);
+  const [want, setWant] = useState(false);
+  const wantRef = useRef(false);
+  const mutedRef = useRef(false);
   const [draft, setDraft] = useState("");
   const [tidy, setTidy] = useState<{ ids: string[]; rows: PolishRow[] } | null>(null);
   const [tidying, setTidying] = useState(false);
   const tidyBusy = useRef(false);
   const roomRef = useRef<LkRoom | null>(null);
   const recRef = useRef<SpeechRec | null>(null);
-  const notesRef = useRef(false);
+  const muteBusy = useRef(false);
   const meRef = useRef<{ id: string; name: string }>({ id: "me", name: copy.room.soloName });
 
   const refreshPeople = (room: LkRoom) => {
@@ -61,37 +71,59 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
     if (room) void room.localParticipant.publishData(enc.encode(JSON.stringify({ text: base.text })), { reliable: true, topic: "notes" }).catch(() => { /* line stays local */ });
   }
 
-  function startDictation() {
+  /** Starts one recognizer. Results and restarts from any older recognizer are ignored, so toggling fast never leaves two running. */
+  function startRec() {
     const Ctor = speechCtor();
-    if (!Ctor) { setError(copy.room.noSpeech); notesRef.current = false; setNotes(false); return; }
+    if (!Ctor) { setError(copy.room.noSpeech); wantRef.current = false; setWant(false); return; }
+    if (recRef.current) return;
     const rec = new Ctor();
+    const current = () => recRef.current === rec && shouldListen({ want: wantRef.current, muted: mutedRef.current });
     rec.continuous = true; rec.interimResults = false; rec.lang = "en-US";
     rec.onresult = (e) => {
+      if (!current()) return; // a late result after Mute or Stop is dropped, never added
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i];
         if (r.isFinal) say(r[0].transcript, false);
       }
     };
-    // The browser stops listening after silence; keep going while notes are on.
-    rec.onend = () => { if (notesRef.current) { try { rec.start(); } catch { /* already running */ } } };
+    // The browser stops listening after silence; keep going while this is still the live recognizer.
+    rec.onend = () => {
+      if (current()) { try { rec.start(); } catch { recRef.current = null; wantRef.current = false; setWant(false); setError(copy.room.noSpeech); } }
+      else if (recRef.current === rec) recRef.current = null;
+    };
     // Silence and aborts are normal (onend restarts). Anything else means dictation cannot work here, so say why instead of looking broken.
     rec.onerror = (e) => {
       const why = e?.error;
-      if (!why || why === "no-speech" || why === "aborted") return;
-      notesRef.current = false; setNotes(false);
+      if (!why || why === "no-speech" || why === "aborted" || recRef.current !== rec) return;
+      wantRef.current = false; setWant(false); stopRec();
       setError(why === "not-allowed" || why === "service-not-allowed" ? copy.room.micDenied : why === "audio-capture" ? copy.room.micMissing : why === "network" ? copy.room.speechNetwork : copy.room.noSpeech);
     };
-    try { rec.start(); } catch { setError(copy.room.noSpeech); return; }
     recRef.current = rec;
-    notesRef.current = true; setNotes(true);
+    try { rec.start(); } catch { recRef.current = null; setError(copy.room.noSpeech); }
+  }
+
+  function stopRec() {
+    const rec = recRef.current;
+    recRef.current = null;
+    if (!rec) return;
+    rec.onresult = null; rec.onend = null; rec.onerror = null;
+    // abort() also throws away audio heard but not yet turned into text, so nothing said after Mute or Stop lands.
+    try { if (rec.abort) rec.abort(); else rec.stop(); } catch { /* already stopped */ }
+  }
+
+  function startDictation() {
+    setError("");
+    wantRef.current = true; setWant(true);
+    if (!mutedRef.current) startRec();
   }
 
   function stopDictation() {
-    notesRef.current = false; setNotes(false);
-    recRef.current?.stop(); recRef.current = null;
+    wantRef.current = false; setWant(false);
+    stopRec();
   }
 
   function startSolo() {
+    mutedRef.current = false; setMuted(false);
     setError(""); setPhase("solo");
   }
 
@@ -119,7 +151,7 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
       const me = room.localParticipant;
       meRef.current = { id: me.identity, name: me.name || me.identity };
       try { await me.setMicrophoneEnabled(withMic); } catch { withMic = false; setError(copy.room.micBlocked); }
-      setMuted(!withMic);
+      mutedRef.current = !withMic; setMuted(!withMic);
       refreshPeople(room);
       setPhase("in");
       if (withMic) startDictation();
@@ -133,12 +165,26 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
     stopDictation();
     await roomRef.current?.disconnect();
     roomRef.current = null;
+    mutedRef.current = false; setMuted(false);
     setPeople([]); setPhase("consent");
   }
 
   async function toggleMute() {
-    const room = roomRef.current; if (!room) return;
-    try { await room.localParticipant.setMicrophoneEnabled(muted); setMuted(!muted); } catch { setError(copy.room.micBlocked); }
+    const room = roomRef.current; if (!room || muteBusy.current) return;
+    muteBusy.current = true;
+    const next = !mutedRef.current;
+    // Muting pauses dictation at once, before the audio call returns, so nothing said after the press is captured.
+    if (next) { mutedRef.current = true; setMuted(true); stopRec(); }
+    try {
+      await room.localParticipant.setMicrophoneEnabled(!next);
+      if (!next) { mutedRef.current = false; setMuted(false); if (wantRef.current) startRec(); }
+    } catch {
+      // Show what the microphone really is, never "Muted" while it is still sending.
+      const live = room.localParticipant.isMicrophoneEnabled;
+      mutedRef.current = !live; setMuted(!live);
+      if (!live) stopRec(); else if (wantRef.current) startRec();
+      setError(copy.room.micBlocked);
+    } finally { muteBusy.current = false; }
   }
 
   /** Ask the AI to tidy my own lines. It only proposes; nothing changes until I press Use. */
@@ -176,9 +222,10 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
     router.push("/intake");
   }
 
-  useEffect(() => () => { notesRef.current = false; recRef.current?.stop(); void roomRef.current?.disconnect(); }, []);
+  useEffect(() => () => { wantRef.current = false; stopRec(); void roomRef.current?.disconnect(); }, []);
 
   const inside = phase === "in" || phase === "solo";
+  const dict = dictationState({ want, muted });
 
   return (
     <div className="grid w-full gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
@@ -204,13 +251,15 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
         ) : (
           <>
             <div className="mt-4 flex flex-wrap gap-2">
-              {phase === "in" ? <Button icon={muted ? Mic : MicOff} onClick={toggleMute} aria-pressed={muted}>{muted ? copy.room.unmute : copy.room.mute}</Button> : null}
+              {phase === "in" ? (
+                <Button icon={muted ? MicOff : Mic} onClick={toggleMute} data-state={muted ? "muted" : "live"} className={muted ? STATE.stopped : STATE.live}>{muted ? copy.room.micMuted : copy.room.micLive}</Button>
+              ) : null}
               {speechCtor() ? (
-                <Button icon={notes ? MicOff : Mic} onClick={notes ? stopDictation : startDictation} aria-pressed={notes} className={notes ? "border-laurel bg-laurel-soft" : undefined}>{notes ? copy.room.notesOn : copy.room.notesOff}</Button>
+                <Button icon={dict === "off" ? FileAudio : AudioLines} onClick={want ? stopDictation : startDictation} data-state={dict} className={dict === "on" ? STATE.live : dict === "paused" ? STATE.paused : undefined}>{copy.room.dictLabel[dict]}</Button>
               ) : null}
               <Button icon={LogOut} className="border-porphyry-line bg-porphyry-soft" onClick={leave}>{phase === "solo" ? copy.room.endSolo : copy.room.leave}</Button>
             </div>
-            {notes ? <p className="mt-3 text-sm text-muted" role="status">{copy.room.listening}</p> : null}
+            <p className="mt-3 text-sm text-muted" role="status">{dict === "on" ? copy.room.listening : dict === "paused" ? copy.room.pausedNote : ""}</p>
             {phase === "in" ? (
               <>
                 <h3 className="mt-4 text-sm font-semibold text-ink">{copy.room.people}</h3>
