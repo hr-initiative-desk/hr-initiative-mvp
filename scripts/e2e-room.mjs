@@ -82,7 +82,7 @@ async function run(browser, width) {
   const box = page.getByLabel("Type a note");
   for (let i = 0; i < 30; i++) { await box.fill(`typed line ${i}`); await box.press("Enter"); }
   check(`${tag}: typed lines keep adding past 30`, (await lines.count()) === 32, `${await lines.count()} lines`);
-  check(`${tag}: Tidy and Send buttons are there`, (await page.getByRole("button", { name: "Tidy with AI" }).count()) === 1 && (await page.getByRole("button", { name: "Send notes to the desk" }).count()) === 1);
+  check(`${tag}: Tidy and Send buttons are there`, (await page.getByRole("button", { name: "Tidy with AI" }).count()) === 1 && (await page.getByRole("button", { name: /^Send \d+ lines to the desk$/ }).count()) === 1);
   check(`${tag}: no page errors`, errors.length === 0, errors.join(" | "));
   await page.screenshot({ path: `/tmp/room-${width}.png`, fullPage: true });
   await page.close();
