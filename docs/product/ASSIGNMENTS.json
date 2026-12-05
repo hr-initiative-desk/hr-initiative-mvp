@@ -122,8 +122,10 @@
       "id": "deck-8-slides",
       "title": "Draft the 8-slide deck (task 9)",
       "size": "M",
-      "status": "todo",
-      "owners": [],
+      "status": "doing",
+      "owners": [
+        "deshpandeamith"
+      ],
       "moscow": "Must"
     },
     {
@@ -409,7 +411,8 @@
       "owners": [],
       "moscow": "Could",
       "prs": [
-        104
+        104,
+        117
       ]
     },
     {
@@ -473,6 +476,30 @@
       "moscow": "Should",
       "prs": [
         118
+      ]
+    },
+    {
+      "n": 46,
+      "id": "invite-teammates",
+      "title": "Invite teammates from Settings, no Clerk dashboard (PR 123)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        123
+      ]
+    },
+    {
+      "n": 47,
+      "id": "reading-progress",
+      "title": "Progress bar, Cancel and Hide list when reading source meetings (PR 124)",
+      "size": "S",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        124
       ]
     }
   ]

@@ -3,10 +3,10 @@
 // The meeting sources panel: connect Granola or Tactiq, see whether each one is live, paused or needs a sign-in,
 // and see what the desk pulled in. Every state is color plus words, never an icon alone.
 import Link from "next/link";
-import { useState } from "react";
-import { BookOpenCheck, ChevronRight, CloudDownload, ExternalLink, Link2, ListX, Lock, Pause, Play, PlugZap, RefreshCw, SkipForward, Sparkles, Undo2, Unplug, Zap } from "lucide-react";
+import { useEffect, useState } from "react";
+import { BookOpenCheck, ChevronDown, ChevronRight, ChevronUp, CloudDownload, ExternalLink, Link2, ListX, Lock, Pause, Play, PlugZap, RefreshCw, SkipForward, Sparkles, Undo2, Unplug, Zap } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
-import { useSync, type SourceStatus, type SourceView } from "@/components/desk/MeetingSync";
+import { useSync, type ReadProgress, type SourceStatus, type SourceView } from "@/components/desk/MeetingSync";
 import { Button, Chip, Panel, Pending, type ChipTone } from "@/ui/kit";
 import { clock, shortDate } from "@/ui/format";
 import { copy } from "@/ui/copy";
@@ -93,6 +93,37 @@ function SourceCard({ s, compact }: { s: SourceView; compact: boolean }) {
   );
 }
 
+/** Where a read is: which meeting, which of its two steps, a bar that fills as steps finish and creeps while a slow step
+ *  runs (so it is never frozen), the seconds so far, and a Cancel that stops it. Never claims more than is known. */
+function ReadBar({ s, p }: { s: SourceView; p: ReadProgress }) {
+  const sync = useSync();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t); }, []);
+  const secs = Math.max(0, Math.floor((now - p.stageAt) / 1000));
+  // Each meeting is two steps. The current one counts as half done at most, easing toward it over about a minute.
+  const creep = 0.5 * (1 - Math.exp(-secs / 20));
+  const steps = p.total * 2;
+  const doneSteps = p.done * 2 + (p.stage === "read" ? 1 : 0);
+  const pct = Math.min(99, Math.round(((doneSteps + creep) / steps) * 100));
+  return (
+    <div className="mt-3 rounded-lg border border-line bg-stone p-3" data-testid="read-progress" data-source={s.id}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="min-w-0 text-sm font-semibold text-ink">
+          <span className="text-muted">{s.name}: </span>{c.readOf(Math.min(p.done + 1, p.total), p.total)}{p.title ? <span className="font-normal text-ink-body">, {p.title}</span> : null}
+        </p>
+        <Button size="sm" disabled={p.cancelling} onClick={() => sync.cancelRead(s.id)}>{p.cancelling ? c.cancelling : c.cancelRead}</Button>
+      </div>
+      <div role="progressbar" aria-label={c.progressLabel(p.done, p.total)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="mt-2 h-2.5 overflow-hidden rounded-[2px] border border-line bg-raised">
+        <div className="h-full bg-laurel transition-[width] duration-500 ease-out motion-reduce:transition-none" style={{ width: `${Math.max(pct, 3)}%` }} />
+      </div>
+      <p className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-xs text-muted" role="status">
+        <span>{p.cancelling ? c.cancelling : p.stage === "fetch" ? c.stageFetch(s.name) : c.stageRead}</span>
+        <span className="tabular-nums">{c.stepOf(Math.min(doneSteps + 1, steps), steps)} &middot; {c.elapsed(secs)}</span>
+      </p>
+    </div>
+  );
+}
+
 /** The pick list: what the sources listed, waiting for the person to choose. Nothing here has been read yet. */
 function Picker() {
   const sync = useSync();
@@ -101,6 +132,8 @@ function Picker() {
   const key = (src: string, id: string) => `${src}:${id}`;
   const picked = rows.filter((r) => sel.has(key(r.src.id, r.externalId)));
   const reading = sync.sources.reduce((n, s) => n + s.reading, 0);
+  // The list can be folded away (a read keeps going and its bar stays in view).
+  const [open, setOpen] = useState(true);
   const toggle = (k: string) => setSel((x) => { const n = new Set(x); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const each = (fn: (id: (typeof sync.sources)[number]["id"], ids: string[]) => void) => {
     for (const s of sync.sources) {
@@ -114,8 +147,13 @@ function Picker() {
     <div className="mt-3 border-t border-line pt-3" data-testid="source-pick">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 id="source-pick-title" className="font-semibold text-ink">{c.pickTitle} {rows.length ? <span className="text-muted">({rows.length})</span> : null}</h3>
-        {reading ? <Chip tone="laurel">{c.readingLeft(reading)}</Chip> : null}
+        <span className="flex items-center gap-2">
+          {reading ? <Chip tone="laurel">{c.readingLeft(reading)}</Chip> : null}
+          <Button size="sm" variant="ghost" icon={open ? ChevronUp : ChevronDown} aria-expanded={open} aria-controls="source-pick-body" onClick={() => setOpen(!open)}>{open ? c.hideList : c.showList(rows.length)}</Button>
+        </span>
       </div>
+      {sync.sources.map((s) => (s.progress ? <ReadBar key={s.id} s={s} p={s.progress} /> : null))}
+      <div id="source-pick-body" hidden={!open}>
       {rows.length ? (
         <>
           <p className="mt-1 text-sm text-muted">{c.pickNote}</p>
@@ -149,6 +187,7 @@ function Picker() {
       ) : <p className="mt-1 text-sm text-muted">{c.pickEmpty}</p>}
       <Skipped />
       <ClearSourced />
+      </div>
     </div>
   );
 }
