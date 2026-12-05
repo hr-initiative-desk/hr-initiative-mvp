@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const axe = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const BASE = process.argv[2] ?? process.env.E2E_URL ?? "https://hr-initiative-mvp.vercel.app";
-const PAGES = ["/", "/intake", "/work", "/people", "/room", "/settings"];
+const PAGES = ["/", "/intake", "/work", "/people", "/room", "/settings", "/welcome"];
 
 async function scan(page, label) {
   await page.addScriptTag({ content: axe });
