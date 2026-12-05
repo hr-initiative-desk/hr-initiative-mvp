@@ -5,9 +5,13 @@
 import { NextResponse } from "next/server";
 import { copy } from "@/ui/copy";
 import { allow } from "@/lib/rateLimit";
+import { CONVEX_URL, LIVEKIT_URL } from "@/lib/config";
 
 export async function POST() {
-  const { LIVEKIT_API_KEY: key, LIVEKIT_API_SECRET: secret, NEXT_PUBLIC_LIVEKIT_URL: url, CLERK_SECRET_KEY, NEXT_PUBLIC_CONVEX_URL: convexUrl } = process.env;
+  // The two public URLs come from config.ts, where Next inlines them at build time. Reading them off process.env at run time misses
+  // NEXT_PUBLIC_CONVEX_URL, which `convex deploy` sets for the build only.
+  const { LIVEKIT_API_KEY: key, LIVEKIT_API_SECRET: secret, CLERK_SECRET_KEY } = process.env;
+  const url = LIVEKIT_URL, convexUrl = CONVEX_URL;
   if (!key || !secret || !url || !CLERK_SECRET_KEY || !convexUrl) return NextResponse.json({ message: copy.room.notConfigured }, { status: 503 });
   const { auth, currentUser } = await import("@clerk/nextjs/server");
   const { userId, getToken } = await auth();
