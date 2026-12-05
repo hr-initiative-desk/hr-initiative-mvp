@@ -14,7 +14,7 @@ import { trust as t } from "@/ui/copy/trust";
 import type { useTrust } from "./useTrust";
 
 type Trust = ReturnType<typeof useTrust>;
-const areaName = (a: string) => (copy.functions as Record<string, string>)[a] ?? a;
+export const areaName = (a: string) => (copy.functions as Record<string, string>)[a] ?? a;
 
 export function TrustOffer({ tr }: { tr: Trust }) {
   const desk = useDesk();
@@ -36,7 +36,7 @@ export function TrustOffer({ tr }: { tr: Trust }) {
   );
 }
 
-export function QuickYes({ tr, list }: { tr: Trust; list: StoredProposal[] }) {
+export function QuickYes({ tr, list, onReview }: { tr: Trust; list: StoredProposal[]; onReview: (id: string) => void }) {
   const desk = useDesk();
   const [off, setOff] = useState<Set<string>>(new Set());
   const on = Object.keys(tr.ledger).filter((a) => tr.ledger[a].on);
@@ -57,8 +57,10 @@ export function QuickYes({ tr, list }: { tr: Trust; list: StoredProposal[] }) {
                   <span className="min-w-0">
                     <span className="block font-semibold text-ink">{p.data.title}</span>
                     <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">{p.data.owner.name}, {shortDate(p.data.due.date)}<FunctionChip fn={p.data.hr_function} /></span>
+                    <span className="mt-1 block text-sm text-ink-body">&ldquo;{p.data.source_quote}&rdquo;</span>
                   </span>
                 </label>
+                <button onClick={() => onReview(p.id)} className="mt-1 cursor-pointer text-sm font-semibold text-muted underline-offset-2 hover:text-ink hover:underline">{t.reviewOne}</button>
               </li>
             ))}
           </ul>

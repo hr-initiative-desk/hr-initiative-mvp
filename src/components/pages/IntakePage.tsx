@@ -5,7 +5,7 @@ import { CheckCheck, ChevronLeft, ChevronRight, Eye, FileText, ListChecks } from
 import { useState } from "react";
 import { stack as stackCopy } from "@/ui/copy/stack";
 import { useTrust } from "@/components/desk/useTrust";
-import { QuickYes, TrustOffer } from "@/components/desk/QuickYes";
+import { QuickYes, TrustOffer, areaName } from "@/components/desk/QuickYes";
 import { quickEligible } from "@/lib/trust/ledger";
 import { trust as trustCopy } from "@/ui/copy/trust";
 import { useDesk } from "@/components/desk/DeskProvider";
@@ -28,10 +28,13 @@ export default function IntakePage() {
   const proposals = desk.project === null ? desk.proposals : desk.proposals.filter((p) => proposalProject(p, desk.meetings) === desk.project);
   // Earned autonomy: proposals in areas the person trusts wait in a checked list; the rest are reviewed one by one.
   const tr = useTrust();
-  const quick = proposals.filter((p) => quickEligible(p.data, tr.ledger));
+  // "Review this one on its own" sends a quick-list proposal back to the full card, with Edit and Reject.
+  const [pulled, setPulled] = useState<Set<string>>(new Set());
+  const quick = proposals.filter((p) => !pulled.has(p.id) && quickEligible(p.data, tr.ledger));
   const each = proposals.filter((p) => !quick.includes(p));
   const decided = async (p: (typeof proposals)[number], ok: Promise<boolean>, outcome: "clean" | "edited" | "rejected") => {
-    if (await ok && tr.note(p, outcome)) desk.say({ tone: "warn", text: trustCopy.dropped(copy.functions[p.data.hr_function]) });
+    const forKey = tr.key;
+    if (await ok && tr.note(p, outcome, forKey)) desk.say({ tone: "warn", text: trustCopy.dropped(areaName(p.data.hr_function)) });
   };
   // Phone stack: which proposal is showing. Approving or rejecting one shrinks the list, so clamp.
   const [stackAt, setAt] = useState(0);
@@ -126,7 +129,7 @@ export default function IntakePage() {
             </div>
           ) : null}
           <TrustOffer tr={tr} />
-          <QuickYes tr={tr} list={quick} />
+          <QuickYes tr={tr} list={quick} onReview={(id) => { setPulled((s) => new Set(s).add(id)); setAt(0); }} />
           {each.length === 0 ? (
             proposals.length ? null : <Empty>{desk.viewerIsColleague ? copy.desk.colleagueProposals : copy.regions.review.empty}</Empty>
           ) : (

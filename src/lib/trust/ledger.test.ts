@@ -60,6 +60,11 @@ describe("earned autonomy ledger", () => {
     expect(quickEligible(p({ due: { date: null, raw: null, status: "missing" } }), l)).toBe(false);
   });
 
+  it("a grounding flag keeps a proposal out of the quick list", () => {
+    const l = turnOn({}, "TR");
+    expect(quickEligible(p({ flags: ["quote_not_found"] }), l)).toBe(false);
+  });
+
   it("two rejections while on switch the area off by itself", () => {
     let l = turnOn(many({}, "TR", THRESHOLD), "TR");
     const first = record(l, "TR", "rejected");

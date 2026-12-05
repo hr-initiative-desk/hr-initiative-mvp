@@ -30,9 +30,10 @@ export function canGraduate(p: Proposal): boolean {
   return p.sensitivity.level === "standard" && p.sensitivity.categories.length === 0;
 }
 
-/** True when the proposal may sit in the quick yes list: its area is on, and nothing on it needs a person's eyes. */
+/** True when the proposal may sit in the quick yes list: its area is on, and nothing on it needs a person's eyes
+ *  (an owner and a date are stated, and the grounding pass raised no flag). */
 export function quickEligible(p: Proposal, l: Ledger): boolean {
-  return canGraduate(p) && of(l, p.hr_function).on && !!p.owner.name && !!p.due.date;
+  return canGraduate(p) && of(l, p.hr_function).on && !!p.owner.name && !!p.due.date && p.flags.length === 0;
 }
 
 /** Record one person-made decision. Returns the new ledger and whether this decision switched the area off. */

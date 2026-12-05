@@ -4,6 +4,8 @@
 // Guest mode runs on the local adapter (browser storage) with a "Viewing as" switch, so judges never need to sign in.
 // Live mode runs on Convex as the signed-in Clerk user; the server enforces the sealed lane, the client only displays it.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { canGraduate } from "@/lib/trust/ledger";
+import { trust as trustCopy } from "@/ui/copy/trust";
 import { topicOnly } from "@/lib/sensitivity/topicOnly";
 import { copy } from "@/ui/copy";
 import { toast } from "@/ui/copy/toast";
@@ -464,9 +466,15 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       if (!repo || !standard.length) return;
       await act(async () => { for (const p of standard) await repo.acceptProposal(actor.id, p.id); }, copy.desk.approvedMany(standard.length), "approve-all");
     },
-    approveMany: async (ps) => {
+    approveMany: async (asked) => {
+      // Checked again here, whoever calls: sealed or one-person work never goes through a quick yes.
+      const ps = asked.filter((p) => canGraduate(p.data));
       if (!repo || !ps.length) return false;
-      return act(async () => { for (const p of ps) await repo.acceptProposal(actor.id, p.id); }, copy.desk.approvedMany(ps.length), "approve-quick");
+      let done = 0;
+      return act(async () => {
+        try { for (const p of ps) { await repo.acceptProposal(actor.id, p.id); done++; } }
+        catch (e) { throw new Error(`${trustCopy.partial(done, ps.length)} ${e instanceof Error ? e.message : String(e)}`); }
+      }, copy.desk.approvedMany(ps.length), "approve-quick");
     },
     clearSourced: async () => {
       const from = new Set(meetings.filter((m) => m.source).map((m) => m.id));
