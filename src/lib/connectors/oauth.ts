@@ -25,7 +25,10 @@ export async function discover(mcpUrl: string): Promise<{ as: AuthServer; issuer
   const issuer = prm.authorization_servers?.[0] ?? origin;
   const base = new URL(issuer);
   const path = base.pathname === "/" ? "" : base.pathname;
-  const as = await json<AuthServer>(await fetch(`${base.origin}/.well-known/oauth-authorization-server${path}`, { cache: "no-store" }), "asm");
+  const as = await json<AuthServer & { issuer?: string }>(await fetch(`${base.origin}/.well-known/oauth-authorization-server${path}`, { cache: "no-store" }), "asm");
+  // RFC 8414: the metadata must name the issuer we asked, and every endpoint must be https.
+  if (as.issuer && as.issuer.replace(/\/$/, "") !== issuer.replace(/\/$/, "")) throw new Error("issuer_mismatch");
+  for (const u of [as.authorization_endpoint, as.token_endpoint, as.registration_endpoint]) if (u && !u.startsWith("https://")) throw new Error("insecure_endpoint");
   const scopes = [...(prm.scopes_supported ?? [])];
   if (as.scopes_supported?.includes("offline_access")) scopes.push("offline_access"); // ask for a refresh token where offered
   return { as, issuer, scopes };

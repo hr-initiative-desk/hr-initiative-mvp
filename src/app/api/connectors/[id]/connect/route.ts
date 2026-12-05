@@ -4,6 +4,7 @@ import { CONNECTORS, isConnectorId } from "@/lib/connectors/registry";
 import { authorizeUrl, discover, nonce, pkce, register } from "@/lib/connectors/oauth";
 import { safeBack, setPending } from "@/lib/connectors/session";
 import { vaultReady } from "@/lib/connectors/vault";
+import { allow } from "@/lib/rateLimit";
 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
@@ -11,6 +12,9 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   const fail = (why: string) => NextResponse.redirect(new URL(`${back}?connect_error=${encodeURIComponent(why)}`, req.nextUrl.origin));
   if (!isConnectorId(id)) return fail("unknown");
   if (!vaultReady()) return fail("not_ready");
+  // Each start registers a client with the source, so keep it to a human pace.
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
+  if (!allow(`connect:${ip}`, 10, 600_000)) return fail(id);
   const c = CONNECTORS[id];
   try {
     const redirectUri = `${req.nextUrl.origin}/api/connectors/callback`;

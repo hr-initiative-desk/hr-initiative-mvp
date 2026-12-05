@@ -16,7 +16,10 @@ export async function withMcp<T>(url: string, token: string, run: (call: Call) =
     throw e;
   }
   const call: Call = async (name, args) => {
-    const res = await client.callTool({ name, arguments: args });
+    const res = await client.callTool({ name, arguments: args }).catch((e: unknown) => {
+      if (/401|unauthori[sz]ed|invalid_token/i.test(String(e))) throw new NeedsReconnect();
+      throw e;
+    });
     const text = (res.content as { type: string; text?: string }[] | undefined)?.filter((c) => c.type === "text").map((c) => c.text ?? "").join("\n") ?? "";
     if (res.isError) throw new Error(`tool_error:${name}:${text.slice(0, 200)}`);
     return text;

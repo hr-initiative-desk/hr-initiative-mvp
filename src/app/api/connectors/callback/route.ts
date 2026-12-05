@@ -2,7 +2,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { CONNECTORS } from "@/lib/connectors/registry";
 import { exchange } from "@/lib/connectors/oauth";
-import { setConnection, takePending } from "@/lib/connectors/session";
+import { currentOwner, setConnection, takePending } from "@/lib/connectors/session";
 
 export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams;
@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
   if (!code) return to(`${p.back}?connect_error=${p.id}`);
   try {
     const t = await exchange(p.tokenEndpoint, { code, clientId: p.clientId, redirectUri: p.redirectUri, verifier: p.verifier, resource: CONNECTORS[p.id].mcpUrl });
-    await setConnection(p.id, { ...t, clientId: p.clientId, tokenEndpoint: p.tokenEndpoint, connectedAt: new Date().toISOString() });
+    await setConnection(p.id, { ...t, clientId: p.clientId, tokenEndpoint: p.tokenEndpoint, connectedAt: new Date().toISOString(), owner: await currentOwner() });
     return to(`${p.back}?connected=${p.id}`);
   } catch {
     return to(`${p.back}?connect_error=${p.id}`);

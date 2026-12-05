@@ -101,9 +101,10 @@ export const CONNECTORS: Record<ConnectorId, Connector> = {
     name: "Granola",
     mcpUrl: "https://mcp.granola.ai/mcp",
     async list(call, since) {
-      const xml = await call("search_meetings", { from_date: since.slice(0, 10), limit: 10, intent: "Turning new meetings into proposed HR action items." });
+      const xml = await call("search_meetings", { from_date: since.slice(0, 10), to_date: new Date().toISOString(), limit: 10, intent: "Turning new meetings into proposed HR action items." });
       // A meeting still being summarized is picked up on a later sync, once Granola has finished it.
-      return parseGranolaList(xml).filter((m) => !m.inProgress).map((m) => ({ externalId: m.externalId, title: m.title, date: m.date, url: m.url }));
+      // evt_ ids are upcoming calendar events, not meetings yet.
+      return parseGranolaList(xml).filter((m) => !m.inProgress && !m.externalId.startsWith("evt_")).map((m) => ({ externalId: m.externalId, title: m.title, date: m.date, url: m.url }));
     },
     async read(call, ref) {
       const xml = await call("get_meetings", { meeting_ids: [ref.externalId], attachments: "none", max_participants: 10, intent: "Turning a meeting into proposed HR action items." });

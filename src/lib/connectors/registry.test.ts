@@ -82,3 +82,13 @@ describe("sample meetings and card status", () => {
     expect(statusOf({ ...base, mode: "live" }, false)).toBe("live");
   });
 });
+
+describe("Granola upcoming events", () => {
+  it("never treats an upcoming calendar event as a meeting", async () => {
+    const xml = `<meeting id="evt_9" title="Tomorrow" meeting_at="2026-12-06T10:00:00-05:00"></meeting><meeting id="not_1" title="Done" meeting_at="2026-12-04T10:00:00-05:00"></meeting>`;
+    let args: Record<string, unknown> = {};
+    const refs = await CONNECTORS.granola.list(async (_t, a) => { args = a; return xml; }, "2026-11-28T00:00:00Z");
+    expect(refs.map((r) => r.externalId)).toEqual(["not_1"]);
+    expect(typeof args.to_date).toBe("string");
+  });
+});

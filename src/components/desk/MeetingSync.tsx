@@ -16,7 +16,10 @@ const LOG_MAX = 8;
 
 export type SourceStatus = "off" | "live" | "syncing" | "paused" | "reconnect" | "error" | "sample";
 export type LogRow = { externalId: string; title: string; date: string | null; at: string; url: string | null; result: "proposed" | "empty" | "failed"; found?: number; sealed?: number };
-export type Saved = { mode: "off" | "live" | "sample"; paused: boolean; since: string; lastSyncAt: string | null; seen: string[]; log: LogRow[]; problem: "reconnect" | "error" | null };
+export type Saved = { mode: "off" | "live" | "sample"; paused: boolean; since: string; lastSyncAt: string | null; seen: string[]; log: LogRow[]; problem: "reconnect" | "error" | null; tries?: Record<string, number> };
+/** A meeting that keeps failing (or has nothing to read) is set aside after this many checks, so it never blocks newer ones
+ *  or spends readings forever. */
+export const MAX_TRIES = 3;
 export type SourceView = { id: ConnectorId; name: string; status: SourceStatus; lastSyncAt: string | null; log: LogRow[]; mode: Saved["mode"]; paused: boolean };
 
 type SyncState = {
@@ -98,11 +101,19 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     }
   }, [serverOn, write]);
 
-  const record = useCallback((id: ConnectorId, row: LogRow, seen: boolean) => write(id, (s) => ({
-    ...s,
-    seen: seen && !s.seen.includes(row.externalId) ? [...s.seen, row.externalId].slice(-500) : s.seen,
-    log: [row, ...s.log.filter((r) => r.externalId !== row.externalId)].slice(0, LOG_MAX),
-  })), [write]);
+  // Done meetings are seen at once; a miss is counted and set aside after MAX_TRIES checks.
+  const record = useCallback((id: ConnectorId, row: LogRow, done: boolean) => write(id, (s) => {
+    const tries = { ...(s.tries ?? {}) };
+    if (!done) tries[row.externalId] = (tries[row.externalId] ?? 0) + 1;
+    const seen = done || tries[row.externalId] >= MAX_TRIES;
+    if (seen) delete tries[row.externalId];
+    return {
+      ...s,
+      tries,
+      seen: seen && !s.seen.includes(row.externalId) ? [...s.seen, row.externalId].slice(-500) : s.seen,
+      log: [row, ...s.log.filter((r) => r.externalId !== row.externalId)].slice(0, LOG_MAX),
+    };
+  }), [write]);
 
   const pull = useCallback(async (id: ConnectorId, quiet: boolean) => {
     const s = savedRef.current?.[id];
@@ -112,13 +123,14 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     const name = c.names[id];
     try {
       let meetings: SyncedMeeting[] = [];
-      let empty: string[] = [];
+      let waiting: { externalId: string; title: string; date: string | null }[] = [];
+      let failed: string[] = [];
       if (s.mode === "sample") {
         // One new sample meeting per check, so the second one arrives on its own, like a real day.
         meetings = sampleMeetings(id).filter((m) => !s.seen.includes(m.externalId)).slice(0, 1);
       } else {
         const res = await fetch(`/api/connectors/${id}/sync`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ since: s.since, skip: s.seen }) });
-        const out = (await res.json()) as { ok: boolean; code?: string; meetings?: SyncedMeeting[]; empty?: string[] };
+        const out = (await res.json()) as { ok: boolean; code?: string; meetings?: SyncedMeeting[]; waiting?: typeof waiting; failed?: string[] };
         if (!out.ok) {
           const problem = out.code === "reconnect" ? "reconnect" : "error";
           write(id, (x) => ({ ...x, problem }));
@@ -126,10 +138,12 @@ export function SyncProvider({ children }: { children: ReactNode }) {
           return;
         }
         meetings = out.meetings ?? [];
-        empty = out.empty ?? [];
+        waiting = out.waiting ?? [];
+        failed = out.failed ?? [];
       }
       const at = new Date().toISOString();
-      for (const e of empty) record(id, { externalId: e, title: e, date: null, at, url: null, result: "empty" }, true);
+      for (const w of waiting) record(id, { ...w, at, url: null, result: "empty" }, false);
+      for (const f of failed) record(id, { externalId: f, title: s.log.find((r) => r.externalId === f)?.title ?? c.names[id], date: null, at, url: null, result: "failed" }, false);
       let read = 0;
       for (const m of meetings) {
         const r = await deskRef.current.ingest({ key: `${id}:${m.externalId}`, title: m.title, notes: m.text, date: m.date });

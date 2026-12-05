@@ -16,7 +16,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const body = Body.safeParse(await req.json().catch(() => null));
   if (!body.success) return NextResponse.json({ ok: false, code: "invalid" }, { status: 400 });
   const token = await freshToken(id);
-  if (!token) return NextResponse.json({ ok: false, code: "reconnect" }, { status: 401 });
+  if (token === "reconnect") return NextResponse.json({ ok: false, code: "reconnect" }, { status: 401 });
+  if (token === "down") return NextResponse.json({ ok: false, code: "source_down" }, { status: 502 });
   if (!allow(`sync:${id}:${token.slice(-16)}`, 12, 60_000)) return NextResponse.json({ ok: false, code: "busy" }, { status: 429 });
   const c = CONNECTORS[id];
   const skip = new Set(body.data.skip);
@@ -24,12 +25,19 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const out = await withMcp(c.mcpUrl, token, async (call) => {
       const fresh = (await c.list(call, body.data.since)).filter((m) => !skip.has(m.externalId));
       const meetings: SyncedMeeting[] = [];
-      const empty: string[] = [];
+      // Nothing to read yet (no summary or transcript) is "waiting"; a read that threw is "failed". Both are retried later.
+      const waiting: { externalId: string; title: string; date: string | null }[] = [];
+      const failed: string[] = [];
       for (const ref of fresh.slice(0, body.data.max)) {
-        const m = await c.read(call, ref).catch(() => null);
-        if (m) meetings.push(m); else empty.push(ref.externalId);
+        try {
+          const m = await c.read(call, ref);
+          if (m) meetings.push(m); else waiting.push({ externalId: ref.externalId, title: ref.title, date: ref.date });
+        } catch (e) {
+          if (e instanceof NeedsReconnect) throw e;
+          failed.push(ref.externalId);
+        }
       }
-      return { meetings, empty, more: Math.max(0, fresh.length - body.data.max) };
+      return { meetings, waiting, failed, more: Math.max(0, fresh.length - body.data.max) };
     });
     return NextResponse.json({ ok: true, ...out, at: new Date().toISOString() });
   } catch (e) {
