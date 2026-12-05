@@ -38,6 +38,7 @@ export function createConvexRepo(t: Transport): Repo {
     listProposals: (a, workspaceId, o = {}) => q<StoredProposal[]>(a, "listProposals", o.status ? { workspaceId, status: o.status } : { workspaceId }),
     acceptProposal: (a, proposalId, edits) => m<Item>(a, "acceptProposal", edits ? { proposalId, edits } : { proposalId }),
     rejectProposal: async (a, proposalId) => { await m(a, "rejectProposal", { proposalId }); },
+    reopenProposal: async (a, proposalId) => { await m(a, "reopenProposal", { proposalId }); },
     listItems: (a, workspaceId) => q<Item[]>(a, "listItems", { workspaceId }),
     getItem: (a, itemId) => q<Item>(a, "getItem", { itemId }),
     moveItem: (a, itemId, status, o = {}) => m<Item>(a, "moveItem", o.expected !== undefined ? { itemId, status, expected: o.expected } : { itemId, status }),

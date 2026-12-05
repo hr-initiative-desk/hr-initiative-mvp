@@ -167,6 +167,13 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
       p.status = "rejected";
       save();
     },
+    async reopenProposal(actor, proposalId) {
+      const p = ownProposal(actor, proposalId);
+      if (p.status === "open") return;
+      if (p.status !== "rejected") throw new Conflict("Proposal is not rejected");
+      p.status = "open";
+      save();
+    },
     async listItems(actor, workspaceId) {
       if (!isMember(actor, workspaceId)) return [];
       return s.items.filter((i) => i.workspaceId === workspaceId && canRead(actor, i)).map((i) => out(actor, i));

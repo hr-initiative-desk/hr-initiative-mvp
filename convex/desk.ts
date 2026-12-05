@@ -270,6 +270,19 @@ export const rejectProposal = mutation({
   },
 });
 
+/** Undo for a reject: the creator's own rejected proposal goes back to open. Same creator-only lane as reject. */
+export const reopenProposal = mutation({
+  args: { proposalId: v.string() },
+  handler: async (ctx, { proposalId }) => {
+    const me = await who(ctx);
+    const p = await ownProposal(ctx, me, proposalId);
+    if (p.status === "open") return null;
+    if (p.status !== "rejected") return fail("Conflict");
+    await ctx.db.patch(p._id, { status: "open" });
+    return null;
+  },
+});
+
 async function readableIn(ctx: Parameters<typeof canRead>[0], me: string, wsId: Id<"workspaces">) {
   const rows = await ctx.db.query("items").withIndex("by_ws", (q) => q.eq("workspaceId", wsId)).collect();
   const out = [];

@@ -4,7 +4,7 @@
 // and see what the desk pulled in. Every state is color plus words, never an icon alone.
 import Link from "next/link";
 import { useState } from "react";
-import { BookOpenCheck, CloudDownload, ExternalLink, Link2, ListX, Lock, Pause, Play, PlugZap, RefreshCw, SkipForward, Sparkles, Unplug, Zap } from "lucide-react";
+import { BookOpenCheck, ChevronRight, CloudDownload, ExternalLink, Link2, ListX, Lock, Pause, Play, PlugZap, RefreshCw, SkipForward, Sparkles, Undo2, Unplug, Zap } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { useSync, type SourceStatus, type SourceView } from "@/components/desk/MeetingSync";
 import { Button, Chip, Panel, Pending, type ChipTone } from "@/ui/kit";
@@ -30,6 +30,8 @@ function SourceCard({ s, compact }: { s: SourceView; compact: boolean }) {
   const sync = useSync();
   const on = s.mode !== "off";
   const busy = s.status === "syncing";
+  // Disconnecting signs this browser out of the source; reconnecting means signing in again, so it asks first.
+  const [unplug, setUnplug] = useState(false);
   return (
     <article className="flex min-w-0 flex-col rounded-lg border border-line bg-raised p-3.5" aria-label={s.name} data-source={s.id} data-status={s.status}>
       <div className="flex items-start gap-3">
@@ -57,7 +59,13 @@ function SourceCard({ s, compact }: { s: SourceView; compact: boolean }) {
             <Button size="sm" variant={s.status === "reconnect" ? "quiet" : "primary"} icon={busy ? CloudDownload : RefreshCw} disabled={busy} onClick={() => { void sync.syncNow(s.id); }}>{busy ? c.state.syncing : c.syncNow}</Button>
             <Button size="sm" icon={s.paused ? Play : Pause} aria-pressed={s.paused} onClick={() => sync.setPaused(s.id, !s.paused)}>{s.paused ? c.resume : c.pause}</Button>
             <Button size="sm" icon={Zap} aria-pressed={s.autoRead} title={c.autoReadNote(2)} onClick={() => sync.setAutoRead(s.id, !s.autoRead)}>{s.autoRead ? c.autoOn : c.autoOff}</Button>
-            <Button size="sm" variant="ghost" icon={Unplug} onClick={() => { void sync.disconnect(s.id); }}>{c.disconnect}</Button>
+            {unplug ? (
+              <span className="flex flex-wrap items-center gap-2" role="group" aria-label={c.disconnectAsk(s.name)}>
+                <span className="text-sm font-semibold text-ink">{c.disconnectAsk(s.name)}</span>
+                <Button size="sm" variant="primary" icon={Unplug} onClick={() => { setUnplug(false); void sync.disconnect(s.id); }}>{c.disconnectGo}</Button>
+                <Button size="sm" onClick={() => setUnplug(false)}>{c.cancel}</Button>
+              </span>
+            ) : <Button size="sm" variant="ghost" icon={Unplug} onClick={() => (s.mode === "live" ? setUnplug(true) : void sync.disconnect(s.id))}>{c.disconnect}</Button>}
           </>
         )}
       </div>
@@ -134,12 +142,43 @@ function Picker() {
           <div className="mt-2.5 flex flex-wrap gap-2">
             <Button size="sm" variant="primary" icon={BookOpenCheck} disabled={!picked.length || reading > 0} onClick={() => each((id, ids) => { void sync.read(id, ids); })}>{c.readPicked(picked.length)}</Button>
             <Button size="sm" onClick={() => setSel(picked.length === rows.length ? new Set() : new Set(rows.map((r) => key(r.src.id, r.externalId))))}>{picked.length === rows.length ? c.pickNone : c.pickAll}</Button>
-            <Button size="sm" variant="ghost" icon={SkipForward} disabled={!picked.length} onClick={() => each((id, ids) => sync.skip(id, ids))}>{c.skipPicked(picked.length)}</Button>
+            <Button size="sm" variant="ghost" icon={SkipForward} disabled={!picked.length} title={c.skipHint} aria-describedby="source-skip-hint" onClick={() => { sync.skip(sync.sources.map((s) => ({ id: s.id, ids: picked.filter((r) => r.src.id === s.id).map((r) => r.externalId) }))); setSel(new Set()); }}>{c.skipPicked(picked.length)}</Button>
           </div>
+          <p id="source-skip-hint" className="mt-1.5 text-xs text-muted">{c.skipHint}</p>
         </>
       ) : <p className="mt-1 text-sm text-muted">{c.pickEmpty}</p>}
+      <Skipped />
       <ClearSourced />
     </div>
+  );
+}
+
+/** Meetings set aside with Not now, newest first, each with Put back. Closed by default so the pick list stays the focus. */
+function Skipped() {
+  const sync = useSync();
+  const rows = sync.sources.flatMap((s) => s.skipped.map((f) => ({ ...f, src: s })));
+  if (!rows.length) return null;
+  return (
+    <details className="group mt-3 rounded-md border border-line bg-raised" data-testid="source-skipped">
+      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-md px-2.5 text-sm font-semibold text-ink hover:bg-stone focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-laurel [&::-webkit-details-marker]:hidden">
+        <ChevronRight size={16} aria-hidden className="transition-transform duration-150 group-open:rotate-90 motion-reduce:transition-none" />
+        {c.skippedTitle(rows.length)}
+      </summary>
+      <div className="border-t border-line px-2.5 pb-2.5 pt-2">
+        <p className="text-xs text-muted">{c.skippedNote}</p>
+        <ul className="mt-1.5 flex max-h-64 flex-col gap-1 overflow-y-auto pr-1">
+          {rows.map((r) => (
+            <li key={`${r.src.id}:${r.externalId}`} className="flex items-center gap-2.5 rounded-md px-1 py-1">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-ink">{r.title}</span>
+                <span className="flex flex-wrap gap-x-2 text-xs text-muted"><span>{r.src.name}</span>{r.date ? <span>{shortDate(r.date)}</span> : null}</span>
+              </span>
+              <Button size="sm" icon={Undo2} aria-label={c.putBackFor(r.title)} onClick={() => sync.restore(r.src.id, [r.externalId])}>{c.putBack}</Button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </details>
   );
 }
 

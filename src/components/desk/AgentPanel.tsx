@@ -4,7 +4,7 @@
 // steps and check-in drafts. Every step waits for a person's yes here; drafts are copied and sent by a person. Sealed work never
 // leaves this browser: only desk.shareableItems are sent, under short refs, and the server's net drops anything it flags.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ClipboardCopy, Loader2, Mail, Mic, Send, Sparkles, Square, Volume2, Workflow, X } from "lucide-react";
+import { Check, ClipboardCopy, RotateCcw, Loader2, Mail, Mic, Send, Sparkles, Square, Volume2, Workflow, X } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { useListen, useVoice } from "@/components/desk/useVoice";
 import { people } from "@/lib/ask/answer";
@@ -160,7 +160,7 @@ export default function AgentPanel({ now }: { now: Date }) {
                         <p className="font-semibold text-ink">{c?.title}</p>
                         <p className="mt-0.5 text-sm text-ink-body"><b className="font-semibold">{label(x, run)}.</b> {x.why}</p>
                         <div className="mt-2 flex items-center gap-2">
-                          {st === "done" ? <Chip tone="ok" icon={Check}>{a.done}</Chip> : st === "skipped" ? <Chip icon={X}>{a.skipped}</Chip> : st === "changed" ? <Chip tone="warn">{a.changed}</Chip> : (
+                          {st === "done" ? <Chip tone="ok" icon={Check}>{a.done}</Chip> : st === "skipped" ? <><Chip icon={X}>{a.skipped}</Chip><Button size="sm" variant="ghost" icon={RotateCcw} aria-label={a.undoSkipFor(c?.title ?? "")} onClick={() => setState((s) => { const n = { ...s }; delete n[k]; return n; })}>{a.undoSkip}</Button></> : st === "changed" ? <Chip tone="warn">{a.changed}</Chip> : (
                             <>
                               <Button size="sm" variant="primary" icon={Check} disabled={st === "busy"} aria-label={a.approveFor(c?.title ?? "")} onClick={() => void approve(k, x, run)}>{a.approve}</Button>
                               <Button size="sm" variant="ghost" icon={X} disabled={st === "busy"} aria-label={a.skipFor(c?.title ?? "")} onClick={() => setState((s) => ({ ...s, [k]: "skipped" }))}>{a.skip}</Button>

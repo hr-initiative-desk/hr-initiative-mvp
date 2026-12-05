@@ -205,11 +205,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <section aria-label={guideCopy.barLabel} className="sticky top-0 z-[60] hidden items-center justify-end border-b border-line bg-surface px-[max(3vw,16px)] py-2.5 lg:flex"><GuideSwitch /></section>
           <main id="main" className="mx-auto w-full max-w-[1800px] px-[max(3vw,16px)] pb-16 pt-[clamp(20px,3vw,40px)]">
             <p role="status" aria-live="polite" className="empty:hidden">
-              {desk.notice && !desk.notice.undo ? (
+              {desk.notice && !desk.notice.undo && !desk.notice.back ? (
                 <span className={`mb-4 block rounded-lg border px-3 py-2 text-sm text-ink ${desk.notice.tone === "ok" ? "border-laurel/40 bg-laurel-soft" : "border-porphyry-line bg-porphyry-soft"}`}>{desk.notice.text}</span>
               ) : null}
               {/* An undoable change speaks here too, so screen readers hear it once; the toast below carries the button. */}
-              {desk.notice?.undo ? <span className="sr-only">{desk.notice.text}</span> : null}
+              {desk.notice?.undo || desk.notice?.back ? <span className="sr-only">{desk.notice.text}</span> : null}
             </p>
             {["/", "/intake", "/work"].includes(path) ? <p data-simple-only className="mb-4 flex flex-wrap items-center gap-x-2 text-sm text-muted">
               {viewCopy.hint}

@@ -38,6 +38,8 @@ export interface Repo {
   listProposals(actor: UserId, workspaceId: string, opts?: { status?: StoredProposal["status"] }): Promise<StoredProposal[]>;
   acceptProposal(actor: UserId, proposalId: string, edits?: Partial<Pick<Item, "title" | "ownerName" | "dueDate" | "hrFunction">>): Promise<Item>;
   rejectProposal(actor: UserId, proposalId: string): Promise<void>;
+  /** Undo for a reject: puts the creator's own rejected proposal back in "Needs your yes". Open is a no-op; approved throws Conflict. */
+  reopenProposal(actor: UserId, proposalId: string): Promise<void>;
   listItems(actor: UserId, workspaceId: string): Promise<Item[]>;
   getItem(actor: UserId, itemId: string): Promise<Item>;
   moveItem(actor: UserId, itemId: string, status: ItemStatus, opts?: { expected?: ItemStatus }): Promise<Item>;
