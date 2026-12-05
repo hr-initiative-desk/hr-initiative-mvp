@@ -281,3 +281,10 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Guest demo: the panel is a browser-only preview that emails nobody, so judges can see the flow. Colleague view: no panel.
 - Fresh-subagent security review: no certain high. Fixed: email binding fail-open, invites surviving a reset, a demoted owner's self-invite backdoor, unchecked links and provider ids on attach (now provider sign-up page or this invite's own landing link), silent provider revoke failures, profile claim by name, name revert, lost welcome notice. Accepted: in-memory route limit (Convex holds the real one), origin taken from the request URL on Vercel.
 - Tests: `convex/team.test.ts` (21), `src/lib/team/inviteHttp.test.ts` (12), `node scripts/e2e-invites.mjs [url] [shotDir]` (Playwright, guest preview, 21 checks).
+
+## MCP workflows and dry run (2026-12-05)
+- Five slash-command workflows for connected apps (`prompts/mcp-workflows.md`, `src/lib/mcp/workflows.ts`): Monday email, project status, handoff pack, meeting prep, and "rehearse an HR session". They carry instructions only; every one ends "Draft only, not sent." and shares one rules block (shared cards only, source lines, describe the work not the people).
+- `propose_items` takes `dry_run: true`: the same checks and server post-pass, saves nothing, and answers what would be shared and how many items would be sealed, by category only. `convex/mcp.ts` M10 (`mcp:preview`); it spends the propose call and counts toward the hourly limit.
+- Rehearsal demo in `docs/MCP.md`: Claude invents a fictional meeting, dry-runs it, then pushes for real only after a yes.
+- Fix: `prompts/product.md` shipped with unresolved merge conflict markers after #108; resolved, and `npm run check:conflicts` now runs in `verify` so it cannot happen quietly again.
+- Tests: workflows file (6), dry run in `convex/mcp.test.ts` (4), the endpoint through the real MCP SDK client, and the official MCP Inspector CLI (`prompts/list`, `prompts/get`, a dry run).

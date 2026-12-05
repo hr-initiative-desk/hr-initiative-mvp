@@ -8,6 +8,7 @@ Every prompt the project depends on lives here as a file whose first line is `ve
 | `extract.md` | Runtime | `src/app/api/extract/route.ts`, and `src/app/api/mcp/route.ts` for propose_items | Tells the AI how to turn meeting notes into proposed action items |
 | `followups.md` | Runtime | `src/lib/followups/ai.ts` (`/api/followups`) | Tells the AI how to word follow-up drafts: about the work, quote the notes, owner only, no judging |
 | `documents.md` | Runtime | `src/lib/documents/ai.ts` (`/api/documents`) | Tells the AI how to fill a document's blanks from one card: copy word for word, cite the field, leave unknowns blank |
+| `mcp-workflows.md` | Runtime | `src/lib/mcp/workflows.ts` (served by `/api/mcp` as MCP prompts) | Slash-command workflows for connected AI apps: which desk tools to call and how to draft the Monday email, project status, handoff pack, meeting prep and a fictional HR rehearsal, with shared rules (shared cards only, never rate people, draft only) |
 | `polish.md` | Runtime | `src/lib/ai/polish.ts` | Tells the AI how to tidy dictated lines without changing any words |
 | `video.md` | Build brief | Claude Code and teammates | How to make the next cut of the intro video |
 | `future-video.md` | Build brief | Claude Code and teammates | The original request, script and settings for the 31 second future vision video, and how to make its next cut |

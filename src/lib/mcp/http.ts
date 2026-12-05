@@ -1,6 +1,7 @@
 // R-Tier 1. The HTTP side of /api/mcp, kept out of the route file so it can be tested with a fake backend.
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { allow } from "@/lib/rateLimit";
+import { parseWorkflows } from "./workflows";
 import { buildServer, type Backend } from "./server";
 import { mcp as m } from "@/ui/copy/mcp";
 
@@ -20,7 +21,7 @@ export function bearer(req: Request): string | null {
 }
 
 /** Test seam: the route's dependencies. Production uses Convex and the shared extraction chain. */
-export type Deps = { caller(token: string): Caller | null; backend(caller: Caller): Backend; deskUrl(req: Request): string };
+export type Deps = { caller(token: string): Caller | null; backend(caller: Caller): Backend; deskUrl(req: Request): string; /** The text of prompts/mcp-workflows.md; omitted in tests that do not use workflows. */ workflows?(): Promise<string> };
 
 export function deskUrl(req: Request): string {
   const env = process.env.NEXT_PUBLIC_SITE_URL;
@@ -49,7 +50,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (!live) return rpcError(401, m.http.badToken, bad);
   const len = Number(req.headers.get("content-length") ?? 0);
   if (len > MAX_BODY) return rpcError(413, m.http.tooLarge);
-  const server = buildServer(backend, { deskUrl: deps.deskUrl(req) });
+  const workflows = deps.workflows ? parseWorkflows(await deps.workflows().catch(() => { console.error("[mcp] workflows file unreadable; serving no prompts"); return ""; })) : undefined;
+  const server = buildServer(backend, { deskUrl: deps.deskUrl(req), ...(workflows ? { workflows } : {}) });
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true, maxRequestBodySize: MAX_BODY });
   await server.connect(transport);
   try { return await transport.handleRequest(req); }
