@@ -20,3 +20,8 @@ export function sourceOf(clientKey: string | null | undefined): "granola" | "tac
   const head = clientKey?.split(":")[0];
   return head === "granola" || head === "tactiq" ? head : null;
 }
+
+/** The source's own meeting id, read off the same key ("tactiq:<id>" gives "<id>"). Pasted notes: null. */
+export function sourceIdOf(clientKey: string | null | undefined): string | null {
+  return clientKey && sourceOf(clientKey) ? clientKey.slice(clientKey.indexOf(":") + 1) : null;
+}

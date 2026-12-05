@@ -111,7 +111,7 @@ export default function AgentPlan({ run }: { run: Run }) {
                   <p className="font-semibold text-ink">{c?.title}</p>
                   <p className="mt-0.5 text-sm text-ink-body"><b className="font-semibold">{label(x)}.</b> {x.why}</p>
                   <div className="mt-2 flex items-center gap-2">
-                    {st === "done" ? <Chip tone="ok" icon={Check} className="desk-pop">{a.done}</Chip> : st === "skipped" ? <Chip icon={X}>{a.skipped}</Chip> : st === "changed" ? <Chip tone="warn">{a.changed}</Chip> : (
+                    {st === "done" ? <Chip tone="ok" icon={Check} className="desk-pop">{a.done}</Chip> : st === "skipped" ? <><Chip icon={X}>{a.skipped}</Chip><Button size="sm" variant="ghost" icon={Undo2} aria-label={a.undoSkipFor(c?.title ?? "")} onClick={() => setState((s) => { const n = { ...s }; delete n[k]; return n; })}>{a.undoSkip}</Button></> : st === "changed" ? <Chip tone="warn">{a.changed}</Chip> : (
                       <>
                         <Button size="sm" variant="primary" icon={Check} disabled={st === "busy" || all === "busy" || all === "undoing"} aria-label={a.approveFor(c?.title ?? "")} onClick={() => void approve(k, x)}>{a.approve}</Button>
                         <Button size="sm" variant="ghost" icon={X} disabled={st === "busy" || all === "busy" || all === "undoing"} aria-label={a.skipFor(c?.title ?? "")} onClick={() => setState((s) => ({ ...s, [k]: "skipped" }))}>{a.skip}</Button>

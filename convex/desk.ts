@@ -17,7 +17,7 @@ import { z } from "zod";
 import type { Doc, Id } from "./_generated/dataModel";
 import { Item as ItemSchema } from "../src/lib/extraction/schema";
 import { scanSensitivity } from "../src/lib/sensitivity";
-import { projectName, rolesOf, sourceOf } from "../src/lib/data/projects";
+import { projectName, rolesOf, sourceIdOf, sourceOf } from "../src/lib/data/projects";
 import { cleanAreas, isArea } from "../src/lib/data/areas";
 import { cleanProfile, cleanProfiles, upsertProfile as upsertInto } from "../src/lib/people/profiles";
 import { MAX_PROJECT } from "../src/lib/data/types";
@@ -38,7 +38,7 @@ const tooLong = (s: string | null | undefined, n: number) => typeof s === "strin
 
 // Domain shapes (id, not _id), matching src/lib/data/types.ts.
 const wsOut = (w: Doc<"workspaces">) => ({ id: w._id as string, name: w.name, ownerId: w.ownerId });
-const meetingOut = (m: Doc<"meetings">) => ({ id: m._id as string, workspaceId: m.workspaceId as string, createdBy: m.createdBy, title: m.title, notes: m.notes, meetingDate: m.meetingDate, createdAt: m.createdAt, project: m.project ?? null, source: sourceOf(m.clientKey) });
+const meetingOut = (m: Doc<"meetings">) => ({ id: m._id as string, workspaceId: m.workspaceId as string, createdBy: m.createdBy, title: m.title, notes: m.notes, meetingDate: m.meetingDate, createdAt: m.createdAt, project: m.project ?? null, source: sourceOf(m.clientKey), sourceId: sourceIdOf(m.clientKey) });
 const proposalOut = (p: Doc<"proposals">) => ({ id: p._id as string, meetingId: p.meetingId as string, workspaceId: p.workspaceId as string, createdBy: p.createdBy, status: p.status, data: p.data });
 const itemOut = (i: Doc<"items">) => ({
   id: i._id as string, workspaceId: i.workspaceId as string, createdBy: i.createdBy, proposalId: i.proposalId as string | null,
@@ -266,6 +266,19 @@ export const rejectProposal = mutation({
     if (p.status === "rejected") return null;
     if (p.status !== "open") return fail("Conflict");
     await ctx.db.patch(p._id, { status: "rejected" });
+    return null;
+  },
+});
+
+/** Undo for a reject: the creator's own rejected proposal goes back to open. Same creator-only lane as reject. */
+export const reopenProposal = mutation({
+  args: { proposalId: v.string() },
+  handler: async (ctx, { proposalId }) => {
+    const me = await who(ctx);
+    const p = await ownProposal(ctx, me, proposalId);
+    if (p.status === "open") return null;
+    if (p.status !== "rejected") return fail("Conflict");
+    await ctx.db.patch(p._id, { status: "open" });
     return null;
   },
 });
