@@ -41,12 +41,13 @@
       "id": "reader-midline-owner",
       "title": "Built-in reader: find an owner named mid line",
       "size": "S",
-      "status": "doing",
+      "status": "done",
       "owners": [
         "applications-akbari"
       ],
       "prs": [
-        76
+        76,
+        84
       ]
     },
     {
@@ -73,7 +74,9 @@
       "title": "In-person room: push to talk, per-mic credit",
       "size": "L",
       "status": "todo",
-      "owners": []
+      "owners": [
+        "MohalesD"
+      ]
     },
     {
       "n": 9,
@@ -81,7 +84,9 @@
       "title": "Agent audit rows (ai_calls) and server-built speech",
       "size": "M",
       "status": "todo",
-      "owners": []
+      "owners": [
+        "MohalesD"
+      ]
     },
     {
       "n": 10,
@@ -89,7 +94,9 @@
       "title": "Analytics events and AI call log",
       "size": "M",
       "status": "todo",
-      "owners": []
+      "owners": [
+        "MohalesD"
+      ]
     }
   ]
 }

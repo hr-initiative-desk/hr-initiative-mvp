@@ -192,3 +192,6 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 
 ## Progress board numbers (Dec 5)
 - Every board item has a number (`n` in ASSIGNMENTS.json, unique, checked). Claim by saying the number to Claude, or tag `[item:4]` in a PR or commit.
+
+## Progress board: done rows (Dec 5)
+- Done items stay on the board, crossed out. An item is also marked done when every PR listed on it is merged. Item 5 (PR 76, merged via 84) closed; items 8, 9, 10 claimed by MohalesD.
