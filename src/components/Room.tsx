@@ -14,7 +14,7 @@ import { Button, Empty, fieldClass } from "@/ui/kit";
 import { DESK_HANDOFF_KEY, MAX_LINE, clean, shown, toDeskNotes, typedLine, type Line } from "@/lib/room/transcript";
 
 type Person = { id: string; name: string; speaking: boolean; mine: boolean };
-type SpeechRec = { continuous: boolean; interimResults: boolean; lang: string; start(): void; stop(): void; onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
+type SpeechRec = { continuous: boolean; interimResults: boolean; lang: string; start(): void; stop(): void; onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
 type Phase = "consent" | "joining" | "in" | "solo" | "error";
 
 const enc = new TextEncoder();
@@ -70,7 +70,13 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
     };
     // The browser stops listening after silence; keep going while notes are on.
     rec.onend = () => { if (notesRef.current) { try { rec.start(); } catch { /* already running */ } } };
-    rec.onerror = () => { /* onend follows and restarts, or typing still works */ };
+    // Silence and aborts are normal (onend restarts). Anything else means dictation cannot work here, so say why instead of looking broken.
+    rec.onerror = (e) => {
+      const why = e?.error;
+      if (!why || why === "no-speech" || why === "aborted") return;
+      notesRef.current = false; setNotes(false);
+      setError(why === "not-allowed" || why === "service-not-allowed" ? copy.room.micDenied : why === "audio-capture" ? copy.room.micMissing : why === "network" ? copy.room.speechNetwork : copy.room.noSpeech);
+    };
     try { rec.start(); } catch { setError(copy.room.noSpeech); return; }
     recRef.current = rec;
     notesRef.current = true; setNotes(true);
@@ -172,6 +178,7 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
               ) : null}
               <Button icon={LogOut} className="border-porphyry-line bg-porphyry-soft" onClick={leave}>{phase === "solo" ? copy.room.endSolo : copy.room.leave}</Button>
             </div>
+            {notes ? <p className="mt-3 text-sm text-muted" role="status">{copy.room.listening}</p> : null}
             {phase === "in" ? (
               <>
                 <h3 className="mt-4 text-sm font-semibold text-ink">{copy.room.people}</h3>
