@@ -1,6 +1,6 @@
 "use client";
 
-// The app frame from the Version 3 mockup: an ink side rail with the four pages, the live room, recent meetings
+// The app frame from the Version 3 mockup: an ink side rail with the four pages, the live room, the projects
 // and the viewer controls. On a phone the rail becomes a top bar. Pages render inside <main>.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -9,6 +9,7 @@ import { Inbox, KanbanSquare, Moon, Radio, RotateCcw, Settings, Sparkles, Sun, S
 import type { LucideIcon } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import AuthControls from "@/components/AuthControls";
+import { RailProjects } from "@/components/desk/Projects";
 import { backendMode } from "@/lib/config";
 import { useMode } from "@/components/shell/useMode";
 import { copy } from "@/ui/copy";
@@ -99,16 +100,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             {who ? <p className="mt-1 text-[13px] font-medium text-on-rail-muted">{who}</p> : null}
           </div>
           {nav(false)}
-          {desk.meetings.length ? (
-            <div>
-              <p className="mb-1 px-2.5 text-[13px] text-on-rail-muted">{copy.nav.meetings}</p>
-              <ul className="flex flex-col gap-0.5">
-                {desk.meetings.slice(-6).reverse().map((m) => (
-                  <li key={m.id} className="truncate rounded-lg px-2.5 py-1.5 text-sm text-on-rail-muted" title={m.title}>{m.title}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
+          <RailProjects />
           <div className="mt-auto flex flex-col gap-2.5">
             {viewer}
             {tools}

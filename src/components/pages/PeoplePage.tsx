@@ -4,22 +4,25 @@
 import { Eye, EyeOff, Lock, Users } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { Button, Empty, FN_MARK, PageHeader, Panel, isFn } from "@/ui/kit";
+import { ProjectPicker } from "@/components/desk/Projects";
+import { inProject } from "@/lib/projects/summary";
 import { copy } from "@/ui/copy";
 
 export default function PeoplePage() {
   const desk = useDesk();
-  const active = desk.items.filter((i) => !i.sealed && i.status !== "done");
+  const items = inProject(desk.items, desk.project);
+  const active = items.filter((i) => !i.sealed && i.status !== "done");
   const people = Object.entries(active.reduce<Record<string, typeof active>>((a, i) => {
     const k = i.ownerName ?? "";
     (a[k] ??= []).push(i);
     return a;
   }, {})).sort((a, b) => (a[0] === "" ? 1 : b[0] === "" ? -1 : a[0].localeCompare(b[0])));
   const max = Math.max(1, ...people.map(([, l]) => l.length));
-  const sealed = desk.items.filter((i) => i.sealed);
+  const sealed = items.filter((i) => i.sealed);
 
   return (
     <>
-      <PageHeader title={copy.people.title} subtitle={copy.people.subtitle} />
+      <PageHeader title={copy.people.title} subtitle={copy.people.subtitle} actions={<ProjectPicker />} />
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]">
         <Panel title={copy.people.load} icon={Users} id="load">
           <p className="mb-3 text-sm text-muted">{copy.people.loadNote}</p>

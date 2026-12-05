@@ -1,4 +1,4 @@
-// R-Tier 1 contract suite for every Repo adapter (rules R1 to R15 in ./repo.ts). Not a test file on its own:
+// R-Tier 1 contract suite for every Repo adapter (rules R1 to R16 in ./repo.ts). Not a test file on its own:
 // each adapter's test file calls repoContract with a factory that returns a fresh, empty repo.
 import { describe, it, expect, beforeEach } from "vitest";
 import type { Repo } from "@/lib/data/repo";
@@ -787,6 +787,41 @@ export function repoContract(label: string, make: () => Repo): void {
       const events = await repo.listEvents(OWNER, standard.id);
       expect(events.map((e) => e.action)).toEqual(["created", "moved", "undo", "undo"]);
       expect(events[3].undoes).toBe(undo.id);
+    });
+  });
+  describe(`${label}: R16 projects and roles`, () => {
+    it("a meeting keeps its project, trimmed, and the item inherits it with the RASCI names", async () => {
+      const repo = make();
+      const ws = await repo.createWorkspace(OWNER, "W");
+      const m = await repo.saveMeeting(OWNER, ws.id, { title: "Kickoff", notes: "n", project: "  Open enrollment 2027  " });
+      expect(m.project).toBe("Open enrollment 2027");
+      const [p] = await repo.saveProposals(OWNER, m.id, [proposal({ rasci: { responsible: "Priya", approve: "Sam", consult: ["Dana"], support: [], inform: ["Lee"], basis: "stated" } })]);
+      const item = await repo.acceptProposal(OWNER, p.id);
+      expect(item.project).toBe("Open enrollment 2027");
+      expect(item.roles).toEqual({ responsible: "Priya", approve: "Sam", consult: ["Dana"], support: [], inform: ["Lee"] });
+      expect((await repo.getItem(OWNER, item.id)).project).toBe("Open enrollment 2027");
+    });
+
+    it("a blank project falls back to the meeting title", async () => {
+      const repo = make();
+      const ws = await repo.createWorkspace(OWNER, "W");
+      expect((await repo.saveMeeting(OWNER, ws.id, { title: "Handbook review", notes: "n" })).project).toBe("Handbook review");
+      expect((await repo.saveMeeting(OWNER, ws.id, { title: "Second", notes: "n", project: "   " })).project).toBe("Second");
+    });
+
+    it("a project name over 80 characters is refused", async () => {
+      const repo = make();
+      const ws = await repo.createWorkspace(OWNER, "W");
+      await rejects(repo.saveMeeting(OWNER, ws.id, { title: "t", notes: "n", project: "x".repeat(81) }), AccessDenied);
+    });
+
+    it("a sealed item's project and roles reach no one who cannot read it", async () => {
+      const { repo, ws, sealed } = await world(make());
+      const mine = await repo.getItem(OWNER, sealed.id);
+      expect(mine.roles).not.toBeNull();
+      const theirs = await repo.listItems(COLLEAGUE, ws.id);
+      expect(JSON.stringify(theirs)).not.toContain(sealed.id);
+      expect(JSON.stringify(theirs)).not.toContain("Lee");
     });
   });
 }

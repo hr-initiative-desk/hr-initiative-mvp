@@ -5,6 +5,8 @@ import { useState } from "react";
 import { ArrowLeft, ArrowRight, History, Lock, LockOpen, Share2, Undo2, User, Clock } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { eventText } from "@/components/desk/ItemHistory";
+import { ProjectDot, ProjectPicker, projectLabel } from "@/components/desk/Projects";
+import { inProject, projectOf } from "@/lib/projects/summary";
 import { Button, Chip, Empty, FunctionChip, PageHeader, Panel } from "@/ui/kit";
 import { clock, shortDate } from "@/ui/format";
 import type { Item, ItemEvent, ItemStatus } from "@/lib/data/types";
@@ -22,10 +24,12 @@ function ItemCard({ i }: { i: Item }) {
   const mine = i.createdBy === desk.actor.id;
   const busy = desk.pending.has(`i:${i.id}`);
   const shared = desk.live ? desk.invited.has(i.id) : desk.sharedLocal.includes(i.id);
+  const proj = desk.project === null ? desk.projects.find((p) => p.key === projectOf(i)) : undefined;
   const others = desk.live ? desk.members.filter((m) => m.userId !== desk.actor.id) : [{ userId: desk.other.id, name: desk.other.name }];
   return (
     <li data-testid="item" className="rounded-xl border border-line bg-raised p-3.5 shadow-1">
       <p className="font-semibold leading-snug text-ink">{i.title}</p>
+      {proj ? <p className="mt-1 flex items-center gap-1.5 text-xs text-muted"><ProjectDot p={proj} />{projectLabel(proj)}</p> : null}
       <div className="mt-2 flex flex-wrap gap-1.5">
         <FunctionChip fn={i.hrFunction} />
         {i.sealed ? <Chip tone="seal" icon={Lock}>{laneName(i.status)}</Chip> : null}
@@ -72,14 +76,16 @@ export default function WorkPage() {
     { key: "open", name: copy.lanes.open }, { key: "in_progress", name: copy.lanes.inProgress },
     { key: "done", name: copy.lanes.done }, { key: "sealed", name: copy.lanes.sealed },
   ];
-  const inLane = (k: ItemStatus | "sealed") => desk.items.filter((i) => (k === "sealed" ? i.sealed : !i.sealed && i.status === k));
+  const items = inProject(desk.items, desk.project);
+  const inView = new Set(items.map((i) => i.id));
+  const inLane = (k: ItemStatus | "sealed") => items.filter((i) => (k === "sealed" ? i.sealed : !i.sealed && i.status === k));
   const titleOf = (id: string) => desk.items.find((i) => i.id === id)?.title ?? "";
-  const events: ItemEvent[] = Object.values(desk.history).flat().sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 25);
+  const events: ItemEvent[] = Object.values(desk.history).flat().filter((e) => inView.has(e.itemId)).sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 25);
   const undoable = new Set(Object.values(desk.lastEvent).filter(Boolean).map((e) => e!.id));
 
   return (
     <>
-      <PageHeader title={copy.work.title} subtitle={copy.work.subtitle} />
+      <PageHeader title={copy.work.title} subtitle={copy.work.subtitle} actions={<ProjectPicker />} />
       {desk.pendingShares.length ? (
         <Panel tone="sealed" title={copy.work.sharedWithYou} icon={Lock} className="mb-5">
           <div className="flex flex-wrap gap-2">

@@ -14,6 +14,7 @@ import type { ExtractResult } from "@/lib/ai/extract";
 import type { Reader } from "@/lib/ai/select";
 import { DESK_HANDOFF_KEY } from "@/lib/room/transcript";
 import { handNotes, handProposal, type HandInput } from "@/lib/extraction/hand";
+import { NO_PROJECT, summarize, type ProjectSummary } from "@/lib/projects/summary";
 
 const DATA_KEY = "hrid-data-v1";
 const META_KEY = "hrid-desk-v1";
@@ -22,6 +23,7 @@ export type Who = "you" | "colleague";
 export type Notice = { tone: "ok" | "warn"; text: string } | null;
 export type Edits = { title?: string; ownerName?: string | null; dueDate?: string | null };
 export type Member = { userId: string; name: string };
+export type Draft = { title: string; date: string; notes: string; project: string };
 
 /** What the live (signed-in) desk needs beyond the Repo. */
 export type LiveSource = {
@@ -94,8 +96,13 @@ export type DeskState = {
   sharedLocal: string[];
   pendingShares: { itemId: string; from?: string }[];
 
-  draft: { title: string; date: string; notes: string };
-  setDraft(d: Partial<{ title: string; date: string; notes: string }>): void;
+  draft: Draft;
+  setDraft(d: Partial<Draft>): void;
+  /** Every project with counts (readable items only, so a colleague never sees sealed work counted). */
+  projects: ProjectSummary[];
+  /** The project picked in the rail; null shows every project. */
+  project: string | null;
+  setProject(p: string | null): void;
   loadSample(): void;
   readers: Reader[];
   reader: Reader;
@@ -146,7 +153,8 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   const [invites, setInvites] = useState<{ itemId: string; from: string }[]>([]);
   const [invited, setInvited] = useState<Set<string>>(new Set());
 
-  const [draft, setDraftState] = useState({ title: "", date: "", notes: "" });
+  const [draft, setDraftState] = useState<Draft>({ title: "", date: "", notes: "", project: "" });
+  const [project, setProject] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [readers, setReaders] = useState<Reader[]>(["local"]);
   const [reader, setReader] = useState<Reader>("local");
@@ -235,7 +243,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     try { handed = sessionStorage.getItem(DESK_HANDOFF_KEY); sessionStorage.removeItem(DESK_HANDOFF_KEY); } catch { handed = null; }
     if (!handed) return;
     const text = handed;
-    queueMicrotask(() => { setDraftState({ notes: text, title: copy.room.deskTitle, date: new Date().toISOString().slice(0, 10) }); setNotice({ tone: "ok", text: copy.desk.fromRoom }); });
+    queueMicrotask(() => { setDraftState({ notes: text, title: copy.room.deskTitle, date: new Date().toISOString().slice(0, 10), project: "" }); setNotice({ tone: "ok", text: copy.desk.fromRoom }); });
   }, []);
   useEffect(() => {
     takeHandoff();
@@ -264,8 +272,9 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     inFlight.current.add("read");
     setBusy(true); setNotice(null);
     const { notes, title, date } = draft;
+    const proj = draft.project.trim() || (project && project !== NO_PROJECT ? project : "");
     try {
-      const sig = JSON.stringify([notes, title, date]);
+      const sig = JSON.stringify([notes, title, date, proj]);
       if (!readKey.current || readKey.current.sig !== sig) readKey.current = { sig, key: newKey() };
       const clientKey = readKey.current.key;
       const res = await fetch("/api/extract", {
@@ -279,7 +288,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
         setNotice({ tone: "warn", text: outage ? copy.desk.outageNotice : out.message });
         return false;
       }
-      const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: title || out.meeting.title || copy.regions.paste.title, notes, meetingDate: date || null, clientKey });
+      const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: title || out.meeting.title || copy.regions.paste.title, notes, meetingDate: date || null, clientKey, project: proj || null });
       await repo.saveProposals(actor.id, meeting.id, out.proposals);
       const by = out.reader === "claude" ? copy.desk.readerClaude : out.reader === "openai" ? copy.desk.readerOpenai : copy.ai.localMode;
       const from = out.requested === "openai" ? "OpenAI" : "Claude";
@@ -300,7 +309,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     inFlight.current.add("hand"); setBusy(true);
     try {
       const proposal = handProposal(h);
-      const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: proposal.title, notes: handNotes(h), meetingDate: null, clientKey: newKey() });
+      const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: proposal.title, notes: handNotes(h), meetingDate: null, clientKey: newKey(), project: project && project !== NO_PROJECT ? project : copy.projects.handDefault });
       await repo.saveProposals(actor.id, meeting.id, [proposal]);
       setNotice({ tone: "ok", text: copy.hand.added });
       await refresh();
@@ -345,6 +354,18 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     queueMicrotask(() => { void loadDemoNow(); });
   }, [live, repo, meta, loadDemoNow]);
 
+  // Counts are made from what this viewer can read; the clock only matters for "overdue", so a day boundary is close enough.
+  const [day, setDay] = useState<string | null>(null);
+  useEffect(() => {
+    const tick = () => setDay(new Date().toDateString());
+    queueMicrotask(tick);
+    const t = setInterval(tick, 60_000);
+    return () => clearInterval(t);
+  }, []);
+  const projects = useMemo(() => (day ? summarize(items, proposals, meetings, new Date(day)) : []), [items, proposals, meetings, day]);
+  // A picked project that no longer exists (after a reset or a switch of viewer) falls back to every project.
+  const picked = project !== null && projects.some((p) => p.key === project) ? project : null;
+
   const value: DeskState = {
     mode: live ? "live" : joining ? "joining" : repo ? "guest" : "loading",
     live, repo, workspaceId: meta?.workspaceId ?? null,
@@ -354,7 +375,8 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     members, nameOf,
     meetings, proposals, items, history, lastEvent, shareable, shareableItems, invited, sharedLocal: meta?.shared ?? [], pendingShares,
     draft, setDraft: (d) => setDraftState((s) => ({ ...s, ...d })),
-    loadSample: () => setDraftState({ notes: SEED_MEETING.notes, title: SEED_MEETING.title, date: SEED_MEETING.meetingDate }),
+    projects, project: picked, setProject,
+    loadSample: () => setDraftState({ notes: SEED_MEETING.notes, title: SEED_MEETING.title, date: SEED_MEETING.meetingDate, project: copy.projects.sampleProject }),
     readers, reader, setReader, outage, setOutage, handOpen, setHandOpen,
     busy, pending, notice, say: setNotice,
     readNotes, addHand,
@@ -380,7 +402,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     reset: async () => {
       try { localStorage.removeItem(DATA_KEY); localStorage.removeItem(META_KEY); } catch { /* demo only */ }
       const b = await boot();
-      setRepo(b.repo); setMeta(b.meta); setWhoState("you"); setDraftState({ title: "", date: "", notes: "" }); setNotice(null);
+      setRepo(b.repo); setMeta(b.meta); setWhoState("you"); setDraftState({ title: "", date: "", notes: "", project: "" }); setProject(null); setNotice(null);
     },
     loadDemo: loadDemoNow, demoBusy,
     refresh,
