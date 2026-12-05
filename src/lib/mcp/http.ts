@@ -32,7 +32,11 @@ export function deskUrl(req: Request): string {
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
   if (!allow(`mcp-ip:${ip}`, 120, 60_000)) return rpcError(429, m.http.tooMany);
-  const challenge = { "www-authenticate": `Bearer realm="hr-initiative-desk", error="invalid_token"` };
+  // RFC 9728: point clients at the sign-in metadata, so Claude on the web and ChatGPT can start OAuth from a 401.
+  // The metadata URL uses the host the client called, so the resource it names matches (the SDK refuses a mismatch).
+  const meta = `${new URL(req.url).origin}/.well-known/oauth-protected-resource/api/mcp`;
+  const challenge = { "www-authenticate": `Bearer realm="hr-initiative-desk", resource_metadata="${meta}", scope="read"` };
+  const bad = { "www-authenticate": `Bearer realm="hr-initiative-desk", error="invalid_token", resource_metadata="${meta}", scope="read"` };
   const token = bearer(req);
   if (!token) return rpcError(401, m.http.noToken, challenge);
   if (!allow(`mcp-token:${token.slice(0, 12)}`, 120, 60_000)) return rpcError(429, m.http.tooMany);
@@ -42,7 +46,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   // Only a definite "no" is a 401; an outage must not look like a revoked key (clients would start a new sign-in).
   let live: boolean;
   try { live = await backend.check(); } catch { return rpcError(503, m.http.unavailable); }
-  if (!live) return rpcError(401, m.http.badToken, challenge);
+  if (!live) return rpcError(401, m.http.badToken, bad);
   const len = Number(req.headers.get("content-length") ?? 0);
   if (len > MAX_BODY) return rpcError(413, m.http.tooLarge);
   const server = buildServer(backend, { deskUrl: deps.deskUrl(req) });

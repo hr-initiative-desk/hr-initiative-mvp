@@ -127,7 +127,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   );
 
   // The landing page stands on its own, without the rail.
-  if (path === "/welcome") {
+  if (path === "/welcome" || path.startsWith("/oauth/")) {
     return (
       <>
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-raised focus:px-3 focus:py-2 focus:text-ink">{copy.skipToContent}</a>
