@@ -13,6 +13,7 @@
     "verify": "npm run typecheck && npm run lint && npm run check:dashes && npm test",
     "e2e:live": "node scripts/e2e-live.mjs",
     "a11y:live": "node scripts/a11y-live.mjs",
+    "e2e:voice": "node scripts/e2e-voice.mjs",
     "video:build": "bash media/video/build.sh"
   },
   "dependencies": {

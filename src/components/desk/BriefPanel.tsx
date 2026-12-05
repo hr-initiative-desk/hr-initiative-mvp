@@ -3,7 +3,9 @@
 // The Monday brief: built from the shareable list only, held here for a person to copy. Never sent by the app.
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ClipboardCopy, Newspaper } from "lucide-react";
+import { ClipboardCopy, Newspaper, Square, Volume2 } from "lucide-react";
+import { useVoice } from "@/components/desk/useVoice";
+import { briefSpeech } from "@/lib/voice/script";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { buildBrief, briefText, type BriefLine } from "@/lib/brief/brief";
 import { todayLabel } from "@/lib/greeting/greeting";
@@ -14,6 +16,8 @@ import { copy } from "@/ui/copy";
 export default function BriefPanel({ now }: { now: Date }) {
   const desk = useDesk();
   const [copied, setCopied] = useState(false);
+  const voice = useVoice();
+  const speaking = voice.state !== "idle";
   const brief = useMemo(() => buildBrief(desk.shareableItems, now), [desk.shareableItems, now]);
   const sections: [string, BriefLine[]][] = [
     [copy.brief.overdue, brief.overdue], [copy.brief.dueThisWeek, brief.dueThisWeek],
@@ -44,6 +48,14 @@ export default function BriefPanel({ now }: { now: Date }) {
             <Button icon={ClipboardCopy} size="sm" onClick={async () => {
               try { await navigator.clipboard.writeText(briefText(brief, todayLabel(now))); setCopied(true); setTimeout(() => setCopied(false), 3000); } catch { setCopied(false); }
             }}>{copy.brief.copy}</Button>
+            {speaking ? (
+              <Button size="sm" icon={Square} onClick={voice.stop} data-state={voice.state} className="border-ok! bg-ok-soft! text-ok! hover:brightness-95">
+                {voice.state === "loading" ? copy.voice.loading : `${copy.voice.speaking}, ${voice.source ? copy.voice.source[voice.source] : ""}`}. {copy.voice.stop}
+              </Button>
+            ) : (
+              <Button size="sm" icon={Volume2} onClick={() => { const s = briefSpeech(brief, todayLabel(now)); if (s.ok) void voice.speak(s.text); }}>{copy.voice.readBrief}</Button>
+            )}
+            <span role="status" className="text-sm text-warn empty:hidden">{voice.note ?? ""}</span>
             {copied ? <span role="status" className="text-sm text-ok">{copy.brief.copied}</span> : null}
           </div>
         </>
