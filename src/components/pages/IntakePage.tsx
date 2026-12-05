@@ -53,7 +53,7 @@ export default function IntakePage() {
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         {/* Below xl the column dissolves into the grid so the radar can sit after "Needs your yes" on a phone. */}
         <div className="flex flex-col gap-5 max-xl:contents">
-          <MeetingSources compact />
+          <div data-guide="sources"><MeetingSources compact /></div>
           <Panel title={copy.intake.sources} icon={FileText} id="sources">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,11rem)]">
               <Field label={copy.desk.meetingTitle}><input value={draft.title} onChange={(e) => desk.setDraft({ title: e.target.value })} className={fieldClass} /></Field>
@@ -75,6 +75,7 @@ export default function IntakePage() {
             <div className="mt-3">
               <Field label={copy.desk.notesLabel}>
                 <textarea
+                  data-guide="notes"
                   value={draft.notes}
                   onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
                   onDrop={imp.onDrop}
@@ -87,10 +88,10 @@ export default function IntakePage() {
               <ImportFile imp={imp} />
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <Button variant="primary" icon={Eye} disabled={desk.busy || !draft.notes.trim() || !desk.repo} onClick={() => desk.readNotes()}>
+              <Button data-guide="read" variant="primary" icon={Eye} disabled={desk.busy || !draft.notes.trim() || !desk.repo} onClick={() => desk.readNotes()}>
                 {desk.busy ? copy.desk.reading : copy.intake.readTheNotes}
               </Button>
-              <Button onClick={desk.loadSample}>{copy.desk.loadSample}</Button>
+              <Button data-guide="sample" onClick={desk.loadSample}>{copy.desk.loadSample}</Button>
               <label className="ml-auto inline-flex items-center gap-2 text-sm text-muted">
                 {copy.desk.readerLabel}
                 <select value={desk.reader} onChange={(e) => desk.setReader(e.target.value as Reader)} disabled={desk.busy} className="min-h-10 cursor-pointer rounded-lg border border-line-strong bg-raised px-2 text-sm text-ink transition-colors hover:border-muted disabled:cursor-default disabled:opacity-45">

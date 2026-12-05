@@ -228,3 +228,11 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 
 ## Follow-ups: no repeated subject line (2026-12-05)
 - An AI draft that repeats "Subject: ..." as its first line has that line dropped (seen on live with OpenAI in Chat mode); the subject keeps its own field.
+
+## Guide mode (2026-12-05)
+- A Guide switch at the top of the app (desktop top bar, phone header) shows Off, On, Talking or Paused in colour and words, and remembers its setting.
+- When it is on, a pointing hand walks a person through a whole task: it glides to each control, taps it, rings it with a 2 px hairline and explains the step out loud (cloud voice, then the browser voice). Captions always show. Back, Next, Pause, Voice on or off, End guide, and progress dots.
+- Six tasks: turn a meeting into to-dos, say yes to a proposal, keep a card private, find who owes what, look inside a card, ask the desk a question. People can also ask in their own words or by voice, or press "What should I do next?", which picks a task from the desk's own counts.
+- The human stays in charge: by itself the hand only makes safe screen moves (go to a page, show every panel, open or close a card that is not sealed). For Approve, Seal and Read the notes it points and waits for the person's own click. Captions are fixed copy and reasons are counts, so nothing sealed is shown or spoken; every spoken line still passes the sealed-work net.
+- Plans in `src/lib/guide/tasks.ts` (14 tests), copy in `src/ui/copy/guide.ts`, overlay in `src/components/desk/Guide.tsx`, check `scripts/e2e-guide.mjs` (44 checks at 1280 and 390). The a11y sweep now scans the guide picker and a guided step.
+- Fresh-context review: 1 high (a "yours" step never moved on after the click, because the voice hook returned a new object each render; now memoized), 5 medium and 5 low fixed (closing line cut off, picker blocked by an open card, stale portal host, guide pulling people back after they navigated away, Pause not stopping the open action, sealed cards opened by the guide, arrow keys inside radio groups, focus, a stable switch name).
