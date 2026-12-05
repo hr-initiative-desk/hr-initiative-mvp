@@ -8,13 +8,14 @@ import { roomGuide } from "@/ui/copy/room";
 
 export default function RoomPage() {
   // A local test build (NEXT_PUBLIC_ROOM_TEST_RELAY on localhost) skips sign-in so automated tests can put several people in one room.
-  const relay = Boolean(testRelay());
-  const live = relay || (backendMode && Boolean(LIVEKIT_URL));
+  // Never on Vercel, even if the variable were set there by mistake.
+  const relay = process.env.VERCEL ? null : testRelay();
+  const live = Boolean(relay) || (backendMode && Boolean(LIVEKIT_URL));
   return (
     <>
       <PageHeader title={copy.room.title} subtitle={live ? roomGuide.purpose : roomGuide.purposeSolo} />
       {/* LiveKit needs sign-in (backend mode) and its URL; without them, or for guests, the room runs notes only, so guests can still try it. */}
-      {relay ? <Room liveReady /> : live ? <RoomGate liveConfigured /> : <Room liveReady={false} />}
+      {relay ? <Room liveReady relay={relay} /> : live ? <RoomGate liveConfigured /> : <Room liveReady={false} />}
     </>
   );
 }

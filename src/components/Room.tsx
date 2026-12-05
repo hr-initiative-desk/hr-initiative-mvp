@@ -14,7 +14,7 @@ import { Button, Chip, fieldClass } from "@/ui/kit";
 import type { PolishRow } from "@/lib/room/polish";
 import { dictationState, shouldListen } from "@/lib/room/controls";
 import { DESK_HANDOFF_KEY, MAX_LINE, shown, toDeskNotes, typedLine, type Line } from "@/lib/room/transcript";
-import { connectLiveKit, connectTestRelay, testRelay, type Peer, type RoomLink } from "@/lib/room/link";
+import { connectLiveKit, connectTestRelay, type Peer, type RoomLink } from "@/lib/room/link";
 
 type SpeechRec = { continuous: boolean; interimResults: boolean; lang: string; start(): void; stop(): void; abort?(): void; onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
 type Phase = "consent" | "joining" | "in" | "solo" | "error";
@@ -34,7 +34,10 @@ function speechCtor(): (new () => SpeechRec) | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
-export default function Room({ liveReady }: { liveReady: boolean }) {
+/** relay: test builds only. The page passes it after checking it is a localhost address and not a Vercel build. */
+export default function Room({ liveReady, relay = null }: { liveReady: boolean; relay?: string | null }) {
+  const gone = useRef(false);
+  const [presenceKey, setPresenceKey] = useState(0);
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>("consent");
   const [error, setError] = useState("");
@@ -127,16 +130,25 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
       const res = await fetch("/api/livekit/token", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
       const out = (await res.json()) as { token?: string; url?: string; message?: string };
       if (!res.ok || !out.token || !out.url) { setError(out.message ?? copy.room.failed); setPhase("error"); return; }
-      const relay = testRelay();
       const handlers = {
         onPeers: setPeople,
         onLine: (from: { id: string; name: string }, text: string) => addLine({ id: newId(), who: from.id, name: from.name, text, at: Date.now(), mine: false, typed: false }),
-        onPresence: (kind: "joined" | "left", name: string) => setPresence(kind === "joined" ? g.joined(name) : g.left(name)),
+        onPresence: (kind: "joined" | "left", name: string) => { setPresence(kind === "joined" ? g.joined(name) : g.left(name)); setPresenceKey((k) => k + 1); },
+        // The connection dropped (network, or the token ran out): say so instead of still showing Live. Notes already taken stay.
+        onDropped: () => {
+          if (gone.current || roomRef.current === null) return;
+          roomRef.current = null; stopDictation();
+          mutedRef.current = false; setMuted(false); setPeople([]); setPresence("");
+          setError(g.dropped); setPhase("consent");
+        },
       };
       const room = relay ? await connectTestRelay(relay, out.token, handlers) : await connectLiveKit(out.url, out.token, handlers);
+      // Left the page while joining: hang up at once, so the mic never goes live with nothing on screen to turn it off.
+      if (gone.current) { void room.leave(); return; }
       roomRef.current = room;
       meRef.current = room.me;
       try { await room.setMic(withMic); } catch { withMic = false; setError(copy.room.micBlocked); }
+      if (gone.current) return;
       mutedRef.current = !withMic; setMuted(!withMic);
       setPhase("in");
       if (withMic) startDictation();
@@ -148,8 +160,9 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
 
   async function leave() {
     stopDictation();
-    await roomRef.current?.leave();
-    roomRef.current = null;
+    const room = roomRef.current;
+    roomRef.current = null; // first, so the disconnect this causes is not reported as a drop
+    await room?.leave();
     mutedRef.current = false; setMuted(false);
     setPeople([]); setPresence(""); setPhase("consent");
   }
@@ -207,7 +220,7 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
     router.push("/intake");
   }
 
-  useEffect(() => () => { wantRef.current = false; stopRec(); void roomRef.current?.leave(); }, []);
+  useEffect(() => { gone.current = false; return () => { gone.current = true; wantRef.current = false; stopRec(); void roomRef.current?.leave(); roomRef.current = null; }; }, []);
 
   const inside = phase === "in" || phase === "solo";
   const dict = dictationState({ want, muted });
@@ -236,7 +249,7 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
             </li>
           ))}
         </ol>
-        <ul className="mt-3 flex flex-wrap gap-2" aria-label={copy.room.consentTitle}>
+        <ul className="mt-3 flex flex-wrap gap-2" aria-label={g.promisesLabel}>
           <li><Chip tone="ok" icon={ShieldCheck}>{g.promises.approve}</Chip></li>
           <li><Chip tone="seal" icon={Lock}>{g.promises.sealed}</Chip></li>
           <li><Chip icon={UserX}>{g.promises.noScore}</Chip></li>
@@ -295,7 +308,7 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
                     </li>
                   ))}
                 </ul>
-                <p className="mt-2 text-xs text-muted" aria-live="polite">{presence || g.lateJoin}</p>
+                <p className="mt-2 text-xs text-muted" aria-live="polite"><span key={presenceKey}>{presence || g.lateJoin}</span></p>
               </>
             ) : <p className="mt-4 text-sm text-muted">{copy.room.soloNote}</p>}
             <form

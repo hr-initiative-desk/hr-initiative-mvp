@@ -25,5 +25,7 @@ export function startRelay(port = 7881) {
     });
     ws.on("close", () => { const p = people.get(ws); people.delete(ws); if (p) { all({ t: "left", name: p.name }); roster(); } });
   });
-  return { close: () => new Promise((r) => { for (const ws of people.keys()) ws.terminate(); wss.close(() => r()); }), url: `ws://127.0.0.1:${port}` };
+  // Cuts one person's connection, the way a network drop would.
+  const kick = (name) => { for (const [ws, p] of people) if (p.name === name) ws.terminate(); };
+  return { kick, close: () => new Promise((r) => { for (const ws of people.keys()) ws.terminate(); wss.close(() => r()); }), url: `ws://127.0.0.1:${port}` };
 }

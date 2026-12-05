@@ -10,6 +10,7 @@ export type Handlers = {
   onPeers: (peers: Peer[]) => void;
   onLine: (from: { id: string; name: string }, text: string) => void;
   onPresence: (kind: "joined" | "left", name: string) => void;
+  onDropped: () => void;
 };
 export type RoomLink = {
   me: { id: string; name: string };
@@ -62,7 +63,9 @@ export async function connectLiveKit(url: string, token: string, h: Handlers): P
       const text = readNote(dec.decode(payload));
       if (text) h.onLine({ id: p.identity, name: p.name || p.identity }, text);
     });
-  await room.connect(url, token);
+  try { await room.connect(url, token); } catch (e) { void room.disconnect(); throw e; }
+  // Only after a good connect, so a failed join never reports a drop. A Leave also fires this; the room ignores it once it has let go.
+  room.on(RoomEvent.Disconnected, () => h.onDropped());
   const me = room.localParticipant;
   list();
   return {
@@ -82,8 +85,10 @@ export function connectTestRelay(url: string, token: string, h: Handlers): Promi
     let mic = false;
     let ready = false;
     ws.onerror = () => { if (!ready) reject(new Error("relay")); };
+    ws.onclose = () => { if (ready) h.onDropped(); else reject(new Error("relay")); };
     ws.onmessage = (ev) => {
-      const m = JSON.parse(String(ev.data)) as { t: string; me?: { id: string; name: string }; peers?: Omit<Peer, "mine">[]; from?: { id: string; name: string }; text?: string; name?: string };
+      let m: { t: string; me?: { id: string; name: string }; peers?: Omit<Peer, "mine">[]; from?: { id: string; name: string }; text?: string; name?: string };
+      try { m = JSON.parse(String(ev.data)); } catch { return; }
       if (m.t === "welcome" && m.me) { me = m.me; ready = true; resolve(link); }
       if (m.t === "peers" && m.peers) h.onPeers(m.peers.map((p) => ({ ...p, mine: p.id === me.id })));
       if (m.t === "note" && m.from && m.from.id !== me.id) { const text = readNote(JSON.stringify({ text: m.text })); if (text) h.onLine(m.from, text); }

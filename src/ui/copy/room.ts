@@ -35,5 +35,7 @@ export const roomGuide = {
   summary: (lines: number, people: number) => `${lines} ${lines === 1 ? "line" : "lines"} from ${people} ${people === 1 ? "person" : "people"}.`,
   sendHint: "The desk reads them and proposes tasks. You approve each one before it lands on the board.",
   send: (n: number) => `Send ${n} ${n === 1 ? "line" : "lines"} to the desk`,
+  promisesLabel: "What this room promises",
+  dropped: "The room connection dropped. Your notes are still here. Join again to carry on.",
   guestHint: "Guests take notes on this device. Sign in to join your team in the live room.",
 } as const;

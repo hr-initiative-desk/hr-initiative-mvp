@@ -122,11 +122,19 @@ try {
   await dee.page.getByRole("button", { name: "Join muted" }).click();
   await dee.page.locator("[data-room-state=muted]").waitFor();
   await wait(300);
-  check("late joiner starts with no old lines", (await dee.lines.count()) === 0);
   check("late joiner is told why", (await dee.page.getByText("You see lines from the moment you join").count()) === 1);
   await ben.type("Welcome Dee, we just covered payroll and laptops");
   await wait(300);
   check("late joiner gets new lines with names", JSON.stringify(await dee.texts()) === JSON.stringify(["Ben Cole|Welcome Dee, we just covered payroll and laptops"]));
+
+  // A dropped connection says so, instead of still showing Live, and keeps the notes already taken.
+  const deeLines = await dee.lines.count();
+  relay.kick("Dee Lin");
+  await dee.page.locator("[data-room-state=out]").waitFor({ timeout: 5000 }).catch(() => {});
+  check("a dropped connection is shown, not left saying Live", (await dee.state()) === "out" && (await dee.page.getByRole("alert").filter({ hasText: "connection dropped" }).count()) === 1);
+  check("notes survive a drop", (await dee.lines.count()) === deeLines);
+  await wait(300);
+  check("others see the dropped person leave", (await ana.page.getByText("Dee Lin left the room.").count()) === 1);
 
   // Notes only: a person who picks Notes only is not in the room, and their lines stay on their device.
   const eve = await person("Eve Ito", "test-eve");
@@ -144,7 +152,7 @@ try {
   await cy.page.getByRole("button", { name: "Leave" }).click();
   await cy.page.locator("[data-room-state=out]").waitFor();
   await wait(300);
-  check("Cy's own screen is back to Not joined", (await cy.state()) === "out");
+  check("Cy's own screen is back to Not joined, with no false drop warning", (await cy.state()) === "out" && (await cy.page.locator("main p[role=alert], section p[role=alert]").count()) === 0);
   check("Ana sees Cy left", (await ana.page.getByText("Cy Park left the room.").count()) === 1 && !(await ana.roster()).some((r) => r.startsWith("Cy")));
   check("Cy's lines stay in Ana's notes after Cy leaves", (await ana.texts()).some((t) => t.startsWith("Cy Park|")));
   await ana.page.screenshot({ path: `${OUT}/room-ana-1280.png`, fullPage: true });
@@ -154,7 +162,7 @@ try {
   await cy.page.getByRole("button", { name: "Join muted" }).click();
   await cy.page.locator("[data-room-state=muted]").waitFor();
   await wait(300);
-  check("Cy can rejoin, and others see Cy again", (await ana.roster()).includes("Cy Park:off"), JSON.stringify(await ana.roster()));
+  check("Cy can rejoin, and others see Cy again", JSON.stringify(await ana.roster()) === JSON.stringify(["Ana Ruiz:off", "Ben Cole:on", "Cy Park:off"]), JSON.stringify(await ana.roster()));
 
   // Send to desk with several speakers: one "Name: words" line each, others' sensitive phrases still hidden.
   const n = await ana.lines.count();
@@ -166,9 +174,10 @@ try {
   check("desk notes carry every speaker's name", ["Ana Ruiz:", "Ben Cole:", "Cy Park:"].every((s) => notes.includes(s)), notes.split("\n").length + " lines");
   check("desk notes keep the room's order", notes.indexOf("Ana Ruiz: Sam") < notes.indexOf("Ben Cole: I can own") && notes.indexOf("Ben Cole: I can own") < notes.indexOf("Cy Park: Laptops"));
   check("desk notes keep Cy's sensitive phrase hidden", !notes.includes("FMLA") && notes.includes("[sensitive, hidden]"));
-  check("nothing went on the board by itself", (await ana.page.getByText(/Notes from the room are ready/).count()) === 1);
+  check("the desk waits for a person: notes sit in the box with a press Read notes prompt", (await ana.page.getByText(/Notes from the room are ready/).count()) === 1);
   await ana.page.screenshot({ path: `${OUT}/room-handoff-1280.png`, fullPage: true });
 
+  console.log("NOTE  mic and roster state here come from the relay, so this checks our screen, not LiveKit's track events.");
   for (const p of [ana, ben, cy, dee]) check(`${p.name}: no page errors`, p.errors.length === 0, p.errors.join(" | "));
 } finally {
   await browser.close();
