@@ -228,3 +228,12 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 
 ## Follow-ups: no repeated subject line (2026-12-05)
 - An AI draft that repeats "Subject: ..." as its first line has that line dropped (seen on live with OpenAI in Chat mode); the subject keeps its own field.
+
+## One Desk box: Ask the desk and the Desk agent become one (2026-12-05)
+- Today has one "Desk" panel instead of two. Type, tap or say anything. A plain question ("what's stuck", "can you show me what's due this week") is answered at once from the shareable board with no model call. A job or a planning ask ("clear the bottlenecks", "draft check-ins", "what should I do first") goes to the agent, which plans and proposes steps for your yes. `src/lib/desk/route.ts` decides; "Plan this with the agent" escalates any instant answer by hand. Suggestions are split into Ask (instant) and Have it do (agent).
+- Stop: while the agent works or the desk is listening, the send button becomes Stop, and Esc stops from anywhere on the page (unless a dialog is open). Stop cancels the agent request, the voice and listening, and puts unanswered words back in the box so a half-finished question can be finished. Typing a new question while it works simply replaces the run.
+- Speaks only the answer: the lead and three lines, or the plan's first two sentences. Framing such as "a count of work, not a judgment of anyone" moved to an on-screen note that is never read aloud.
+- "Who needs the most help", "who is overloaded" and similar questions are answered about the work: the cards that are late, waiting on other work, or missing an owner or a date, never a tally per person.
+- Alive: a "Right now" row of live counts (stuck, due this week, waiting for your yes) that count up and each ask their question; answers land with a count-up number and staggered lines; answer lines open their card; a moving speaking meter; chips pop once when a step is done; an elapsed-seconds counter while the agent plans. All off under reduced motion.
+- Agent plan: "Approve all N" applies every proposed change (moves and links) with one explicit click, then offers "Undo all", which puts each card back as new history events. "What it looked at" folds away under the plan.
+- Checks: `npm run e2e:desk` (new: instant answer, polite question, help reframe, Stop, Esc, job to agent, Approve all, Undo all; 24 of 24 locally), e2e:agent, e2e:voice and e2e:followups updated for the one panel.

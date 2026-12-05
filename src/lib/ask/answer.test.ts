@@ -78,6 +78,9 @@ describe("questions about people become questions about work", () => {
       expect(a.note).toBeTruthy();
     }
   });
+  it("leaves role words like support to the title search", () => {
+    expect(intentOf("benefits support rollout")).toBe("search");
+  });
   it("keeps the 'not a judgment' wording on screen, out of the lead that gets spoken", () => {
     const a = answer("who owns what", { items, waiting: [], now });
     expect(a.intent).toBe("owners");

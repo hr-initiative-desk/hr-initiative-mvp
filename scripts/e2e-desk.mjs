@@ -35,6 +35,11 @@ async function run(browser, width) {
   await turn.getByText("Instant, from the board").waitFor({ timeout: 5000 });
   check(`${tag}: a quick question answers instantly from the board`, agentCalls === 0);
 
+  // 1b. A polite question stays instant too.
+  await box.fill("Can you show me what's due this week?"); await box.press("Enter");
+  await turn.getByText("Instant, from the board").waitFor({ timeout: 5000 });
+  check(`${tag}: a polite question stays instant`, agentCalls === 0);
+
   // 2. "Who needs the most help" talks about work, not a tally per person.
   await box.fill("who needs the most help"); await box.press("Enter");
   await turn.getByText(/could use a hand|Nothing needs a hand/).waitFor({ timeout: 5000 });
@@ -70,7 +75,7 @@ async function run(browser, width) {
   // 6. Approve all, on a plan with two changes.
   fake = true;
   await page.getByRole("button", { name: "What should I do first?", exact: true }).click();
-  await page.locator("[data-testid=approve-all]").waitFor({ timeout: 10_000 });
+  await page.locator("[data-testid=approve-all]").waitFor({ timeout: 10_000 }).catch(() => {});
   const all = page.locator("[data-testid=approve-all]");
   if (await all.count()) {
     await all.click();
@@ -78,6 +83,9 @@ async function run(browser, width) {
     check(`${tag}: every step shows Done`, (await page.locator("[data-testid=agent-action]").getByText("Done", { exact: true }).count()) === 2);
     await page.waitForTimeout(600);
     if (SHOTS) await page.locator("section[aria-labelledby=ask-title]").screenshot({ path: `${SHOTS}/desk-approved-${width}.png` });
+    await page.locator("[data-testid=undo-all]").click();
+    await turn.getByText(/put back/).waitFor({ timeout: 15_000 }).then(() => check(`${tag}: Undo all puts both cards back`, true)).catch(() => check(`${tag}: Undo all puts both cards back`, false));
+    check(`${tag}: steps can be approved again after the undo`, (await page.locator("[data-testid=agent-action]").getByRole("button", { name: /^Approve the step/ }).count()) === 2);
   } else check(`${tag}: Approve all shows for two changes`, false);
   check(`${tag}: no page errors`, errors.length === 0, errors[0]);
   await ctx.close();

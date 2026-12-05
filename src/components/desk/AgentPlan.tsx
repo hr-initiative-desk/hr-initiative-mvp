@@ -3,14 +3,14 @@
 // The agent's plan inside the Desk box: what it looked at, the steps it proposes, and check-in drafts. Every step waits for a person's
 // yes (one by one, or "Approve all" as one explicit click); drafts are copied and sent by a person. Cards are found by the id frozen
 // when the run started, so a later board change can never point an approval at a different card.
-import { useState } from "react";
-import { Check, CheckCheck, ClipboardCopy, Mail, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, CheckCheck, ClipboardCopy, Mail, Undo2, X } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import type { Action, Finish } from "@/lib/agent/tools";
-import type { ItemStatus } from "@/lib/data/types";
+import type { Item, ItemStatus } from "@/lib/data/types";
 import { Button, Chip, Quote } from "@/ui/kit";
 import { scanSensitivity } from "@/lib/sensitivity";
-import { mailtoHref } from "@/lib/followups/rules";
+import { mailtoHref, touchesSensitive } from "@/lib/followups/rules";
 import { followups as fu } from "@/ui/copy/followups";
 import { copy } from "@/ui/copy";
 
@@ -23,38 +23,64 @@ export default function AgentPlan({ run }: { run: Run }) {
   const desk = useDesk();
   const a = copy.agent;
   const [state, setState] = useState<Record<number, St>>({});
-  const [all, setAll] = useState<"idle" | "busy" | number>("idle");
+  const [all, setAll] = useState<"idle" | "busy" | "undoing" | { n: number; undo: number; undone?: number }>("idle");
   const [copied, setCopied] = useState<number | null>(null);
+  const busyRef = useRef(new Set<number>());
+  /** What each approved change replaced, so "Undo all" can put every card back (as new history events, never an erase). */
+  const before = useRef(new Map<number, { id: string; status?: ItemStatus; waitsOn?: string | null }>());
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (typeof all === "object") statusRef.current?.focus(); }, [all]);
 
   const label = (x: Action) => (x.kind === "move" ? a.moveTo(laneName(x.to)) : x.kind === "link" ? a.link(run.cards.get(x.waitsOn)?.title ?? "") : a.open);
-  /** The card as it is now, found by the id frozen at run time. Gone, sealed or retitled means it changed: do nothing. */
-  const current = (ref: string) => {
+  /** The card as it is now, found by the id frozen at run time. Gone, sealed, retitled or now carrying sensitive notes: do nothing. */
+  const current = (ref: string): Item | null => {
     const c = run.cards.get(ref);
     const now = c ? desk.shareableItems.find((i) => i.id === c.id) : undefined;
-    return now && now.sealed === false && now.title === c!.title ? now : null;
+    return now && now.sealed === false && now.title === c!.title && !touchesSensitive(now) ? now : null;
   };
   const approve = async (k: number, x: Action): Promise<boolean> => {
+    if (busyRef.current.has(k)) return false;
     const item = current(x.ref);
     const other = x.kind === "link" ? current(x.waitsOn) : null;
     if (!item || (x.kind === "link" && !other)) { setState((s) => ({ ...s, [k]: "changed" })); return false; }
+    busyRef.current.add(k);
     setState((s) => ({ ...s, [k]: "busy" }));
     let ok = true;
     try {
-      if (x.kind === "move") ok = (await desk.move(item, x.to)) === true;
-      else if (x.kind === "link") ok = (await desk.link(item, other!.id)) === true;
+      if (x.kind === "move") {
+        // Already in that lane: nothing to change, and nothing to undo later.
+        if (item.status !== x.to) { before.current.set(k, { id: item.id, status: item.status }); ok = (await desk.move(item, x.to)) === true; }
+      } else if (x.kind === "link") { before.current.set(k, { id: item.id, waitsOn: item.waitsOn ?? null }); ok = (await desk.link(item, other!.id)) === true; }
       else desk.openItem(item.id);
     } catch { ok = false; }
+    if (!ok) before.current.delete(k);
+    busyRef.current.delete(k);
     setState((s) => ({ ...s, [k]: ok ? "done" : "failed" }));
     return ok;
   };
   // "Approve all" covers the changes still waiting (moves and links). Opening a card is a place to go, not a change, so it stays a click.
   const waiting = run.finish.actions.map((x, k) => ({ x, k })).filter(({ x, k }) => x.kind !== "open" && (state[k] === undefined || state[k] === "failed"));
   const approveAll = async () => {
-    if (all === "busy") return;
+    if (all === "busy" || all === "undoing") return;
+    before.current.clear();
     setAll("busy");
     let n = 0;
     for (const { x, k } of waiting) if (await approve(k, x)) n++;
-    setAll(n);
+    setAll({ n, undo: before.current.size });
+  };
+  const undoAll = async () => {
+    if (typeof all !== "object") return;
+    setAll("undoing");
+    let undone = 0;
+    for (const [k, b] of [...before.current.entries()].reverse()) {
+      const item = desk.shareableItems.find((i) => i.id === b.id && i.sealed === false);
+      if (!item) continue;
+      try {
+        const ok = b.status !== undefined ? (await desk.move(item, b.status)) === true : (await desk.link(item, b.waitsOn ?? null)) === true;
+        if (ok) { undone++; before.current.delete(k); setState((s) => { const n = { ...s }; delete n[k]; return n; }); }
+      } catch { /* the board shows why */ }
+    }
+    setAll({ n: 0, undo: before.current.size, undone });
   };
 
   return (
@@ -65,13 +91,18 @@ export default function AgentPlan({ run }: { run: Run }) {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-bold text-ink">{a.actionsTitle}</h3>
-            {waiting.length >= 2 ? (
-              <Button size="sm" icon={CheckCheck} className="ml-auto" disabled={all === "busy"} onClick={() => void approveAll()} data-testid="approve-all">
+            {waiting.length >= 2 && typeof all !== "object" ? (
+              <Button size="sm" icon={CheckCheck} className="ml-auto" disabled={all === "busy" || all === "undoing"} onClick={() => void approveAll()} data-testid="approve-all">
                 {all === "busy" ? copy.deskBox.approvingAll : copy.deskBox.approveAll(waiting.length)}
               </Button>
             ) : null}
+            {typeof all === "object" && all.n > 0 && all.undo > 0 ? (
+              <Button size="sm" variant="ghost" icon={Undo2} className="ml-auto" onClick={() => void undoAll()} data-testid="undo-all">{copy.deskBox.undoAll(all.undo)}</Button>
+            ) : all === "undoing" ? <span className="ml-auto text-sm text-muted">{copy.deskBox.undoing}</span> : null}
           </div>
-          {typeof all === "number" && all > 0 ? <p role="status" className="mt-1 text-sm text-ok">{copy.deskBox.allDone(all)}</p> : null}
+          <p ref={statusRef} tabIndex={-1} role="status" className="mt-1 text-sm text-ok outline-none empty:hidden">
+            {typeof all === "object" ? (all.undone !== undefined ? copy.deskBox.undone(all.undone) : all.n > 0 ? copy.deskBox.allDone(all.n) : "") : ""}
+          </p>
           <ul className="mt-1.5 flex flex-col gap-2">
             {run.finish.actions.map((x, k) => {
               const c = run.cards.get(x.ref); const st = state[k];
@@ -82,8 +113,8 @@ export default function AgentPlan({ run }: { run: Run }) {
                   <div className="mt-2 flex items-center gap-2">
                     {st === "done" ? <Chip tone="ok" icon={Check} className="desk-pop">{a.done}</Chip> : st === "skipped" ? <Chip icon={X}>{a.skipped}</Chip> : st === "changed" ? <Chip tone="warn">{a.changed}</Chip> : (
                       <>
-                        <Button size="sm" variant="primary" icon={Check} disabled={st === "busy" || all === "busy"} aria-label={a.approveFor(c?.title ?? "")} onClick={() => void approve(k, x)}>{a.approve}</Button>
-                        <Button size="sm" variant="ghost" icon={X} disabled={st === "busy" || all === "busy"} aria-label={a.skipFor(c?.title ?? "")} onClick={() => setState((s) => ({ ...s, [k]: "skipped" }))}>{a.skip}</Button>
+                        <Button size="sm" variant="primary" icon={Check} disabled={st === "busy" || all === "busy" || all === "undoing"} aria-label={a.approveFor(c?.title ?? "")} onClick={() => void approve(k, x)}>{a.approve}</Button>
+                        <Button size="sm" variant="ghost" icon={X} disabled={st === "busy" || all === "busy" || all === "undoing"} aria-label={a.skipFor(c?.title ?? "")} onClick={() => setState((s) => ({ ...s, [k]: "skipped" }))}>{a.skip}</Button>
                         {st === "failed" ? <span role="status" className="text-sm text-warn">{a.notSaved}</span> : null}
                       </>
                     )}

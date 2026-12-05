@@ -28,7 +28,7 @@ type Turn =
   | { q: string; kind: "answer"; a: Answer }
   | { q: string; kind: "busy"; started: number }
   | { q: string; kind: "agent"; run: Run }
-  | { q: string; kind: "stopped" }
+  | { q: string; kind: "stopped"; back?: boolean }
   | { q: string; kind: "error"; msg: string };
 
 /** Latest value of a function without re-creating callbacks that hold it. */
@@ -128,7 +128,7 @@ export default function DeskPanel({ now }: { now: Date }) {
     voice.stop();
     setQ("");
     const a = answerFor(t);
-    const route = force ?? routeOf(t, { hits: a.intent === "search" ? a.lines.length : 1 });
+    const route = force ?? routeOf(t, { intent: a.intent, hits: a.lines.length });
     if (route === "agent" && board.length) { void plan(t, aloud); return; }
     setTurn({ q: t, kind: "answer", a });
     if (aloud) sayAnswer(a);
@@ -140,7 +140,10 @@ export default function DeskPanel({ now }: { now: Date }) {
   const speaking = voice.state !== "idle";
   const busy = turn?.kind === "busy";
   const turnRef = useRefLatest(turn);
+  const qRef = useRefLatest(q);
   const active = busy || speaking || listen.listening;
+  // The send button is Stop only while there is nothing new to send: typed words always go (and replace whatever was running).
+  const showStop = (busy || listen.listening) && !q.trim();
 
   /** One stop for everything in flight. Words not yet answered go back in the box, so a half-finished question can be finished. */
   const stopAll = useCallback(() => {
@@ -148,10 +151,12 @@ export default function DeskPanel({ now }: { now: Date }) {
     voice.stop();
     const heard = listen.listening ? listen.cancel() : "";
     const cur = turnRef.current;
-    const back = cur?.kind === "busy" ? cur.q : heard;
-    if (back) { setQ(back); setTurn({ q: back, kind: "stopped" }); }
+    // Words typed while the agent worked are kept; only an empty box gets the question back.
+    const back = heard || (cur?.kind === "busy" && !qRef.current.trim() ? cur.q : "");
+    if (!back && cur?.kind === "busy") setTurn({ q: cur.q, kind: "stopped" });
+    if (back) { setQ(back); setTurn({ q: back, kind: "stopped", back: true }); }
     requestAnimationFrame(() => inputRef.current?.focus());
-  }, [voice, listen, turnRef]);
+  }, [voice, listen, turnRef, qRef]);
 
   // Esc stops the desk from anywhere on the page, unless a dialog is open (Esc closes that first).
   useEffect(() => {
@@ -176,7 +181,7 @@ export default function DeskPanel({ now }: { now: Date }) {
 
   return (
     <Panel title={d.title} icon={Bot} meta={d.meta} id="ask">
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (active) stopAll(); else submit(q); }}>
+      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (q.trim() && !listen.listening) submit(q); else if (active) stopAll(); }}>
         <label htmlFor="ask-in" className="sr-only">{d.label}</label>
         <input id="ask-in" ref={inputRef} value={listen.listening ? listen.heard : q} onChange={(e) => setQ(e.target.value)} placeholder={listen.listening ? copy.voice.listening : d.placeholder}
           readOnly={listen.listening} autoComplete="off" maxLength={300} className={`${fieldClass} min-w-0 flex-1`} />
@@ -184,7 +189,7 @@ export default function DeskPanel({ now }: { now: Date }) {
           className={listen.listening ? LIVE : undefined} aria-label={listen.listening ? copy.voice.talkStop : copy.voice.talk} disabled={busy}>
           <span className="hidden sm:inline">{listen.listening ? copy.voice.talkStop : copy.voice.talk}</span>
         </Button>
-        {active ? (
+        {showStop ? (
           <Button type="submit" variant="primary" icon={Square} title={d.stopHint} aria-keyshortcuts="Escape" data-testid="desk-stop">{d.stop}</Button>
         ) : (
           <Button type="submit" variant="primary" icon={Send} disabled={!q.trim()}>{d.send}</Button>
@@ -204,6 +209,18 @@ export default function DeskPanel({ now }: { now: Date }) {
         <p role="status" className="text-sm text-warn empty:hidden">{listen.note ?? voice.note ?? ""}</p>
       </div>
 
+      {!turn && facts.length ? (
+        <div className="mt-3">
+              <div className="flex flex-wrap items-center gap-2" data-testid="desk-now">
+                <span className="text-sm font-semibold text-ink">{d.rightNow}</span>
+                {facts.map((f, k) => (
+                  <button key={f.q} type="button" onClick={() => submit(f.q)} className={`${chip} bg-raised motion-safe:animate-[fadein_.3s_ease-out_both]`} style={{ animationDelay: `${k * 90}ms` }}>
+                    <b className="text-ink tabular-nums"><CountUp value={f.n} from={0} /></b>{f.label}
+                  </button>
+                ))}
+              </div>
+        </div>
+      ) : null}
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <span className="text-xs font-semibold text-muted sm:mr-1">{d.askTitle}</span>
         <ul className="flex flex-wrap gap-2">
@@ -220,16 +237,6 @@ export default function DeskPanel({ now }: { now: Date }) {
       <div aria-live="polite" aria-busy={busy} className="mt-3">
         {!turn ? (
           <div>
-            {facts.length ? (
-              <div className="flex flex-wrap items-center gap-2" data-testid="desk-now">
-                <span className="text-sm font-semibold text-ink">{d.rightNow}</span>
-                {facts.map((f, k) => (
-                  <button key={f.q} type="button" onClick={() => submit(f.q)} className={`${chip} bg-raised motion-safe:animate-[fadein_.3s_ease-out_both]`} style={{ animationDelay: `${k * 90}ms` }}>
-                    <b className="text-ink tabular-nums"><CountUp value={f.n} from={0} /></b>{f.label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
             <p className="mt-2 text-xs text-muted">{d.empty} {d.escape}</p>
           </div>
         ) : (
@@ -252,7 +259,7 @@ export default function DeskPanel({ now }: { now: Date }) {
               </div>
             ) : null}
 
-            {turn.kind === "stopped" ? <p role="status" className="mt-2 text-sm text-ink-body">{d.stopped}</p> : null}
+            {turn.kind === "stopped" ? <p role="status" className="mt-2 text-sm text-ink-body">{turn.back ? d.stopped : d.stoppedPlain}</p> : null}
             {turn.kind === "error" ? <p role="status" className="mt-2 text-sm text-warn">{turn.msg}</p> : null}
 
             {turn.kind === "answer" ? (

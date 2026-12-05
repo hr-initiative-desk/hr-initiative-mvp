@@ -22,7 +22,7 @@ async function run(browser, width) {
   await page.getByRole("button", { name: "Clear the bottlenecks" }).click();
   await page.locator("[data-testid=agent-run]").waitFor({ timeout: 90_000 });
   const ms = Date.now() - t0;
-  const by = await page.locator("[data-testid=agent-run]").getByText(/Planned by/).innerText();
+  const by = await page.locator("[data-testid=desk-turn]").getByText(/Planned by/).innerText();
   check(`${tag}: the agent plans`, true, `${by}, ${ms} ms`);
   const steps = await page.locator("[data-testid=agent-run] ol li").count();
   check(`${tag}: it shows the tool steps it took`, steps >= 1, `${steps}`);
@@ -33,7 +33,7 @@ async function run(browser, width) {
   check(`${tag}: the answer names no sealed category`, !SEALED.test(got));
   if (SHOTS) await page.locator("#ask-title").scrollIntoViewIfNeeded().then(() => page.screenshot({ path: `${SHOTS}/agent-${width}.png`, fullPage: false }));
   if (actions) {
-    await page.locator("[data-testid=agent-action]").first().getByRole("button", { name: "Approve" }).click();
+    await page.locator("[data-testid=agent-action]").first().getByRole("button", { name: /^Approve the step/ }).click();
     await page.locator("[data-testid=agent-action]").first().getByText("Done").waitFor({ timeout: 10_000 }).then(() => check(`${tag}: approving a step applies it`, true)).catch(() => check(`${tag}: approving a step applies it`, false));
   }
   check(`${tag}: no page errors`, errors.length === 0, errors[0]);

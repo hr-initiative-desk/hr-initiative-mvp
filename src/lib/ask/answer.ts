@@ -22,7 +22,7 @@ const STOP = new Set(["the", "and", "for", "are", "what", "who", "how", "about",
 export function intentOf(question: string): Intent {
   const q = question.toLowerCase();
   // A question about how a person is doing is answered about the work instead (no field scores or ranks a person).
-  if (has(q, ["help", "a hand", "struggling", "overloaded", "overworked", "busiest", "drowning", "underwater", "most work", "support"])) return "help";
+  if (has(q, ["needs help", "need help", "most help", "a hand", "struggling", "overloaded", "overworked", "busiest", "drowning", "underwater", "most work"])) return "help";
   if (has(q, ["waiting", "approve", "my yes", "need a yes", "for me"])) return "waiting";
   if (has(q, ["bottleneck", "stuck", "blocked", "overdue", "late", "behind", "risk"])) return "stuck";
   if (has(q, ["summar", "project", "status", "progress", "overview"])) return "projects";
