@@ -50,6 +50,7 @@ Click **Deploy**. The build pushes the Convex functions to production, then buil
 ## Optional, when you are ready to spend
 - `ANTHROPIC_API_KEY` on Vercel (Production) turns on Claude. Guests are capped (3 reads an hour per visitor, 100 a day in total, notes up to 8,000 characters), then fall back to the free built-in reader. Set a monthly spend limit in the Anthropic console first; the in-app limits are per server instance, so the console limit is the real cap.
 - `OPENAI_API_KEY` and `OPENAI_MODEL` turn on OpenAI. With no Anthropic key, OpenAI is the reader for everyone, guests included (same guest limits). With both keys, guests get Claude and signed-in users can switch.
+- ElevenLabs (desk voice): `ELEVENLABS_API_KEY`. Optional: `ELEVENLABS_VOICE_ID` (default Sarah, `EXAVITQu4vr4xnSDxMaL`), `ELEVENLABS_MODEL` (default `eleven_flash_v2_5`). Without the key the browser voice speaks.
 - LiveKit tomorrow: `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `NEXT_PUBLIC_LIVEKIT_URL`. Until then the room runs notes only.
 
 ## If something fails
