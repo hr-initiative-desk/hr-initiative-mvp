@@ -1,0 +1,79 @@
+{
+  "version": "future-v1",
+  "voice": {
+    "name": "af_heart",
+    "speed": 0.94,
+    "gap": 0.35
+  },
+  "scenes": [
+    {
+      "id": "open",
+      "kind": "open",
+      "narration": [
+        "Picture H R,",
+        0.15,
+        "a few years from now."
+      ]
+    },
+    {
+      "id": "team",
+      "kind": "team",
+      "narration": [
+        "A small human team.",
+        0.35,
+        "And an A I running the back office."
+      ]
+    },
+    {
+      "id": "backoffice",
+      "kind": "backoffice",
+      "narration": [
+        "Records kept.",
+        "Questions answered.",
+        "Follow ups,",
+        0.15,
+        "done."
+      ]
+    },
+    {
+      "id": "human",
+      "kind": "human",
+      "narration": [
+        "But decisions about people",
+        0.25,
+        "stay human."
+      ]
+    },
+    {
+      "id": "today",
+      "kind": "today",
+      "narration": [
+        "It starts here.",
+        0.2,
+        "Today, the desk turns meetings into approved actions,",
+        "sensitive ones sealed."
+      ]
+    },
+    {
+      "id": "path",
+      "kind": "path",
+      "narration": [
+        "Next, it takes on the rest.",
+        0.2,
+        "People still make the final call."
+      ]
+    },
+    {
+      "id": "end",
+      "kind": "end",
+      "narration": [
+        "H R Initiative Desk.",
+        0.35,
+        "Less paperwork.",
+        0.1,
+        "More people."
+      ]
+    }
+  ],
+  "note": "Vision piece. Rules, script and how to rebuild: prompts/future-video.md"
+}

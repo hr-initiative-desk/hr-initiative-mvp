@@ -7,7 +7,8 @@ Every prompt the project depends on lives here as a file whose first line is `ve
 | `product.md` | Build brief | Claude Code and teammates | The product brief: current scope, red lines, what is built and not, and the original kickoff prompt (trimmed to the product ask) |
 | `extract.md` | Runtime | `src/app/api/extract/route.ts` | Tells the AI how to turn meeting notes into proposed action items |
 | `polish.md` | Runtime | `src/lib/ai/polish.ts` | Tells the AI how to tidy dictated lines without changing any words |
-| `video.md` | Build brief | Claude Code and teammates | How to make the next cut of the intro video (arrives with PR 29) |
+| `video.md` | Build brief | Claude Code and teammates | How to make the next cut of the intro video |
+| `future-video.md` | Build brief | Claude Code and teammates | The original request, script and settings for the 31 second future vision video, and how to make its next cut |
 
 ## Kinds
 - **Runtime prompts** are loaded by the app and sent to Claude or OpenAI. A change alters what users see, so run `npm run verify` and check the behaviour on the demo desk before merging. Notes always go inside the `<source>` envelope.
