@@ -296,6 +296,80 @@
       "status": "todo",
       "owners": [],
       "moscow": "Could"
+    },
+    {
+      "n": 32,
+      "id": "insights-admin",
+      "title": "Success metrics and admin insights panel: time to completion, tasks completed, estimated time saved, agent assists (section 13.1)",
+      "size": "L",
+      "status": "todo",
+      "owners": [
+        "MohalesD"
+      ],
+      "moscow": "Could"
+    },
+    {
+      "n": 33,
+      "id": "people-profiles-owner-suggest",
+      "title": "People profiles and role-based owner suggestions (in flight in a build thread)",
+      "size": "L",
+      "status": "doing",
+      "owners": [],
+      "moscow": "Should"
+    },
+    {
+      "n": 34,
+      "id": "raci-table-tab",
+      "title": "RACI table tab beside the accountability web (in flight in a build thread)",
+      "size": "M",
+      "status": "doing",
+      "owners": [],
+      "moscow": "Should"
+    },
+    {
+      "n": 35,
+      "id": "work-drag-drop",
+      "title": "Drag and drop on Work (in flight in a build thread)",
+      "size": "M",
+      "status": "doing",
+      "owners": [],
+      "moscow": "Could"
+    },
+    {
+      "n": 36,
+      "id": "landing-highlight",
+      "title": "Landing page highlight section (in flight in a build thread)",
+      "size": "S",
+      "status": "doing",
+      "owners": [],
+      "moscow": "Could"
+    },
+    {
+      "n": 37,
+      "id": "text-size-control",
+      "title": "Text size accessibility control (in flight in a build thread)",
+      "size": "S",
+      "status": "doing",
+      "owners": [],
+      "moscow": "Should"
+    },
+    {
+      "n": 38,
+      "id": "live-room-explainer-test",
+      "title": "Live Room explainer and a multi-user test (in flight in a build thread)",
+      "size": "M",
+      "status": "doing",
+      "owners": [],
+      "moscow": "Should"
+    },
+    {
+      "n": 39,
+      "id": "desk-mcp-server",
+      "title": "Desk as an MCP server (PR 100) (in flight in a build thread)",
+      "size": "L",
+      "status": "doing",
+      "owners": [],
+      "moscow": "Could"
     }
   ]
 }
