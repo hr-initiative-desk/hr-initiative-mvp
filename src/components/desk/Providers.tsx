@@ -9,7 +9,7 @@ import { makeFunctionReference } from "convex/server";
 import { convexClient } from "@/components/ConvexClerk";
 import { createConvexRepo, type Transport } from "@/lib/data/convex";
 import { backendMode } from "@/lib/config";
-import { DeskCore, type DeskInfo, type DeskPerson, type LiveSource, type McpCall, type McpToken, type Notice } from "./DeskProvider";
+import { DeskCore, type BriefMailSetup, type DeskInfo, type DeskPerson, type LiveSource, type McpCall, type McpToken, type Notice } from "./DeskProvider";
 import { copy } from "@/ui/copy";
 import { invites as inviteCopy } from "@/ui/copy/invites";
 import { errorCode } from "@/lib/data/convex";
@@ -91,6 +91,12 @@ function LiveDeskProvider({ children }: { children: ReactNode }) {
         create: async (label, scope, token) => ((await transport.mutation("", "mcp:createToken", { workspaceId, label, scope, token })) as { id: string }).id,
         revoke: async (tokenId) => { await transport.mutation("", "mcp:revokeToken", { tokenId }); },
         calls: () => transport.query("", "mcp:myCalls", { workspaceId }) as Promise<McpCall[]>,
+      },
+      briefMail: {
+        get: () => transport.query("", "briefMail:mySetup", {}) as Promise<BriefMailSetup>,
+        save: async (email, tz, offsetMinutes) => { await transport.mutation("", "briefMail:save", { email, tz, offsetMinutes }); },
+        turnOff: async () => { await transport.mutation("", "briefMail:turnOff", {}); },
+        sendNow: () => convexClient!.action(makeFunctionReference<"action">("briefMail:sendNow"), {}) as Promise<{ status: "sent" | "dry_run" | "failed"; cards: number }>,
       },
       admin: {
         currentDesk: () => transport.query("", "demo:currentDesk", {}) as Promise<DeskInfo | null>,
