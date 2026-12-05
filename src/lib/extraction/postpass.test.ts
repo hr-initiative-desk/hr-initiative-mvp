@@ -248,3 +248,18 @@ describe("postPass: purity", () => {
     expect(out[0]).not.toBe(input.items[0]);
   });
 });
+
+describe("postPass rule 3b: review meetings", () => {
+  it("seals every item from a performance review meeting, even a clean one", () => {
+    const notes = `Jack opened Miguel's 90-day review.\n${NOTES}`;
+    const p = one(item(), { notes });
+    expect(p.sensitivity.level).toBe("sealed");
+    expect(p.sensitivity.categories).toContain("performance");
+    expect(p.flags).toContain("review_meeting");
+  });
+  it("leaves an ordinary meeting alone", () => {
+    const p = one(item());
+    expect(p.sensitivity.level).toBe("standard");
+    expect(p.flags).not.toContain("review_meeting");
+  });
+});

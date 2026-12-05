@@ -152,6 +152,10 @@ export const copy = {
     moveBack: (to: string) => `Move back to ${to}`,
     moveOn: (to: string) => `Move to ${to}`,
     netReason: "The safety net found a sensitive topic in the notes, so this stays in the sealed lane.",
+    reviewReason: "This came from a performance review, so it is sealed: a review is about one person even when a line is not.",
+    topicOnly: "Topic only: the net matched a word, and no one is named except the person doing the work. If it is a general topic (a training, a policy, a webinar), approve it as shared.",
+    approveShared: "Approve as shared",
+    approvedShared: "Added to the board as shared. You can seal it again from the card.",
     edit: "Edit",
     doneEditing: "Done editing",
     approveAll: (n: number) => `Approve ${n} standard`,
@@ -176,6 +180,7 @@ export const copy = {
     date_unresolved: "Relative date: add the meeting date",
     sealed_by_net: "Sealed by the safety net",
     rasci_dropped: "Unknown names removed",
+    review_meeting: "From a performance review",
   },
   today: {
     summary: (projects: number, waiting: number, open: number, sealed: number) =>
@@ -377,6 +382,8 @@ export const copy = {
     saved: "Areas saved.",
     bad: "Use 1 to 40 characters with a letter or number, and not one of the built-in areas.",
     max: (n: number) => `Up to ${n} areas of your own.`,
+    ownersOnly: "Only desk owners add or remove areas. Ask an owner if you need a new one.",
+    whoCanChange: "Only this card's creator or a desk owner can change its area.",
   },
   functions: {
     TA: "Talent acquisition",

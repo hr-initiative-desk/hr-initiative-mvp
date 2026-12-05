@@ -122,6 +122,7 @@ export default function IntakePage() {
                   busy={desk.pending.has(`p:${p.id}`) || desk.pending.has("approve-all")}
                   onApprove={(edits) => desk.approve(p, edits)}
                   onReject={() => desk.reject(p)}
+                  onApproveShared={(edits) => desk.approveShared(p, edits)}
                 />
               ))}
             </ol>

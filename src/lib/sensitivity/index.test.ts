@@ -10,6 +10,7 @@ describe("scanSensitivity: categories", () => {
     ["leave", ["File the FMLA paperwork.", "Approve the leave of absence.", "Parental leave starts in March.", "Ravi is out on leave."]],
     ["pay", ["Review her salary before the cycle.", "He asked for a raise.", "Discuss the pay cut with finance.", "Process the wage garnishment order."]],
     ["discipline", ["Draft the write-up for Tuesday.", "Put him on a PIP.", "Start a performance improvement plan.", "Give a final warning.", "Prepare the termination letter.", "He was fired yesterday."]],
+    ["performance", ["Jack opened Miguel's 90-day review.", "Schedule her performance review.", "He is still on probation.", "She is not meeting expectations."]],
     ["investigation", ["Open an investigation.", "Log the harassment report.", "Document the allegation.", "Protect the whistleblower."]],
   ];
 
@@ -155,5 +156,20 @@ describe("scanSensitivity: terms-v3 HR additions", () => {
 
   it("still ignores neutral HR logistics", () => {
     expect(cats("Run payroll Friday and post the holiday calendar.")).toEqual([]);
+  });
+});
+
+describe("terms-v4: fewer false locks on general topics", () => {
+  it("does not lock everyday uses of raise and warning", () => {
+    expect(cats("Raise the topic at the next huddle.")).toEqual([]);
+    expect(cats("The speaker gave a warning about API rate limits.")).toEqual([]);
+  });
+  it("still locks pay raises and warnings about a person", () => {
+    for (const t of ["Approve the merit raise for Ana.", "Ana's raise starts in January.", "A 5% raise for Kim.", "Raise for Ana in the next cycle.", "Discuss raises."]) expect(cats(t)).toContain("pay");
+    for (const t of ["Issue a written warning.", "Gave him a warning.", "Issue a warning to Sam.", "A warning about his lateness."]) expect(cats(t)).toContain("discipline");
+  });
+  it("skips raise a concern and raising awareness", () => {
+    expect(cats("Maya raised a concern about the schedule.")).toEqual([]);
+    expect(cats("Raising awareness of the new portal.")).toEqual([]);
   });
 });

@@ -39,6 +39,7 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
   const save = () => { if (opts.storage) opts.storage.setItem(key, JSON.stringify(s)); };
 
   const isMember = (u: UserId, ws: string) => s.members.some((m) => m.workspaceId === ws && m.userId === u);
+  const roleOf = (u: UserId, ws: string) => s.members.find((m) => m.workspaceId === ws && m.userId === u)?.role ?? null;
   const areasOf = (ws: string) => s.workspaces.find((w) => w.id === ws)?.areas ?? [];
   const requireMember = (u: UserId, ws: string) => { if (!s.workspaces.some((w) => w.id === ws) || !isMember(u, ws)) throw new AccessDenied(); };
   const canRead = (u: UserId, i: Item) =>
@@ -250,6 +251,7 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
     },
     async setArea(actor, itemId, area) {
       const i = readable(actor, itemId);
+      if (i.createdBy !== actor && roleOf(actor, i.workspaceId) !== "owner") throw new AccessDenied("Only the creator or an owner can change the area");
       if (!isArea(area, areasOf(i.workspaceId))) throw new AccessDenied("Unknown area");
       if (i.hrFunction === area) return out(actor, i);
       const before = pick(i, ["hrFunction"]);
@@ -258,12 +260,16 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
       save();
       return out(actor, i);
     },
+    async myRole(actor, workspaceId) {
+      return roleOf(actor, workspaceId);
+    },
     async listAreas(actor, workspaceId) {
       if (!isMember(actor, workspaceId)) return [];
       return [...areasOf(workspaceId)];
     },
     async setAreas(actor, workspaceId, areas) {
       requireMember(actor, workspaceId);
+      if (roleOf(actor, workspaceId) !== "owner") throw new AccessDenied("Only owners create areas");
       const ws = s.workspaces.find((w) => w.id === workspaceId)!;
       ws.areas = cleanAreas(areas);
       save();

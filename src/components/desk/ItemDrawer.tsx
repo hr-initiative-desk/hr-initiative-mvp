@@ -63,8 +63,8 @@ export default function ItemDrawer() {
             {item.ownerName ? <Chip icon={User}>{item.ownerName}</Chip> : <Chip tone="warn" icon={User}>{copy.desk.ownerBlank}</Chip>}
             {item.dueDate ? <Chip icon={Clock}>{copy.desk.dueOn(shortDate(item.dueDate)!)}</Chip> : <Chip tone="warn" icon={Clock}>{copy.desk.dueBlank}</Chip>}
           </div>
-          <Field label={copy.areas.label}>
-            <AreaSelect id="drawer-area" value={item.hrFunction} custom={desk.areas} disabled={desk.pending.has(`i:${item.id}`)} onChange={(v) => { void desk.setArea(item, v); }} />
+          <Field label={copy.areas.label} hint={item.createdBy === desk.actor.id || desk.role === "owner" ? undefined : copy.areas.whoCanChange}>
+            <AreaSelect id="drawer-area" value={item.hrFunction} custom={desk.areas} disabled={desk.pending.has(`i:${item.id}`) || (item.createdBy !== desk.actor.id && desk.role !== "owner")} onChange={(v) => { void desk.setArea(item, v); }} />
           </Field>
           {item.sealed ? <p className="rounded-lg border border-porphyry-line bg-porphyry-soft px-3 py-2 text-sm text-ink">{copy.drawer.sealedNote}</p> : null}
           {item.detail ? <p className="text-[15px] text-ink-body">{item.detail}</p> : null}
