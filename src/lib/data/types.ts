@@ -1,11 +1,13 @@
 // Backend-agnostic domain types. Convex or Supabase adapters implement Repo with the same rules.
 import type { Proposal } from "@/lib/extraction/postpass";
+import type { Profile } from "@/lib/people/profiles";
+export type { Profile };
 
 export type UserId = string;
 export type Role = "owner" | "member";
 export type ItemStatus = "open" | "in_progress" | "done";
 
-export type Workspace = { id: string; name: string; ownerId: UserId; areas?: string[] };
+export type Workspace = { id: string; name: string; ownerId: UserId; areas?: string[]; profiles?: Profile[] };
 /** Who does what on an item, copied from the approved proposal's RASCI. Names only; never a score. */
 export type Roles = { responsible: string | null; approve: string | null; consult: string[]; support: string[]; inform: string[] };
 /** Project names are free text (at most 80 characters). A reading with no project uses its meeting title. */

@@ -203,6 +203,40 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 ## Progress board: roadmap and contribution tasks (Dec 5)
 - Board grows to 31 items: Loom, eval run, deck, voiceover and the Ways to Contribute menu (tasks 1 to 15, C1 to C5). No item cap. Item 8 claimed earlier; Loom owner MohalesD.
 
+## Radar and pressure map you can read and touch (2026-12-05)
+- One shared frame for the Due radar (Intake) and the Pressure map (Work): `src/components/desk/viz/Viz.tsx`, pure logic in `src/lib/viz/nodes.ts` (tested).
+- Point at or focus a dot for a tooltip: title, area, status, owner, due, what it waits on, what it holds up, people named, and why it sits where it does. Click opens the card drawer (a dashed proposal goes to Intake). Touch: first tap shows the details with an Open button, second tap opens. Keyboard: Tab to a dot, Enter opens.
+- A visible key names every mark (card, needs your yes, missing owner or date, past its date, holds up others, waits-on line) and every area color. Radar rings are tinted and labeled with counts; pressure map quadrants are tinted with name, rule and count. Card dots are a soft area tint with a dark ink number, so every number passes contrast.
+- Blast radius: the dot you point at lights up the cards that wait on it (down the chain) and what it waits on, with lines, and a panel next to the drawing counts them and the people reached. Reach is a count of named people, never a rating.
+- Enlarge opens a full-screen view with search, area, owner and status filters, zoom, and "Show only its blast radius".
+- Sealed work still never becomes a dot, a line, a count or a name. The list under each drawing stays as the accessible version and lights its dot on hover.
+- `npm run a11y:live` now also scans both tooltips and both enlarged views.
+- Fresh review (Sonnet subagent): no red-line issues; fixed Escape closing the whole enlarged view, the drawing losing its size after an empty filter, a stranded "only" mode, a noisy live region, and a double tap needed after touch.
+
+## Desk as an MCP server (2026-12-05)
+- `/api/mcp`: a remote MCP server (Streamable HTTP, stateless) with six tools: list_my_commitments, get_item, search_board, whats_waiting_on_me, monday_brief, propose_items, and the resource `hrid://brief/monday`.
+- Settings, **Connect Claude or ChatGPT**: make a key (read only, or read and propose), shown once with setup snippets for Claude Code, Claude Desktop and other clients, a real **Test connection**, a list with **Revoke**, and recent calls with counts only. Calls also appear in **What the AI did**.
+- Convex `mcp.ts` enforces everything: keys stored as SHA-256 hashes, checked on every call, sealed cards never returned or counted (not even the creator's), proposals only, rate limits, counts-only call log. Docs: `docs/MCP.md`.
+
+## Follow-up agent and overnight desk (2026-12-05)
+- Today has a Follow-ups panel: every late or soon due (3 days) commitment on the shareable board gets a kind nudge to the card's owner, quoting the notes it came from. Tone (Warm, Brief, Formal) and Email or Chat. Each draft waits for Approve; then Copy, Open in mail (prefilled, no address) and Mark as sent. Approved words are frozen, so a tone switch, an AI rewrite or a reload never changes what was approved. Decisions reset when the owner or date moves.
+- Overnight desk: once a day, on the first visit, it lines up drafts with the built-in writer (no AI spend, nothing sent) and lists what changed since the last visit (date passed, now due soon, done, new). On by default, with a visible On or Off state.
+- "Rewrite with AI" (`/api/followups`, prompt `followups-v1`): one call, notes only inside the source envelope, Zod checked, then each draft is held to the rules (quote kept, no judging or ranking words, no other owner's name, no links, nothing the net flags). A draft that breaks one keeps the built-in wording; no AI or a failed call gives the built-in writer. The server re-runs the net on every card. AI activity logs a "Wrote follow-up drafts" row with counts only.
+- Card drawer: a Follow up section drafts the same nudge for one card. Cmd+K: "Draft follow-ups for late work". Desk agent: new read-only `follow_ups` tool (prompt `agent-v4`); the built-in planner drafts one note per commitment for follow-up goals; agent drafts now show the notes quote and an Open in mail button. Cards whose notes trip the net are left off the agent board.
+- Never: sealed cards, cards whose notes touch private matters (held, with a count), per-person counts or rankings, sending without a click.
+- Checks: rules tests (21), route tests (5), agent tool tests (2 new), `npm run e2e:followups` (new), a11y sweep scans an approved follow-up and the drawer section, contrast unchanged. Fresh-context review: 2 high, 6 medium fixed (prompt file bundled for Vercel, approved text frozen, stale AI drafts after an owner change, flagged quotes on the agent board, sealed titles in the overnight list, empty-board snapshot on a viewer switch, Run it now keeping the morning list, focus after Approve).
+
+## Follow-ups: no repeated subject line (2026-12-05)
+- An AI draft that repeats "Subject: ..." as its first line has that line dropped (seen on live with OpenAI in Chat mode); the subject keeps its own field.
+
+## Guide mode (2026-12-05)
+- A Guide switch at the top of the app (desktop top bar, phone header) shows Off, On, Talking or Paused in colour and words, and remembers its setting.
+- When it is on, a pointing hand walks a person through a whole task: it glides to each control, taps it, rings it with a 2 px hairline and explains the step out loud (cloud voice, then the browser voice). Captions always show. Back, Next, Pause, Voice on or off, End guide, and progress dots.
+- Six tasks: turn a meeting into to-dos, say yes to a proposal, keep a card private, find who owes what, look inside a card, ask the desk a question. People can also ask in their own words or by voice, or press "What should I do next?", which picks a task from the desk's own counts.
+- The human stays in charge: by itself the hand only makes safe screen moves (go to a page, show every panel, open or close a card that is not sealed). For Approve, Seal and Read the notes it points and waits for the person's own click. Captions are fixed copy and reasons are counts, so nothing sealed is shown or spoken; every spoken line still passes the sealed-work net.
+- Plans in `src/lib/guide/tasks.ts` (14 tests), copy in `src/ui/copy/guide.ts`, overlay in `src/components/desk/Guide.tsx`, check `scripts/e2e-guide.mjs` (44 checks at 1280 and 390). The a11y sweep now scans the guide picker and a guided step.
+- Fresh-context review: 1 high (a "yours" step never moved on after the click, because the voice hook returned a new object each render; now memoized), 5 medium and 5 low fixed (closing line cut off, picker blocked by an open card, stale portal host, guide pulling people back after they navigated away, Pause not stopping the open action, sealed cards opened by the guide, arrow keys inside radio groups, focus, a stable switch name).
+
 ## A double click moves one card (2026-12-05)
 - On Work, a card's move arrow only blocked repeat clicks on its own card. The card slides away, the next card slides up under the mouse, and the second click of a double click moved that card too. One guard shared by every card (`src/lib/cards/moveGuard.ts`) now drops a move that comes within 0.6 s of the last one. Deliberate moves a second apart still work, and Undo is unchanged.
 - Tests first (watched to fail), `npm run verify` green. Checked by hand: on the live guest demo a double click moved 2 cards (Open 9 to 7); on `npm run dev` with the fix it moves 1; two single clicks 1.5 s apart move 2. No console errors.

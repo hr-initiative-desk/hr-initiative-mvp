@@ -123,7 +123,7 @@ td .tag{margin-left:6px}
 
 /* progress board */
 .board td.ow{white-space:nowrap}.own{display:inline-block;border:1px solid var(--line);border-radius:2px;padding:1px 7px;margin-right:4px;font-size:14px;background:var(--raised)}
-.own.live{border-style:dashed}.board .st{font-weight:600}.board tr.dn td:not(:nth-child(3)){color:var(--muted);text-decoration:line-through;text-decoration-thickness:1px}.board tr.dn a{color:var(--muted)}.boardmeta{font-size:14px;color:var(--muted);margin:8px 0 0}
+.own.live{border-style:dashed}.board .st{font-weight:600}.board tr.dn td:not(:nth-child(3)):not(:nth-child(4)){color:var(--muted);text-decoration:line-through;text-decoration-thickness:1px}.board tr.dn a{color:var(--muted)}.boardmeta{font-size:14px;color:var(--muted);margin:8px 0 0}
 
 /* v2 status language: three states, always a word, never color alone */
 :root{--ok:light-dark(#2F5D46,#9FD3B8);--ok-soft:light-dark(#E2EEE6,#17261E)}
@@ -156,6 +156,29 @@ td .chip{margin:0}
 .share a.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:600}
 .share a.btn:hover{background:color-mix(in srgb,var(--ink) 85%,var(--laurel))}
 @media(max-width:760px){.tally{grid-template-columns:minmax(0,1fr)}}
+
+/* MoSCoW priority (for the Sunday submission): one ordinal ramp, always with its word; rows carry a full-width tint band, never a side stripe */
+:root{--mm:light-dark(#2B3654,#C9D2EC);--mm-ink:light-dark(#FFFFFF,#141824);--ms:light-dark(#BFCAE4,#3B486B);--mc:light-dark(#E7ECF6,#252D42);
+--bm:light-dark(rgba(43,54,84,.085),rgba(201,210,236,.09));--bs:light-dark(rgba(43,54,84,.045),rgba(201,210,236,.05));--bc:light-dark(rgba(43,54,84,.018),rgba(201,210,236,.02))}
+.mo{display:inline-flex;align-items:center;border-radius:2px;padding:2px 9px;font-size:13px;font-weight:600;border:1px solid var(--line);white-space:nowrap;line-height:1.35}
+.mo.m{background:var(--mm);color:var(--mm-ink);border-color:var(--mm)}
+.mo.s{background:var(--ms);color:var(--ink);border-color:color-mix(in srgb,var(--mm) 30%,transparent)}
+.mo.c{background:var(--mc);color:var(--ink)}
+.mo.w{background:transparent;color:var(--muted);border-style:dashed}
+tr.pm>td{background:var(--bm)}tr.ps>td{background:var(--bs)}tr.pc>td{background:var(--bc)}
+.feat li.pm,.feat li.ps,.feat li.pc,.feat li.pw{margin:0 -10px;padding-inline:10px;border-radius:8px}
+.feat li.pm{background:var(--bm)}.feat li.ps{background:var(--bs)}.feat li.pc{background:var(--bc)}
+.feat li+li{margin-top:3px}
+.feat .tags{grid-row:1/span 2;grid-column:2;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-self:start}
+.story.pm{background:color-mix(in srgb,var(--raised) 100%,transparent);box-shadow:inset 0 0 0 9999px var(--bm)}
+.story.ps{box-shadow:inset 0 0 0 9999px var(--bs)}.story.pc{box-shadow:inset 0 0 0 9999px var(--bc)}
+.story .tags{display:flex;gap:6px;flex-wrap:wrap}
+.sortbar{margin-bottom:14px}.moscow{margin:4px 0 22px}
+.moscow table{font-size:15px}
+.moscow th:nth-child(n+2):nth-child(-n+5){text-align:right}.moscow td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.moscow .meter{margin:0;min-width:120px}
+.filters .lbl{align-self:center;font-size:14px;color:var(--muted);margin-right:4px}
+.mokey{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;color:var(--muted);margin:8px 0 0}.mokey span{display:inline-flex;gap:6px;align-items:center}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -164,7 +187,7 @@ td .chip{margin:0}
 <div class="wrap">
 <h1>HR Initiative Desk: product requirements</h1>
 <p class="lede">Meeting notes in, approved HR action items out, with sealed work that stays sealed. This version reflects what is live on main today, what is being built now, and what comes after the hackathon. New here? Read sections 1 and 2.</p>
-<div class="meta"><span class="chip">Version 2.2</span><span class="chip n">Status: ready for the team</span><span class="chip n">Author: Mohales Deis, drafted with Claude</span><span class="chip n">Sat Dec 5, 2026</span><span class="chip n">Task Management App track</span></div>
+<div class="meta"><span class="chip">Version 2.5</span><span class="chip n">Status: ready for the team</span><span class="chip n">Author: Mohales Deis, drafted with Claude</span><span class="chip n">Sat Dec 5, 2026</span><span class="chip n">Task Management App track</span></div>
 <div class="share"><a class="btn" href="https://hr-initiative-mvp.vercel.app/?demo=1">Open the live demo</a><span class="small muted">No sign in. Every name in the demo is fictional.</span></div>
 <div class="kpis">
 <div class="kpi"><b>0</b><span>sealed items a colleague can read, on any page</span></div>
@@ -189,9 +212,14 @@ td .chip{margin:0}
 <section class="band sec stone" id="s2"><div class="wrap">
 <h2><span class="n">2</span>Where it stands</h2>
 <p>Every feature on one map, with the pull request that shipped it. <span class="chip b">Built</span> means merged on main and live. <span class="chip p">In progress</span> means a build thread is on it now. <span class="chip r">Roadmap</span> means agreed but not started.</p>
+<p>Each row also carries a MoSCoW priority for the Sunday submission, and a tint band in the same shade so the order reads at a glance: <span class="mo m">Must</span> the demo fails without it, <span class="mo s">Should</span> it makes the demo strong, <span class="mo c">Could</span> nice if time allows, <span class="mo w">Won't</span> not this time, kept for later. The darker the band, the higher the priority.</p>
 <div class="tally" id="tally"></div>
-<div class="filters" role="group" aria-label="Show features">
-<button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="b" aria-pressed="false">Built</button><button type="button" data-f="p" aria-pressed="false">In progress</button><button type="button" data-f="r" aria-pressed="false">Roadmap</button>
+<div class="moscow" id="moscow"></div>
+<div class="filters" role="group" aria-label="Show features by status">
+<span class="lbl">Status</span><button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="b" aria-pressed="false">Built</button><button type="button" data-f="p" aria-pressed="false">In progress</button><button type="button" data-f="r" aria-pressed="false">Roadmap</button>
+</div>
+<div class="filters" role="group" aria-label="Show features by priority" id="pfilters">
+<span class="lbl">Priority</span><button type="button" data-p="all" aria-pressed="true">All</button><button type="button" data-p="m" aria-pressed="false">Must</button><button type="button" data-p="s" aria-pressed="false">Should</button><button type="button" data-p="c" aria-pressed="false">Could</button><button type="button" data-p="w" aria-pressed="false">Won't</button>
 </div>
 <div class="areas" id="areas"></div>
 <div class="two" style="margin-top:22px;align-items:start">
@@ -227,8 +255,9 @@ td .chip{margin:0}
 <li>Say the item's number to Claude in the project: "I'm taking 10". Claude adds you as an owner in a small pull request (a third person is told it is full).</li>
 <li>Or put <code>[item:10]</code> (the number) or <code>[item:analytics]</code> (the id) in your pull request title or body, or in a commit message. An open tagged pull request shows its author here as owner, dashed.</li>
 <li>A merged pull request tagged with an item marks it done.</li>
+<li>Priority is MoSCoW for the Sunday submission. Pick a Must or Should first.</li>
 </ul></div>
-<table class="stack board"><thead><tr><th>#</th><th>Item</th><th>Status</th><th>Owners (max 2)</th><th>Pull requests</th></tr></thead>
+<table class="stack board"><thead><tr><th>#</th><th>Item</th><th>Priority</th><th>Status</th><th>Owners (max 2)</th><th>Pull requests</th></tr></thead>
 <tbody id="boardrows"></tbody></table>
 <p class="boardmeta" id="boardmeta"></p>
 </div></section>
@@ -337,6 +366,8 @@ td .chip{margin:0}
 <li><b>Who sees a sealed item.</b> Its creator, and people whose invite they accepted. Nobody else, including Ask the desk, the Monday brief and the coming desk voice.</li>
 <li><b>Who sees meeting text.</b> Raw notes and transcripts are creator only, because they hold the sensitive sentences. A meeting title never becomes a project name.</li>
 <li><b>Seal and unseal.</b> Only the creator; each change is logged.</li>
+<li><b>Profiles.</b> A teammate's profile (title, areas, start date, photo or initials) is about the team using the desk, never about the employees discussed in meetings. It holds no performance data.</li>
+<li><b>Insights.</b> Owners see desk totals only. No per person view, no ranking, sealed work excluded.</li>
 <li><b>Owners.</b> Desk owners rename the desk, set roles and start a fresh desk. A desk always keeps an owner.</li>
 <li><b>Limits.</b> Signed-in readers have a per-minute limit; guests get a smaller hourly and daily cap and a shorter notes limit. The hard cap is the spend limit in each AI vendor's console.</li>
 </ul>
@@ -435,6 +466,35 @@ td .chip{margin:0}
 <li><b>Rubber stamping:</b> flag "approve all" of 10 or more proposals within 5 seconds.</li>
 <li><b>Undo rate:</b> above 15% means proposals are wrong, not that people are fast.</li>
 </ul></div>
+<h3 style="margin-top:22px" id="s13-1">13.1 Success metrics and admin insights <span class="mo c">Could</span> <span class="chip r">Roadmap</span></h3>
+<p>One desk-level panel in Settings, for owners only, that answers two questions: is the desk getting work done faster, and where are the agents helping. It is aggregate by design. It never shows a number per person and never ranks anyone, which is the same red line as the accountability web: counts of work, never ratings of people. Assigned to Mo (board item 32).</p>
+<div class="two" style="align-items:start">
+<div class="callout"><b class="big">How it works</b>
+<ul style="margin:0;padding-left:20px">
+<li><b>Where.</b> Settings, a new Insights section, visible to desk owners only. Guests see sample numbers from the demo desk, labeled as demo.</li>
+<li><b>What.</b> A tile per criterion in the table below: the number, its target, and an 8 week trend. A 7, 30 or 90 day window. Every chart has a table view.</li>
+<li><b>Sealed work.</b> Left out of every number. That makes the panel conservative (it undercounts) and means it cannot reveal that sealed work exists.</li>
+<li><b>Small groups.</b> A breakdown by HR area or project hides any group of fewer than 3 cards.</li>
+<li><b>Never.</b> A per person view, a leaderboard, a name next to a number, or a score of any kind.</li>
+</ul></div>
+<div class="card"><h3>Time saved is an estimate</h3>
+<p style="margin:0 0 8px">Saved minutes = (cards approved x 3) + (meetings read x 15) + (Monday briefs opened x 20) + (agent follow-ups copied x 5) - (meetings read x 5 for review).</p>
+<p style="margin:0">Those weights are default assumptions about manual work, not measurements. They show beside the number, an owner can change them, and a pilot should replace them with a timed baseline from the team's own week before it is quoted anywhere.</p></div>
+</div>
+<table class="stack" style="margin-top:16px">
+<thead><tr><th>Criterion</th><th>Target</th><th>How it is measured</th><th>Data today</th></tr></thead>
+<tbody>
+<tr><td>Meeting to approved board</td><td>Median under 3 minutes</td><td>Meeting saved to first approval</td><td><span class="tag">Existing records</span></td></tr>
+<tr><td>Time to completion</td><td>Median days from approval to Done: set a baseline in the first 2 weeks, then 20% shorter by week 6</td><td>Approval event to Done event, per card</td><td><span class="tag">Existing item events</span></td></tr>
+<tr><td>Completed on time</td><td>75% or more of dated cards done by their due date</td><td>Done event against the due date</td><td><span class="tag">Existing item events</span></td></tr>
+<tr><td>Overdue share</td><td>Under 15% of open dated cards</td><td>Open cards past their date, weekly</td><td><span class="tag">Existing board data</span></td></tr>
+<tr><td>Cards with an owner after review</td><td>70% or more; of the inferred ones, 50% or more of suggestions accepted</td><td>Owner status at approval, stated and inferred counted apart</td><td><span class="tag">Needs owner status (FR-36)</span></td></tr>
+<tr><td>Proposals approved without edits</td><td>60% or more</td><td>Approval with the edited flag</td><td><span class="tag">Needs section 14 events</span></td></tr>
+<tr><td>Agent steps approved</td><td>60% or more of steps the desk agent proposes</td><td>Steps proposed against approved</td><td><span class="tag">Needs agent audit rows (item 9)</span></td></tr>
+<tr><td>Follow-ups copied</td><td>Half of overdue cards have a follow-up draft copied within 1 working day</td><td>Draft copied, counted per card. The desk never sends, so copied is the closest honest signal.</td><td><span class="tag">Needs agent audit rows (item 9)</span></td></tr>
+<tr><td>Estimated time saved</td><td>30 minutes or more per meeting read</td><td>The formula above, from the counts above</td><td><span class="tag">Estimate, assumptions editable</span></td></tr>
+</tbody></table>
+<p class="small muted" style="margin-top:8px">All targets are proposals to confirm in a pilot; none has been measured yet. Rows marked Needs depend on work that is not built, so the panel shows those tiles as not measured instead of guessing.</p>
 <h3 style="margin-top:18px">The business case, in two numbers</h3>
 <p><b>Under a cent of AI per meeting.</b> A 30 minute meeting is roughly 8,000 tokens in and 2,500 out. At OpenAI's listed GPT-5 mini price of $0.25 in and $2 out per million tokens (OpenAI model docs, checked Dec 5), that's about $0.007, plus any reasoning tokens. This is an estimate; the reading test will measure it.</p>
 <p><b>About 40 free live meetings a month.</b> LiveKit's free Build plan includes 5,000 participant minutes a month (livekit.com/pricing, checked Dec 4). Four people for 30 minutes uses 120.</p>
@@ -501,7 +561,7 @@ td .chip{margin:0}
 <h2><span class="n">17</span>Roadmap</h2>
 <p>Sizes are S, M, L. Tasks tagged <span class="tag">first PR</span> are open to teammates.</p>
 <table class="stack">
-<thead><tr><th>When</th><th>Task</th><th>Size</th><th>Status</th></tr></thead>
+<thead><tr><th>When</th><th>Task</th><th>Size</th><th>Priority</th><th>Status</th></tr></thead>
 <tbody id="tasks"></tbody></table>
 </div></section>
 
@@ -514,6 +574,8 @@ td .chip{margin:0}
 
 <tr><td class="id">OQ-07</td><td>Add sensitivity categories for layoffs, immigration and background checks?</td><td><b>Recommend:</b> yes after Sunday. It is a schema change, so it needs its own tests and a fresh review.</td><td>Mo</td></tr>
 <tr><td class="id">OQ-08</td><td>Should <code>?demo=1</code> approve the demo cards on load?</td><td><b>Recommend:</b> keep it. The cards are fictional and hand-written, not AI output, and judges need a full board at once.</td><td>Mo</td></tr>
+<tr><td class="id">OQ-10</td><td>Which profile fields may the AI read to suggest an owner?</td><td><b>Recommend:</b> name, title and areas of responsibility only. Never time with the company, a photo or anything about performance. Suggestions are labeled inferred and need a yes.</td><td>Mo</td></tr>
+<tr><td class="id">OQ-11</td><td>Should the Insights panel be a Should for Sunday?</td><td><b>Recommend:</b> keep it a Could. The time and completion tiles already have the data, so a first version with those three tiles is a good stretch; the agent tiles wait for item 9. It matters most for the pitch and for a pilot, not for the core flow.</td><td>Mo</td></tr>
 <tr><td class="id">OQ-09</td><td>The product name</td><td>"HR Initiative Desk" is still a working name. Decide before any public launch.</td><td>Team</td></tr>
 </tbody></table>
 <h3 style="margin-top:18px">Settled since v1.1</h3>
@@ -526,7 +588,7 @@ td .chip{margin:0}
 <li><b>OQ-04, AI vendor:</b> OpenAI is the live reader (D-004); Claude stays a switch.</li>
 <li><b>HR function tag:</b> built. Every item carries one, and the radar and pressure map color by it.</li>
 </ul>
-<p class="small muted" style="margin-top:24px">Changelog: v2.2, Sat Dec 5, 2026, 1 PM: status map brought up to pull request 73 (evals, palette, areas, cards, quick yes, AI activity, landing page, rings, source pick list). v2.1, Sat Dec 5, 2026, 10 AM: through pull request 48. Desk voice built (PR 44), desk agent built (PR 46, 47), live Granola and Tactiq built (PR 45), Privacy, Terms, Feedback and sitemap built (PR 48); US-21, US-22, FR-32 to FR-34 added. v2.0, Sat Dec 5, 2026: rewritten against main through pull request 43. Adds "Where it stands", status on every story, requirement and task, US-12 to US-20, FR-25 to FR-31, the voice and connector roadmap, and new risks; moves analytics to the roadmap, since it isn't wired yet. v1.1, Dec 4: fallbacks and race conditions. v1.0, Dec 4: first draft. Names in examples are fictional.</p>
+<p class="small muted" style="margin-top:24px">Changelog: v2.5, Sat Dec 5, 2026: adds section 13.1 (success metrics and admin insights, assigned to Mo), US-23 to US-29, FR-35 to FR-46, OQ-10 and OQ-11, and rows for work in flight (people profiles and owner suggestions, RACI table tab, drag and drop, landing highlight, text size, Live Room explainer, desk MCP server). v2.4, Sat Dec 5, 2026: sort by priority on the feature map, requirements, roadmap and progress board. v2.3, Sat Dec 5, 2026: MoSCoW priority on every feature, story, requirement, roadmap task and progress board item, with matching tint bands and a priority filter. v2.2, Sat Dec 5, 2026, 1 PM: status map brought up to pull request 73 (evals, palette, areas, cards, quick yes, AI activity, landing page, rings, source pick list). v2.1, Sat Dec 5, 2026, 10 AM: through pull request 48. Desk voice built (PR 44), desk agent built (PR 46, 47), live Granola and Tactiq built (PR 45), Privacy, Terms, Feedback and sitemap built (PR 48); US-21, US-22, FR-32 to FR-34 added. v2.0, Sat Dec 5, 2026: rewritten against main through pull request 43. Adds "Where it stands", status on every story, requirement and task, US-12 to US-20, FR-25 to FR-31, the voice and connector roadmap, and new risks; moves analytics to the roadmap, since it isn't wired yet. v1.1, Dec 4: fallbacks and race conditions. v1.0, Dec 4: first draft. Names in examples are fictional.</p>
 </div></section>
 
 <section class="band sec" id="s19"><div class="wrap">
@@ -555,70 +617,85 @@ td .chip{margin:0}
 const L={b:"Built",p:"In progress",r:"Roadmap"};
 const CHECK='<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.5l2.2 2.2 4.8-5"/></svg>';
 const chip=s=>`<span class="chip ${s}">${s==="b"?CHECK:""}${L[s]}</span>`;
+const ML={m:"Must",s:"Should",c:"Could",w:"Won't"};
+const mo=p=>p?`<span class="mo ${p}">${ML[p]}</span>`:"";
+const RANK={m:0,s:1,c:2,w:3};
+// A small "Sort" button group placed before an element. opts: [[value,label]...]; the first is the default. cb(value) re-draws.
+const sortBar=(before,opts,cb,label)=>{const g=document.createElement("div");g.className="filters sortbar";g.setAttribute("role","group");g.setAttribute("aria-label",label||"Sort");const l=document.createElement("span");l.className="lbl";l.textContent="Sort";g.appendChild(l);opts.forEach(([v,t],i)=>{const b=document.createElement("button");b.type="button";b.dataset.v=v;b.textContent=t;b.setAttribute("aria-pressed",i===0?"true":"false");g.appendChild(b)});g.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;for(const x of g.querySelectorAll("button"))x.setAttribute("aria-pressed",x===b?"true":"false");cb(b.dataset.v)});before.parentNode.insertBefore(g,before);};
+window.sortBar=sortBar;
 
 const areas=[
 ["Capture",[
-["Paste meeting notes on Intake","b","PR 12"],
-["Import a meeting file: Tactiq TXT, Granola CSV, VTT, SRT, text","b","PR 42"],
-["Meeting room: typed notes, Send to desk","b","PR 9"],
-["Live room: one mic per signed-in person, lines tagged by name","b","PR 5, 30"],
-["Browser dictation, mute stops it, live, paused and muted states","b","PR 31, 33"],
-["Tidy with AI: punctuation only, checked word for word","b","PR 32, D-005"],
-["Live Granola and Tactiq over MCP: lists new meetings, you pick which to read; auto-read opt in","b","PR 45, 49, 52, 53"],
-["Clear proposals from sources (rejected, never deleted); pause kept across a fresh desk","b","PR 53, 73"],
-["Dictation topic channels","r","Backlog"],
-["In-person room: push to talk, per-mic credit, consent banner per person","r","Backlog"],
-["Otter, Fireflies and Fathom","r","Backlog"]]],
+["Paste meeting notes on Intake","b","PR 12","m"],
+["Import a meeting file: Tactiq TXT, Granola CSV, VTT, SRT, text","b","PR 42","s"],
+["Meeting room: typed notes, Send to desk","b","PR 9","m"],
+["Live room: one mic per signed-in person, lines tagged by name","b","PR 5, 30","s"],
+["Browser dictation, mute stops it, live, paused and muted states","b","PR 31, 33","s"],
+["Tidy with AI: punctuation only, checked word for word","b","PR 32, D-005","c"],
+["Live Granola and Tactiq over MCP: lists new meetings, you pick which to read; auto-read opt in","b","PR 45, 49, 52, 53","s"],
+["Clear proposals from sources (rejected, never deleted); pause kept across a fresh desk","b","PR 53, 73","c"],
+["Live Room explainer for newcomers, plus a multi-user test of the room","p","In flight","s"],
+["Dictation topic channels","r","Backlog","c"],
+["In-person room: push to talk, per-mic credit, consent banner per person","r","Backlog","w"],
+["Otter, Fireflies and Fathom","r","Backlog","w"]]],
 ["Read and check",[
-["OpenAI reads on live; Claude when its key is set; reader picker","b","PR 6, 8, 28"],
-["Built-in reader fallback, breaker, no cross-vendor reroute","b","PR 8"],
-["Grounding pass; relative dates worked out in code","b","PR 5, 42"],
-["Sealed lane checked in every Convex function","b","PR 5"],
-["Keyword net terms-v4, fail closed; topic-only seals can be approved as shared","b","PR 37, 58, Ricky"],
-["Ten fictional meeting fixtures and a reading test","b","PR 40, 42"],
-["Eval runner over the fixtures, scored, with a CI ratchet","b","PR 51"],
-["Built-in reader writes short action titles, never cut mid word","b","PR 73"],
-["Categories for layoffs, immigration, background checks","r","OQ-07"]]],
+["OpenAI reads on live; Claude when its key is set; reader picker","b","PR 6, 8, 28","m"],
+["Built-in reader fallback, breaker, no cross-vendor reroute","b","PR 8","m"],
+["Grounding pass; relative dates worked out in code","b","PR 5, 42","m"],
+["Sealed lane checked in every Convex function","b","PR 5","m"],
+["Keyword net terms-v4, fail closed; topic-only seals can be approved as shared","b","PR 37, 58, Ricky","m"],
+["Ten fictional meeting fixtures and a reading test","b","PR 40, 42","s"],
+["Eval runner over the fixtures, scored, with a CI ratchet","b","PR 51","s"],
+["Built-in reader writes short action titles, never cut mid word","b","PR 73","c"],
+["Categories for layoffs, immigration, background checks","r","OQ-07","c"]]],
 ["Approve and work",[
-["Review: fill blanks, approve all, history, add by hand","b","PR 12"],
-["Safe retries and races (R11 to R15)","b","PR 7"],
-["Board with sealed lane, move, undo as a new event","b","PR 5, 14"],
-["Card drawer with source sentence and history","b","PR 23"],
-["Waits-on chips: one card waits on another","b","PR 42"],
-["Pressure map and top three this week","b","PR 21, 24"],
-["Due radar on Intake","b","PR 23"],
-["HR areas: nine built in, owners add their own, move a card between areas","b","PR 56, 58"],
-["Card view on Work, cards fade up when they land","b","PR 60"],
-["Quick yes: earned per HR area, opt in, never sealed or personal","b","PR 63, 67"],
-["Phone Intake: one proposal at a time","b","PR 62"],
-["Undo toast on moves and seals","b","PR 57"]]],
+["Review: fill blanks, approve all, history, add by hand","b","PR 12","m"],
+["Safe retries and races (R11 to R15)","b","PR 7","m"],
+["Board with sealed lane, move, undo as a new event","b","PR 5, 14","m"],
+["Card drawer with source sentence and history","b","PR 23","s"],
+["Waits-on chips: one card waits on another","b","PR 42","c"],
+["Pressure map and top three this week; hover details, click to open, key, enlarged view","b","PR 21, 24, 99","s"],
+["Due radar on Intake; hover details, click to open, key, enlarged view","b","PR 23, 99","c"],
+["HR areas: nine built in, owners add their own, move a card between areas","b","PR 56, 58","c"],
+["Card view on Work, cards fade up when they land","b","PR 60","c"],
+["Quick yes: earned per HR area, opt in, never sealed or personal","b","PR 63, 67","c"],
+["Phone Intake: one proposal at a time","b","PR 62","s"],
+["Drag and drop cards on Work, with the move arrows kept as the keyboard path","p","In flight","c"],
+["Undo toast on moves and seals","b","PR 57","s"]]],
 ["Today and People",[
-["Five demo projects, project rail and focus","b","PR 20"],
-["Ask the desk: no model call, never reads sealed","b","PR 21"],
-["Monday brief from shareable work, copied not sent","b","PR 15"],
-["Accountability web: counts, never ratings","b","PR 22"],
-["View as a colleague on every page","b","PR 5, 14"],
-["Desk voice: ask by voice, hear answers and the brief (ElevenLabs, browser fallback)","b","PR 44"],
-["Desk agent: plans with read-only tools, proposes steps and check-in drafts, you approve","b","PR 46, 47, 50"],
-["Project rings that draw themselves; counts that count up","b","PR 68, 72"]]],
+["Five demo projects, project rail and focus","b","PR 20","s"],
+["Ask the desk: no model call, never reads sealed","b","PR 21","s"],
+["Monday brief from shareable work, copied not sent; newspaper front page and full broadsheet; its numbers open Work filtered to their cards","b","PR 15, 88, 97","s"],
+["Accountability web: counts, never ratings","b","PR 22","s"],
+["View as a colleague on every page","b","PR 5, 14","m"],
+["Desk voice: ask by voice, hear answers and the brief (ElevenLabs, browser fallback)","b","PR 44","s"],
+["Desk agent: plans with read-only tools, proposes steps and check-in drafts, you approve","b","PR 46, 47, 50","s"],
+["People profiles: role, area of expertise, time with the company, photo or initials chip","p","In flight","s"],
+["Role-based owner suggestions: the AI proposes an owner from titles and areas, labeled inferred, a person confirms","p","In flight","s"],
+["Accountability web and a traditional RACI table as two tabs of the same data","p","In flight","s"],
+["Project rings that draw themselves; counts that count up","b","PR 68, 72","c"]]],
 ["Platform",[
-["Guest demo with no sign in, ?demo=1","b","PR 5, 13"],
-["Clerk sign-in, invite only; team roles and settings","b","PR 5, 17"],
-["Guided tour and welcome banner","b","PR 25"],
-["Accessibility: 0 violations in 52 axe scans, light and dark, 390 and 1280 px","b","PR 26, 66"],
-["Color contrast tests on the real tokens, light and dark","b","PR 66"],
-["Ctrl K command palette, g chords, shortcuts sheet","b","PR 54"],
-["Simple and Full views","b","PR 59"],
-["Landing page at /welcome with a looping demo","b","PR 61"],
-["Not found and error pages; no false empty states while loading","b","PR 57, 72"],
-["Hover, pressed, focus and disabled states on every button","b","PR 42"],
-["81 second narrated intro video","b","PR 29, Amith"],
-["Privacy, Terms, Feedback (opens a GitHub issue), sitemap and robots","b","PR 48"],
-["Help center and a richer settings page reused from Mo's builds","r","After Sunday"],
-["Design polish pass against current agentic UX patterns","r","After Sunday"],
-["What the AI did: every AI call and what people decided, counts only (per browser)","b","PR 64"],
-["Analytics events; AI activity and quick yes kept on the server","r","Section 14"],
-["Shared rate limit store","r","Section 15"]]]];
+["Guest demo with no sign in, ?demo=1","b","PR 5, 13","m"],
+["Clerk sign-in, invite only; team roles and settings","b","PR 5, 17","m"],
+["Guided tour and welcome banner","b","PR 25","s"],
+["Accessibility: 0 violations in 52 axe scans, light and dark, 390 and 1280 px","b","PR 26, 66","m"],
+["Color contrast tests on the real tokens, light and dark","b","PR 66","s"],
+["Ctrl K command palette, g chords, shortcuts sheet","b","PR 54","c"],
+["Simple and Full views","b","PR 59","c"],
+["Landing page at /welcome with a looping demo","b","PR 61","s"],
+["Not found and error pages; no false empty states while loading","b","PR 57, 72","s"],
+["Hover, pressed, focus and disabled states on every button","b","PR 42","s"],
+["81 second narrated intro video","b","PR 29, Amith","s"],
+["Privacy, Terms, Feedback (opens a GitHub issue), sitemap and robots","b","PR 48","s"],
+["Help center and a richer settings page reused from Mo's builds","r","After Sunday","c"],
+["Design polish pass against current agentic UX patterns","r","After Sunday","s"],
+["What the AI did: every AI call and what people decided, counts only (per browser)","b","PR 64","c"],
+["Analytics events; AI activity and quick yes kept on the server","r","Section 14","c"],
+["Text size control (accessibility) in the top bar","p","In flight","s"],
+["Landing page highlight section","p","In flight","c"],
+["Desk as an MCP server: Claude Code or any MCP client reads shared cards and proposes items for a yes; OAuth sign-in for Claude on the web and ChatGPT is next","b","PR 100","c"],
+["Success metrics and admin insights: owner-only desk panel with time to completion, tasks completed, estimated time saved and agent assists, aggregate only","r","Item 32, section 13.1","c"],
+["Shared rate limit store","r","Section 15","c"]]]];
 
 const all=areas.flatMap(a=>a[1]);
 const n=s=>all.filter(f=>f[1]===s).length;
@@ -626,37 +703,49 @@ const pct=s=>(n(s)/all.length*100).toFixed(1);
 document.getElementById("tally").innerHTML=["b","p","r"].map(s=>`<div class="kpi"><b>${n(s)}</b><span>${L[s]}</span></div>`).join("");
 document.getElementById("tally").insertAdjacentHTML("afterend",`<div class="meter" role="img" aria-label="${n("b")} built, ${n("p")} in progress, ${n("r")} on the roadmap, of ${all.length} features"><i class="mb" style="width:${pct("b")}%"></i><i class="mp" style="width:${pct("p")}%"></i><i class="mr" style="width:${pct("r")}%"></i></div><p class="small muted" style="margin:6px 0 18px">${all.length} features in all.</p>`);
 const box=document.getElementById("areas");
-const paint=f=>{box.innerHTML=areas.map(([name,list])=>{const rows=list.filter(x=>f==="all"||x[1]===f);if(!rows.length)return"";const built=list.filter(x=>x[1]==="b").length;return`<div class="area"><h3>${name}<small>${built} of ${list.length} built</small></h3><ul class="feat">${rows.map(([t,s,r])=>`<li><span>${t}</span>${chip(s)}<span class="ref">${r}</span></li>`).join("")}</ul></div>`}).join("")};
-paint("all");
-document.querySelector(".filters").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;for(const x of document.querySelectorAll(".filters button"))x.setAttribute("aria-pressed",x===b?"true":"false");paint(b.dataset.f)});
+let fS="all",fP="all",fO="area";
+const paint=()=>{box.innerHTML=areas.map(([name,list])=>{const rows=list.filter(x=>(fS==="all"||x[1]===fS)&&(fP==="all"||x[3]===fP));if(fO==="pri")rows.sort((a,b)=>RANK[a[3]]-RANK[b[3]]);if(!rows.length)return"";const built=list.filter(x=>x[1]==="b").length;const must=list.filter(x=>x[3]==="m").length;return`<div class="area"><h3>${name}<small>${built} of ${list.length} built, ${must} must</small></h3><ul class="feat">${rows.map(([t,s,r,p])=>`<li class="p${p}"><span>${t}</span><span class="tags">${mo(p)}${chip(s)}</span><span class="ref">${r}</span></li>`).join("")}</ul></div>`}).join("")||'<p class="muted">Nothing matches both filters.</p>'};
+paint();
+const mx=["m","s","c","w"].map(p=>{const f=all.filter(x=>x[3]===p);const k=st=>f.filter(x=>x[1]===st).length;const w=st=>f.length?(k(st)/f.length*100).toFixed(1):0;return`<tr class="p${p}"><td>${mo(p)}</td><td class="num">${f.length}</td><td class="num">${k("b")}</td><td class="num">${k("p")}</td><td class="num">${k("r")}</td><td><div class="meter" role="img" aria-label="${ML[p]}: ${k("b")} of ${f.length} built"><i class="mb" style="width:${w("b")}%"></i><i class="mp" style="width:${w("p")}%"></i><i class="mr" style="width:${w("r")}%"></i></div></td></tr>`}).join("");
+document.getElementById("moscow").innerHTML=`<div style="overflow-x:auto"><table style="min-width:560px"><thead><tr><th>Priority</th><th>Features</th><th>Built</th><th>In progress</th><th>Roadmap</th><th>Built share</th></tr></thead><tbody>${mx}</tbody></table></div>`;
+sortBar(document.getElementById("pfilters"),[["area","Original order"],["pri","Priority first"]],v=>{fO=v;paint()},"Sort features");
+for(const g of document.querySelectorAll(".filters:not(.sortbar)"))g.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;for(const x of g.querySelectorAll("button"))x.setAttribute("aria-pressed",x===b?"true":"false");if(b.dataset.f)fS=b.dataset.f;if(b.dataset.p)fP=b.dataset.p;paint()});
 
 const stories=[
 ["Must have",[
-["US-01","As a judge, I want to try the product without signing up, so that I can evaluate it in a minute.",["Given a new visitor on ?demo=1, then a filled demo desk with five fictional projects opens with no sign in."],"b"],
-["US-02","As an HR lead, I want my team in one live room, so that the transcript knows who said what.",["Given two signed-in people in a room, when each speaks, then every line shows the speaker's name.","Given anyone presses mute, then no new lines arrive from their mic and dictation stops."],"b"],
-["US-03","As an HR lead, I want drafted action items, so that I don't rewrite the meeting by hand.",["Given notes, when reading finishes, then each proposal shows its source sentence, and any owner or date not said is blank and flagged."],"b"],
-["US-04","As an HR lead, I want sensitive items sealed automatically, so that a mistake can't leak them.",["Given a proposal that names a person with leave, pay, medical, discipline or an investigation, then it's sealed with a one-line reason, even if the model said it wasn't."],"b"],
-["US-05","As an HR lead, I want to approve every item, so that the board only holds what I agreed to.",["Given proposals, when I approve one, then it appears on the board and an event is logged; rejected proposals never appear.","Given an edited title, when I approve it, then the server re-checks sensitivity before saving."],"b"],
-["US-06","As an HR teammate, I want to see my items without anything sealed, so that I trust the shared board.",["Given a sealed item I wasn't invited to, then it's absent from every page and every direct lookup says not found."],"b"],
-["US-07","As an HR lead, I want to undo any change, so that I can work fast without fear.",["Given a move, seal, link or approval, when I press Undo, then the prior state returns and a new event is logged; nothing is deleted."],"b"],
-["US-10","As an HR lead, I want the desk to keep working when an AI service fails, so that a bad network day never costs me a meeting.",["Given the paid reader fails twice, then proposals come from the built-in reader, labeled as such.","Given dictation stops or the mic is denied, then the room says why and typed notes keep working."],"b"],
-["US-11","As an HR lead, I want simultaneous actions to be safe, so that two teammates working at once never duplicate or overwrite each other.",["Given two approvals of one proposal, then exactly one item exists.","Given a move or undo on an out-of-date copy, then it's rejected and the newer state is shown."],"b"]]],
+["US-01","As a judge, I want to try the product without signing up, so that I can evaluate it in a minute.",["Given a new visitor on ?demo=1, then a filled demo desk with five fictional projects opens with no sign in."],"b","m"],
+["US-02","As an HR lead, I want my team in one live room, so that the transcript knows who said what.",["Given two signed-in people in a room, when each speaks, then every line shows the speaker's name.","Given anyone presses mute, then no new lines arrive from their mic and dictation stops."],"b","m"],
+["US-03","As an HR lead, I want drafted action items, so that I don't rewrite the meeting by hand.",["Given notes, when reading finishes, then each proposal shows its source sentence, and any owner or date not said is blank and flagged."],"b","m"],
+["US-04","As an HR lead, I want sensitive items sealed automatically, so that a mistake can't leak them.",["Given a proposal that names a person with leave, pay, medical, discipline or an investigation, then it's sealed with a one-line reason, even if the model said it wasn't."],"b","m"],
+["US-05","As an HR lead, I want to approve every item, so that the board only holds what I agreed to.",["Given proposals, when I approve one, then it appears on the board and an event is logged; rejected proposals never appear.","Given an edited title, when I approve it, then the server re-checks sensitivity before saving."],"b","m"],
+["US-06","As an HR teammate, I want to see my items without anything sealed, so that I trust the shared board.",["Given a sealed item I wasn't invited to, then it's absent from every page and every direct lookup says not found."],"b","m"],
+["US-07","As an HR lead, I want to undo any change, so that I can work fast without fear.",["Given a move, seal, link or approval, when I press Undo, then the prior state returns and a new event is logged; nothing is deleted."],"b","m"],
+["US-10","As an HR lead, I want the desk to keep working when an AI service fails, so that a bad network day never costs me a meeting.",["Given the paid reader fails twice, then proposals come from the built-in reader, labeled as such.","Given dictation stops or the mic is denied, then the room says why and typed notes keep working."],"b","m"],
+["US-11","As an HR lead, I want simultaneous actions to be safe, so that two teammates working at once never duplicate or overwrite each other.",["Given two approvals of one proposal, then exactly one item exists.","Given a move or undo on an out-of-date copy, then it's rejected and the newer state is shown."],"b","m"]]],
 ["Should have",[
-["US-08","As an HR lead, I want to dictate notes and get a tidier version, so that I can capture a hallway conversation.",["Given dictation, then the raw words are kept and the tidied version is a choice: Use or Keep."],"b"],
-["US-09","As an HR lead, I want a Monday status brief, so that I can update leadership in one paste.",["Given a board with sealed items, then the brief mentions none of them."],"b"],
-["US-12","As an HR lead, I want work grouped by project, so that I can see one initiative at a time.",["Given a picked project, then Today, Intake, Work and People all focus on it.","Given a meeting with no project, then its cards show under Other work, never under the meeting's title."],"b"],
-["US-13","As an HR lead, I want to ask the desk plain questions, so that I don't hunt through columns.",["Given \"what is due this week\", then the answer lists only cards I can read, and nothing leaves my browser."],"b"],
-["US-14","As an HR lead, I want to see who carries what, so that I can rebalance work without judging anyone.",["Given the accountability web, then each person shows a count of cards by role, never a score."],"b"],
-["US-15","As an HR teammate, I want to mark a card as waiting on another, so that blockers are visible.",["Given a card waits on a sealed card I can't read, then I see no link at all."],"b"],
-["US-16","As an HR lead, I want to import my Tactiq or Granola export, so that I don't copy and paste a transcript.",["Given a Tactiq TXT, Granola CSV, VTT or SRT file, then speakers are joined into readable notes and nothing is sent until I press Read."],"b"],
-["US-17","As a first-time visitor, I want a short guided tour, so that I learn the four pages in two minutes.",["Given the tour, then each stop rings its panel and works by keyboard, at laptop and phone width."],"b"]]],
+["US-08","As an HR lead, I want to dictate notes and get a tidier version, so that I can capture a hallway conversation.",["Given dictation, then the raw words are kept and the tidied version is a choice: Use or Keep."],"b","c"],
+["US-09","As an HR lead, I want a Monday status brief, so that I can update leadership in one paste.",["Given a board with sealed items, then the brief mentions none of them."],"b","s"],
+["US-12","As an HR lead, I want work grouped by project, so that I can see one initiative at a time.",["Given a picked project, then Today, Intake, Work and People all focus on it.","Given a meeting with no project, then its cards show under Other work, never under the meeting's title."],"b","s"],
+["US-13","As an HR lead, I want to ask the desk plain questions, so that I don't hunt through columns.",["Given \"what is due this week\", then the answer lists only cards I can read, and nothing leaves my browser."],"b","s"],
+["US-14","As an HR lead, I want to see who carries what, so that I can rebalance work without judging anyone.",["Given the accountability web, then each person shows a count of cards by role, never a score."],"b","s"],
+["US-15","As an HR teammate, I want to mark a card as waiting on another, so that blockers are visible.",["Given a card waits on a sealed card I can't read, then I see no link at all."],"b","c"],
+["US-16","As an HR lead, I want to import my Tactiq or Granola export, so that I don't copy and paste a transcript.",["Given a Tactiq TXT, Granola CSV, VTT or SRT file, then speakers are joined into readable notes and nothing is sent until I press Read."],"b","s"],
+["US-17","As a first-time visitor, I want a short guided tour, so that I learn the four pages in two minutes.",["Given the tour, then each stop rings its panel and works by keyboard, at laptop and phone width."],"b","s"]]],
 ["Next",[
-["US-18","As an HR lead, I want to ask the desk out loud and hear the answer, so that I can check in between meetings.",["Given a spoken question, then the answer appears on screen and is read aloud in the desk's voice.","Given sealed work exists, then the voice never says it, because it reads only what the screen shows me.","Given no voice key or a vendor error, then the browser's own voice speaks and nothing breaks."],"b"],
-["US-19","As an HR lead, I want my Granola and Tactiq meetings to arrive on their own, so that intake takes no effort.",["Given a connected account, then new meetings arrive as creator-only notes waiting to be read."],"b"],
-["US-21","As an HR lead, I want to give the desk a goal like \"clear the bottlenecks before Monday\" and get a plan, so that the desk helps me decide instead of only answering.",["Given a goal, then the agent shows the tool steps it took, then proposes up to six steps and four check-in drafts.","Given a proposed step, then nothing changes until I press Approve, and a change since the plan makes the step refuse rather than land on a different card.","Given a draft, then it goes only to an owner named on the board, carries no links, and I copy and send it myself.","Given sealed work, then the agent never sees it, and never compares or ranks people."],"b"],
-["US-22","As a visitor, I want to see where my words go and how to report a problem, so that I can trust a demo with an HR tool.",["Given the Privacy page, then each outside service (AI reader, ElevenLabs, browser speech, Convex, Clerk, LiveKit, Vercel) is named with what it receives.","Given Feedback, then it opens a pre-filled public GitHub issue and says it is public."],"b"],
-["US-20","As an HR lead, I want dictation channels by topic, so that hallway notes land in the right project.",["Given a channel for open enrollment, then dictated notes go to that project's Intake."],"r"]]]];
-document.getElementById("stories").innerHTML=stories.map(([h,list],i)=>`<h3${i?' style="margin-top:18px"':""}>${h}</h3>`+list.map(([id,t,ac,s])=>`<div class="story"><div class="row"><p><span class="id">${id}</span> ${t}</p>${chip(s)}</div><ul>${ac.map(a=>`<li>${a}</li>`).join("")}</ul></div>`).join("")).join("");
+["US-18","As an HR lead, I want to ask the desk out loud and hear the answer, so that I can check in between meetings.",["Given a spoken question, then the answer appears on screen and is read aloud in the desk's voice.","Given sealed work exists, then the voice never says it, because it reads only what the screen shows me.","Given no voice key or a vendor error, then the browser's own voice speaks and nothing breaks."],"b","s"],
+["US-19","As an HR lead, I want my Granola and Tactiq meetings to arrive on their own, so that intake takes no effort.",["Given a connected account, then new meetings arrive as creator-only notes waiting to be read."],"b","c"],
+["US-21","As an HR lead, I want to give the desk a goal like \"clear the bottlenecks before Monday\" and get a plan, so that the desk helps me decide instead of only answering.",["Given a goal, then the agent shows the tool steps it took, then proposes up to six steps and four check-in drafts.","Given a proposed step, then nothing changes until I press Approve, and a change since the plan makes the step refuse rather than land on a different card.","Given a draft, then it goes only to an owner named on the board, carries no links, and I copy and send it myself.","Given sealed work, then the agent never sees it, and never compares or ranks people."],"b","s"],
+["US-22","As a visitor, I want to see where my words go and how to report a problem, so that I can trust a demo with an HR tool.",["Given the Privacy page, then each outside service (AI reader, ElevenLabs, browser speech, Convex, Clerk, LiveKit, Vercel) is named with what it receives.","Given Feedback, then it opens a pre-filled public GitHub issue and says it is public."],"b","s"],
+["US-23","As an HR lead, I want the desk to suggest an owner from people's roles when the notes name nobody, so that fewer cards sit unowned.",["Given a card with no stated owner, then the desk may show \"Suggested: Priya, Benefits lead, because the card is about enrollment\", labeled inferred, with the reason.","Given a suggestion, then nothing is assigned until I confirm; an owner stated in the notes always wins and is labeled stated.","Given the AI reads profiles, then it sees only name, title and areas, never time with the company or a photo, and it never ranks people for a card."],"p","s"],
+["US-24","As an HR lead, I want a real team view with roles, areas, time with the company and a face, so that People tells me who is who.",["Given a teammate, then their chip shows a photo or initials, their title, their areas of responsibility and how long they have been on the team.","Given a profile, then it holds nothing about performance and no score, and a person can edit their own areas."],"p","s"],
+["US-25","As an HR lead, I want the accountability web and a plain RACI table as two tabs, so that I can use whichever reads better.",["Given the same filters and the same viewer, then both tabs show the same cards and the same roles, and sealed work is absent from both.","Given a busy desk, then the web has a larger key and its roles are told apart by letter and shape, not color alone.","Given a table row, then each person column shows R, A, S, C or I, or nothing."],"p","s"],
+["US-26","As an HR lead, I want to drag a card to another column, so that moving work feels direct.",["Given a card, when I drop it on another column, then it moves, an event is logged and Undo reverses it.","Given a keyboard or a phone, then the move arrows still work."],"p","c"],
+["US-27","As a person who reads small text with difficulty, I want to make the text bigger, so that I can use the desk comfortably.",["Given the text size control, then I can pick a larger size, it is remembered in this browser, and no page breaks at 390 px."],"p","s"],
+["US-28","As an HR lead and desk owner, I want a panel that shows what the desk is achieving, so that I can show it saves time and see where agents help.",["Given the Insights panel, then I see time to completion, tasks completed on time, meeting to approved board, estimated time saved, and agent assists, each against its target (section 13.1).","Given the numbers, then they are desk totals by week; there is never a per person view, a ranking or a name next to a number.","Given sealed work, then it is left out of every number, so the panel can never reveal that it exists.","Given a time saved figure, then it is labeled an estimate and shows the assumptions behind it, which an owner can change."],"r","c"],
+["US-29","As a first-time user of the live room, I want a short explainer and a safe way to try it with teammates, so that I know what it will do before I speak.",["Given the room, then an explainer says what is captured, who sees it and how to mute, before any mic goes live.","Given two or more teammates, then a test confirms each line is credited to the right speaker."],"p","s"],
+["US-20","As an HR lead, I want dictation channels by topic, so that hallway notes land in the right project.",["Given a channel for open enrollment, then dictated notes go to that project's Intake."],"r","c"]]]];
+{const flat=stories.flatMap(g=>g[1]);const G=[["m","Must have"],["s","Should have"],["c","Could have"],["w","Won't have this time"]];
+document.getElementById("stories").innerHTML=G.map(([p,h])=>{const list=flat.filter(x=>x[4]===p);if(!list.length)return"";return`<h3 style="margin-top:18px">${h} <span class="muted small">(${list.length})</span></h3>`+list.map(([id,t,ac,s,pp])=>`<div class="story p${pp}"><div class="row"><p><span class="id">${id}</span> ${t}</p><span class="tags">${mo(pp)}${chip(s)}</span></div><ul>${ac.map(a=>`<li>${a}</li>`).join("")}</ul></div>`).join("")}).join("");}
 
 const frs=[
 ["FR-01","The app must offer a guest demo path that never shows a login wall.","Must","b"],
@@ -691,8 +780,24 @@ const frs=[
 ["FR-28","The accountability web shows counts by role, never a rating.","Should","b"],
 ["FR-30","Live Granola and Tactiq pulls land as creator-only notes on the same path as paste.","Could","b"],
 ["FR-34","Privacy and Terms must describe the real data flows, and Feedback must say plainly that GitHub issues are public.","Should","b"],
+["FR-35","A team profile holds a display name, title, areas of responsibility, a start date and an optional photo; with no photo the chip shows initials. It holds no performance data and no score.","Should","p"],
+["FR-36","Role-based owner suggestions live in a field separate from the owner and are labeled inferred with a one line reason. They never overwrite an owner stated in the notes, never count as a stated owner in the metrics, and need a person to confirm.","Should","p"],
+["FR-37","When the AI reads profiles for owner suggestions it receives only name, title and areas. Time with the company and photos are never sent, and it never ranks people for a card.","Must","p"],
+["FR-38","The accountability web and the RACI table are two tabs over one query: the same cards, roles and sealed-lane filtering. The web names roles by letter and shape as well as color and has a larger key.","Should","p"],
+["FR-39","Any map, web or chart must offer a table or list view of the same data, with the same sealed-lane filtering.","Should","p"],
+["FR-40","Dragging a card to another column moves it, writes an event that Undo can reverse, and keeps the move arrows as the keyboard path.","Could","p"],
+["FR-41","A text size control in the top bar offers larger sizes, remembers the choice in this browser and keeps every page usable at 390 px.","Should","p"],
+["FR-42","The Insights panel is visible only to desk owners and shows desk-level totals by week. It has no per person view, no ranking and no names beside numbers; a breakdown by area or project hides any group of fewer than 3 cards.","Could","r"],
+["FR-43","Insights count only cards a colleague could read. Sealed work is excluded from every number, so the panel cannot reveal that sealed work exists.","Must","r"],
+["FR-44","Estimated time saved is labeled an estimate, shows its formula and default assumptions beside the number, and lets an owner edit the assumptions. It is never presented as a measurement.","Could","r"],
+["FR-45","Time to completion, completion on time and meeting to approved board are computed from the existing append-only item events and meeting times; no new tracking of people is added.","Could","r"],
+["FR-46","Agent assists (steps proposed and approved, follow-ups copied) are read from server-side AI activity rows, which do not exist yet (board item 9); until then the panel shows those tiles as not measured.","Could","r"],
 ["FR-31","The section 14 events fire once per action, with no names or meeting text.","Could","r"]];
-document.getElementById("frs").innerHTML=frs.map(([id,t,p,s])=>`<tr><td class="id">${id}</td><td>${t}</td><td>${p}</td><td>${chip(s)}</td></tr>`).join("");
+const PK={Must:"m",Should:"s",Could:"c","Won't":"w"};
+const ford={m:0,s:1,c:2,w:3};
+const drawFR=o=>{const list=[...frs];if(o==="pri")list.sort((a,b)=>ford[PK[a[2]]]-ford[PK[b[2]]]);else list.sort((a,b)=>+a[0].slice(3)-+b[0].slice(3));document.getElementById("frs").innerHTML=list.map(([id,t,p,s])=>`<tr class="p${PK[p]}"><td class="id">${id}</td><td>${t}</td><td>${mo(PK[p])}</td><td>${chip(s)}</td></tr>`).join("")};
+drawFR("pri");
+sortBar(document.getElementById("frs").closest("table"),[["pri","Priority first"],["id","By ID"]],drawFR,"Sort requirements");
 
 const C=["Person","Browser","Clerk","LiveKit","Convex","Next route","AI reader"];
 const steps=[
@@ -717,28 +822,38 @@ qb.innerHTML=qa.map((t,i)=>`<div class="done"><input type="checkbox" id="q${i}" 
 qb.addEventListener("change",e=>{saved[e.target.id]=e.target.checked;try{localStorage.setItem("hrid-prd-qa2",JSON.stringify(saved))}catch(err){}});
 
 const tasks=[
-["Before Sunday","Desk voice: ask by voice, answer read aloud, sealed-safe","M","b",0],
-["Before Sunday","Desk agent: tools, proposals, approvals, drafts","M","b",0],
-["Before Sunday","Real Claude run of the desk agent on the live link","S","r",0],
-["Before Sunday","Signed-in two person walk on the live link","S","r",0],
-["Before Sunday","Eval runner over the ten fixtures, scored","M","r",1],
-["Before Sunday","Invites from an archived desk still listed after a reset","S","r",1],
-["Before Sunday","Freeze Saturday night; record the Loom","S","r",0],
+["Before Sunday","Desk voice: ask by voice, answer read aloud, sealed-safe","M","b",0,"m"],
+["Before Sunday","Desk agent: tools, proposals, approvals, drafts","M","b",0,"s"],
+["Before Sunday","Real Claude run of the desk agent on the live link","S","r",0,"c"],
+["Before Sunday","Signed-in two person walk on the live link","S","r",0,"s"],
+["Before Sunday","Eval runner over the ten fixtures, scored","M","r",1,"s"],
+["Before Sunday","Invites from an archived desk still listed after a reset","S","r",1,"c"],
+["Before Sunday","Freeze Saturday night; record the Loom","S","r",0,"m"],
 
-["After Sunday","Dictation topic channels","M","r",0],
-["After Sunday","In-person room: push to talk, per-mic credit","L","r",0],
-["After Sunday","Help center and a richer settings page reused from Mo's builds","M","r",0],
-["After Sunday","Agent audit rows (ai_calls) and server-built speech from item ids","M","r",1],
-["After Sunday","Design polish pass against current agentic UX patterns","M","r",0],
-["After Sunday","Analytics events and AI call log","M","r",0],
-["After Sunday","Shared rate limit store","S","r",0],
-["After Sunday","New sensitivity categories, with tests","S","r",1],
-["After Sunday","Otter, Fireflies and Fathom imports","M","r",1]];
-document.getElementById("tasks").innerHTML=tasks.map(([w,t,s,st,f])=>`<tr><td class="nowrap">${w}</td><td>${t}${f?'<span class="tag">first PR</span>':""}</td><td>${s}</td><td>${chip(st)}</td></tr>`).join("");
+["Before Sunday","People profiles and role-based owner suggestions","L","p",0,"s"],
+["Before Sunday","RACI table tab beside the accountability web, with a larger key","M","p",0,"s"],
+["Before Sunday","Text size control","S","p",0,"s"],
+["Before Sunday","Live Room explainer and a multi-user test","M","p",0,"s"],
+["Before Sunday","Drag and drop on Work","M","p",0,"c"],
+["Before Sunday","Landing page highlight section","S","p",0,"c"],
+["Before Sunday","Desk as an MCP server (PR 100)","L","b",0,"c"],
+["Before Sunday, if time allows","Success metrics and admin insights panel (item 32)","L","r",0,"c"],
+["After Sunday","Dictation topic channels","M","r",0,"c"],
+["After Sunday","In-person room: push to talk, per-mic credit","L","r",0,"w"],
+["After Sunday","Help center and a richer settings page reused from Mo's builds","M","r",0,"c"],
+["After Sunday","Agent audit rows (ai_calls) and server-built speech from item ids","M","r",1,"c"],
+["After Sunday","Design polish pass against current agentic UX patterns","M","r",0,"s"],
+["After Sunday","Analytics events and AI call log","M","r",0,"c"],
+["After Sunday","Shared rate limit store","S","r",0,"c"],
+["After Sunday","New sensitivity categories, with tests","S","r",1,"c"],
+["After Sunday","Otter, Fireflies and Fathom imports","M","r",1,"w"]];
+const drawTasks=o=>{const list=tasks.map((x,i)=>[...x,i]);if(o==="pri")list.sort((a,b)=>RANK[a[5]]-RANK[b[5]]||a[6]-b[6]);document.getElementById("tasks").innerHTML=list.map(([w,t,s,st,f,p])=>`<tr class="p${p}"><td class="nowrap">${w}</td><td>${t}${f?'<span class="tag">first PR</span>':""}</td><td>${s}</td><td>${mo(p)}</td><td>${chip(st)}</td></tr>`).join("");};
+drawTasks("when");
+sortBar(document.getElementById("tasks").closest("table"),[["when","By date"],["pri","Priority first"]],drawTasks,"Sort roadmap");
 }
 
 {
-const SNAP={"updated":"2026-12-05","how":"Each item has a number. Up to 2 owners per item (GitHub handles). Claim by saying the number to Claude (\"I'm taking 4\"), or by putting [item:4] or [item:ID] in a PR title, PR body or commit message. Merged PRs tagged with an item move it to done.","items":[{"n":1,"id":"claude-agent-run","title":"Real Claude run of the desk agent on the live link","size":"S","status":"todo","owners":[]},{"n":2,"id":"two-person-walk","title":"Signed-in two person walk on the live link","size":"S","status":"todo","owners":[]},{"n":3,"id":"archived-invites","title":"Invites from an archived desk still listed after a reset","size":"S","status":"todo","owners":[]},{"n":4,"id":"freeze-loom","title":"Record the 5 minute Loom demo (with audio), after the Saturday night freeze","size":"M","status":"todo","owners":["MohalesD"]},{"n":5,"id":"reader-midline-owner","title":"Built-in reader: find an owner named mid line","size":"S","status":"done","owners":["applications-akbari"],"prs":[76,84]},{"n":6,"id":"ui-polish","title":"Visual polish pass (motion, density, newcomer view)","size":"M","status":"doing","owners":["MohalesD"]},{"n":7,"id":"topic-channels","title":"Dictation topic channels","size":"M","status":"todo","owners":[]},{"n":8,"id":"room-push-to-talk","title":"In-person room: push to talk, per-mic credit","size":"L","status":"todo","owners":["MohalesD"]},{"n":9,"id":"agent-audit","title":"Agent audit rows (ai_calls) and server-built speech","size":"M","status":"todo","owners":["MohalesD"]},{"n":10,"id":"analytics","title":"Analytics events and AI call log","size":"M","status":"todo","owners":["MohalesD"]},{"n":11,"id":"claude-eval-run","title":"Run the eval runner with the paid Claude reader and record results","size":"M","status":"todo","owners":[]},{"n":12,"id":"deck-8-slides","title":"Draft the 8-slide deck (task 9)","size":"M","status":"todo","owners":[]},{"n":13,"id":"demo-voiceover","title":"Script the 5-minute demo voiceover (task 10)","size":"S","status":"todo","owners":[]},{"n":14,"id":"judge-walkthrough","title":"Judge's-eye walkthrough with a bug report (task 2)","size":"S","status":"todo","owners":[]},{"n":15,"id":"phone-a11y-check","title":"Phone and accessibility check (task 3)","size":"S","status":"todo","owners":[]},{"n":16,"id":"own-account-sync","title":"Try the Granola or Tactiq flow with your own account (task 4)","size":"S","status":"todo","owners":[]},{"n":17,"id":"fixture-meetings","title":"Write 5 fictional HR meetings with answer keys (task 1)","size":"M","status":"todo","owners":[]},{"n":18,"id":"proofread-docs","title":"Proofread the README, FAQ and demo script (task 5)","size":"S","status":"todo","owners":[]},{"n":19,"id":"copy-tone-review","title":"Copy and tone review of the app's text (task 6)","size":"S","status":"todo","owners":[]},{"n":20,"id":"explain-fifth-grader","title":"Explain it to a fifth grader, one page (task 7)","size":"S","status":"todo","owners":[]},{"n":21,"id":"glossary","title":"Plain-language glossary (task 8)","size":"S","status":"todo","owners":[]},{"n":22,"id":"explainer-video","title":"Short explainer video of one feature (task 11)","size":"M","status":"todo","owners":[]},{"n":23,"id":"brand-assets","title":"Brand assets: favicon, social preview, hero image (task 12)","size":"M","status":"todo","owners":[]},{"n":24,"id":"translate-landing","title":"Translate the landing page (task 13)","size":"S","status":"todo","owners":[]},{"n":25,"id":"market-numbers","title":"Market numbers with source links (task 14)","size":"S","status":"todo","owners":[]},{"n":26,"id":"stretch-spec","title":"One-page spec for a stretch feature (task 15)","size":"M","status":"todo","owners":[]},{"n":27,"id":"code-edge-tests","title":"Add edge-case tests to a helper that already has tests (C1)","size":"S","status":"todo","owners":[]},{"n":28,"id":"code-copy-review","title":"Apply your copy review to the app's text (C2)","size":"S","status":"todo","owners":[]},{"n":29,"id":"code-eval-fixtures","title":"Add your test meetings to the evals folder (C3)","size":"S","status":"todo","owners":[]},{"n":30,"id":"code-a11y-fix","title":"One small accessibility fix from your phone check (C4)","size":"S","status":"todo","owners":[]},{"n":31,"id":"code-readme-translation","title":"Add a translation file for the README (C5)","size":"S","status":"todo","owners":[]}]};
+const SNAP={"updated":"2026-12-05","how":"Each item has a number. Up to 2 owners per item (GitHub handles). Claim by saying the number to Claude (\"I'm taking 4\"), or by putting [item:4] or [item:ID] in a PR title, PR body or commit message. Merged PRs tagged with an item move it to done. Each item carries a MoSCoW priority for the Sunday submission (Must, Should, Could, Won't).","items":[{"n":1,"id":"claude-agent-run","title":"Real Claude run of the desk agent on the live link","size":"S","status":"todo","owners":[],"moscow":"Could"},{"n":2,"id":"two-person-walk","title":"Signed-in two person walk on the live link","size":"S","status":"todo","owners":[],"moscow":"Should"},{"n":3,"id":"archived-invites","title":"Invites from an archived desk still listed after a reset","size":"S","status":"todo","owners":[],"moscow":"Could"},{"n":4,"id":"freeze-loom","title":"Record the 5 minute Loom demo (with audio), after the Saturday night freeze","size":"M","status":"todo","owners":["MohalesD"],"moscow":"Must"},{"n":5,"id":"reader-midline-owner","title":"Built-in reader: find an owner named mid line","size":"S","status":"done","owners":["applications-akbari"],"prs":[76,84],"moscow":"Should"},{"n":6,"id":"ui-polish","title":"Visual polish pass (motion, density, newcomer view)","size":"M","status":"doing","owners":["MohalesD"],"moscow":"Should"},{"n":7,"id":"topic-channels","title":"Dictation topic channels","size":"M","status":"todo","owners":[],"moscow":"Could"},{"n":8,"id":"room-push-to-talk","title":"In-person room: push to talk, per-mic credit","size":"L","status":"todo","owners":["MohalesD"],"moscow":"Won't"},{"n":9,"id":"agent-audit","title":"Agent audit rows (ai_calls) and server-built speech","size":"M","status":"todo","owners":["MohalesD"],"moscow":"Could"},{"n":10,"id":"analytics","title":"Analytics events and AI call log","size":"M","status":"todo","owners":["MohalesD"],"moscow":"Could"},{"n":11,"id":"claude-eval-run","title":"Run the eval runner with the paid Claude reader and record results","size":"M","status":"todo","owners":[],"moscow":"Could"},{"n":12,"id":"deck-8-slides","title":"Draft the 8-slide deck (task 9)","size":"M","status":"todo","owners":[],"moscow":"Must"},{"n":13,"id":"demo-voiceover","title":"Script the 5-minute demo voiceover (task 10)","size":"S","status":"todo","owners":[],"moscow":"Should"},{"n":14,"id":"judge-walkthrough","title":"Judge's-eye walkthrough with a bug report (task 2)","size":"S","status":"todo","owners":[],"moscow":"Should"},{"n":15,"id":"phone-a11y-check","title":"Phone and accessibility check (task 3)","size":"S","status":"todo","owners":[],"moscow":"Should"},{"n":16,"id":"own-account-sync","title":"Try the Granola or Tactiq flow with your own account (task 4)","size":"S","status":"todo","owners":[],"moscow":"Could"},{"n":17,"id":"fixture-meetings","title":"Write 5 fictional HR meetings with answer keys (task 1)","size":"M","status":"todo","owners":[],"moscow":"Should"},{"n":18,"id":"proofread-docs","title":"Proofread the README, FAQ and demo script (task 5)","size":"S","status":"todo","owners":[],"moscow":"Should"},{"n":19,"id":"copy-tone-review","title":"Copy and tone review of the app's text (task 6)","size":"S","status":"todo","owners":[],"moscow":"Could"},{"n":20,"id":"explain-fifth-grader","title":"Explain it to a fifth grader, one page (task 7)","size":"S","status":"todo","owners":[],"moscow":"Could"},{"n":21,"id":"glossary","title":"Plain-language glossary (task 8)","size":"S","status":"todo","owners":[],"moscow":"Could"},{"n":22,"id":"explainer-video","title":"Short explainer video of one feature (task 11)","size":"M","status":"todo","owners":[],"moscow":"Could"},{"n":23,"id":"brand-assets","title":"Brand assets: favicon, social preview, hero image (task 12)","size":"M","status":"todo","owners":[],"moscow":"Could"},{"n":24,"id":"translate-landing","title":"Translate the landing page (task 13)","size":"S","status":"todo","owners":[],"moscow":"Could"},{"n":25,"id":"market-numbers","title":"Market numbers with source links (task 14)","size":"S","status":"todo","owners":[],"moscow":"Could"},{"n":26,"id":"stretch-spec","title":"One-page spec for a stretch feature (task 15)","size":"M","status":"todo","owners":[],"moscow":"Could"},{"n":27,"id":"code-edge-tests","title":"Add edge-case tests to a helper that already has tests (C1)","size":"S","status":"todo","owners":[],"moscow":"Could"},{"n":28,"id":"code-copy-review","title":"Apply your copy review to the app's text (C2)","size":"S","status":"todo","owners":[],"moscow":"Could"},{"n":29,"id":"code-eval-fixtures","title":"Add your test meetings to the evals folder (C3)","size":"S","status":"todo","owners":[],"moscow":"Should"},{"n":30,"id":"code-a11y-fix","title":"One small accessibility fix from your phone check (C4)","size":"S","status":"todo","owners":[],"moscow":"Could"},{"n":31,"id":"code-readme-translation","title":"Add a translation file for the README (C5)","size":"S","status":"todo","owners":[],"moscow":"Could"},{"n":32,"id":"insights-admin","title":"Success metrics and admin insights panel: time to completion, tasks completed, estimated time saved, agent assists (section 13.1)","size":"L","status":"todo","owners":["MohalesD"],"moscow":"Could"},{"n":33,"id":"people-profiles-owner-suggest","title":"People profiles and role-based owner suggestions (in flight in a build thread)","size":"L","status":"doing","owners":[],"moscow":"Should"},{"n":34,"id":"raci-table-tab","title":"RACI table tab beside the accountability web (in flight in a build thread)","size":"M","status":"doing","owners":[],"moscow":"Should"},{"n":35,"id":"work-drag-drop","title":"Drag and drop on Work (in flight in a build thread)","size":"M","status":"doing","owners":[],"moscow":"Could"},{"n":36,"id":"landing-highlight","title":"Landing page highlight section (in flight in a build thread)","size":"S","status":"doing","owners":[],"moscow":"Could"},{"n":37,"id":"text-size-control","title":"Text size accessibility control (in flight in a build thread)","size":"S","status":"doing","owners":[],"moscow":"Should"},{"n":38,"id":"live-room-explainer-test","title":"Live Room explainer and a multi-user test (in flight in a build thread)","size":"M","status":"doing","owners":[],"moscow":"Should"},{"n":39,"id":"desk-mcp-server","title":"Desk as an MCP server (PR 100)","size":"L","status":"done","owners":[],"moscow":"Could","prs":[100]}]};
 const REPO="hr-initiative-desk/hr-initiative-mvp";
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const TAG=/\[item:([a-z0-9-]+)\]/gi;
@@ -781,21 +896,30 @@ function build(data,prs,commits){
     return{it,status,fixed,shown,full,prn,commits:l.commits};
   });
 }
+let sortBy="n",lastRows=null,lastNote="";
 function render(rows,note){
   const W={todo:"Not started",doing:"In progress",done:"Done"};
   const C={todo:"r",doing:"p",done:"b"};
   const order={doing:0,todo:1,done:2};
-  rows.sort((a,b)=>a.it.n-b.it.n);
+  lastRows=rows;lastNote=note;
+  const mk=r=>{const m=r.it.moscow||(SNAP.items.find(x=>x.id===r.it.id)||{}).moscow;return{Must:0,Should:1,Could:2,"Won't":3}[m]??4};
+  if(sortBy==="pri")rows.sort((a,b)=>mk(a)-mk(b)||a.it.n-b.it.n);
+  else if(sortBy==="open")rows.sort((a,b)=>order[a.status]-order[b.status]||mk(a)-mk(b)||a.it.n-b.it.n);
+  else rows.sort((a,b)=>a.it.n-b.it.n);
   document.getElementById("boardrows").innerHTML=rows.map(r=>{
     const owners=r.fixed.map(o=>`<span class="own">${esc(o)}</span>`).join("")+r.shown.map(o=>`<span class="own live">${esc(o)}</span>`).join("")||'<span class="muted">Open: unclaimed</span>';
     const full=r.full>0?` <span class="muted">(full, ${r.full} waiting)</span>`:"";
     const prs=r.prn.map(n=>`<a href="https://github.com/${REPO}/pull/${n}">#${n}</a>`).join(", ")||"";
     const cm=r.commits?` <span class="muted">${r.commits} commit${r.commits>1?"s":""}</span>`:"";
-    return`<tr class="${r.status==="done"?"dn":""}"><td class="id">${r.it.n}</td><td>${esc(r.it.title)} <span class="tag">${esc(r.it.size)}</span></td><td><span class="chip ${C[r.status]}">${W[r.status]}</span></td><td class="ow">${owners}${full}</td><td>${prs}${cm}</td></tr>`;
+    const mw=r.it.moscow||(SNAP.items.find(x=>x.id===r.it.id)||{}).moscow;
+    const pk={Must:"m",Should:"s",Could:"c","Won't":"w"}[mw]||"";
+    const pc=pk?`<span class="mo ${pk}">${esc(mw)}</span>`:'<span class="muted">Not set</span>';
+    return`<tr class="${r.status==="done"?"dn":""} p${pk}"><td class="id">${r.it.n}</td><td>${esc(r.it.title)} <span class="tag">${esc(r.it.size)}</span></td><td>${pc}</td><td><span class="chip ${C[r.status]}">${W[r.status]}</span></td><td class="ow">${owners}${full}</td><td>${prs}${cm}</td></tr>`;
   }).join("");
   const done=rows.filter(r=>r.status==="done").length;
   document.getElementById("boardmeta").textContent=`${done} of ${rows.length} done. ${note}`;
 }
+sortBar(document.querySelector("table.board"),[["n","By number"],["pri","Priority first"],["open","Open work first"]],v=>{sortBy=v;if(lastRows)render(lastRows,lastNote)},"Sort progress board");
 render(build(SNAP,[],[]),"Snapshot from the last publish.");
 const refresh=async()=>{
   try{

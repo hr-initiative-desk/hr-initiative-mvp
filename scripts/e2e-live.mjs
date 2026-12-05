@@ -63,6 +63,12 @@ async function run(browser, round, width) {
   check(`${tag}: colleague sees zero sealed rows`, sealedThem === 0, `${sealedThem}`);
   await page.getByRole("button", { name: "Back to my view" }).click();
   await page.waitForTimeout(500);
+  // The same accountability data as a RACI table: one row per open card.
+  await page.getByRole("tab", { name: "RACI table" }).click();
+  await page.waitForTimeout(400);
+  const raciRows = await page.locator("[data-testid=raci-table] tbody tr").count();
+  check(`${tag}: RACI table lists the open named cards`, raciRows >= 1, `${raciRows}`);
+  await page.getByRole("tab", { name: "Web" }).click();
 
   // Today: the brief never names a sealed item.
   await page.getByRole("link", { name: "Today" }).first().click();
@@ -76,6 +82,25 @@ async function run(browser, round, width) {
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
   check(`${tag}: Escape closes the full brief`, !(await page.locator("dialog.broadsheet").evaluate((d) => d.open)));
+
+  // A number on the paper is a button: it opens Work showing exactly the cards it counted, and nothing sealed.
+  await page.getByRole("button", { name: "Open the full brief" }).click();
+  await page.waitForTimeout(700);
+  const stat = page.locator("dialog.broadsheet button[data-stat]:not([disabled])").first();
+  const label = (await stat.innerText()).trim();
+  const want = Number((label.match(/\d+/) ?? ["0"])[0]);
+  const key = await stat.getAttribute("data-stat");
+  await stat.click();
+  await page.waitForURL(/\/work$/);
+  await page.waitForTimeout(900);
+  const shown = await page.locator("[data-testid=item]").count();
+  check(`${tag}: tapping the ${key} number opens Work with that many cards`, want > 0 && shown === want, `${shown} of ${want}`);
+  check(`${tag}: the filter shows no sealed cards`, (await page.locator("main").innerText()).includes("Sealed work is not part of this filter") && !/Jordan will pick one by Friday/.test(await page.locator("main").innerText()));
+  await page.getByRole("button", { name: "Show all cards", exact: true }).first().click();
+  await page.waitForTimeout(500);
+  check(`${tag}: clearing the filter brings every card back`, (await page.locator("[data-testid=item]").count()) >= shown);
+  await page.getByRole("link", { name: "Today" }).first().click();
+  await page.waitForTimeout(700);
 
   // Simulated outage: calm message, notes kept, hand entry works.
   await page.getByRole("link", { name: "Intake" }).first().click();
@@ -92,6 +117,14 @@ async function run(browser, round, width) {
   check(`${tag}: hand item goes to review`, (await page.locator("[data-testid=proposal]").count()) === 1);
 
   const width0 = await page.evaluate(() => document.documentElement.scrollWidth);
+  // Settings: Connect Claude or ChatGPT. A guest sees the panel and is told to sign in; no key can be made without an account.
+  await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
+  const connect = page.locator("section[aria-labelledby=connect-title]");
+  check(`${tag}: connect panel shows`, await connect.getByRole("heading", { name: "Connect Claude or ChatGPT" }).isVisible());
+  check(`${tag}: guest is asked to sign in, no key button`, (await connect.getByText("Sign in to connect an assistant").count()) === 1 && (await connect.getByRole("button", { name: "Create connection" }).count()) === 0);
+  const mcp = await page.request.post(`${BASE}/api/mcp`, { data: { jsonrpc: "2.0", id: 1, method: "tools/list" }, headers: { accept: "application/json, text/event-stream" } });
+  check(`${tag}: MCP endpoint refuses a call with no key`, mcp.status() === 401, `${mcp.status()}`);
+
   check(`${tag}: no sideways scroll`, width0 <= width, `${width0}`);
   check(`${tag}: no page errors`, errors.length === 0, errors.join("; "));
   await page.close();
