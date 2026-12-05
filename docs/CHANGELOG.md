@@ -90,3 +90,4 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Feedback has no backend: it opens a pre-filled issue on the public GitHub repo (`src/lib/feedback/issue.ts`) and says plainly that issues are public.
 - `sitemap.xml` and `robots.txt` (API routes disallowed).
 - Pattern reused from CrackedHR Blueprint (policy page layout, feedback types) and Talent Brand Studio (sitemap, copy in a lazy file); rewritten for this app's truth rather than copied.
+- Agent text is tidied before it is shown: card refs (c7) become the card title, unknown refs are cut, dashes become commas; prompt agent-v2.
