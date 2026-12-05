@@ -77,6 +77,25 @@ async function run(browser, round, width) {
   await page.waitForTimeout(300);
   check(`${tag}: Escape closes the full brief`, !(await page.locator("dialog.broadsheet").evaluate((d) => d.open)));
 
+  // A number on the paper is a button: it opens Work showing exactly the cards it counted, and nothing sealed.
+  await page.getByRole("button", { name: "Open the full brief" }).click();
+  await page.waitForTimeout(700);
+  const stat = page.locator("dialog.broadsheet button[data-stat]:not([disabled])").first();
+  const label = (await stat.innerText()).trim();
+  const want = Number((label.match(/\d+/) ?? ["0"])[0]);
+  const key = await stat.getAttribute("data-stat");
+  await stat.click();
+  await page.waitForURL(/\/work$/);
+  await page.waitForTimeout(900);
+  const shown = await page.locator("[data-testid=item]").count();
+  check(`${tag}: tapping the ${key} number opens Work with that many cards`, want > 0 && shown === want, `${shown} of ${want}`);
+  check(`${tag}: the filter shows no sealed cards`, (await page.locator("main").innerText()).includes("Sealed work is not part of this filter") && !/Jordan will pick one by Friday/.test(await page.locator("main").innerText()));
+  await page.getByRole("button", { name: "Show all cards", exact: true }).first().click();
+  await page.waitForTimeout(500);
+  check(`${tag}: clearing the filter brings every card back`, (await page.locator("[data-testid=item]").count()) >= shown);
+  await page.getByRole("link", { name: "Today" }).first().click();
+  await page.waitForTimeout(700);
+
   // Simulated outage: calm message, notes kept, hand entry works.
   await page.getByRole("link", { name: "Intake" }).first().click();
   await page.getByRole("button", { name: "Load sample notes" }).click();

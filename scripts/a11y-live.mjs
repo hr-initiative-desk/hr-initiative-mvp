@@ -65,7 +65,12 @@ for (const mode of ["light", "dark"]) {
     await page.getByRole("button", { name: "Open the full brief" }).click();
     await page.waitForTimeout(1200);
     await scan(page, `${mode} ${width} Monday brief broadsheet`);
-    await page.keyboard.press("Escape");
+    // A tapped number lands on Work with its filter.
+    await page.locator("dialog.broadsheet button[data-stat]:not([disabled])").first().click();
+    await page.waitForURL(/\/work$/);
+    await page.waitForTimeout(1200);
+    await scan(page, `${mode} ${width} Work filtered by a brief number`);
+    await page.getByRole("button", { name: "Show all cards", exact: true }).first().click();
     await page.locator("[data-tour-start]:visible").first().click();
     await page.waitForTimeout(2000);
     await scan(page, `${mode} ${width} tour stop`);
