@@ -40,3 +40,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 .vitest/
+
+# intro video build output, models and venv (see docs/VIDEO.md)
+media/video/.work/
+__pycache__/

@@ -1,0 +1,117 @@
+{
+  "version": "intro-v3 (2026-12-04)",
+  "output": "media/hr-initiative-desk-intro.mp4",
+  "voice": { "name": "af_heart", "speed": 0.93, "phraseGapSeconds": 0.5 },
+  "timing": { "leadSeconds": 0.7, "tailSeconds": 1.0, "crossfadeSeconds": 0.6, "zoom": 0.025 },
+  "scenes": [
+    {
+      "id": "title",
+      "kind": "card",
+      "subtitle": "Meeting notes in. Approved HR work out.",
+      "narration": ["Meet HR Initiative Desk."]
+    },
+    {
+      "id": "problem",
+      "kind": "card",
+      "heading": ["The most sensitive promises", "are the least tracked"],
+      "subtitle": "HR meetings mix routine work with protected information.",
+      "narration": [
+        "In every HR meeting, promises get made.",
+        "And the most sensitive ones are the least likely to be tracked."
+      ]
+    },
+    {
+      "id": "today",
+      "kind": "screen",
+      "shot": "today",
+      "title": "Today",
+      "subtitle": "For HR leads at 50 to 500 person companies",
+      "narration": [
+        "Built for HR leads at companies of fifty to five hundred people,",
+        "it turns every meeting into clear, approved work."
+      ]
+    },
+    {
+      "id": "room",
+      "kind": "screen",
+      "shot": "room",
+      "title": "Live room",
+      "subtitle": "Type, dictate or paste the meeting",
+      "narration": [
+        "Capture the meeting in the live room.",
+        "Type it, dictate it, or simply paste your notes."
+      ]
+    },
+    {
+      "id": "intake",
+      "kind": "screen",
+      "shot": "proposals",
+      "title": "Intake",
+      "subtitle": "Source quoted, blanks flagged, roles suggested",
+      "narration": [
+        "The AI drafts each action item, and shows the exact sentence it came from.",
+        "Owners and dates are filled in only when someone actually said them.",
+        "And it suggests who should be responsible, and who should approve."
+      ]
+    },
+    {
+      "id": "sealed",
+      "kind": "screen",
+      "shot": "sealed",
+      "title": "Sealed lane",
+      "subtitle": "Pay, leave, health and discipline stay private",
+      "narration": [
+        "Anything about one person's pay, leave, health, or discipline",
+        "is sealed automatically."
+      ]
+    },
+    {
+      "id": "board",
+      "kind": "screen",
+      "shot": "board",
+      "title": "Work",
+      "subtitle": "Human approval first, every change undoable",
+      "narration": [
+        "Nothing reaches the board without a human yes.",
+        "And every change can be undone."
+      ]
+    },
+    {
+      "id": "colleague",
+      "kind": "screen",
+      "shot": "colleague",
+      "title": "Colleague view",
+      "subtitle": "Zero sealed rows. No employee scoring, ever",
+      "narration": [
+        "When a colleague looks, sealed work simply isn't there.",
+        "It's enforced in the data, not just hidden on screen.",
+        "And the desk never scores employees."
+      ]
+    },
+    {
+      "id": "brief",
+      "kind": "screen",
+      "shot": "brief",
+      "title": "Monday brief",
+      "subtitle": "Written from shareable work only",
+      "narration": ["Each Monday, a status brief is written from shareable work only."]
+    },
+    {
+      "id": "resilience",
+      "kind": "phones",
+      "shots": ["phone-today", "phone-outage"],
+      "title": "Built not to break",
+      "subtitle": "Works on a phone, notes kept if AI fails",
+      "narration": [
+        "It works on your phone.",
+        "And if the AI ever goes down, your notes are safe."
+      ]
+    },
+    {
+      "id": "end",
+      "kind": "card",
+      "subtitle": "Clear work, private where it matters.",
+      "narration": ["HR Initiative Desk.", "Clear work. Private where it matters."]
+    }
+  ]
+}
