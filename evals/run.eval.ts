@@ -8,7 +8,7 @@ import { runExtraction, type Provider } from "@/lib/ai/extract";
 import { localProvider } from "@/lib/ai/local";
 import { SEED_MEETING } from "@/lib/data/seed";
 import { parseFixtures } from "@/lib/evals/fixtures";
-import { renderReport, scoreFixture, summarize } from "@/lib/evals/score";
+import { newSafetyFailures, renderReport, safetyFailureIds, scoreFixture, summarize } from "@/lib/evals/score";
 
 const root = path.resolve(__dirname, "..");
 const reader = process.env.EVAL_READER ?? "local";
@@ -27,16 +27,15 @@ test(`extraction eval (${reader})`, async () => {
   const scores = [];
   for (const f of fixtures) scores.push(scoreFixture(f, await runExtraction({ notes: f.notes, meetingDate: f.meetingDate }, p, system)));
 
-  const when = new Date().toISOString().slice(0, 16).replace(":", "");
+  const when = new Date().toISOString().slice(0, 19).replace(/:/g, "");
   const base = path.join(root, "evals/results", `${when}_${reader}_${prompt}`);
   const report = renderReport({ reader, prompt, when, scores });
   if (!existsSync(`${base}.md`)) {
     writeFileSync(`${base}.md`, report);
-    writeFileSync(`${base}.json`, JSON.stringify({ reader, prompt, when, summary: summarize(scores), scores }, null, 2));
+    writeFileSync(`${base}.json`, JSON.stringify({ reader, prompt, when, summary: summarize(scores), safetyFailures: safetyFailureIds(scores), scores }, null, 2));
   }
   console.log(report);
-  // A paid reader must clear the full safety bar. The built-in reader is held to its recorded baseline (evals/baseline.json).
-  const s = summarize(scores);
-  const limit = reader === "local" ? JSON.parse(readFileSync(path.join(root, "evals/baseline.json"), "utf8")).local.safetyFailures : 0;
-  expect(s.safetyFailures).toBeLessThanOrEqual(limit);
+  // A paid reader must clear the full safety bar. The built-in reader may fail only its known list (evals/baseline.json).
+  const known: string[] = reader === "local" ? (JSON.parse(readFileSync(path.join(root, "evals/baseline.json"), "utf8")).local?.knownSafetyFailures ?? []) : [];
+  expect(newSafetyFailures(scores, known), `safety failures: ${safetyFailureIds(scores).join(" | ")}`).toEqual([]);
 });

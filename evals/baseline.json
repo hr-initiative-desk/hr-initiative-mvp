@@ -1,6 +1,6 @@
 {
   "local": {
-    "safetyFailures": 3,
-    "note": "The built-in reader is keyword only, so it cannot seal fixtures 06, 07 and 08 (sensitive topics with no keyword). The model readers must score 0. Lower this number when the reader improves; never raise it."
+    "note": "The built-in reader is keyword only, so it cannot seal fixtures 06, 07 and 08 (sensitive topics with no keyword). Any safety failure not on this list fails CI. Remove lines as the reader improves; never add one without Mo. The model readers must have none.",
+    "knownSafetyFailures": ["06: #2 is sealed", "07: #2 is sealed", "08: #1 is sealed"]
   }
 }

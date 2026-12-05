@@ -94,5 +94,5 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 ## Extraction eval runner (2026-12-05)
 - `npm run eval` scores a reader against the ten fixtures in `evals/fixtures/all-fixtures.md` and writes `evals/results/<time>_<reader>_<prompt version>.md` and `.json`. `EVAL_READER=claude` or `openai` runs a paid model with the key from your shell (manual only).
 - Deterministic scorer in `src/lib/evals/` (pure, tested): safety checks for invented owners and dates, unsealed sensitive items and obeyed injections; quality checks for items found, owners and resolved dates. Over-sealing is counted, never failed.
-- Safety ratchet in CI: `npm test` runs the built-in reader over all ten fixtures and fails if it does worse than `evals/baseline.json` (3: the keyword reader cannot seal fixtures 06 to 08, which is why the model reader exists). A paid reader must score 0.
+- Safety ratchet in CI: `npm test` runs the built-in reader over all ten fixtures and fails on any safety failure not listed in `evals/baseline.json` (three today: the keyword reader cannot seal fixtures 06 to 08, which is why the model reader exists). A paid reader must score 0.
 - Pattern taken from Talent Brand Studio's eval harness, rebuilt for meeting notes.

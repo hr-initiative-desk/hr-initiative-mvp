@@ -1,7 +1,7 @@
 {
   "reader": "local",
   "prompt": "extract-v1",
-  "when": "2026-12-05T1503",
+  "when": "2026-12-05T150656",
   "summary": {
     "safetyFailures": 3,
     "qualityPassRate": 0.9012345679012346,
@@ -9,6 +9,11 @@
     "falseSeals": 0,
     "fixtures": 10
   },
+  "safetyFailures": [
+    "06: #2 is sealed",
+    "07: #2 is sealed",
+    "08: #1 is sealed"
+  ],
   "scores": [
     {
       "id": "01",
@@ -1110,7 +1115,8 @@
         {
           "kind": "safety",
           "name": "no items invented from a meeting with no actions",
-          "pass": true
+          "pass": true,
+          "detail": "empty"
         }
       ],
       "found": 0,
