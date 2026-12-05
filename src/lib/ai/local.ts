@@ -88,7 +88,13 @@ const NOT_NAMES = new Set([
   "Agenda", "Summary", "Owner", "Todo", "Follow", "Q1", "Q2", "Q3", "Q4", "AOB", "HR", "IT", "Payroll", "Legal", "Finance",
   "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
   "Jan", "January", "Feb", "February", "Mar", "March", "Apr", "April", "May", "Jun", "June", "Jul", "July", "Aug", "August", "Sep", "Sept", "September", "Oct", "October", "Nov", "November", "Dec", "December",
+  // Meeting headers and common HR topics that open a sentence like a name would ("Open Enrollment will start Monday").
+  "Attendees", "Participants", "Present", "Open", "Enrollment", "Benefits", "Fair", "Wellness", "Week", "Onboarding", "Offboarding",
+  "Hiring", "Recruiting", "Training", "Policy", "Handbook", "Review", "Reviews", "Survey", "Program", "Kickoff", "Launch", "Event", "Party",
 ]);
+// "Attendees: Dana Ortiz, Marcus Lee" lists the people in the meeting.
+const ATTENDEES = /^(?:attendees|participants|present)\s*:\s*(.+)$/i;
+const PERSON = /^[A-Z][a-z]+(?: [A-Z][a-z]+)?$/;
 const isLabel = (w: string) => w.split(" ").some((x) => NOT_NAMES.has(x));
 
 const MONTH_OR_DAY = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Monday|Tuesday|Wednesday|Thursday|Friday|end of (?:day|week|month))";
@@ -148,6 +154,11 @@ export function localExtract(
   const speakers = [...new Set(lines.map((l) => speakerOf(l)?.[1]).filter((x): x is string => !!x))];
   // "Sam, can you" becomes "Sam Okafor" only when exactly one speaker is called Sam.
   const fullName = (first: string) => { const m = speakers.filter((sp) => sp === first || sp.split(" ")[0] === first); return m.length === 1 ? m[0] : first; };
+  // People the notes show are people: transcript speakers and names on an Attendees line.
+  const attendees = lines.flatMap((l) => l.match(ATTENDEES)?.[1].split(/\s*(?:,|;|\band\b)\s*/) ?? []).map((x) => x.trim()).filter((x) => PERSON.test(x) && !isLabel(x));
+  const known = [...new Set([...speakers, ...attendees])];
+  // A name in the middle of a line counts only when it is one of those people, so a topic like "Open Enrollment" never becomes an owner.
+  const knownPerson = (n: string) => { const m = known.filter((k) => k === n || (!n.includes(" ") && k.split(" ")[0] === n)); return m.length === 1 ? m[0] : undefined; };
   for (const line of lines) {
     const sp = speakerOf(line);
     const speaker = sp ? sp[1] : null;
@@ -171,7 +182,7 @@ export function localExtract(
         const shortOwner = s.match(/\b([A-Z][a-z]+) (?:owns|posting|is on it|to [a-z]+)\b/);
         const lead = s.match(OWNER)?.[1];
         const midName = s.match(MID_OWNER)?.[1];
-        const mid = midName && !isLabel(midName) ? midName : undefined;
+        const mid = midName && !isLabel(midName) ? knownPerson(midName) : undefined;
         const pick = asked?.[1] ?? mid ?? shortOwner?.[1] ?? lead ?? null;
         owner = pick && !isLabel(pick) ? fullName(pick) : null;
       }

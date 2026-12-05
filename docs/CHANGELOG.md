@@ -173,7 +173,8 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Found on the live demo walk: asked to "clear the bottlenecks", the OpenAI planner said one blocked card waited on the wrong card and proposed relinking it. Tools now spell out the card each blocked card waits on (title and status, from the cleaned shareable board only), `checkFinish` drops any link on a card that already waits on one, and the prompt says waits-on is a fact to read, never guess (agent-v3). Fresh-context review: clean; its suggested sealed-card test is added.
 
 ## Built-in reader: owner named mid line (2026-12-05)
-- The built-in reader now finds an owner whose name starts any sentence in a line, not only the first ("Reminder goes out Monday. Dana Ortiz sends it by December 8"). Before, 5 of the 7 Granola sample proposals showed "Owner not stated" although the notes named the person. "Priya Shah owns the guide" now gives "Priya Shah", not "Shah".
-- Labels never become owners: "Legal will", "The Team will" and "Monday will" stay blank ("The", "A" and "An" joined the not-a-name list).
-- Tests first (watched to fail), `npm run verify` green (805 tests), `npm run eval` unchanged: 3 known safety failures, 91% items found, 90% quality.
+- The built-in reader now finds an owner whose name starts a later sentence in a line ("Reminder goes out Monday. Dana Ortiz sends it by December 8"), but only when the notes show that name is a person: a transcript speaker, or a name on an `Attendees:` (or `Participants:`) line. Anything else stays blank, so a topic like "Open Enrollment will start Monday" never becomes an owner (Mo's review). "Priya Shah owns the guide" gives "Priya Shah", not "Shah".
+- The Granola sample meetings now open with an `Attendees:` line, so the 5 named owners that showed "Owner not stated" are filled on camera.
+- Labels and common HR topic words never become owners, at the start of a line too: "Legal will", "The Team will", "Monday will", "Open Enrollment will", "Benefits Fair will" stay blank. Before this, a line opening with "Open Enrollment will" gave "Open" on main.
+- Tests first (watched to fail, including Mo's probe line), `npm run verify` green (810 tests), `npm run eval` unchanged: 3 known safety failures, 91% items found, 90% quality.
 - Found in the Task 2 judge walkthrough by Akbari (Group 40).

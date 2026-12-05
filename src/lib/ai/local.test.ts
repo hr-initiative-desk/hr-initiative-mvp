@@ -152,6 +152,27 @@ describe("built-in reader finds an owner named mid line", () => {
     expect(owner(/same-day setup plan/)).toBeNull();
   });
 
+  it("never takes a topic as the owner (Mo's review of PR 76)", async () => {
+    const ps = await read([
+      "Open Enrollment will start Monday and needs a lead.",
+      "- Kit is old. Open Enrollment will start Monday and needs a lead.",
+      "- Prizes are ready. Benefits Fair will run on Friday, December 11.",
+      "- Room is booked. Wellness Week will open by December 14.",
+    ].join("\n"));
+    expect(ps.length).toBeGreaterThan(0);
+    for (const p of ps) expect(p.owner.name).toBeNull();
+  });
+
+  it("takes a mid line name only when the notes list that person as an attendee or a speaker", async () => {
+    const unlisted = await read("- Reminder email goes out Monday. Dana Ortiz sends it by December 8.");
+    expect(unlisted[0]?.owner.name).toBeNull();
+    const listed = await read("Attendees: Dana Ortiz, Marcus Lee\n- Reminder email goes out Monday. Dana Ortiz sends it by December 8.");
+    expect(listed[0]?.owner.name).toBe("Dana Ortiz");
+    expect(listed.some((p) => /Attendees/.test(p.title))).toBe(false);
+    const spoke = await read("Dana Ortiz: I can pull the census file.\nSam Okafor: Email goes out Monday. Dana sends it by December 8.");
+    expect(spoke.find((p) => /goes out Monday/.test(p.source_quote))?.owner.name).toBe("Dana Ortiz");
+  });
+
   it("never takes a label or a team as the owner mid line", async () => {
     const ps = await read([
       "- The draft is late. Legal will review the new state notices by December 11.",
