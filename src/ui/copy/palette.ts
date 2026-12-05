@@ -20,6 +20,8 @@ export const palette = {
     sampleHint: "Fills Intake with the open enrollment kickoff notes",
     demo: "Load the demo desk",
     tour: "Start the guided tour",
+    aiLog: "See what the AI did",
+    aiLogHint: "Each AI call, what it caught, and what people decided",
     dark: "Switch to dark mode",
     light: "Switch to light mode",
     shortcuts: "Show keyboard shortcuts",

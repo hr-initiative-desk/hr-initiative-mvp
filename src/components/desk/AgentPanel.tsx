@@ -55,8 +55,11 @@ export default function AgentPanel({ now }: { now: Date }) {
     const cards = new Map([...byRef.entries()].map(([r, i]) => [r, { id: i.id, title: i.title }]));
     setBusy(true); setErr(null); setRun(null); setState({}); setGoal(t);
     try {
+      const t0 = Date.now();
       const res = await fetch("/api/agent", { method: "POST", signal: ctl.signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ goal: t, today: iso(now), board, local: desk.outage || undefined }) });
       const j = await res.json().catch(() => null);
+      const by = j?.by === "claude" || j?.by === "openai" || j?.by === "local" ? j.by : null;
+      desk.logAi({ kind: "agent", ok: res.ok && j?.ok === true, ms: Date.now() - t0, by, fellBack: false, steps: Array.isArray(j?.steps) ? j.steps.length : undefined });
       if (res.status === 422) { setErr(a.sensitive); return; }
       if (!res.ok || !j?.ok) { setErr(a.failed); return; }
       const r: Run = { goal: t, by: j.by, steps: j.steps, finish: j.finish, dropped: j.dropped, cards };

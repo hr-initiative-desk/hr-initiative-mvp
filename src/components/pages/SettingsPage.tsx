@@ -9,6 +9,7 @@ import { Button, Chip, Empty, Field, PageHeader, Panel, Row, Rows, fieldClass } 
 import { Conflict } from "@/lib/data/types";
 import MeetingSources from "@/components/desk/MeetingSources";
 import AreasPanel from "@/components/desk/AreasPanel";
+import AiActivity from "@/components/desk/AiActivity";
 import { errorCode } from "@/lib/data/convex";
 import { copy } from "@/ui/copy";
 
@@ -126,6 +127,8 @@ export default function SettingsPage() {
             </ul>
             <p className="mt-4 rounded-lg border border-line bg-stone px-3 py-2 text-sm text-muted">{c.shareable(desk.shareable, visible)}</p>
           </Panel>
+
+          <AiActivity />
 
           <Panel title={c.sessionTitle} icon={UserRound} id="session">
             <p className="text-ink-body">
