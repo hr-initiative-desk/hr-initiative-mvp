@@ -10,7 +10,7 @@ import { ProjectDot, ProjectPicker, projectLabel } from "@/components/desk/Proje
 import { inProject, projectOf } from "@/lib/projects/summary";
 import { people, topThree } from "@/lib/ask/answer";
 import { useNow } from "@/components/desk/useNow";
-import { Button, Chip, Empty, FunctionChip, PageHeader, Panel } from "@/ui/kit";
+import { Button, Chip, CountUp, Empty, FunctionChip, PageHeader, Panel } from "@/ui/kit";
 import { clock, shortDate } from "@/ui/format";
 import type { Item, ItemEvent, ItemStatus } from "@/lib/data/types";
 import { copy } from "@/ui/copy";
@@ -200,7 +200,7 @@ export default function WorkPage() {
                 <h2 className={`flex items-center gap-2 font-bold ${sealedLane ? "text-porphyry" : "text-ink"}`}>
                   {sealedLane ? <Lock size={16} aria-hidden /> : null}
                   {lane.name}
-                  <span className="ml-auto text-sm font-medium text-muted tabular-nums">{list.length}</span>
+                  <span className="ml-auto text-sm font-medium text-muted tabular-nums"><CountUp value={list.length} /></span>
                 </h2>
                 {sealedLane ? <p className="mt-1 text-xs text-muted">{desk.viewerIsColleague ? copy.desk.sealedHiddenNote : copy.lanes.sealedNote}</p> : null}
                 {list.length === 0 ? <p className="mt-3 text-sm text-muted">{copy.desk.nothingInLane}</p> : (
