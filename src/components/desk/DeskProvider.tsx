@@ -100,6 +100,9 @@ export type DeskState = {
   setDraft(d: Partial<Draft>): void;
   /** Every project with counts (readable items only, so a colleague never sees sealed work counted). */
   projects: ProjectSummary[];
+  /** The card open in the drawer, if any (only ever a card in `items`, so only one the viewer can read). */
+  openId: string | null;
+  openItem(id: string | null): void;
   /** The project picked in the rail; null shows every project. */
   project: string | null;
   setProject(p: string | null): void;
@@ -155,6 +158,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
 
   const [draft, setDraftState] = useState<Draft>({ title: "", date: "", notes: "", project: "" });
   const [project, setProject] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [readers, setReaders] = useState<Reader[]>(["local"]);
   const [reader, setReader] = useState<Reader>("local");
@@ -172,6 +176,8 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [proposals, setProposals] = useState<StoredProposal[]>([]);
   const [items, setItems] = useState<Item[]>([]);
+  // A card that leaves the viewer's board (sealed, unshared) closes the drawer for good, so it never reopens on its own.
+  if (openId && !items.some((i) => i.id === openId)) setOpenId(null);
   const [history, setHistory] = useState<Record<string, ItemEvent[]>>({});
   const [lastEvent, setLastEvent] = useState<Record<string, ItemEvent | undefined>>({});
   const [shareable, setShareable] = useState(0);
@@ -372,12 +378,13 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     mode: live ? "live" : joining ? "joining" : repo ? "guest" : "loading",
     live, repo, workspaceId: meta?.workspaceId ?? null,
     actor, personName: live ? live.me.name : null,
-    who, setWho: (w) => { setWhoState(w); setShareableItems([]); setNotice(null); }, other,
+    who, setWho: (w) => { setWhoState(w); setShareableItems([]); setNotice(null); setOpenId(null); }, other,
     viewerIsColleague: !live && who === "colleague",
     members, nameOf,
     meetings, proposals, items, history, lastEvent, shareable, shareableItems, invited, sharedLocal: meta?.shared ?? [], pendingShares,
     draft, setDraft: (d) => setDraftState((s) => ({ ...s, ...d })),
     projects, project: picked, setProject,
+    openId: openId && items.some((i) => i.id === openId) ? openId : null, openItem: setOpenId,
     loadSample: () => setDraftState({ notes: SEED_MEETING.notes, title: SEED_MEETING.title, date: SEED_MEETING.meetingDate, project: copy.projects.sampleProject }),
     readers, reader, setReader, outage, setOutage, handOpen, setHandOpen,
     busy, pending, notice, say: setNotice,

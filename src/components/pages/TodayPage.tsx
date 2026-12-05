@@ -90,7 +90,7 @@ export default function TodayPage() {
                       {late > 0 ? <Chip tone="danger" icon={Clock}>{copy.desk.overdue(late)}</Chip> : null}
                       {!i.ownerName ? <Chip tone="warn" icon={User}>{copy.desk.ownerBlank}</Chip> : null}
                       {!i.dueDate ? <Chip tone="warn" icon={Clock}>{copy.desk.dueBlank}</Chip> : null}
-                    </>} actions={<Link href="/work" aria-label={copy.nav.work} className="inline-flex size-9 items-center justify-center rounded-lg border border-line-strong bg-raised text-ink hover:bg-stone"><ArrowRight size={16} aria-hidden /></Link>} />
+                    </>} actions={<Button variant="icon" size="sm" icon={ArrowRight} aria-label={copy.drawer.open(i.title)} title={copy.drawer.open(i.title)} onClick={() => desk.openItem(i.id)} />} />
                   );
                 })}
               </Rows>

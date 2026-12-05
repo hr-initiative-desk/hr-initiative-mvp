@@ -10,6 +10,7 @@ import type { LucideIcon } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import AuthControls from "@/components/AuthControls";
 import { RailProjects } from "@/components/desk/Projects";
+import ItemDrawer from "@/components/desk/ItemDrawer";
 import { backendMode } from "@/lib/config";
 import { useMode } from "@/components/shell/useMode";
 import { copy } from "@/ui/copy";
@@ -146,6 +147,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             </p>
             {children}
           </main>
+          <ItemDrawer />
         </div>
       </div>
     </>

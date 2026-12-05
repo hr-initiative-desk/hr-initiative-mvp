@@ -30,7 +30,9 @@ function ItemCard({ i }: { i: Item }) {
   const others = desk.live ? desk.members.filter((m) => m.userId !== desk.actor.id) : [{ userId: desk.other.id, name: desk.other.name }];
   return (
     <li data-testid="item" className="rounded-xl border border-line bg-raised p-3.5 shadow-1">
-      <p className="font-semibold leading-snug text-ink">{i.title}</p>
+      <p className="font-semibold leading-snug text-ink">
+        <button onClick={() => desk.openItem(i.id)} title={copy.drawer.open(i.title)} className="text-left underline-offset-2 hover:underline">{i.title}</button>
+      </p>
       {proj ? <p className="mt-1 flex items-center gap-1.5 text-xs text-muted"><ProjectDot p={proj} />{projectLabel(proj)}</p> : null}
       <div className="mt-2 flex flex-wrap gap-1.5">
         <FunctionChip fn={i.hrFunction} />

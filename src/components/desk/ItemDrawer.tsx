@@ -1,0 +1,85 @@
+"use client";
+
+// The card drawer from the Version 3 mockup: one card in full, with the words from the notes it came from,
+// who is named on it, and its history. A native <dialog> gives focus trapping, Escape and an inert page for free.
+// It only ever opens a card that is in the viewer's readable list, so a sealed card never opens for someone who cannot read it.
+import { useEffect, useRef } from "react";
+import { Clock, Lock, User, X } from "lucide-react";
+import { useDesk } from "@/components/desk/DeskProvider";
+import ItemHistory from "@/components/desk/ItemHistory";
+import { ProjectDot, projectLabel } from "@/components/desk/Projects";
+import { Button, Chip, FunctionChip, Quote } from "@/ui/kit";
+import { projectOf } from "@/lib/projects/summary";
+import { ROLE_ORDER } from "@/lib/people/web";
+import { shortDate } from "@/ui/format";
+import { copy } from "@/ui/copy";
+
+const laneName = (s: string) => (s === "in_progress" ? copy.lanes.inProgress : s === "done" ? copy.lanes.done : copy.lanes.open);
+
+export default function ItemDrawer() {
+  const desk = useDesk();
+  const ref = useRef<HTMLDialogElement>(null);
+  const item = desk.openId ? desk.items.find((i) => i.id === desk.openId) : undefined;
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (item && !d.open) d.showModal();
+    if (!item && d.open) d.close();
+  }, [item]);
+
+  const proj = item ? desk.projects.find((p) => p.key === projectOf(item)) : undefined;
+  const r = item?.roles;
+  const named = r ? ROLE_ORDER.map((k) => {
+    const names = k === "responsible" ? [r.responsible] : k === "approve" ? [r.approve] : r[k];
+    const list = names.filter((n): n is string => !!n);
+    return list.length ? { k, list } : null;
+  }).filter((x): x is { k: (typeof ROLE_ORDER)[number]; list: string[] } => !!x) : [];
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby="drawer-title"
+      onClose={() => desk.openItem(null)}
+      onClick={(e) => { if (e.target === ref.current) desk.openItem(null); }}
+      className="drawer fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-[min(440px,100vw)] max-w-none overflow-y-auto border-l border-line bg-raised p-0 text-ink shadow-2 backdrop:bg-[rgb(22_24_28/0.35)]"
+    >
+      {item ? (
+        <div className="flex min-h-full flex-col gap-4 p-5">
+          <div className="flex items-start justify-between gap-3">
+            <h2 id="drawer-title" className="text-xl font-bold leading-snug">{item.sealed ? <Lock size={18} aria-hidden className="mr-1.5 inline align-[-2px] text-porphyry" /> : null}{item.title}</h2>
+            <Button variant="icon" size="sm" icon={X} aria-label={copy.drawer.close} onClick={() => desk.openItem(null)} />
+          </div>
+          {proj ? <p className="-mt-2 flex items-center gap-1.5 text-sm text-muted"><ProjectDot p={proj} />{projectLabel(proj)}</p> : null}
+          <div className="flex flex-wrap gap-1.5">
+            <FunctionChip fn={item.hrFunction} />
+            <Chip tone={item.sealed ? "seal" : "neutral"}>{laneName(item.status)}</Chip>
+            {item.ownerName ? <Chip icon={User}>{item.ownerName}</Chip> : <Chip tone="warn" icon={User}>{copy.desk.ownerBlank}</Chip>}
+            {item.dueDate ? <Chip icon={Clock}>{copy.desk.dueOn(shortDate(item.dueDate)!)}</Chip> : <Chip tone="warn" icon={Clock}>{copy.desk.dueBlank}</Chip>}
+          </div>
+          {item.sealed ? <p className="rounded-lg border border-porphyry-line bg-porphyry-soft px-3 py-2 text-sm text-ink">{copy.drawer.sealedNote}</p> : null}
+          {item.detail ? <p className="text-[15px] text-ink-body">{item.detail}</p> : null}
+          <section aria-labelledby="drawer-source">
+            <h3 id="drawer-source" className="mb-1.5 text-sm font-semibold text-muted">{copy.drawer.source}</h3>
+            <Quote>{item.sourceQuote}</Quote>
+            <p className="mt-1.5 text-xs text-muted">{copy.drawer.sourceNote}</p>
+          </section>
+          {named.length ? (
+            <section aria-labelledby="drawer-roles">
+              <h3 id="drawer-roles" className="mb-1.5 text-sm font-semibold text-muted">{copy.drawer.roles}</h3>
+              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-[15px]">
+                {named.map(({ k, list }) => (
+                  <div key={k} className="contents"><dt className="text-muted">{copy.people.webRoles[k]}</dt><dd className="text-ink">{list.join(", ")}</dd></div>
+                ))}
+              </dl>
+            </section>
+          ) : null}
+          <section aria-labelledby="drawer-history">
+            <h3 id="drawer-history" className="text-sm font-semibold text-muted">{copy.drawer.history}</h3>
+            <ItemHistory events={desk.history[item.id] ?? []} nameOf={desk.nameOf} />
+          </section>
+        </div>
+      ) : null}
+    </dialog>
+  );
+}
