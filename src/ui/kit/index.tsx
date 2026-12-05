@@ -7,6 +7,7 @@ import { copy } from "@/ui/copy";
 import { CountUp } from "./CountUp";
 
 export { CountUp };
+export { ProgressRing } from "./ProgressRing";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 

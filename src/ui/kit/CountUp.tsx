@@ -6,9 +6,10 @@ import { useEffect, useRef, useState } from "react";
 const MS = 600;
 const ease = (t: number) => 1 - (1 - t) ** 3;
 
-export function CountUp({ value }: { value: number }) {
-  const [shown, setShown] = useState(value);
-  const from = useRef(value);
+/** `from` lets a number count up from a start on first paint (the ring counts from 0 as it draws). */
+export function CountUp({ value, from: start0 }: { value: number; from?: number }) {
+  const [shown, setShown] = useState(start0 ?? value);
+  const from = useRef(start0 ?? value);
   useEffect(() => {
     const start = from.current;
     from.current = value;
