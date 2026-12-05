@@ -1,4 +1,4 @@
-// Accessibility sweep with axe-core: every page, light and dark, at 1280 and 390 px, on the guest demo desk.
+// Accessibility sweep with axe-core (TONE=warm or TONE=contrast scans that color tone too): every page, light and dark, at 1280 and 390 px, on the guest demo desk.
 // Usage: npm run a11y:live [-- https://other-url]. Needs Playwright with Chromium, like e2e:live.
 // Defaults to the live app. Also scans the quick yes offer and list, the pressure map and due radar (tooltip and enlarged view), an open card drawer and a tour stop. Exits 1 on any violation.
 import { readFileSync } from "node:fs";
@@ -24,7 +24,7 @@ for (const mode of ["light", "dark"]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     await page.goto(`${BASE}/?demo=1`);
     await page.waitForTimeout(2500);
-    await page.evaluate((m) => { localStorage.setItem("hrid-mode", m); localStorage.setItem("hrid-tour-seen", "1"); }, mode);
+    await page.evaluate(([m, t]) => { localStorage.setItem("hrid-mode", m); localStorage.setItem("hrid-tour-seen", "1"); if (t) localStorage.setItem("hrid-tone", t); }, [mode, process.env.TONE || ""]);
     for (const path of PAGES) {
       await page.goto(BASE + path);
       await page.waitForTimeout(1800);

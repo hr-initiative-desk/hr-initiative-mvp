@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Accessibility, Check, Moon, Sun, X } from "lucide-react";
 import { useMode } from "@/components/shell/useMode";
 import { TEXT_SIZES, useTextSize } from "@/components/shell/useTextSize";
+import { TONES, useTone } from "@/components/shell/useTone";
 import { a11y } from "@/ui/copy/a11y";
 import { copy } from "@/ui/copy";
 
@@ -21,6 +22,7 @@ export default function A11yMenu({ compact = false }: { compact?: boolean }) {
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
   const [size, setSize] = useTextSize();
   const [mode, toggleMode] = useMode();
+  const [tone, setTone] = useTone();
   const box = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -47,7 +49,7 @@ export default function A11yMenu({ compact = false }: { compact?: boolean }) {
           if (!open && !compact && btn.current) { const r = btn.current.getBoundingClientRect(); setAt({ left: r.left, top: r.bottom + 8 }); }
           setOpen(!open);
         }}
-        aria-label={compact ? a11y.buttonLabel(size, modeName ?? "") : undefined} title={a11y.button}
+        aria-label={compact ? a11y.buttonLabel(size, modeName ?? "", tone === "standard" ? "" : a11y.tone[tone]) : undefined} title={a11y.button}
         className={compact
           ? "inline-flex size-9 cursor-pointer items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted transition-colors duration-150 hover:bg-rail-2 hover:text-on-rail active:bg-rail-sel aria-expanded:border-rail-line aria-expanded:bg-rail-sel aria-expanded:text-on-rail"
           : "flex min-h-[38px] w-full cursor-pointer items-center gap-2.5 rounded-lg border border-[#2E3239] px-2.5 text-sm text-on-rail-muted transition-colors duration-150 hover:bg-rail-2 hover:text-on-rail active:bg-rail-sel aria-expanded:border-rail-line aria-expanded:bg-rail-sel aria-expanded:text-on-rail"}>
@@ -84,6 +86,16 @@ export default function A11yMenu({ compact = false }: { compact?: boolean }) {
               </button>
             ))}
           </div>
+          <p className="mt-3 text-sm font-semibold">{a11y.colors}</p>
+          <div role="group" aria-label={a11y.colors} className="mt-1.5 grid grid-cols-3 gap-1.5">
+            {TONES.map((t) => (
+              <button key={t} type="button" aria-pressed={tone === t} onClick={() => setTone(t)} className={pick(tone === t)}>
+                <span className="flex items-center gap-0.5 text-sm font-semibold">{tone === t ? <Check size={12} aria-hidden /> : null}{a11y.tone[t]}</span>
+                <span className="text-xs text-muted">{a11y.toneNote[t]}</span>
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-sm text-muted">{a11y.colorsHint}</p>
         </div>
       ) : null}
     </div>
