@@ -51,7 +51,7 @@ export function QuickYes({ tr, list, onReview }: { tr: Trust; list: StoredPropos
           <p className="mt-1 text-sm text-muted">{t.quickNote}</p>
           <ul className="mt-3 grid gap-1.5">
             {list.map((p) => (
-              <li key={p.id}>
+              <li key={p.id} data-land={p.id} data-land-name={p.data.title}>
                 <label className="grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 rounded-lg border border-line bg-raised px-3 py-2 hover:bg-surface">
                   <input type="checkbox" className="mt-1 size-4 accent-[var(--laurel)]" checked={!off.has(p.id)} onChange={(e) => setOff((s) => { const n = new Set(s); if (e.target.checked) n.delete(p.id); else n.add(p.id); return n; })} />
                   <span className="min-w-0">

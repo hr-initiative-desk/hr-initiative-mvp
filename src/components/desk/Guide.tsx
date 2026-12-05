@@ -63,7 +63,7 @@ export function GuideSwitch() {
         onClick={() => setGuide(!s.on)}
         title={g.switchHint}
         data-state={tone}
-        className="group inline-flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg border border-line-strong bg-raised py-1 pl-2 pr-2.5 text-[15px] font-semibold text-ink transition-colors duration-150 hover:border-muted hover:bg-stone active:bg-stone-2"
+        className="group inline-flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg border border-line-strong bg-raised py-1 pl-2 pr-2.5 text-[0.9375rem] font-semibold text-ink transition-colors duration-150 hover:border-muted hover:bg-stone active:bg-stone-2"
       >
         <Hand size={18} aria-hidden className={s.on ? "text-laurel-ink" : "text-muted"} />
         {g.switchLabel}
@@ -120,7 +120,7 @@ export function GuidePicker() {
         <Button variant="icon" size="sm" icon={X} aria-label={g.close} onClick={() => emit({ picker: false })} />
       </div>
       {s.note ? <p className="mt-2 rounded-lg border border-laurel/40 bg-laurel-soft px-3 py-2 text-sm text-ink">{s.note}</p> : null}
-      <p className="mt-1 text-[15px] text-ink-body">{g.pickerBody}</p>
+      <p className="mt-1 text-[0.9375rem] text-ink-body">{g.pickerBody}</p>
 
       <button type="button" data-guide-first onClick={() => runTask(next.task, next.why)}
         className="mt-4 grid w-full cursor-pointer grid-cols-[40px_minmax(0,1fr)] items-center gap-3 rounded-xl border border-laurel/50 bg-laurel-soft p-3 text-left transition-colors duration-150 hover:border-laurel active:bg-stone-2">
@@ -142,7 +142,7 @@ export function GuidePicker() {
         {TASK_ORDER.map((k) => (
           <li key={k}>
             <button type="button" onClick={() => runTask(k)} className="w-full cursor-pointer rounded-lg border border-line bg-raised px-3 py-2.5 text-left transition-colors duration-150 hover:border-muted hover:bg-stone active:bg-stone-2">
-              <b className="block text-[15px] text-ink">{g.task[k].name}</b>
+              <b className="block text-[0.9375rem] text-ink">{g.task[k].name}</b>
               <span className="text-sm text-muted">{g.task[k].blurb}</span>
             </button>
           </li>
@@ -369,12 +369,12 @@ export function GuideOverlay() {
       <div ref={card} role="dialog" aria-modal="false" aria-labelledby="guide-title" data-testid="guide-card"
         className="fixed z-[96] w-[min(380px,calc(100vw-24px))] rounded-xl border border-line bg-raised p-[18px] text-ink shadow-2"
         style={cardPos && placed ? cardPos : { left: 12, bottom: 12, visibility: "hidden" }}>
-        <p className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-muted">
+        <p className="flex flex-wrap items-center gap-2 text-[0.8125rem] font-semibold text-muted">
           <span>{words.name}</span><span aria-hidden>{g.sep}</span><span>{g.stepOf(k + 1, steps.length)}</span>
           {step.kind === "yours" ? <span className="rounded-[2px] border border-laurel bg-laurel-soft px-1.5 text-xs leading-5 text-laurel-ink">{g.yourTurn}</span> : null}
           {step.kind === "do" ? <span className="rounded-[2px] border border-ok bg-ok-soft px-1.5 text-xs leading-5 text-ok">{g.didIt}</span> : null}
         </p>
-        <p id="guide-title" aria-live="polite" className="mt-2 text-[17px] leading-relaxed text-ink">{step.say}</p>
+        <p id="guide-title" aria-live="polite" className="mt-2 text-[1.0625rem] leading-relaxed text-ink">{step.say}</p>
         {missing ? <p className="mt-2 text-sm text-muted">{g.missing}</p> : null}
         {s.note && k === 0 ? <p className="mt-2 text-sm text-ink-body">{s.note}</p> : null}
         <ol aria-label={g.progress} className="mt-3 flex gap-1.5">

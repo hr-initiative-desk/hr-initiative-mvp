@@ -22,7 +22,7 @@ async function run(browser, width) {
   await page.getByRole("button", { name: "Clear the bottlenecks" }).click();
   await page.locator("[data-testid=agent-run]").waitFor({ timeout: 90_000 });
   const ms = Date.now() - t0;
-  const by = await page.locator("[data-testid=agent-run]").getByText(/Planned by/).innerText();
+  const by = await page.locator("[data-testid=agent-run]").getByText(/AI-drafted plan|Built-in planner/).innerText();
   check(`${tag}: the agent plans`, true, `${by}, ${ms} ms`);
   const steps = await page.locator("[data-testid=agent-run] ol li").count();
   check(`${tag}: it shows the tool steps it took`, steps >= 1, `${steps}`);

@@ -315,3 +315,22 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
 .guide-tap { animation: guide-tap .5s ease-out forwards; }
 .guide-hand { animation: guide-press .32s ease-out; transform-origin: 36% 8%; }
 @media (prefers-reduced-motion: reduce) { .guide-tap, .guide-hand { animation: none; } .guide-tap { opacity: 0; } }
+
+/* Landing (src/components/shell/Landing.tsx): the thing a click was about gets a post-it fill and a full hairline
+   that fade after a few seconds. No side stripe, no lift. Under reduced motion it stays still and simply clears. */
+@keyframes land-glow {
+  0%, 60% { background-color: var(--warn-soft); outline-color: var(--warn); }
+  100% { outline-color: transparent; }
+}
+[data-landed] { outline: 2px solid transparent; outline-offset: 3px; border-radius: 12px; animation: land-glow 3s ease-out both; }
+[data-landed]:focus { outline-style: solid; }
+@media (prefers-reduced-motion: reduce) {
+  [data-landed] { animation: none !important; background-color: var(--warn-soft); outline-color: var(--warn); }
+}
+
+/* Text size (Accessibility menu): the root size scales every rem, so text and spacing grow together. */
+:root[data-text="112"] { font-size: 112.5%; }
+:root[data-text="125"] { font-size: 125%; }
+:root[data-text="150"] { font-size: 150%; }
+/* With bigger text a long chip may wrap onto a second line instead of running past the edge of its card. */
+:root[data-text] [data-chip] { white-space: normal; }

@@ -132,7 +132,7 @@ function ProfileDialog({ start, onClose }: { start: Profile | null; onClose: () 
               const on = areas.includes(a);
               return (
                 <button key={a} type="button" aria-pressed={on} onClick={() => toggle(a)}
-                  className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[2px] border px-2.5 text-[13px] font-semibold transition-colors ${on ? "border-laurel bg-laurel-soft text-laurel-ink" : "border-line-strong bg-raised text-ink-body hover:border-muted hover:bg-stone active:bg-stone-2"}`}>
+                  className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[2px] border px-2.5 text-[0.8125rem] font-semibold transition-colors ${on ? "border-laurel bg-laurel-soft text-laurel-ink" : "border-line-strong bg-raised text-ink-body hover:border-muted hover:bg-stone active:bg-stone-2"}`}>
                   {areaName(a)}
                 </button>
               );

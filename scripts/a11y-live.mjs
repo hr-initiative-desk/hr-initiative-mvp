@@ -90,7 +90,7 @@ for (const mode of ["light", "dark"]) {
     await page.goto(`${BASE}/work`);
     await page.waitForTimeout(1500);
     await page.getByRole("button", { name: "Board", exact: true }).click();
-    await page.locator("[data-testid=item] button").first().click();
+    await page.locator("[data-testid=item] button:not([data-grab])").first().click();
     await page.waitForTimeout(600);
     await scan(page, `${mode} ${width} card drawer`);
     await page.keyboard.press("Escape");

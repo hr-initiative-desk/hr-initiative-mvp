@@ -126,7 +126,7 @@ export default function AgentPanel({ now }: { now: Date }) {
         {run ? (
           <div className="mt-3 flex flex-col gap-4 rounded-lg border border-line bg-stone p-4" data-testid="agent-run">
             <div className="flex flex-wrap items-center gap-2">
-              <Chip tone="laurel" icon={Workflow}>{a.by[run.by]}</Chip>
+              <Chip tone={run.by === "local" ? "neutral" : "laurel"} icon={run.by === "local" ? Workflow : Sparkles}>{a.by[run.by]}</Chip>
               <span className="text-sm text-muted">&ldquo;{run.goal}&rdquo;</span>
               {speaking ? (
                 <Button size="sm" icon={Square} onClick={voice.stop} className={`ml-auto ${LIVE}`}>{voice.state === "loading" ? copy.voice.loading : copy.voice.speaking}. {copy.voice.stop}</Button>
@@ -134,7 +134,7 @@ export default function AgentPanel({ now }: { now: Date }) {
                 <Button size="sm" variant="ghost" icon={Volume2} className="ml-auto" onClick={() => { const s = speakable(run.finish.summary); if (s.ok) void voice.speak(s.text); }}>{copy.voice.read}</Button>
               ) : null}
             </div>
-            <p className="text-[15px] text-ink">{run.finish.summary || a.nothing}</p>
+            <p className="text-[0.9375rem] text-ink">{run.finish.summary || a.nothing}</p>
 
             {run.steps.length ? (
               <div>
@@ -188,7 +188,7 @@ export default function AgentPanel({ now }: { now: Date }) {
                     return (
                       <li key={k} className="rounded-lg border border-line bg-raised p-3" data-testid="agent-draft">
                         <p className="text-sm font-semibold text-muted">{a.to(d.to)}</p>
-                        <p className="mt-1 whitespace-pre-wrap text-[15px] text-ink">{d.text}</p>
+                        <p className="mt-1 whitespace-pre-wrap text-[0.9375rem] text-ink">{d.text}</p>
                         {quotes.length ? <div className="mt-2 flex flex-col gap-1.5"><p className="text-xs font-semibold text-muted">{fu.source}</p>{quotes.map((q, n) => <Quote key={n}>{q}</Quote>)}</div> : null}
                         <div className="mt-2 flex flex-wrap items-center gap-2">
                           <Button size="sm" icon={ClipboardCopy} aria-label={a.copyFor(d.to)} onClick={async () => { try { await navigator.clipboard.writeText(full); setCopied(k); setTimeout(() => setCopied(null), 2500); } catch { /* clipboard blocked */ } }}>{a.copy}</Button>

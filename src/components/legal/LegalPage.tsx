@@ -14,8 +14,8 @@ export default function LegalPage({ title, lede, sections }: { title: string; le
       <div className="flex max-w-[78ch] flex-col gap-4">
         {sections.map((s) => (
           <Panel key={s.h} title={s.h}>
-            {s.p?.map((t) => <p key={t} className="text-[15px] leading-relaxed text-ink-body">{t}</p>)}
-            {s.ul ? <ul className="flex list-disc flex-col gap-2 pl-5 text-[15px] leading-relaxed text-ink-body">{s.ul.map((t) => <li key={t}>{t}</li>)}</ul> : null}
+            {s.p?.map((t) => <p key={t} className="text-[0.9375rem] leading-relaxed text-ink-body">{t}</p>)}
+            {s.ul ? <ul className="flex list-disc flex-col gap-2 pl-5 text-[0.9375rem] leading-relaxed text-ink-body">{s.ul.map((t) => <li key={t}>{t}</li>)}</ul> : null}
           </Panel>
         ))}
         <p className="text-sm text-muted">{legal.updated}</p>
