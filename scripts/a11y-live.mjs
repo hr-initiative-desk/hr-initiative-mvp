@@ -1,0 +1,52 @@
+// Accessibility sweep with axe-core: every page, light and dark, at 1280 and 390 px, on the guest demo desk.
+// Usage: npm run a11y:live [-- https://other-url]. Needs Playwright with Chromium, like e2e:live.
+// Defaults to the live app. Also scans the pressure map, an open card drawer and a tour stop. Exits 1 on any violation.
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+const axe = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
+const BASE = process.argv[2] ?? process.env.E2E_URL ?? "https://hr-initiative-mvp.vercel.app";
+const PAGES = ["/", "/intake", "/work", "/people", "/room", "/settings"];
+
+async function scan(page, label) {
+  await page.addScriptTag({ content: axe });
+  const found = await page.evaluate(async () => (await window.axe.run(document, { resultTypes: ["violations"] })).violations.map((v) => `${v.id} (${v.impact}) x${v.nodes.length}: ${v.nodes[0]?.target.join(" ")}`));
+  total += found.length;
+  console.log(`${found.length ? "FAIL" : "PASS"}  ${label}${found.length ? `\n      ${found.join("\n      ")}` : ""}`);
+}
+
+let total = 0;
+const browser = await chromium.launch();
+for (const mode of ["light", "dark"]) {
+  for (const width of [1280, 390]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    await page.goto(`${BASE}/?demo=1`);
+    await page.waitForTimeout(2500);
+    await page.evaluate((m) => { localStorage.setItem("hrid-mode", m); localStorage.setItem("hrid-tour-seen", "1"); }, mode);
+    for (const path of PAGES) {
+      await page.goto(BASE + path);
+      await page.waitForTimeout(1800);
+      await scan(page, `${mode} ${width} ${path}`);
+    }
+    // States a page load does not show.
+    await page.goto(`${BASE}/work`);
+    await page.waitForTimeout(1500);
+    await page.getByRole("button", { name: "Pressure map", exact: true }).click();
+    await page.waitForTimeout(1500);
+    await scan(page, `${mode} ${width} /work pressure map`);
+    await page.getByRole("button", { name: "Board", exact: true }).click();
+    await page.locator("[data-testid=item] button").first().click();
+    await page.waitForTimeout(600);
+    await scan(page, `${mode} ${width} card drawer`);
+    await page.keyboard.press("Escape");
+    await page.locator("[data-tour-start]:visible").first().click();
+    await page.waitForTimeout(2000);
+    await scan(page, `${mode} ${width} tour stop`);
+    await page.close();
+  }
+}
+await browser.close();
+console.log(`\n${total} violations against ${BASE}`);
+process.exit(total ? 1 : 0);
