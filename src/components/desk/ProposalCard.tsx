@@ -2,7 +2,7 @@
 
 // One proposal waiting for a person's yes. Blanks stay blank and are flagged; the person can fill them before approving.
 import { useState } from "react";
-import { Check, Clock, Lock, Pencil, Sparkles, Unlock, User, X } from "lucide-react";
+import { Check, CheckCheck, Clock, Lock, Pencil, Sparkles, Undo2, Unlock, User, X } from "lucide-react";
 import { copy } from "@/ui/copy";
 import type { StoredProposal } from "@/lib/data/types";
 import { AreaSelect, Button, Chip, Field, FunctionChip, Quote, fieldClass } from "@/ui/kit";
@@ -13,6 +13,11 @@ import { suggestOwner } from "@/lib/people/suggest";
 import type { Profile } from "@/lib/people/profiles";
 import { areaName } from "@/ui/kit";
 import { profiles as pc } from "@/ui/copy/profiles";
+import { agentic as ac } from "@/ui/copy/agentic";
+import type { Fill } from "@/lib/agentic/level";
+
+/** What a person has set by hand on owner or date. undefined = nothing yet, so the notes (or an AI fill) show. "" = left blank on purpose. */
+export type Picks = { owner?: string; due?: string };
 
 export { topicOnly };
 
@@ -23,20 +28,38 @@ const TOPIC: Record<string, string> = { individual_employee: "One person", pay: 
 // On a phone the list becomes a stack: only the current proposal shows, and the stack bar on Intake steps through the rest.
 const STACK = { none: "", hidden: "max-sm:hidden", current: "max-sm:!border-t-0 max-sm:!pt-1 max-sm:motion-safe:animate-[land_.28s_cubic-bezier(.2,.8,.2,1)]" } as const;
 
-export default function ProposalCard({ p, n, busy, onApprove, onReject, onApproveShared, areas = [], stack, profiles = [] }: {
-  p: StoredProposal; n?: number; stack?: "current" | "hidden"; busy: boolean; onApprove: (edits?: Edits) => void; onReject: () => void; onApproveShared?: (edits?: Edits) => void; areas?: readonly string[];
+export default function ProposalCard({ p, n, busy, onApprove, onReject, onApproveShared, areas = [], stack, profiles = [], fill = {}, picks = {}, onPick, ready = false }: {
+  p: StoredProposal; n?: number; stack?: "current" | "hidden"; busy: boolean; onApprove: (edits?: Edits, byHand?: boolean) => void; onReject: () => void; onApproveShared?: (edits?: Edits) => void; areas?: readonly string[];
   /** R19 people profiles: when the notes name no owner, the card suggests one from these (a person still has to use it and approve). */
   profiles?: readonly Profile[];
+  /** The agentic dial's fills for this card (src/lib/agentic/level.ts). Empty at "Suggest", and always for sealed or personal cards. */
+  fill?: Fill;
+  /** Owner and date a person set by hand; kept by Intake so "Approve" buttons above the list approve what each card shows. */
+  picks?: Picks;
+  onPick?: (field: keyof Picks, value: string) => void;
+  /** Lined up at the "Line up" level: complete, safe, nothing flagged. Still waits for a person's yes. */
+  ready?: boolean;
 }) {
   const d = p.data;
   const sealed = d.sensitivity.level === "sealed";
   const [title, setTitle] = useState(d.title);
-  const [owner, setOwner] = useState(d.owner.name ?? "");
-  const [due, setDue] = useState(d.due.date ?? "");
+  // Owner and date: a person's pick wins, then what the notes said, then the AI fill. Derived, so turning the dial down
+  // takes an untouched fill away at once, and an Undo (a pick of "") keeps it away.
+  const [localPicks, setLocalPicks] = useState<Picks>({});
+  const pk = onPick ? picks : localPicks;
+  const pick = (field: keyof Picks, value: string) => (onPick ? onPick(field, value) : setLocalPicks((x) => ({ ...x, [field]: value })));
+  const aiOwner = pk.owner === undefined && !d.owner.name && fill.owner ? fill.owner : null;
+  const aiDue = pk.due === undefined && !d.due.date && fill.due ? fill.due : null;
+  const owner = pk.owner ?? d.owner.name ?? aiOwner?.name ?? "";
+  const due = pk.due ?? d.due.date ?? aiDue?.date ?? "";
+  const setOwner = (v: string) => pick("owner", v);
+  const setDue = (v: string) => pick("due", v);
+  const names = [...new Set([...profiles.map((x) => x.name), owner].filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const [area, setArea] = useState(d.hr_function as string);
   const [editing, setEditing] = useState(false);
   const [used, setUsed] = useState(false);
-  const hint = owner.trim() ? null : suggestOwner({ title: title.trim() || d.title, detail: d.detail, sourceQuote: d.source_quote, hrFunction: area, ownerName: owner }, profiles);
+  // After an Undo of an AI-filled owner the card stays ownerless: no suggestion box pops back up in its place.
+  const hint = owner.trim() || (pk.owner === "" && fill.owner) ? null : suggestOwner({ title: title.trim() || d.title, detail: d.detail, sourceQuote: d.source_quote, hrFunction: area, ownerName: owner }, profiles);
   const why = hint?.kind === "pick"
     ? hint.because === "area" ? pc.because.area(areaName(hint.area!)) : hint.because === "area_title" ? pc.because.area_title(areaName(hint.area!), hint.word!) : pc.because.title(hint.word!)
     : null;
@@ -49,6 +72,8 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
     if (area !== d.hr_function) e.hrFunction = area;
     return Object.keys(e).length ? e : undefined;
   };
+  // Whether a person changed anything. Approving untouched AI fills is not an edit for earned autonomy: the desk had it right.
+  const byHand = () => (title.trim() || d.title) !== d.title || area !== d.hr_function || (pk.owner !== undefined && pk.owner !== (d.owner.name ?? "")) || (pk.due !== undefined && pk.due !== (d.due.date ?? ""));
   const r = d.rasci;
   const roles = ([
     [copy.rasci.r, r.responsible ?? ""], [copy.rasci.a, r.approve ?? ""],
@@ -69,9 +94,34 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
         <div className="flex flex-wrap gap-1.5">
           <FunctionChip fn={area} />
           {sealed ? <Chip tone="seal" icon={Lock}>{topics ? copy.desk.sealedTopics(topics) : copy.desk.sealedBadge}</Chip> : null}
-          {owner ? <Chip icon={User}>{owner}</Chip> : <Chip tone="warn" icon={User}>{copy.desk.ownerBlank}</Chip>}
-          {due ? <Chip icon={Clock}>{copy.desk.dueOn(shortDate(due) ?? due)}</Chip> : <Chip tone="warn" icon={Clock}>{copy.desk.dueBlank}</Chip>}
+          {aiOwner ? null : owner ? <Chip icon={User}>{owner}</Chip> : <Chip tone="warn" icon={User}>{copy.desk.ownerBlank}</Chip>}
+          {aiDue ? null : due ? <Chip icon={Clock}>{copy.desk.dueOn(shortDate(due) ?? due)}</Chip> : <Chip tone="warn" icon={Clock}>{copy.desk.dueBlank}</Chip>}
+          {ready ? <span data-chip data-testid="ready" title={ac.readyHint} className="inline-flex items-center gap-1 rounded-[2px] border border-ai-mark bg-ai px-1.5 py-0.5 text-xs font-semibold text-ai-ink"><CheckCheck size={13} aria-hidden />{ac.ready}</span> : null}
         </div>
+        {aiOwner || aiDue ? (
+          <div data-testid="ai-filled" className="grid gap-2 rounded-lg border border-ai-mark/60 bg-ai px-3 py-2.5 text-sm text-ai-ink motion-safe:animate-[land_.28s_cubic-bezier(.2,.8,.2,1)]">
+            <p className="flex items-center gap-1.5 font-semibold"><Sparkles size={15} aria-hidden />{ac.filled}<span className="font-normal">{ac.kept}</span></p>
+            {aiOwner ? (
+              <div data-ai="owner" className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                <span className="inline-flex items-center gap-1 font-semibold"><User size={14} aria-hidden />{ac.owner}</span>
+                <select aria-label={ac.changeOwner} value={owner} disabled={busy} onChange={(e) => setOwner(e.target.value)} className="min-h-9 max-w-[14rem] cursor-pointer rounded-lg border border-ai-mark bg-raised px-2 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-stone disabled:cursor-default disabled:opacity-45">
+                  {names.map((x) => <option key={x} value={x}>{x}</option>)}
+                  <option value="">{ac.noOwner}</option>
+                </select>
+                <span className="min-w-0">{ac.ownerWhy(aiOwner.why, areaName(area))}</span>
+                <Button size="sm" variant="ghost" icon={Undo2} disabled={busy} aria-label={ac.undoOwner(aiOwner.name)} className="ml-auto text-ai-ink" onClick={() => setOwner("")}>{ac.undo}</Button>
+              </div>
+            ) : null}
+            {aiDue ? (
+              <div data-ai="due" className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                <span className="inline-flex items-center gap-1 font-semibold"><Clock size={14} aria-hidden />{ac.due}</span>
+                <input type="date" aria-label={ac.changeDue} value={due} disabled={busy} onChange={(e) => setDue(e.target.value)} className="min-h-9 cursor-pointer rounded-lg border border-ai-mark bg-raised px-2 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-stone disabled:cursor-default disabled:opacity-45" />
+                <span className="min-w-0">{ac.dueWhy(aiDue.why, aiDue.days)}</span>
+                <Button size="sm" variant="ghost" icon={Undo2} disabled={busy} aria-label={ac.undoDue} className="ml-auto text-ai-ink" onClick={() => setDue("")}>{ac.undo}</Button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
         {hint?.kind === "pick" ? (
           <div data-testid="owner-suggestion" className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border border-line bg-stone px-3 py-2 text-sm text-ink-body motion-safe:animate-[land_.28s_cubic-bezier(.2,.8,.2,1)]" title={pc.suggestRule}>
             <Sparkles size={15} aria-hidden className="shrink-0 text-laurel-ink" />
@@ -105,7 +155,7 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
           </ul>
         ) : null}
         <div className="flex flex-wrap gap-2">
-          <Button data-guide="approve" variant="primary" icon={Check} disabled={busy} onClick={() => onApprove(edits())}>{copy.desk.approve}</Button>
+          <Button data-guide="approve" variant="primary" icon={Check} disabled={busy} onClick={() => onApprove(edits(), byHand())}>{copy.desk.approve}</Button>
           {shareable ? <Button icon={Unlock} disabled={busy} onClick={() => onApproveShared!(edits())}>{copy.desk.approveShared}</Button> : null}
           <Button icon={X} disabled={busy} onClick={onReject}>{copy.desk.reject}</Button>
           <Button icon={Pencil} disabled={busy} aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? copy.desk.doneEditing : copy.desk.edit}</Button>

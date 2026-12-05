@@ -11,7 +11,12 @@ import { QuickYes, TrustOffer, areaName } from "@/components/desk/QuickYes";
 import { canGraduate, quickEligible } from "@/lib/trust/ledger";
 import { trust as trustCopy } from "@/ui/copy/trust";
 import { useDesk } from "@/components/desk/DeskProvider";
-import ProposalCard from "@/components/desk/ProposalCard";
+import ProposalCard, { type Picks } from "@/components/desk/ProposalCard";
+import { useAgentic } from "@/components/desk/useAgentic";
+import { useNow } from "@/components/desk/useNow";
+import { canFill, fillFor, ready as isReady, type Fill } from "@/lib/agentic/level";
+import { agentic as ac } from "@/ui/copy/agentic";
+import type { Edits } from "@/components/desk/DeskProvider";
 import HandItem from "@/components/desk/HandItem";
 import ImportFile, { useImport } from "@/components/desk/ImportFile";
 import DueRadar from "@/components/desk/DueRadar";
@@ -33,7 +38,29 @@ export default function IntakePage() {
   // "Review this one on its own" sends a quick-list proposal back to the full card, with Edit and Reject.
   const [pulled, setPulled] = useState<Set<string>>(new Set());
   const quick = proposals.filter((p) => !pulled.has(p.id) && quickEligible(p.data, tr.ledger));
-  const each = proposals.filter((p) => !quick.includes(p));
+  // The agentic dial (src/lib/agentic/level.ts): what the desk fills on each card, and what a person has set by hand.
+  // Picks live here, not in each card, so the approve buttons above the list approve exactly what each card shows.
+  const { level } = useAgentic();
+  const [picks, setPicks] = useState<Record<string, Picks>>({});
+  // Today, read after mount; until then nothing is filled, so a fill never flickers from one date to another.
+  const now = useNow();
+  const today = now ? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}` : null;
+  const meetingDate = new Map(desk.meetings.map((m) => [m.id, m.meetingDate]));
+  const fills = new Map<string, Fill>(proposals.map((p) => [p.id, today ? fillFor(p.data, { level, profiles: desk.profiles, meetingDate: meetingDate.get(p.meetingId), today }) : {}]));
+  const shown = (p: (typeof proposals)[number]) => {
+    const f = fills.get(p.id) ?? {}, k = picks[p.id] ?? {};
+    return { owner: k.owner ?? p.data.owner.name ?? f.owner?.name ?? "", due: k.due ?? p.data.due.date ?? f.due?.date ?? "" };
+  };
+  const editsFor = (p: (typeof proposals)[number]): Edits | undefined => {
+    const v = shown(p), e: Edits = {};
+    if ((v.owner.trim() || null) !== p.data.owner.name) e.ownerName = v.owner.trim() || null;
+    if ((v.due || null) !== p.data.due.date) e.dueDate = v.due || null;
+    return Object.keys(e).length ? e : undefined;
+  };
+  const readyIds = new Set(level === "lineup" ? proposals.filter((p) => { const v = shown(p); return isReady(p.data, v.owner, v.due); }).map((p) => p.id) : []);
+  // At "Line up", ready cards wait first; otherwise the order the notes gave.
+  const each = proposals.filter((p) => !quick.includes(p)).sort((a, b) => Number(readyIds.has(b.id)) - Number(readyIds.has(a.id)));
+  const readyList = each.filter((p) => readyIds.has(p.id) && canFill(p.data));
   const decided = async (p: (typeof proposals)[number], ok: Promise<boolean>, outcome: "clean" | "edited" | "rejected") => {
     const forKey = tr.key;
     if (await ok && tr.note(p, outcome, forKey)) desk.say({ tone: "warn", text: trustCopy.dropped(areaName(p.data.hr_function)) });
@@ -128,18 +155,33 @@ export default function IntakePage() {
           <div className="max-xl:order-last"><DueRadar /></div>
           </div>
         </div>
+        {/* Sized to what is waiting, not to the tall left column: at xl it no longer stretches, it stays in view beside the
+            form while you scroll, and a long list scrolls inside it. The floor is about four compact rows, so a short list
+            still reads as the place to work; the ceiling is the screen, so the Guide and landings always center on cards. */}
         <Panel
           title={copy.intake.needsYes}
           icon={CheckCheck}
           id="needs-yes"
           meta={proposals.length ? copy.intake.waiting(proposals.length) : undefined}
+          className="flex flex-col sm:max-h-[max(34rem,calc(100dvh-7rem))] sm:min-h-[min(36rem,calc(100dvh-7rem))] xl:sticky xl:top-[76px] xl:self-start"
         >
-          {standard.length > 1 ? (
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm text-muted">{copy.desk.approveAllNote}</p>
-              <Button icon={CheckCheck} size="sm" disabled={desk.pending.has("approve-all")} onClick={() => desk.approveAll()}>{copy.desk.approveAll(standard.length)}</Button>
+          {standard.length > 1 || readyList.length ? (
+            <div className="mb-2 grid gap-2">
+              {readyList.length ? (
+                <div data-testid="ready-bar" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ai-mark/60 bg-ai px-3 py-2">
+                  <p className="text-sm text-ai-ink">{ac.readyNote(readyList.length)}</p>
+                  <Button variant="primary" icon={CheckCheck} size="sm" disabled={desk.pending.has("approve-quick") || desk.pending.has("approve-all")} onClick={() => desk.approveMany(readyList, editsFor)}>{ac.approveReady(readyList.length)}</Button>
+                </div>
+              ) : null}
+              {standard.length > 1 ? (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm text-muted">{copy.desk.approveAllNote}</p>
+                  <Button icon={CheckCheck} size="sm" disabled={desk.pending.has("approve-all") || desk.pending.has("approve-quick")} onClick={() => desk.approveAll(editsFor)}>{copy.desk.approveAll(standard.length)}</Button>
+                </div>
+              ) : null}
             </div>
           ) : null}
+          <div data-testid="needs-yes-list" className="-mx-2 min-h-0 flex-1 px-2 pb-1 [scrollbar-gutter:stable] sm:overflow-y-auto">
           <TrustOffer tr={tr} />
           <QuickYes tr={tr} list={quick} onReview={(id) => { setPulled((s) => new Set(s).add(id)); setAt(0); }} />
           {each.length === 0 ? (
@@ -162,8 +204,12 @@ export default function IntakePage() {
                   n={k + 1}
                   p={p}
                   areas={desk.areas}
-                  busy={desk.pending.has(`p:${p.id}`) || desk.pending.has("approve-all")}
-                  onApprove={(edits) => decided(p, desk.approve(p, edits), edits ? "edited" : "clean")}
+                  busy={desk.pending.has(`p:${p.id}`) || desk.pending.has("approve-all") || (readyIds.has(p.id) && desk.pending.has("approve-quick"))}
+                  fill={fills.get(p.id)}
+                  picks={picks[p.id]}
+                  onPick={(field, value) => setPicks((x) => ({ ...x, [p.id]: { ...x[p.id], [field]: value } }))}
+                  ready={readyIds.has(p.id)}
+                  onApprove={(edits, byHand) => decided(p, desk.approve(p, edits), (byHand ?? !!edits) ? "edited" : "clean")}
                   onReject={() => decided(p, desk.reject(p), "rejected")}
                   onApproveShared={(edits) => desk.approveShared(p, edits)}
                 />
@@ -171,6 +217,7 @@ export default function IntakePage() {
             </ol>
             </>
           )}
+          </div>
         </Panel>
       </div>
     </>
