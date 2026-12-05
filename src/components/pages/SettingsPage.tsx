@@ -10,6 +10,7 @@ import { Conflict } from "@/lib/data/types";
 import MeetingSources from "@/components/desk/MeetingSources";
 import AreasPanel from "@/components/desk/AreasPanel";
 import AiActivity from "@/components/desk/AiActivity";
+import ConnectApps from "@/components/desk/ConnectApps";
 import { errorCode } from "@/lib/data/convex";
 import { copy } from "@/ui/copy";
 
@@ -54,6 +55,7 @@ export default function SettingsPage() {
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="flex min-w-0 flex-col gap-5">
           <MeetingSources />
+          <ConnectApps />
           <AreasPanel />
           <Panel title={c.demoTitle} icon={Sparkles} id="demo" meta={info ? c.generation(info.generation) : undefined}>
             <p className="max-w-[62ch] text-ink-body">{c.demoBody}</p>

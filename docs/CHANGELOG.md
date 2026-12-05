@@ -202,3 +202,9 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 
 ## Progress board: roadmap and contribution tasks (Dec 5)
 - Board grows to 31 items: Loom, eval run, deck, voiceover and the Ways to Contribute menu (tasks 1 to 15, C1 to C5). No item cap. Item 8 claimed earlier; Loom owner MohalesD.
+
+## Desk as an MCP server (2026-12-05)
+- `/api/mcp`: a remote MCP server (Streamable HTTP, stateless) with six tools: list_my_commitments, get_item, search_board, whats_waiting_on_me, monday_brief, propose_items, and the resource `hrid://brief/monday`.
+- Settings, **Connect Claude or ChatGPT**: make a key (read only, or read and propose), shown once with setup snippets for Claude Code, Claude Desktop and other clients, a real **Test connection**, a list with **Revoke**, and recent calls with counts only. Calls also appear in **What the AI did**.
+- Convex `mcp.ts` enforces everything: keys stored as SHA-256 hashes, checked on every call, sealed cards never returned or counted (not even the creator's), proposals only, rate limits, counts-only call log. Docs: `docs/MCP.md`.
+

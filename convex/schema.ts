@@ -30,4 +30,13 @@ export default defineSchema({
   events: defineTable({ itemId: v.id("items"), actor: v.string(), action: v.string(), before: v.any(), after: v.any(), at: v.string(), undoes: v.optional(v.id("events")) })
     .index("by_item", ["itemId"])
     .index("by_undoes", ["undoes"]),
+  // Desk as an MCP server (convex/mcp.ts). A personal access token is stored only as its SHA-256 hash; the prefix is for display.
+  mcpTokens: defineTable({
+    userId: v.string(), workspaceId: v.id("workspaces"), label: v.string(), scope: v.union(v.literal("read"), v.literal("propose")),
+    hash: v.string(), prefix: v.string(), createdAt: v.string(), lastUsedAt: v.union(v.string(), v.null()), revokedAt: v.union(v.string(), v.null()),
+    minuteStart: v.number(), minuteHits: v.number(), hourStart: v.number(), hourProposes: v.number(),
+  }).index("by_hash", ["hash"]).index("by_user_ws", ["userId", "workspaceId"]),
+  // One row per MCP tool call: the tool name, ok, how many results and when. Never note text, titles, names or quotes.
+  mcpCalls: defineTable({ tokenId: v.id("mcpTokens"), userId: v.string(), workspaceId: v.id("workspaces"), tool: v.string(), ok: v.boolean(), count: v.number(), at: v.string() })
+    .index("by_user_ws", ["userId", "workspaceId"]),
 });
