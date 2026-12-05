@@ -159,7 +159,7 @@ export const copy = {
     edit: "Edit",
     doneEditing: "Done editing",
     approveAll: (n: number) => `Approve ${n} standard`,
-    approveAllNote: "Sealed proposals are approved one at a time.",
+    approveAllNote: "Sealed proposals and ones about a person are approved one at a time.",
     approvedMany: (n: number) => (n === 1 ? "1 item added to the board." : `${n} items added to the board.`),
     history: "History",
     hideHistory: "Hide history",

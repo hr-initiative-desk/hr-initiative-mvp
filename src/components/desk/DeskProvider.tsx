@@ -483,9 +483,14 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     }, copy.desk.approvedShared, `p:${p.id}`),
     reject: (p) => act(() => repo!.rejectProposal(actor.id, p.id), copy.desk.rejectedToast, `p:${p.id}`),
     approveAll: async () => {
-      const standard = proposals.filter((p) => p.data.sensitivity.level !== "sealed");
+      // Same gate as the quick yes: sealed work and anything about one person get a one-by-one look.
+      const standard = proposals.filter((p) => canGraduate(p.data));
       if (!repo || !standard.length) return;
-      await act(async () => { for (const p of standard) await repo.acceptProposal(actor.id, p.id); }, copy.desk.approvedMany(standard.length), "approve-all");
+      let done = 0;
+      await act(async () => {
+        try { for (const p of standard) { await repo.acceptProposal(actor.id, p.id); done++; } }
+        catch (e) { throw new Error(`${trustCopy.partial(done, standard.length)} ${e instanceof Error ? e.message : String(e)}`); }
+      }, copy.desk.approvedMany(standard.length), "approve-all");
     },
     approveMany: async (asked) => {
       // Checked again here, whoever calls: sealed or one-person work never goes through a quick yes.
