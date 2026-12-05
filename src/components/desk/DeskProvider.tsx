@@ -21,7 +21,7 @@ const META_KEY = "hrid-desk-v1";
 type Meta = { workspaceId: string; shared: string[] };
 export type Who = "you" | "colleague";
 export type Notice = { tone: "ok" | "warn"; text: string } | null;
-export type Edits = { title?: string; ownerName?: string | null; dueDate?: string | null };
+export type Edits = { title?: string; ownerName?: string | null; dueDate?: string | null; hrFunction?: string };
 export type Member = { userId: string; name: string };
 export type Ingest = { key: string; title: string; notes: string; date: string | null };
 export type IngestResult = { ok: true; found: number; sealed: number } | { ok: false; why: string };
@@ -133,6 +133,11 @@ export type DeskState = {
   approveAll(): Promise<unknown>;
   /** Rejects every open proposal that a meeting source (Granola, Tactiq) brought in. Nothing is deleted: rejected proposals stay on record. */
   clearSourced(): Promise<unknown>;
+  /** This desk's custom areas (the nine built-in ones are always there). */
+  areas: string[];
+  setAreas(list: string[]): Promise<boolean>;
+  /** Moves a card to another area; written to history and undoable. */
+  setArea(i: Item, area: string): Promise<boolean>;
   /** Resolves true only when the change was saved (false on a conflict, a refusal, or a click while the card is busy). */
   move(i: Item, to: ItemStatus): Promise<boolean>;
   toggleSeal(i: Item): Promise<unknown>;
@@ -186,6 +191,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
 
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [proposals, setProposals] = useState<StoredProposal[]>([]);
+  const [areas, setAreasState] = useState<string[]>([]);
   const [items, setItems] = useState<Item[]>([]);
   // A card that leaves the viewer's board (sealed, unshared) closes the drawer for good, so it never reopens on its own.
   if (openId && !items.some((i) => i.id === openId)) setOpenId(null);
@@ -205,14 +211,15 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     return () => { alive = false; };
   }, [live, joining]);
 
-  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: Item[]; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[] };
+  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: Item[]; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[]; ar: string[] };
   const load = useCallback(async (): Promise<Snap | null> => {
     if (!repo || !meta) return null;
-    const [ms, ps, is, sh] = await Promise.all([
+    const [ms, ps, is, sh, ar] = await Promise.all([
       repo.listMeetings(actor.id, meta.workspaceId),
       repo.listProposals(actor.id, meta.workspaceId, { status: "open" }),
       repo.listItems(actor.id, meta.workspaceId),
       repo.boardShareable(actor.id, meta.workspaceId),
+      repo.listAreas(actor.id, meta.workspaceId).catch(() => [] as string[]),
     ]);
     const evs: Record<string, ItemEvent | undefined> = {};
     const all: Record<string, ItemEvent[]> = {};
@@ -225,11 +232,11 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       if (list.some((e) => e.action === "invited")) inv.add(i.id);
     });
     const [mem, pend] = live ? await Promise.all([live.listMembers(), live.myInvites()]) : [[], []];
-    return { ms, ps, is, evs, all, sh, inv, mem, pend };
+    return { ms, ps, is, evs, all, sh, inv, mem, pend, ar };
   }, [repo, meta, actor.id, live]);
   const apply = useCallback((s: Snap | null) => {
     if (!s) return;
-    setMeetings(s.ms); setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setHistory(s.all); setShareable(s.sh.length); setShareableItems(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend);
+    setMeetings(s.ms); setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setHistory(s.all); setShareable(s.sh.length); setShareableItems(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend); setAreasState(s.ar);
   }, []);
   const refresh = useCallback(async () => apply(await load()), [apply, load]);
 
@@ -438,6 +445,9 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
         for (let i = 0; i < mine.length; i += 10) await Promise.all(mine.slice(i, i + 10).map((p) => repo.rejectProposal(actor.id, p.id)));
       }, copy.sources.cleared(mine.length), "clear-sourced");
     },
+    areas,
+    setAreas: (list) => act(async () => { if (meta) setAreasState(await repo!.setAreas(actor.id, meta.workspaceId, list)); }, copy.areas.saved, "areas"),
+    setArea: (i, area) => act(() => repo!.setArea(actor.id, i.id, area), undefined, `i:${i.id}`),
     move: (i, to) => act(() => repo!.moveItem(actor.id, i.id, to, { expected: i.status }), undefined, `i:${i.id}`),
     link: (i, waitsOn) => act(async () => {
       try { await repo!.setWaitsOn(actor.id, i.id, waitsOn); }

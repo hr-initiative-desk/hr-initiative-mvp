@@ -72,6 +72,26 @@ export const FN_MARK: Record<HrFn, string> = {
   TA: "bg-w-ta-mark", ON: "bg-w-on-mark", TR: "bg-w-tr-mark", PY: "bg-w-py-mark", PD: "bg-w-pd-mark", ER: "bg-w-er-mark", EX: "bg-w-ex-mark", OPS: "bg-w-ops-mark", OFF: "bg-w-off-mark",
 };
 export const isFn = (f: string): f is HrFn => f in FN;
+/** The words for an area: a built-in code's name, or a custom area's own name. */
+export const areaName = (fn: string) => (isFn(fn) ? copy.functions[fn] : fn);
+
+/** Area picker: the nine built-in areas, then the desk's own. A value not in either list (an area that was removed) stays shown. */
+export function AreaSelect({ value, custom, onChange, id, disabled }: { value: string; custom: readonly string[]; onChange: (v: string) => void; id?: string; disabled?: boolean }) {
+  const builtIn = Object.keys(FN) as HrFn[];
+  const orphan = !isFn(value) && !custom.includes(value);
+  return (
+    <select id={id} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className={fieldClass}>
+      <optgroup label={copy.areas.builtIn}>{builtIn.map((f) => <option key={f} value={f}>{copy.functions[f]}</option>)}</optgroup>
+      {custom.length || orphan ? (
+        <optgroup label={copy.areas.custom}>
+          {custom.map((a) => <option key={a} value={a}>{a}</option>)}
+          {orphan ? <option value={value} disabled>{value}</option> : null}
+        </optgroup>
+      ) : null}
+    </select>
+  );
+}
+
 export function FunctionChip({ fn }: { fn: string }) {
   if (!isFn(fn)) return <Chip>{fn}</Chip>;
   return <span className={cx("inline-flex items-center whitespace-nowrap rounded-[2px] px-2.5 text-[13px] font-semibold leading-[22px]", FN[fn])}>{copy.functions[fn]}</span>;
