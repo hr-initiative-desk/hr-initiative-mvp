@@ -195,3 +195,7 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 
 ## Progress board: done rows (Dec 5)
 - Done items stay on the board, crossed out. An item is also marked done when every PR listed on it is merged. Item 5 (PR 76, merged via 84) closed; items 8, 9, 10 claimed by MohalesD.
+## Phone menu shows every page (2026-12-05)
+- On a phone the top menu row scrolled sideways, so People was cut in half and Live room was off screen with no hint. Below 640 px the five pages now share the row, icon over a short label, so all five show at once (a long label wraps to two lines at 320 px instead of being cut). The Intake count sits in the corner of its tab. From 640 px up and on the laptop side rail nothing changes.
+- Checked by hand on `npm run dev` at 320, 390, 768 and 1280 px: no sideways scroll, no label cut, every tab at least 42 px tall. NOT RUN: `a11y:live` (Playwright is not installed on this machine), `e2e:live`.
+- Found in the Task 2 judge walkthrough by Akbari (Group 40).
