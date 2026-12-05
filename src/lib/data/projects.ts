@@ -14,3 +14,9 @@ export const projectName = (project: string | null | undefined): string | null =
 /** R16: RASCI names only (no basis), each list copied. */
 export const rolesOf = (r: { responsible: string | null; approve: string | null; consult: string[]; support: string[]; inform: string[] } | undefined | null) =>
   r ? { responsible: r.responsible, approve: r.approve, consult: [...r.consult], support: [...r.support], inform: [...r.inform] } : null;
+
+/** Which connected source a meeting came from, read off its idempotency key ("granola:<id>", "tactiq:<id>"). Pasted notes: null. */
+export function sourceOf(clientKey: string | null | undefined): "granola" | "tactiq" | null {
+  const head = clientKey?.split(":")[0];
+  return head === "granola" || head === "tactiq" ? head : null;
+}

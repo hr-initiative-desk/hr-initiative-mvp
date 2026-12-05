@@ -131,6 +131,8 @@ export type DeskState = {
   approve(p: StoredProposal, edits?: Edits): Promise<unknown>;
   reject(p: StoredProposal): Promise<unknown>;
   approveAll(): Promise<unknown>;
+  /** Rejects every open proposal that a meeting source (Granola, Tactiq) brought in. Nothing is deleted: rejected proposals stay on record. */
+  clearSourced(): Promise<unknown>;
   /** Resolves true only when the change was saved (false on a conflict, a refusal, or a click while the card is busy). */
   move(i: Item, to: ItemStatus): Promise<boolean>;
   toggleSeal(i: Item): Promise<unknown>;
@@ -427,6 +429,14 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       const standard = proposals.filter((p) => p.data.sensitivity.level !== "sealed");
       if (!repo || !standard.length) return;
       await act(async () => { for (const p of standard) await repo.acceptProposal(actor.id, p.id); }, copy.desk.approvedMany(standard.length), "approve-all");
+    },
+    clearSourced: async () => {
+      const from = new Set(meetings.filter((m) => m.source).map((m) => m.id));
+      const mine = proposals.filter((p) => from.has(p.meetingId));
+      if (!repo || !mine.length) return;
+      await act(async () => {
+        for (let i = 0; i < mine.length; i += 10) await Promise.all(mine.slice(i, i + 10).map((p) => repo.rejectProposal(actor.id, p.id)));
+      }, copy.sources.cleared(mine.length), "clear-sourced");
     },
     move: (i, to) => act(() => repo!.moveItem(actor.id, i.id, to, { expected: i.status }), undefined, `i:${i.id}`),
     link: (i, waitsOn) => act(async () => {
