@@ -71,7 +71,7 @@ describe("built-in reader on messy real-style notes", () => {
     const sched = ps.find((p) => /schedule/.test(p.title));
     expect(sched?.owner.name).toBe("Jordan");
     expect(sched?.due.date).toBe("2026-12-17");
-    const laptops = ps.find((p) => /laptops/.test(p.title));
+    const laptops = ps.find((p) => /laptops/i.test(p.title));
     expect(laptops).toBeDefined();
     expect(laptops?.owner.name).toBeNull();
     const timeline = ps.find((p) => /timeline/.test(p.title));
@@ -101,5 +101,32 @@ describe("built-in reader: review fixes (no invented owners or dates)", () => {
   it("keeps a real commitment that starts with ok", async () => {
     const ps = await read("Sam Okafor: ok so we need to ship the FAQ by Friday.");
     expect(ps.some((p) => /FAQ/.test(p.title))).toBe(true);
+  });
+});
+
+describe("taskTitle", () => {
+  it("keeps the action and drops the context and the trailing date", async () => {
+    const { taskTitle } = await import("@/lib/ai/local");
+    expect(taskTitle("Two recruiter seats are open. Marcus Lee will post both roles by December 12")).toBe("Post both roles");
+    expect(taskTitle("New hire welcome kit is out of date; Priya Shah will update the kit and the first-week checklist")).toBe("Update the kit and the first-week checklist");
+    expect(taskTitle("IT laptop setup still takes three days. Someone should ask IT for a same-day setup plan")).toBe("Ask IT for a same-day setup plan");
+    expect(taskTitle("I can fix the offer template by December 9")).toBe("Fix the offer template");
+    expect(taskTitle("Open enrollment reminder email goes out Monday. Dana Ortiz sends it by December 8")).toBe("Send the open enrollment reminder email");
+  });
+  it("never cuts a word in half", async () => {
+    const { taskTitle } = await import("@/lib/ai/local");
+    const t = taskTitle("Review " + "every onboarding checklist and handbook section ".repeat(4));
+    expect(t.length).toBeLessThanOrEqual(80);
+    expect(t.endsWith(" ")).toBe(false);
+    expect("Review " + "every onboarding checklist and handbook section ".repeat(4)).toContain(t);
+    expect(/\b(every|onboarding|checklist|and|handbook|section|Review)$/.test(t)).toBe(true);
+  });
+  it("keeps the whole sentence when the action alone says too little", async () => {
+    const { taskTitle } = await import("@/lib/ai/local");
+    expect(taskTitle("Jordan will pick one by Friday")).toBe("Jordan will pick one by Friday");
+  });
+  it("never turns a negation into a command", async () => {
+    const { taskTitle } = await import("@/lib/ai/local");
+    expect(taskTitle("Marcus Lee will not post the roles by Friday")).toBe("Marcus Lee will not post the roles by Friday");
   });
 });

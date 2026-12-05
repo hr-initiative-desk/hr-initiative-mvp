@@ -36,7 +36,9 @@ export default function TodayPage() {
     .sort((a, b) => b[1] - a[1]);
 
   const title = now ? greeting(now.getHours(), desk.personName) : " ";
-  const subtitle = now ? `${todayLabel(now)}. ${copy.today.summary(desk.projects.length, desk.proposals.length, counts.open + counts.prog, sealed)}` : null;
+  // Counts wait for the first snapshot, so a loading desk never says "0 projects".
+  const summary = desk.loaded ? ` ${copy.today.summary(desk.projects.length, desk.proposals.length, counts.open + counts.prog, sealed)}` : "";
+  const subtitle = now ? `${todayLabel(now)}.${summary}` : null;
   const empty = desk.meetings.length === 0 && desk.items.length === 0 && desk.proposals.length === 0;
 
   return (
@@ -57,7 +59,7 @@ export default function TodayPage() {
         <div className="flex flex-col gap-5">
           {now && !empty ? <AgentPanel now={now} /> : null}
           {now && !empty ? <div data-advanced className="contents"><AskPanel now={now} /></div> : null}
-          <Panel title={copy.today.waiting} icon={Check} meta={copy.today.waitingCount(proposals.length)} id="waiting">
+          <Panel title={copy.today.waiting} icon={Check} meta={desk.loaded ? copy.today.waitingCount(proposals.length) : undefined} id="waiting">
             {proposals.length === 0 ? <DeskEmpty>{copy.today.waitingEmpty}</DeskEmpty> : (
               <Rows label={copy.today.waiting}>
                 {proposals.slice(0, 8).map((p) => {

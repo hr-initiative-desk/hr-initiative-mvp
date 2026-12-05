@@ -15,8 +15,8 @@ Pick the path that matches the window you will show.
 4. If sample meetings were read in an earlier take: Intake, Meeting sources, Clear N from sources, Yes, reject them. Then Disconnect on Granola.
 5. Leave the welcome banner showing on Today. It is the opening shot.
 
-**Signed in (only if you must show the shared team desk).** Your real meetings are connected here, so clear them first.
-1. Intake, Meeting sources: press Clear N from sources, then Yes, reject them. Pause Granola and Tactiq so nothing new is listed mid demo.
+**Signed in (only if you must show the shared team desk).** Your real meetings are connected here, so clear old proposals first. New meeting titles can still appear in the pick list.
+1. Intake, Meeting sources: press Clear N from sources, then Yes, reject them. Leave Granola and Tactiq live with Auto-read off: new meetings only appear under New from your sources, and nothing is read until you pick it.
 2. Settings, Demo desk: Start a fresh desk, then Archive and start fresh. Nothing is deleted; the old desk is archived.
 3. Settings, Demo desk: Load the demo desk.
 4. Check the rail says Viewing as: You.
