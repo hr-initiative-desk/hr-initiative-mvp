@@ -306,3 +306,7 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - New favicon: a gold tile with an ink tray and a check (notes go in, approved work comes out), replacing the default Next.js mark. SVG, 32 px PNG, a 16/32/48 ICO, a 180 px Apple touch icon, 192 and 512 px icons, and `site.webmanifest`. Theme color matches the ink rail.
 - Every screen has its own tab title ("Work · HR Initiative Desk"); pages give only their short name and the root layout adds the product.
 - `node scripts/brand/make-brand.mjs` regenerates the whole set from `public/favicon.svg` and `scripts/brand/og-card.html` (`--shot` refreshes the screenshot). Change the card's file name (home-v2.jpg) when it changes, so share caches refetch.
+
+## Tap targets and 404 tab title (2026-12-05)
+- On a touch screen or a window 640 px wide or less, every button, select, text field, summary and standalone link is at least 44 x 44 px (a mouse keeps the denser 36 to 40 px sizes). One rule at the end of `globals.css`. The pre-launch audit at 390 px now finds no control under 44 px except the hidden skip link, check boxes (24 px, their label is the target) and one link inside a sentence.
+- The "Nothing here" page now names itself in the tab ("Nothing here · HR Initiative Desk"). Next applies no metadata to its not-found page and rewrites the home title after hydration, so the page sets the title and holds it while it is showing.
