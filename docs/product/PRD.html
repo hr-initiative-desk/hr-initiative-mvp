@@ -173,7 +173,7 @@ tr.pm>td{background:var(--bm)}tr.ps>td{background:var(--bs)}tr.pc>td{background:
 .story.pm{background:color-mix(in srgb,var(--raised) 100%,transparent);box-shadow:inset 0 0 0 9999px var(--bm)}
 .story.ps{box-shadow:inset 0 0 0 9999px var(--bs)}.story.pc{box-shadow:inset 0 0 0 9999px var(--bc)}
 .story .tags{display:flex;gap:6px;flex-wrap:wrap}
-.moscow{margin:4px 0 22px}
+.sortbar{margin-bottom:14px}.moscow{margin:4px 0 22px}
 .moscow table{font-size:15px}
 .moscow th:nth-child(n+2):nth-child(-n+5){text-align:right}.moscow td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .moscow .meter{margin:0;min-width:120px}
@@ -187,7 +187,7 @@ tr.pm>td{background:var(--bm)}tr.ps>td{background:var(--bs)}tr.pc>td{background:
 <div class="wrap">
 <h1>HR Initiative Desk: product requirements</h1>
 <p class="lede">Meeting notes in, approved HR action items out, with sealed work that stays sealed. This version reflects what is live on main today, what is being built now, and what comes after the hackathon. New here? Read sections 1 and 2.</p>
-<div class="meta"><span class="chip">Version 2.3</span><span class="chip n">Status: ready for the team</span><span class="chip n">Author: Mohales Deis, drafted with Claude</span><span class="chip n">Sat Dec 5, 2026</span><span class="chip n">Task Management App track</span></div>
+<div class="meta"><span class="chip">Version 2.4</span><span class="chip n">Status: ready for the team</span><span class="chip n">Author: Mohales Deis, drafted with Claude</span><span class="chip n">Sat Dec 5, 2026</span><span class="chip n">Task Management App track</span></div>
 <div class="share"><a class="btn" href="https://hr-initiative-mvp.vercel.app/?demo=1">Open the live demo</a><span class="small muted">No sign in. Every name in the demo is fictional.</span></div>
 <div class="kpis">
 <div class="kpi"><b>0</b><span>sealed items a colleague can read, on any page</span></div>
@@ -555,7 +555,7 @@ tr.pm>td{background:var(--bm)}tr.ps>td{background:var(--bs)}tr.pc>td{background:
 <li><b>OQ-04, AI vendor:</b> OpenAI is the live reader (D-004); Claude stays a switch.</li>
 <li><b>HR function tag:</b> built. Every item carries one, and the radar and pressure map color by it.</li>
 </ul>
-<p class="small muted" style="margin-top:24px">Changelog: v2.3, Sat Dec 5, 2026: MoSCoW priority on every feature, story, requirement, roadmap task and progress board item, with matching tint bands and a priority filter. v2.2, Sat Dec 5, 2026, 1 PM: status map brought up to pull request 73 (evals, palette, areas, cards, quick yes, AI activity, landing page, rings, source pick list). v2.1, Sat Dec 5, 2026, 10 AM: through pull request 48. Desk voice built (PR 44), desk agent built (PR 46, 47), live Granola and Tactiq built (PR 45), Privacy, Terms, Feedback and sitemap built (PR 48); US-21, US-22, FR-32 to FR-34 added. v2.0, Sat Dec 5, 2026: rewritten against main through pull request 43. Adds "Where it stands", status on every story, requirement and task, US-12 to US-20, FR-25 to FR-31, the voice and connector roadmap, and new risks; moves analytics to the roadmap, since it isn't wired yet. v1.1, Dec 4: fallbacks and race conditions. v1.0, Dec 4: first draft. Names in examples are fictional.</p>
+<p class="small muted" style="margin-top:24px">Changelog: v2.4, Sat Dec 5, 2026: sort by priority on the feature map, requirements, roadmap and progress board. v2.3, Sat Dec 5, 2026: MoSCoW priority on every feature, story, requirement, roadmap task and progress board item, with matching tint bands and a priority filter. v2.2, Sat Dec 5, 2026, 1 PM: status map brought up to pull request 73 (evals, palette, areas, cards, quick yes, AI activity, landing page, rings, source pick list). v2.1, Sat Dec 5, 2026, 10 AM: through pull request 48. Desk voice built (PR 44), desk agent built (PR 46, 47), live Granola and Tactiq built (PR 45), Privacy, Terms, Feedback and sitemap built (PR 48); US-21, US-22, FR-32 to FR-34 added. v2.0, Sat Dec 5, 2026: rewritten against main through pull request 43. Adds "Where it stands", status on every story, requirement and task, US-12 to US-20, FR-25 to FR-31, the voice and connector roadmap, and new risks; moves analytics to the roadmap, since it isn't wired yet. v1.1, Dec 4: fallbacks and race conditions. v1.0, Dec 4: first draft. Names in examples are fictional.</p>
 </div></section>
 
 <section class="band sec" id="s19"><div class="wrap">
@@ -586,6 +586,10 @@ const CHECK='<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.5l2.2 2
 const chip=s=>`<span class="chip ${s}">${s==="b"?CHECK:""}${L[s]}</span>`;
 const ML={m:"Must",s:"Should",c:"Could",w:"Won't"};
 const mo=p=>p?`<span class="mo ${p}">${ML[p]}</span>`:"";
+const RANK={m:0,s:1,c:2,w:3};
+// A small "Sort" button group placed before an element. opts: [[value,label]...]; the first is the default. cb(value) re-draws.
+const sortBar=(before,opts,cb,label)=>{const g=document.createElement("div");g.className="filters sortbar";g.setAttribute("role","group");g.setAttribute("aria-label",label||"Sort");const l=document.createElement("span");l.className="lbl";l.textContent="Sort";g.appendChild(l);opts.forEach(([v,t],i)=>{const b=document.createElement("button");b.type="button";b.dataset.v=v;b.textContent=t;b.setAttribute("aria-pressed",i===0?"true":"false");g.appendChild(b)});g.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;for(const x of g.querySelectorAll("button"))x.setAttribute("aria-pressed",x===b?"true":"false");cb(b.dataset.v)});before.parentNode.insertBefore(g,before);};
+window.sortBar=sortBar;
 
 const areas=[
 ["Capture",[
@@ -657,12 +661,13 @@ const pct=s=>(n(s)/all.length*100).toFixed(1);
 document.getElementById("tally").innerHTML=["b","p","r"].map(s=>`<div class="kpi"><b>${n(s)}</b><span>${L[s]}</span></div>`).join("");
 document.getElementById("tally").insertAdjacentHTML("afterend",`<div class="meter" role="img" aria-label="${n("b")} built, ${n("p")} in progress, ${n("r")} on the roadmap, of ${all.length} features"><i class="mb" style="width:${pct("b")}%"></i><i class="mp" style="width:${pct("p")}%"></i><i class="mr" style="width:${pct("r")}%"></i></div><p class="small muted" style="margin:6px 0 18px">${all.length} features in all.</p>`);
 const box=document.getElementById("areas");
-let fS="all",fP="all";
-const paint=()=>{box.innerHTML=areas.map(([name,list])=>{const rows=list.filter(x=>(fS==="all"||x[1]===fS)&&(fP==="all"||x[3]===fP));if(!rows.length)return"";const built=list.filter(x=>x[1]==="b").length;const must=list.filter(x=>x[3]==="m").length;return`<div class="area"><h3>${name}<small>${built} of ${list.length} built, ${must} must</small></h3><ul class="feat">${rows.map(([t,s,r,p])=>`<li class="p${p}"><span>${t}</span><span class="tags">${mo(p)}${chip(s)}</span><span class="ref">${r}</span></li>`).join("")}</ul></div>`}).join("")||'<p class="muted">Nothing matches both filters.</p>'};
+let fS="all",fP="all",fO="area";
+const paint=()=>{box.innerHTML=areas.map(([name,list])=>{const rows=list.filter(x=>(fS==="all"||x[1]===fS)&&(fP==="all"||x[3]===fP));if(fO==="pri")rows.sort((a,b)=>RANK[a[3]]-RANK[b[3]]);if(!rows.length)return"";const built=list.filter(x=>x[1]==="b").length;const must=list.filter(x=>x[3]==="m").length;return`<div class="area"><h3>${name}<small>${built} of ${list.length} built, ${must} must</small></h3><ul class="feat">${rows.map(([t,s,r,p])=>`<li class="p${p}"><span>${t}</span><span class="tags">${mo(p)}${chip(s)}</span><span class="ref">${r}</span></li>`).join("")}</ul></div>`}).join("")||'<p class="muted">Nothing matches both filters.</p>'};
 paint();
 const mx=["m","s","c","w"].map(p=>{const f=all.filter(x=>x[3]===p);const k=st=>f.filter(x=>x[1]===st).length;const w=st=>f.length?(k(st)/f.length*100).toFixed(1):0;return`<tr class="p${p}"><td>${mo(p)}</td><td class="num">${f.length}</td><td class="num">${k("b")}</td><td class="num">${k("p")}</td><td class="num">${k("r")}</td><td><div class="meter" role="img" aria-label="${ML[p]}: ${k("b")} of ${f.length} built"><i class="mb" style="width:${w("b")}%"></i><i class="mp" style="width:${w("p")}%"></i><i class="mr" style="width:${w("r")}%"></i></div></td></tr>`}).join("");
 document.getElementById("moscow").innerHTML=`<div style="overflow-x:auto"><table style="min-width:560px"><thead><tr><th>Priority</th><th>Features</th><th>Built</th><th>In progress</th><th>Roadmap</th><th>Built share</th></tr></thead><tbody>${mx}</tbody></table></div>`;
-for(const g of document.querySelectorAll(".filters"))g.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;for(const x of g.querySelectorAll("button"))x.setAttribute("aria-pressed",x===b?"true":"false");if(b.dataset.f)fS=b.dataset.f;if(b.dataset.p)fP=b.dataset.p;paint()});
+sortBar(document.getElementById("pfilters"),[["area","Original order"],["pri","Priority first"]],v=>{fO=v;paint()},"Sort features");
+for(const g of document.querySelectorAll(".filters:not(.sortbar)"))g.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;for(const x of g.querySelectorAll("button"))x.setAttribute("aria-pressed",x===b?"true":"false");if(b.dataset.f)fS=b.dataset.f;if(b.dataset.p)fP=b.dataset.p;paint()});
 
 const stories=[
 ["Must have",[
@@ -729,7 +734,9 @@ const frs=[
 ["FR-31","The section 14 events fire once per action, with no names or meeting text.","Could","r"]];
 const PK={Must:"m",Should:"s",Could:"c","Won't":"w"};
 const ford={m:0,s:1,c:2,w:3};
-document.getElementById("frs").innerHTML=[...frs].sort((a,b)=>ford[PK[a[2]]]-ford[PK[b[2]]]).map(([id,t,p,s])=>`<tr class="p${PK[p]}"><td class="id">${id}</td><td>${t}</td><td>${mo(PK[p])}</td><td>${chip(s)}</td></tr>`).join("");
+const drawFR=o=>{const list=[...frs];if(o==="pri")list.sort((a,b)=>ford[PK[a[2]]]-ford[PK[b[2]]]);else list.sort((a,b)=>+a[0].slice(3)-+b[0].slice(3));document.getElementById("frs").innerHTML=list.map(([id,t,p,s])=>`<tr class="p${PK[p]}"><td class="id">${id}</td><td>${t}</td><td>${mo(PK[p])}</td><td>${chip(s)}</td></tr>`).join("")};
+drawFR("pri");
+sortBar(document.getElementById("frs").closest("table"),[["pri","Priority first"],["id","By ID"]],drawFR,"Sort requirements");
 
 const C=["Person","Browser","Clerk","LiveKit","Convex","Next route","AI reader"];
 const steps=[
@@ -771,7 +778,9 @@ const tasks=[
 ["After Sunday","Shared rate limit store","S","r",0,"c"],
 ["After Sunday","New sensitivity categories, with tests","S","r",1,"c"],
 ["After Sunday","Otter, Fireflies and Fathom imports","M","r",1,"w"]];
-document.getElementById("tasks").innerHTML=tasks.map(([w,t,s,st,f,p])=>`<tr class="p${p}"><td class="nowrap">${w}</td><td>${t}${f?'<span class="tag">first PR</span>':""}</td><td>${s}</td><td>${mo(p)}</td><td>${chip(st)}</td></tr>`).join("");
+const drawTasks=o=>{const list=tasks.map((x,i)=>[...x,i]);if(o==="pri")list.sort((a,b)=>RANK[a[5]]-RANK[b[5]]||a[6]-b[6]);document.getElementById("tasks").innerHTML=list.map(([w,t,s,st,f,p])=>`<tr class="p${p}"><td class="nowrap">${w}</td><td>${t}${f?'<span class="tag">first PR</span>':""}</td><td>${s}</td><td>${mo(p)}</td><td>${chip(st)}</td></tr>`).join("");};
+drawTasks("when");
+sortBar(document.getElementById("tasks").closest("table"),[["when","By date"],["pri","Priority first"]],drawTasks,"Sort roadmap");
 }
 
 {
@@ -818,11 +827,16 @@ function build(data,prs,commits){
     return{it,status,fixed,shown,full,prn,commits:l.commits};
   });
 }
+let sortBy="n",lastRows=null,lastNote="";
 function render(rows,note){
   const W={todo:"Not started",doing:"In progress",done:"Done"};
   const C={todo:"r",doing:"p",done:"b"};
   const order={doing:0,todo:1,done:2};
-  rows.sort((a,b)=>a.it.n-b.it.n);
+  lastRows=rows;lastNote=note;
+  const mk=r=>{const m=r.it.moscow||(SNAP.items.find(x=>x.id===r.it.id)||{}).moscow;return{Must:0,Should:1,Could:2,"Won't":3}[m]??4};
+  if(sortBy==="pri")rows.sort((a,b)=>mk(a)-mk(b)||a.it.n-b.it.n);
+  else if(sortBy==="open")rows.sort((a,b)=>order[a.status]-order[b.status]||mk(a)-mk(b)||a.it.n-b.it.n);
+  else rows.sort((a,b)=>a.it.n-b.it.n);
   document.getElementById("boardrows").innerHTML=rows.map(r=>{
     const owners=r.fixed.map(o=>`<span class="own">${esc(o)}</span>`).join("")+r.shown.map(o=>`<span class="own live">${esc(o)}</span>`).join("")||'<span class="muted">Open: unclaimed</span>';
     const full=r.full>0?` <span class="muted">(full, ${r.full} waiting)</span>`:"";
@@ -836,6 +850,7 @@ function render(rows,note){
   const done=rows.filter(r=>r.status==="done").length;
   document.getElementById("boardmeta").textContent=`${done} of ${rows.length} done. ${note}`;
 }
+sortBar(document.querySelector("table.board"),[["n","By number"],["pri","Priority first"],["open","Open work first"]],v=>{sortBy=v;if(lastRows)render(lastRows,lastNote)},"Sort progress board");
 render(build(SNAP,[],[]),"Snapshot from the last publish.");
 const refresh=async()=>{
   try{
