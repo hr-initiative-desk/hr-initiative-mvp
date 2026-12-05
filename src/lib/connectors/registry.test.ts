@@ -92,3 +92,14 @@ describe("Granola upcoming events", () => {
     expect(typeof args.to_date).toBe("string");
   });
 });
+
+describe("tool answers in odd shapes", () => {
+  it("reads JSON wrapped in a sentence or split into blocks", async () => {
+    const { looseJson } = await import("./registry");
+    const { toolText } = await import("./registry");
+    expect(looseJson<{ a: number }>('Here you go: {"a":1} thanks')).toEqual({ a: 1 });
+    expect(toolText({ content: [{ type: "text", text: "note" }, { type: "text", text: '{"a":1}' }] })).toBe('{"a":1}');
+    expect(toolText({ content: [], structuredContent: { a: 2 } })).toBe('{"a":2}');
+    expect(parseTactiqMeeting('Summary:\n{"detailedSummary":{"status":"ready","content":"Recap"}}')).toBe("Recap");
+  });
+});
