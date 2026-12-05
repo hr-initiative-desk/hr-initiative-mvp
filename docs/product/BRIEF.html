@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HR Initiative Desk brief</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm team brief, plain sentences, decisions stated, nothing hidden.
+   IDEA: a case file on an HR desk: one sheet that travels from the meeting room to the board.
+   PICTURE: the five-station flow, room to sealed board, drawn in HTML so it wraps on a phone.
+   COLOUR and TYPE: Deus Labs house tokens; surface, laurel accent, porphyry only for sealed. Cinzel titles, Source Sans 3 body.
+   LAYOUT: title and countdown, the flow picture, then short sections a teammate can skim in five minutes. */
+:root{color-scheme:light dark;
+--bg:light-dark(#F7F4EE,#14161A);--raised:light-dark(#FFFFFF,#1C1F24);--line:light-dark(#E2DCD0,#2E3239);
+--ink:light-dark(#16181C,#F2EEE6);--muted:light-dark(#5A5D64,#A7A9AE);--laurel:light-dark(#85620F,#D9B45E);
+--laurel-soft:light-dark(#F1E6CC,#2E2614);--por:light-dark(#5B2333,#D697A8);--por-soft:light-dark(#F3E8EA,#2A1C21);
+--stone:light-dark(#EFEBE3,#191B20);--sh1:0 1px 2px rgba(22,30,60,.06);--sh2:0 6px 20px rgba(22,30,60,.08)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(24px,3vw,32px);margin-bottom:14px}h3{font-size:18px;font-weight:500;margin-bottom:6px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:var(--laurel)}a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--laurel);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.band+.band{border-top:1px solid var(--line)}
+.stone{background:var(--stone)}
+.muted{color:var(--muted)}.small{font-size:14px}
+.top{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:end}
+.lede{font-size:20px;margin-top:14px}
+.clock{background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:18px 20px;box-shadow:var(--sh1)}
+.clock b{display:block;font-family:Cinzel,serif;font-size:clamp(30px,4vw,40px);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:2px;padding:2px 8px;font-size:13px;font-weight:600;background:var(--laurel-soft);color:var(--ink);border:1px solid var(--line);white-space:nowrap}
+.chip.s{background:var(--por-soft);color:var(--por);border-color:color-mix(in srgb,var(--por) 35%,transparent)}
+.chip.n{background:var(--stone)}
+.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--raised)}
+.scroll a{flex:none;text-decoration:none;color:var(--ink);font-size:15px;padding:10px 12px;border-radius:8px}
+.scroll a:hover{background:var(--stone)}
+@media(min-width:900px){.scroll{position:sticky;top:0;z-index:5}}
+html{scroll-padding-top:72px}
+/* flow picture */
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-top:22px;counter-reset:st}
+.st{background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:var(--sh2);position:relative;display:flex;flex-direction:column;gap:10px}
+.st.seal{background:var(--por-soft);border-color:color-mix(in srgb,var(--por) 40%,transparent)}
+.st+.st::before{content:"";position:absolute;left:-14px;top:44px;width:14px;height:1px;background:var(--muted)}
+.badge{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--laurel-soft);color:var(--laurel)}
+.seal .badge{background:var(--raised);color:var(--por)}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.st h3{margin:0}.st p{font-size:15px;margin:0;color:var(--muted)}
+.mini{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:14px;display:grid;gap:6px}
+.seal .mini{background:var(--raised)}
+.mini .chip{white-space:normal}
+.who{display:flex;align-items:center;gap:8px}.who span{width:64px;flex:none}
+.wave{display:flex;gap:2px;align-items:center;height:16px}
+.wave i{width:3px;background:var(--laurel);border-radius:1px;height:30%;animation:w 1.1s ease-in-out infinite}
+.wave.off i{background:var(--line);animation:none}
+@keyframes w{50%{height:100%}}
+@media(prefers-reduced-motion:reduce){.wave i{animation:none;height:60%}}
+.lanes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.lane{border:1px solid var(--line);border-radius:6px;padding:6px;display:grid;gap:4px;font-size:12.5px;background:var(--raised)}
+.lane.s{background:var(--por-soft);border-color:color-mix(in srgb,var(--por) 35%,transparent);color:var(--por)}
+.lane em{font-style:normal;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:2px 4px;color:var(--ink)}
+.lane.s em{background:var(--raised)}
+@media(max-width:1000px){.flow{grid-template-columns:repeat(2,minmax(0,1fr))}.st+.st::before{display:none}}
+@media(max-width:600px){.top,.flow{grid-template-columns:minmax(0,1fr)}}
+/* sections */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.card{background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:18px;box-shadow:var(--sh1)}
+.card.s{background:var(--por-soft);border-color:color-mix(in srgb,var(--por) 35%,transparent)}
+.card .row{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.card ul,.card ol{margin:6px 0 0;padding-left:20px}.card li{margin:4px 0}
+ol.steps{margin:0;padding-left:22px;max-width:72ch}ol.steps li{margin:8px 0}
+table{border-collapse:collapse;width:100%;background:var(--raised);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:16px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;background:var(--stone)}
+.done{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+.done input{width:22px;height:22px;margin-top:2px;accent-color:var(--laurel);flex:none}
+.done label{cursor:pointer}
+.time{display:grid;grid-template-columns:10em minmax(0,1fr);gap:4px 18px}
+.time dt{font-weight:600;white-space:nowrap}.time dd{margin:0 0 10px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}.time{grid-template-columns:minmax(0,1fr)}.time dd{margin-bottom:14px}}
+footer{font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}.stack tr{border-bottom:1px solid var(--line);padding-inline:12px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></symbol>
+<symbol id="i-board" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 7v7"/><path d="M12 7v4"/><path d="M16 7v9"/></symbol>
+</svg>
+
+<header class="band">
+<div class="wrap top">
+<div>
+<h1>HR Initiative Desk</h1>
+<p class="lede">HR meetings end with a dozen promises and nobody writing them down. Our desk listens to the meeting, drafts the action items, keeps sensitive ones sealed, and lets a person approve every one before it reaches the team board.</p>
+<p class="muted small">Team brief for Outskill Group 40 · Working name, we can rename it · Updated Fri Dec 4, 2026</p>
+</div>
+<div class="clock" aria-live="off">
+<div class="muted small">Hard deadline Sun Dec 6, 10:00 AM ET</div>
+<b id="cd">Sun 10:00 AM ET</b>
+<div class="small" id="tc">Team target: submit by Sun 9:30 AM ET</div>
+<div class="facts"><span class="chip n">Deployed link, open access</span><span class="chip n">Loom, about 5 min</span><span class="chip n">8-slide deck</span></div>
+</div>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#flow">The flow</a><a href="#who">Who it's for</a><a href="#room">The live room</a><a href="#lines">Red lines</a><a href="#scope">Scope</a><a href="#stack">Stack</a><a href="#judging">Submission</a><a href="#work">Pick something</a><a href="#time">Timeline</a><a href="#join">How to contribute</a><a href="#open">Open questions</a>
+</nav>
+
+<section class="band" id="flow">
+<div class="wrap">
+<h2>One meeting, five stations</h2>
+<p>This is the whole product. If a feature doesn't serve one of these five stations, it waits until after Sunday.</p>
+<div class="flow">
+<div class="st"><div class="badge"><svg class="ic"><use href="#i-mic"/></svg></div><h3>1. Capture</h3><p>Teammates talk in a live room. Each person's mic is credited to them. Or paste notes.</p>
+<div class="mini"><div class="who"><span>Host</span><div class="wave"><i></i><i style="animation-delay:.2s"></i><i style="animation-delay:.4s"></i><i style="animation-delay:.1s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:.5s"></i></div></div>
+<div class="who"><span>Benefits</span><div class="wave"><i style="animation-delay:.35s"></i><i style="animation-delay:.15s"></i><i style="animation-delay:.45s"></i><i></i><i style="animation-delay:.25s"></i></div></div>
+<div class="who"><span>Payroll</span><div class="wave off"><i></i><i></i><i></i><i></i></div><span class="muted">muted</span></div></div></div>
+<div class="st"><div class="badge"><svg class="ic"><use href="#i-list"/></svg></div><h3>2. Extract</h3><p>Claude drafts action items. Owners and dates are filled only when someone said them.</p>
+<div class="mini"><div>Send enrollment reminder<br><span class="chip">Owner: Priya, stated</span></div><div>Update the benefits FAQ<br><span class="chip n">Owner not stated</span></div></div></div>
+<div class="st seal"><div class="badge"><svg class="ic"><use href="#i-lock"/></svg></div><h3>3. Check</h3><p>Anything about one person, pay, leave, medical or discipline is sealed automatically.</p>
+<div class="mini"><div>Follow up with Jordan about leave dates</div><span class="chip s">Sealed: names a person, leave</span></div></div>
+<div class="st"><div class="badge"><svg class="ic"><use href="#i-user"/></svg></div><h3>4. Approve</h3><p>A person reviews every draft, fills blanks, sees the sentence it came from, and approves.</p>
+<div class="mini"><div>"Priya will send the reminder by Friday."</div><div><span class="chip">Approve 6</span> <span class="chip n">Reject 1</span></div></div></div>
+<div class="st"><div class="badge"><svg class="ic"><use href="#i-board"/></svg></div><h3>5. Board</h3><p>Approved items land on the board. Every change can be undone.</p>
+<div class="mini"><div class="lanes"><div class="lane"><b>Open</b><em>Reminder</em><em>FAQ</em><em>Vendor call</em></div><div class="lane s"><b>Sealed</b><em>Jordan follow up</em></div></div><div class="muted">View as colleague: sealed lane, 0 rows</div></div></div>
+</div>
+<p class="muted small" style="margin-top:12px">Names and items above are made-up sample content.</p>
+</div>
+</section>
+
+<section class="band stone" id="who">
+<div class="wrap two">
+<div>
+<h2>Two problems, one product</h2>
+<h3 style="margin-top:6px">The one HR has</h3>
+<p>HR is the only team whose meetings mix routine work and protected information in the same breath. "Send the enrollment reminder" sits one sentence away from "Jordan needs leave paperwork." A shared task board can't tell them apart, so HR leads hide the sensitive follow-ups in a notebook or their memory. Those are exactly the ones with legal clocks: under FMLA, for example, an employer owes a leave eligibility notice within five business days of learning an employee may need leave (<a href="https://www.ecfr.gov/current/title-29/subtitle-B/chapter-V/subchapter-C/part-825/subpart-C/section-825.300">29 CFR 825.300</a>). The most important promise in the meeting is the one least likely to be tracked.</p>
+<h3 style="margin-top:14px">The one judges have</h3>
+<p>The Task Management track invites the same app from every team: notes in, Kanban out, AI subtasks on top. Judges will see it again and again. We give them two things nobody else will show: a source sentence behind every owner and date the AI filled, and a live switch that proves a colleague's query returns zero sealed rows.</p>
+</div>
+<div>
+<h2>Who it's for</h2>
+<p><b>The HR lead or HR generalist</b> at a 50 to 500 person company who runs open enrollment, onboarding and policy rollouts with a small team.</p>
+<p><b>Their teammates</b> (benefits, payroll, recruiting) who need to see what's theirs without seeing what's confidential.</p>
+<p class="muted">Not for: scoring or evaluating employees. Ever. See the red lines.</p>
+</div>
+</div>
+</section>
+
+<section class="band" id="room">
+<div class="wrap two">
+<div>
+<h2>The showpiece: a live room</h2>
+<p>Remote teammates join a real audio room inside the app. Because each person signs in and speaks on their own mic track, every line of the transcript is credited to the right person without guessing who's talking.</p>
+<p>When the meeting ends, the transcript flows straight into stations 2 to 5. That's the demo moment: talk for two minutes, end the room, watch approved action items appear on the board with the sensitive one sealed.</p>
+</div>
+<div class="card">
+<h3>What the room needs</h3>
+<ul>
+<li>Sign in, join by link, see who's in the room</li>
+<li>Consent banner before anyone's mic goes live</li>
+<li>Mute and pause transcript, for anyone, any time</li>
+<li>Live transcript with each line credited to its speaker</li>
+<li>"End and extract" button that hands off to Claude</li>
+</ul>
+<p class="small muted" style="margin-top:10px">Built on LiveKit's free Build plan, which stops at its limit instead of billing. A recorded backup of the room goes in the Loom in case live audio misbehaves on the day.</p>
+</div>
+</div>
+</section>
+
+<section class="band stone" id="lines">
+<div class="wrap">
+<h2>Red lines</h2>
+<p>These are not features we might cut. They are what makes the product trustworthy, and judges will ask.</p>
+<div class="cards">
+<div class="card s"><h3>No judging people</h3><p>The AI never scores, ranks or recommends action on an individual employee. The data model has no field for it.</p></div>
+<div class="card s"><h3>Sealed stays sealed</h3><p>Sealed items are visible only to their creator and people they invite. AI summaries never read them.</p></div>
+<div class="card s"><h3>Humans approve</h3><p>Nothing reaches the board, and nothing is sent anywhere, without a person saying yes. Every change can be undone.</p></div>
+<div class="card s"><h3>Made-up data only</h3><p>Use fictional names and meetings when testing. Never paste a real employee's details into the app or into any AI chat.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="scope">
+<div class="wrap">
+<h2>What's in and out for Sunday</h2>
+<div class="cards">
+<div class="card"><div class="row"><h3>Must ship</h3><span class="chip">Sunday</span></div><ul>
+<li>Live room with credited transcript, or pasted notes</li>
+<li>Claude drafts items; blanks flagged, source sentence shown</li>
+<li>Automatic sealing of sensitive items</li>
+<li>Suggested roles: Responsible, Approve, Support, Consult, Inform</li>
+<li>Review and approve, then a board with a sealed lane</li>
+<li>"View as colleague" proof and undo</li>
+<li>Works on a phone</li>
+<li>Built not to break: every AI step has a fallback (retry, then a built-in reader, then typed notes), so nobody loses their words</li>
+<li>Safe when two people act at once: a double tap or two approvals land once, and a stale edit never overwrites a newer one</li></ul></div>
+<div class="card"><div class="row"><h3>Should, if time</h3><span class="chip n">After must</span></div><ul>
+<li>Dictation with automatic polish</li>
+<li>Monday status brief (never reads sealed items)</li>
+<li>Topic channels for voice notes, as a room fallback</li></ul></div>
+<div class="card"><div class="row"><h3>Not this weekend</h3><span class="chip n">Roadmap slide</span></div><ul>
+<li>Otter, Fireflies, Fathom imports</li>
+<li>Voice answers from the desk (ElevenLabs)</li>
+<li>Playbooks, HR calendar, multi-client mode</li></ul></div>
+</div>
+</div>
+</section>
+
+<section class="band stone" id="stack">
+<div class="wrap">
+<h2>The stack</h2>
+<table class="stack">
+<thead><tr><th>Piece</th><th>Choice</th><th>Why</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>App</td><td>Next.js on Vercel</td><td>One deploy, server routes keep keys off the browser</td><td>Scaffold done</td></tr>
+<tr><td>Backend</td><td>Convex</td><td>Live data pushes to every open browser, which the room needs</td><td>Wiring now</td></tr>
+<tr><td>Sign in</td><td>Clerk</td><td>Real identities so the room can credit speakers and sealing has an owner</td><td>Chosen; needs a guest path</td></tr>
+<tr><td>Live audio</td><td>LiveKit</td><td>One mic track per person; free plan</td><td>Wiring next</td></tr>
+<tr><td>AI</td><td>Anthropic Claude</td><td>Structured output, then code checks that blank any owner or date nobody said</td><td>Logic built and tested</td></tr>
+</tbody></table>
+<p class="small muted" style="margin-top:12px">Already built in the repo: the safety checks, the extraction logic and a working desk that runs in the browser, with 161 passing tests. Moving to Convex means the sealed rule lives in every query, so it gets its own tests.</p>
+</div>
+</section>
+
+<section class="band" id="judging">
+<div class="wrap two">
+<div>
+<h2>What we submit</h2>
+<p>One group submission. Tick these off as we go; the boxes remember your ticks on your own device only.</p>
+<div id="checks"></div>
+</div>
+<div class="card">
+<h3>Suggested 8-slide deck</h3>
+<ol>
+<li>Name and one line: what it does</li>
+<li>The problem: HR's most sensitive promises are the least tracked</li>
+<li>Who it's for</li>
+<li>The flow, in five stations</li>
+<li>The live room</li>
+<li>Trust: sealed lane, red lines, the 0-rows proof</li>
+<li>Market and business model, with cited numbers</li>
+<li>Team and what's next</li>
+</ol>
+</div>
+</div>
+</section>
+
+<section class="band stone" id="work">
+<div class="wrap">
+<h2>Pick something to own</h2>
+<p>Nothing here is assigned. These are starting ideas, sorted by comfort level, for anyone who wants a way in. If one fits what you're good at or curious about, mention it in the WhatsApp group so we don't double up. If you'd rather do something that isn't listed, suggest it; that's welcome too.</p>
+<p>It would be great to see two or three of us land a pull request in the final product. Small and imperfect is fine: every PR gets tested and polished after it merges, and you'll see it live.</p>
+<h3 style="margin-top:18px">Good first PRs</h3>
+<div class="cards" id="prs"></div>
+<h3 style="margin-top:26px">Non-code roles</h3>
+<div class="cards" id="ws"></div>
+</div>
+</section>
+
+<section class="band" id="time">
+<div class="wrap">
+<h2>Timeline to Sunday</h2>
+<p class="muted small">All times Eastern. Pacific is three hours earlier. Mo is away Friday and builds all day Saturday.</p>
+<dl class="time">
+<dt>Fri, today</dt><dd>Mo is out tonight. Teammates claim a workstream below, accept the GitHub invite, and pick a good first PR. Non-code work (deck outline, research, test meetings) can start now.</dd>
+<dt>Sat, all day</dt><dd>Main build day. Mo builds from morning to night: Convex, sign-in with a guest path, the live room, Claude extraction, review and board. Teammate PRs get reviewed and merged through the day. Judge's-eye test rounds in the afternoon and evening.</dd>
+<dt>Sat night</dt><dd>Feature freeze. Loom recorded with the room cast, deck final, live link published. The project is essentially finished.</dd>
+<dt>Sun 8:45 AM</dt><dd>A 45 minute final pass: one last run of the full flow, small fixes only.</dd>
+<dt>Sun 9:30 AM</dt><dd>Submit. That leaves 30 minutes of buffer before the 10 AM deadline.</dd>
+<dt>Backup</dt><dd>One teammate is named backup submitter before Saturday. They get the live link, Loom, deck and form answers on Saturday night, so the team can submit even if Mo's connection fails.</dd>
+</dl>
+</div>
+</section>
+
+<section class="band stone" id="join">
+<div class="wrap two">
+<div>
+<h2>How to contribute</h2>
+<ol class="steps">
+<li>The repo is going public under a team organization on GitHub. Accept the invite when it arrives.</li>
+<li>If a good first PR above appeals to you, make a branch and open a pull request. Questions are welcome in the group at any point.</li>
+<li>Mo reviews and merges, and main is protected, so nothing you push can break the live app.</li>
+<li>Non-code work (deck, research, script) goes in the group as a shared link.</li>
+</ol>
+</div>
+<div class="card">
+<h3>House rules</h3>
+<ul>
+<li>Fictional data only, always.</li>
+<li>No API keys or passwords in chat, docs or code.</li>
+<li>Numbers in the deck need a source link.</li>
+<li>No long dashes in app text; use commas or periods.</li>
+<li>If something's blocked, say so early in the group.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section class="band" id="open">
+<div class="wrap">
+<h2>Open questions Mo is deciding</h2>
+<div class="cards">
+<div class="card"><h3>Sign-in vs open access</h3><p>Judges need an open link. If we add Clerk, we also need a guest demo path so a judge never hits a login wall.</p></div>
+<div class="card"><h3>Who owns a room transcript</h3><p>The host only, or everyone who joined? It decides who can see the raw words.</p></div>
+<div class="card"><h3>The name</h3><p>"HR Initiative Desk" is a working name. Suggestions welcome in the group.</p></div>
+</div>
+</div>
+</section>
+
+<footer class="band stone">
+<div class="wrap muted">Questions go to the WhatsApp group. Built for the Outskill hackathon, Task Management App track.</div>
+</footer>
+
+<script>
+{
+const checks=[
+["c1","Live link deployed and opens with no login wall"],
+["c2","Full flow works on the live link twice in a row"],
+["c3","Works at phone width"],
+["c4","Loom recorded, about 5 minutes, with audio"],
+["c5","8-slide deck final"],
+["c6","Submission form filled once, for the whole group"]];
+let saved={};try{saved=JSON.parse(localStorage.getItem("hrid-checks")||"{}")}catch(e){}
+const box=document.getElementById("checks");
+box.innerHTML=checks.map(([id,t])=>`<div class="done"><input type="checkbox" id="${id}" ${saved[id]?"checked":""}><label for="${id}">${t}</label></div>`).join("");
+box.addEventListener("change",e=>{saved[e.target.id]=e.target.checked;try{localStorage.setItem("hrid-checks",JSON.stringify(saved))}catch(err){}});
+
+const prs=[
+["Five test meetings","No code","Write five fictional HR meeting scripts, each with one sensitive moment (leave, pay, a named person), as Markdown files in a fixtures folder.","We test Claude against them and they become the Loom script."],
+["Make the copy sing","Light","Improve the app's wording in one file of plain text strings. Calm, plain, no long dashes.","Every screen reads like a real HR product."],
+["Teach the safety net a word","Light code","Add a sensitive term the net misses (for example a leave type) with a one-line test.","The sealed lane catches more. Tests show it."],
+["Setup guide","No code","Follow the README on your own machine, fix every step that confused you.","The next person gets running in ten minutes."],
+["Empty and error states","Some code","Design the message a person sees when a meeting has no action items or the AI is down.","The app fails gracefully, which judges check."],
+["Phone width fixes","Some code","Open the live link on your phone, find one layout break, fix it.","The app works at 390 px wide."]];
+document.getElementById("prs").innerHTML=prs.map(([t,lvl,d,why])=>`<div class="card"><div class="row"><h3>${t}</h3><span class="chip n">${lvl}</span></div><p>${d}</p><p class="small"><b>Why it helps:</b> ${why}</p></div>`).join("");
+const ws=[
+["Deck","Build the 8 slides from the outline above, in the app's colors and fonts.","A finished deck link by Sat night.","Dave, Amith"],
+["Market and metrics","Size the market for HR teams at 50 to 500 person companies; find 3 comparable tools and what they miss.","One slide's worth of numbers, each with a source link.","Amith"],
+["Judge's-eye testing","Turn the judging criteria into a checklist and run the live link against it, on laptop and phone.","A list of issues in the group, Sat afternoon and evening.","Amith, Dave"],
+["Prompt tester","Run the five test meetings through the app and compare what Claude drafted with what was actually said.","Notes on anything Claude got wrong, Sat afternoon.","Dave"],
+["Loom script and recording","Write a 5 minute script that follows the five stations, then help record it.","Script by Sat afternoon; recording Sat night.",""],
+["Room cast","Join the live room for testing and for the Loom, playing an HR team member.","Two or three people free Sat afternoon and Sat night.",""],
+["Backup submitter","Hold a copy of everything needed to submit, and submit if Mo can't by 9:30 AM.","Form answers, links and files ready Sat night.",""]];
+document.getElementById("ws").innerHTML=ws.map(([t,d,done,by])=>`<div class="card"><div class="row"><h3>${t}</h3><span class="chip n">Open</span></div><p>${d}</p><p class="small"><b>A good result might be:</b> ${done}</p>${by?`<p class="small muted">Raised by ${by}</p>`:""}</div>`).join("");
+
+const end=new Date("2026-12-06T10:00:00-05:00").getTime(),goal=new Date("2026-12-06T09:30:00-05:00").getTime(),cd=document.getElementById("cd"),tc=document.getElementById("tc");
+const tick=()=>{const ms=end-Date.now();if(ms<=0){cd.textContent="Deadline passed";return}
+const h=Math.floor(ms/36e5),m=Math.floor(ms%36e5/6e4),sec=Math.floor(ms%6e4/1e3);cd.textContent=`${h}h ${String(m).padStart(2,"0")}m ${String(sec).padStart(2,"0")}s`;tc.textContent=goal>Date.now()?`Team target, Sun 9:30 AM: ${Math.floor((goal-Date.now())/36e5)}h ${String(Math.floor((goal-Date.now())%36e5/6e4)).padStart(2,"0")}m left`:"Team target passed"};
+tick();const timer=setInterval(tick,1000);
+}
+</script>
+</body>
+</html>

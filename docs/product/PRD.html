@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HR Initiative Desk PRD v2.1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a senior PM's PRD for a team that has never seen one: exact, calm, every decision with its reason.
+   IDEA: a case file with a status map: what is live, what is being built, what comes next, then the contract.
+   PICTURE: the "Where it stands" board, one card per area, every feature with a status chip and its PR.
+   COLOUR and TYPE: Deus Labs house tokens; laurel accent, sage for built, porphyry only for sealed and red lines. Cinzel titles, Source Sans 3 body.
+   LAYOUT: header with the live link and four numbers, section links, then eighteen numbered sections in reading order. */
+
+
+:root{color-scheme:light dark;
+--bg:light-dark(#F7F4EE,#14161A);--raised:light-dark(#FFFFFF,#1C1F24);--line:light-dark(#E2DCD0,#2E3239);
+--ink:light-dark(#16181C,#F2EEE6);--muted:light-dark(#5A5D64,#A7A9AE);--laurel:light-dark(#85620F,#D9B45E);
+--laurel-soft:light-dark(#F1E6CC,#2E2614);--por:light-dark(#5B2333,#D697A8);--por-soft:light-dark(#F3E8EA,#2A1C21);
+--stone:light-dark(#EFEBE3,#191B20);--sh1:0 1px 2px rgba(22,30,60,.06);--sh2:0 6px 20px rgba(22,30,60,.08)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(24px,3vw,32px);margin-bottom:14px}h3{font-size:18px;font-weight:500;margin-bottom:6px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:var(--laurel)}a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--laurel);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.band+.band{border-top:1px solid var(--line)}
+.stone{background:var(--stone)}
+.muted{color:var(--muted)}.small{font-size:14px}
+.top{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:end}
+.lede{font-size:20px;margin-top:14px}
+.clock{background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:18px 20px;box-shadow:var(--sh1)}
+.clock b{display:block;font-family:Cinzel,serif;font-size:clamp(30px,4vw,40px);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:2px;padding:2px 8px;font-size:13px;font-weight:600;background:var(--laurel-soft);color:var(--ink);border:1px solid var(--line);white-space:nowrap}
+.chip.s{background:var(--por-soft);color:var(--por);border-color:color-mix(in srgb,var(--por) 35%,transparent)}
+.chip.n{background:var(--stone)}
+.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--raised)}
+.scroll a{flex:none;text-decoration:none;color:var(--ink);font-size:15px;padding:10px 12px;border-radius:8px}
+.scroll a:hover{background:var(--stone)}
+@media(min-width:900px){.scroll{position:sticky;top:0;z-index:5}}
+html{scroll-padding-top:72px}
+/* flow picture */
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-top:22px;counter-reset:st}
+.st{background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:var(--sh2);position:relative;display:flex;flex-direction:column;gap:10px}
+.st.seal{background:var(--por-soft);border-color:color-mix(in srgb,var(--por) 40%,transparent)}
+.st+.st::before{content:"";position:absolute;left:-14px;top:44px;width:14px;height:1px;background:var(--muted)}
+.badge{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--laurel-soft);color:var(--laurel)}
+.seal .badge{background:var(--raised);color:var(--por)}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.st h3{margin:0}.st p{font-size:15px;margin:0;color:var(--muted)}
+.mini{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:14px;display:grid;gap:6px}
+.seal .mini{background:var(--raised)}
+.mini .chip{white-space:normal}
+.who{display:flex;align-items:center;gap:8px}.who span{width:64px;flex:none}
+.wave{display:flex;gap:2px;align-items:center;height:16px}
+.wave i{width:3px;background:var(--laurel);border-radius:1px;height:30%;animation:w 1.1s ease-in-out infinite}
+.wave.off i{background:var(--line);animation:none}
+@keyframes w{50%{height:100%}}
+@media(prefers-reduced-motion:reduce){.wave i{animation:none;height:60%}}
+.lanes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.lane{border:1px solid var(--line);border-radius:6px;padding:6px;display:grid;gap:4px;font-size:12.5px;background:var(--raised)}
+.lane.s{background:var(--por-soft);border-color:color-mix(in srgb,var(--por) 35%,transparent);color:var(--por)}
+.lane em{font-style:normal;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:2px 4px;color:var(--ink)}
+.lane.s em{background:var(--raised)}
+@media(max-width:1000px){.flow{grid-template-columns:repeat(2,minmax(0,1fr))}.st+.st::before{display:none}}
+@media(max-width:600px){.top,.flow{grid-template-columns:minmax(0,1fr)}}
+/* sections */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.card{background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:18px;box-shadow:var(--sh1)}
+.card.s{background:var(--por-soft);border-color:color-mix(in srgb,var(--por) 35%,transparent)}
+.card .row{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.card ul,.card ol{margin:6px 0 0;padding-left:20px}.card li{margin:4px 0}
+ol.steps{margin:0;padding-left:22px;max-width:72ch}ol.steps li{margin:8px 0}
+table{border-collapse:collapse;width:100%;background:var(--raised);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:16px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;background:var(--stone)}
+.done{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+.done input{width:22px;height:22px;margin-top:2px;accent-color:var(--laurel);flex:none}
+.done label{cursor:pointer}
+.time{display:grid;grid-template-columns:10em minmax(0,1fr);gap:4px 18px}
+.time dt{font-weight:600;white-space:nowrap}.time dd{margin:0 0 10px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}.time{grid-template-columns:minmax(0,1fr)}.time dd{margin-bottom:14px}}
+footer{font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}.stack tr{border-bottom:1px solid var(--line);padding-inline:12px}}
+
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:22px}
+.kpi{background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi b{display:block;font-family:Cinzel,serif;font-size:clamp(24px,3vw,32px);font-weight:600;white-space:nowrap}
+.kpi span{font-size:14px;color:var(--muted)}
+@media(max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sec h2 .n{color:var(--laurel);margin-right:10px}
+.lane-wrap{overflow-x:auto;margin-top:12px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
+.swim{border:0;border-radius:0;min-width:820px;font-size:15px}
+.swim th{text-align:center;font-size:14px}.swim th:first-child,.swim th:nth-child(2){text-align:left}
+.swim td{text-align:center;vertical-align:middle}.swim td:first-child{text-align:right;color:var(--muted);width:2.5em;font-variant-numeric:tabular-nums}
+.swim td:nth-child(2){text-align:left;width:40%}
+.dot{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--laurel)}
+.dot.s{background:var(--por)}.dot.o{background:transparent;border:2px solid var(--laurel)}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;color:var(--muted);margin-top:10px}.legend span{display:inline-flex;align-items:center;gap:6px}
+.story{background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:12px}
+.story p{margin:0 0 6px}.story ul{margin:6px 0 0;padding-left:20px;font-size:15px}.story li{margin:3px 0}
+.id{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.callout{background:var(--laurel-soft);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:12px 0}
+.callout.s{background:var(--por-soft);border-color:color-mix(in srgb,var(--por) 35%,transparent)}
+.callout b.big{display:block;font-family:Cinzel,serif;font-size:22px;font-weight:600;margin-bottom:6px}
+.flowlist{list-style:none;padding:0;margin:0;display:grid;gap:8px;max-width:820px}
+.flowlist li{display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:10px;align-items:start}
+.flowlist .k{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--laurel-soft);font-weight:600;font-size:14px}
+.flowlist .k.d{background:var(--stone);border:1px solid var(--line)}
+.flowlist .br{font-size:15px;color:var(--muted);display:block;margin-top:2px}
+.ec{columns:2 360px;column-gap:28px}.ec h3{break-after:avoid;margin-top:8px}.ec p{break-inside:avoid;font-size:16px}
+.tag{font-size:12px;font-weight:600;border-radius:2px;padding:1px 6px;background:var(--laurel-soft);border:1px solid var(--line);white-space:nowrap}
+td .tag{margin-left:6px}
+
+/* v2 status language: three states, always a word, never color alone */
+:root{--ok:light-dark(#2F5D46,#9FD3B8);--ok-soft:light-dark(#E2EEE6,#17261E)}
+.chip.b{background:var(--ok-soft);color:var(--ok);border-color:color-mix(in srgb,var(--ok) 30%,transparent)}
+.chip.p{background:var(--laurel-soft);color:var(--ink)}
+.chip.r{background:transparent;color:var(--muted);border-style:dashed}
+.chip svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.tally{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0 22px}
+.tally .kpi b{font-variant-numeric:tabular-nums}
+.meter{display:flex;height:12px;border-radius:2px;overflow:hidden;border:1px solid var(--line);margin-top:4px;background:var(--raised)}
+.meter i{display:block;height:100%}
+.meter .mb{background:var(--ok)}.meter .mp{background:var(--laurel)}.meter .mr{background:repeating-linear-gradient(135deg,var(--line) 0 4px,transparent 4px 8px)}
+.areas{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.area{background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:var(--sh1)}
+.area h3{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.area h3 small{font-family:"Source Sans 3",sans-serif;font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}
+.feat{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:0}
+.feat li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:9px 0;border-top:1px solid var(--line);font-size:15.5px;line-height:1.4}
+.feat li:first-child{border-top:0}
+.feat .ref{grid-column:1;font-size:13px;color:var(--muted)}
+.feat .chip{grid-row:1/span 2;grid-column:2;align-self:start}
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.filters button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--raised);color:var(--ink);cursor:pointer}
+.filters button:hover{background:var(--stone)}
+.filters button[aria-pressed=true]{background:var(--laurel-soft);border-color:color-mix(in srgb,var(--laurel) 45%,transparent)}
+.story .row{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+td .chip{margin:0}
+.nowrap{white-space:nowrap}
+.share{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+.share a.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:600}
+.share a.btn:hover{background:color-mix(in srgb,var(--ink) 85%,var(--laurel))}
+@media(max-width:760px){.tally{grid-template-columns:minmax(0,1fr)}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+<div class="wrap">
+<h1>HR Initiative Desk: product requirements</h1>
+<p class="lede">Meeting notes in, approved HR action items out, with sealed work that stays sealed. This version reflects what is live on main today, what is being built now, and what comes after the hackathon. New here? Read sections 1 and 2.</p>
+<div class="meta"><span class="chip">Version 2.0</span><span class="chip n">Status: ready for the team</span><span class="chip n">Author: Mohales Deis, drafted with Claude</span><span class="chip n">Sat Dec 5, 2026</span><span class="chip n">Task Management App track</span></div>
+<div class="share"><a class="btn" href="https://hr-initiative-mvp.vercel.app/?demo=1">Open the live demo</a><span class="small muted">No sign in. Every name in the demo is fictional.</span></div>
+<div class="kpis">
+<div class="kpi"><b>0</b><span>sealed items a colleague can read, on any page</span></div>
+<div class="kpi"><b>574</b><span>tests passing on main, Dec 5</span></div>
+<div class="kpi"><b>0</b><span>accessibility violations across 36 scans</span></div>
+<div class="kpi"><b>9:30 AM</b><span>Sunday Dec 6 team submission, ET</span></div>
+</div>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#s1">1 TL;DR</a><a href="#s2">2 Where it stands</a><a href="#s3">3 Background</a><a href="#s4">4 Goals</a><a href="#s5">5 Personas</a><a href="#s6">6 User flow</a><a href="#s7">7 Stories</a><a href="#s8">8 Requirements</a><a href="#s9">9 Technical flow</a><a href="#s10">10 Rules and audit</a><a href="#s11">11 Fallbacks and races</a><a href="#s12">12 Edge cases</a><a href="#s13">13 Metrics</a><a href="#s14">14 Events</a><a href="#s15">15 Risks</a><a href="#s16">16 QA</a><a href="#s17">17 Roadmap</a><a href="#s18">18 Open questions</a>
+</nav>
+
+<section class="band sec" id="s1"><div class="wrap">
+<h2><span class="n">1</span>TL;DR</h2>
+<p>HR Initiative Desk turns an HR team meeting into an approved action board. You paste notes, import a meeting file from Tactiq or Granola, or talk in a live room where every line is credited to the person who said it. The AI proposes action items and fills an owner or a due date only when someone actually said one. Anything about one employee's pay, leave, health, discipline or an investigation is sealed, so only its creator and the people they invite can see it. A person approves every item before it reaches the board, and every change can be undone.</p>
+<p>The desk is organised around four pages (plus Settings, Privacy, Terms and Feedback): <b>Today</b> (projects, Ask the desk, the Monday brief), <b>Intake</b> (notes in, proposals to approve, the due radar), <b>Work</b> (the board, the pressure map, top three) and <b>People</b> (the accountability web). It's for HR leads at 50 to 500 person companies who run benefits, onboarding and policy work with a small team. It never scores, ranks or rates a person.</p>
+<p>It is live at <a href="https://hr-initiative-mvp.vercel.app/?demo=1">hr-initiative-mvp.vercel.app</a> on Next.js, Convex, Clerk and LiveKit, hosted on Vercel. OpenAI reads the notes on the live demo; Anthropic's Claude works the same way when its key is set. The desk has a voice (ElevenLabs, with the browser's voice as the fallback), an agent that plans with tools and proposes steps for a person's yes, and live Granola and Tactiq pulls over MCP.</p>
+</div></section>
+
+<section class="band sec stone" id="s2"><div class="wrap">
+<h2><span class="n">2</span>Where it stands</h2>
+<p>Every feature on one map, with the pull request that shipped it. <span class="chip b">Built</span> means merged on main and live. <span class="chip p">In progress</span> means a build thread is on it now. <span class="chip r">Roadmap</span> means agreed but not started.</p>
+<div class="tally" id="tally"></div>
+<div class="filters" role="group" aria-label="Show features">
+<button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="b" aria-pressed="false">Built</button><button type="button" data-f="p" aria-pressed="false">In progress</button><button type="button" data-f="r" aria-pressed="false">Roadmap</button>
+</div>
+<div class="areas" id="areas"></div>
+<div class="two" style="margin-top:22px;align-items:start">
+<div class="callout s"><b class="big">Not yet verified</b>
+<ul style="margin:0;padding-left:20px">
+<li>A signed-in, two person walk through the whole flow on the live link.</li>
+<li>Live Granola and Tactiq sync against real accounts (the OAuth flow is built and tested, but needs a person to sign in).</li>
+<li>Spoken audio heard by a person (the voice is verified as valid audio and by script, not by ear), and a real microphone question.</li>
+<li>Claude reading on the live link (OpenAI is the live reader, so no Anthropic key is set).</li>
+<li>Real Google transcription from browser dictation. It can't be tested headless; the room test uses a fake speech engine.</li>
+<li>An independent adversarial review with Codex. It isn't installed in the cloud build environment.</li>
+</ul></div>
+<div>
+<h3>Decisions that shaped the build</h3>
+<table class="stack">
+<thead><tr><th>Id</th><th>Decision</th></tr></thead>
+<tbody>
+<tr><td class="id">D-002</td><td>Sealed lane: creator-only notes, fail-closed keyword net, shareable-only summaries, a live "View as colleague" proof.</td></tr>
+<tr><td class="id">D-003</td><td>One structured AI call, then a code grounding pass that blanks any owner or date the notes don't support.</td></tr>
+<tr><td class="id">Stack</td><td>Convex replaces Supabase; Clerk for sign-in; LiveKit for the room. Convex has no row level security, so the sealed rule is checked in every Convex function.</td></tr>
+<tr><td class="id">D-004</td><td>Guests get the paid reader on a short leash. OpenAI is the live reader.</td></tr>
+<tr><td class="id">D-005</td><td>"Tidy with AI" may change only punctuation and capitals of your own dictated lines, checked word for word.</td></tr>
+</tbody></table>
+</div>
+</div>
+</div></section>
+
+<section class="band sec" id="s3"><div class="wrap">
+<h2><span class="n">3</span>Background</h2>
+<div class="cards">
+<div class="card"><h3>The track asks for a task tool</h3><p>The hackathon's Task Management App idea: turn meeting notes into editable action items, assign owners and deadlines, track completion on a board, with AI extracting owners and deadlines where mentioned for people to review.</p></div>
+<div class="card"><h3>The problem judges have</h3><p>Mo's teardown of earlier cohort builds found every team shipped a Kanban board with AI subtasks in about two hours. Judges will see that app again and again. None proved what the AI filled in, and none handled confidentiality.</p></div>
+<div class="card s"><h3>The problem HR has</h3><p>HR is the only team whose meetings mix routine work and protected information in the same breath. A shared board can't tell "send the reminder" from "Jordan needs leave paperwork", so the sensitive follow-ups go to a notebook. Those carry legal clocks: an employer generally owes an FMLA eligibility notice within five business days of learning an employee may need leave (<a href="https://www.ecfr.gov/current/title-29/subtitle-B/chapter-V/subchapter-C/part-825/subpart-C/section-825.300">29 CFR 825.300(b)(1)</a>). The most important promise is the least tracked.</p></div>
+</div>
+</div></section>
+
+<section class="band sec stone" id="s4"><div class="wrap two">
+<div>
+<h2><span class="n">4</span>Goals</h2>
+<p><b>Primary, met.</b> A first-time visitor runs the full flow on the live link without help: capture, read, seal, approve, board, colleague view, undo.</p>
+<p><b>For Sunday's submission.</b></p>
+<ul>
+<li>The desk talks back: Ask the desk by voice, with an answer read aloud, never from sealed work.</li>
+<li>The live room credits every line to the right speaker, with notes-only as the fallback.</li>
+<li>Teammates land merged pull requests (Ricky's terms-v3 and Amith's intro video are in).</li>
+<li>Submit by 9:30 AM ET Sunday, with a named backup submitter.</li>
+</ul>
+<p><b>After the hackathon.</b> Pull meetings straight from Granola and Tactiq, give dictation its own topic channels, and reuse proven pieces from Mo's other builds (help center, legal pages, feedback, settings) instead of rebuilding them.</p>
+</div>
+<div class="card">
+<h3>Non-goals</h3>
+<ul>
+<li><b>Playbooks, an HR calendar, multi-client mode.</b> Each is a product of its own.</li>
+<li><b>Sending anything for you.</b> The Monday brief is copied, never sent.</li>
+<li><b>Storing audio.</b> The room keeps words, not recordings.</li>
+<li><b>Any score, rank or recommendation about a person.</b> Not deferred: never.</li>
+</ul>
+<p class="small muted">Changed since v1.1: meeting imports and the desk voice moved from non-goals into scope. File import shipped; voice is being built.</p>
+</div>
+</div></section>
+
+<section class="band sec" id="s5"><div class="wrap">
+<h2><span class="n">5</span>Personas</h2>
+<div class="cards">
+<div class="card"><div class="row"><h3>The HR lead</h3><span class="chip">Primary</span></div>
+<p><b>Context.</b> Runs open enrollment, onboarding and policy rollouts with two or three people. Back-to-back meetings.</p>
+<p><b>Pain.</b> Notes live in a notebook because a shared board feels unsafe. Promises made in meetings slip.</p>
+<p><b>Feels.</b> Responsible for everyone's privacy, and quietly worried something will leak.</p>
+<p><b>Success.</b> Leaves the meeting with an approved board and nothing private on it.</p></div>
+<div class="card"><div class="row"><h3>The HR teammate</h3><span class="chip n">Secondary</span></div>
+<p><b>Context.</b> Benefits, payroll or recruiting. Joins the meeting, owns a few items.</p>
+<p><b>Pain.</b> Finds out what they own a week later, from a forwarded email.</p>
+<p><b>Success.</b> Sees their items with the sentence that created them, and nothing they shouldn't see.</p></div>
+<div class="card"><div class="row"><h3>The judge</h3><span class="chip n">Sunday only</span></div>
+<p><b>Context.</b> Opens dozens of links in a few hours. No time to sign up.</p>
+<p><b>Pain.</b> Login walls, blank screens, broken AI calls.</p>
+<p><b>Success.</b> Understands the product in one minute and sees something no other team showed.</p></div>
+</div>
+</div></section>
+
+<section class="band sec stone" id="s6"><div class="wrap">
+<h2><span class="n">6</span>User flow</h2>
+<ol class="flowlist">
+<li><span class="k">1</span><span>Open the link. A guest lands on the demo desk with five fictional projects; a signed-in teammate lands on the shared desk. A welcome banner offers the two minute tour.</span></li>
+<li><span class="k d">?</span><span>How do the notes come in?<span class="br">Paste them on Intake, import a Tactiq, Granola, VTT or SRT file, or meet in the room (go to 3). Then go to 5.</span></span></li>
+<li><span class="k">3</span><span>Join the room. Signed in: live audio, one mic per person, each line tagged by name. Guests: the notes-only room with browser dictation. The room says plainly that Chrome dictation sends audio to Google.</span></li>
+<li><span class="k">4</span><span>Talk, mute, or type. "Tidy with AI" offers a cleaned-up version you can Use or Keep. Press <b>Send to desk</b>.</span></li>
+<li><span class="k">5</span><span>Read the notes. Pick a reader or let the desk choose.</span></li>
+<li><span class="k d">?</span><span>Did the AI answer?<span class="br">No: the built-in reader takes over, labeled, or you add items by hand. Your notes are kept either way. Yes: go to 7.</span></span></li>
+<li><span class="k">7</span><span>Review proposals under "Needs your yes". Blanks are flagged, sealed proposals show why, and each shows the sentence it came from.</span></li>
+<li><span class="k">8</span><span>Fill blanks, approve or reject. Nothing lands without a yes.</span></li>
+<li><span class="k">9</span><span>Work: move cards, mark one as waiting on another, open a card's drawer for its source and history, undo any change. Switch to the pressure map to see what needs action now.</span></li>
+<li><span class="k">10</span><span>Today and People: ask the desk a plain question, copy the Monday brief, trace who carries what in the accountability web.</span></li>
+<li><span class="k">11</span><span>Switch <b>Viewing as</b> to a colleague. Sealed work disappears from every page, because it is filtered where the data is read.</span></li>
+</ol>
+</div></section>
+
+<section class="band sec" id="s7"><div class="wrap">
+<h2><span class="n">7</span>User stories</h2>
+<div id="stories"></div>
+</div></section>
+
+<section class="band sec stone" id="s8"><div class="wrap">
+<h2><span class="n">8</span>Functional requirements</h2>
+<table class="stack">
+<thead><tr><th>ID</th><th>Requirement</th><th>Priority</th><th>Status</th></tr></thead>
+<tbody id="frs"></tbody></table>
+</div></section>
+
+<section class="band sec" id="s9"><div class="wrap">
+<h2><span class="n">9</span>Technical flow</h2>
+<p>Happy path, system by system. The source of truth is the Convex record, never what the browser holds. Guests run the same rules against storage in their own browser.</p>
+<div class="lane-wrap">
+<table class="swim">
+<thead><tr><th>#</th><th>What happens</th><th>Person</th><th>Browser</th><th>Clerk</th><th>LiveKit</th><th>Convex</th><th>Next route</th><th>AI reader</th></tr></thead>
+<tbody id="swim"></tbody>
+</table>
+</div>
+<div class="legend"><span><i class="dot"></i>does the work</span><span><i class="dot o"></i>is called or checked</span><span><i class="dot s"></i>enforces the sealed rule</span></div>
+</div></section>
+
+<section class="band sec stone" id="s10"><div class="wrap">
+<h2><span class="n">10</span>Business rules, outcomes and audit trail</h2>
+<div class="two">
+<div>
+<h3>Business rules</h3>
+<ul>
+<li><b>Who can use it.</b> Teammates sign in through Clerk, invite only, and share one desk. Guests run a private demo desk in their own browser, with no sign in.</li>
+<li><b>Who sees a sealed item.</b> Its creator, and people whose invite they accepted. Nobody else, including Ask the desk, the Monday brief and the coming desk voice.</li>
+<li><b>Who sees meeting text.</b> Raw notes and transcripts are creator only, because they hold the sensitive sentences. A meeting title never becomes a project name.</li>
+<li><b>Seal and unseal.</b> Only the creator; each change is logged.</li>
+<li><b>Owners.</b> Desk owners rename the desk, set roles and start a fresh desk. A desk always keeps an owner.</li>
+<li><b>Limits.</b> Signed-in readers have a per-minute limit; guests get a smaller hourly and daily cap and a shorter notes limit. The hard cap is the spend limit in each AI vendor's console.</li>
+</ul>
+</div>
+<div>
+<h3>Audit trail</h3>
+<ul>
+<li><b>We store:</b> desks and members, meetings (creator only), proposals, items, invites, and item events (before, after, actor, time).</li>
+<li><b>We do not store:</b> audio recordings, or any score or judgment about a person. No field exists to hold one.</li>
+<li><b>Reversals:</b> undo writes a new event. The original stays.</li>
+<li><b>Resets:</b> "Start a fresh desk" archives the old one. Nothing is deleted.</li>
+<li><b>Not yet:</b> a log of AI calls (prompt version, model, latency) ships with analytics; see section 14.</li>
+</ul>
+</div>
+</div>
+<table class="stack" style="margin-top:18px">
+<thead><tr><th>Outcome</th><th>HR lead sees</th><th>Teammate or colleague sees</th></tr></thead>
+<tbody>
+<tr><td>Reading succeeds</td><td>Proposals with flagged blanks and sealed badges</td><td>Nothing yet; proposals are creator only</td></tr>
+<tr><td>Reading fails</td><td>A calm notice, the built-in reader's proposals labeled as such, and Add by hand; notes kept</td><td>Nothing</td></tr>
+<tr><td>Item approved</td><td>Card lands on the board</td><td>The card, if it isn't sealed</td></tr>
+<tr><td>Card waits on another</td><td>A "waits on" chip linking the two</td><td>The chip only if they can read both cards</td></tr>
+<tr><td>Ask the desk</td><td>An answer built from shareable cards and their own waiting proposals</td><td>The same, minus anything sealed</td></tr>
+</tbody></table>
+</div></section>
+
+<section class="band sec" id="s11"><div class="wrap">
+<h2><span class="n">11</span>Fallbacks and race conditions</h2>
+<p>Two rules. The person never loses their words, and never waits on a spinner with no way out. And when two things happen at once, exactly one lands first and the other is told plainly what happened.</p>
+<h3 style="margin-top:16px">The fallback ladder</h3>
+<table class="stack">
+<thead><tr><th>Piece</th><th>When it fails</th><th>First</th><th>Then</th><th>Last resort</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>Reading (OpenAI or Claude)</td><td>Error, timeout, or output that fails the schema</td><td>One retry</td><td>Built-in reader drafts the items, labeled as such</td><td>Add items by hand; notes are kept</td><td><span class="chip b">Built</span></td></tr>
+<tr><td>Sensitivity check</td><td>Model answer missing or invalid</td><td>The keyword net in code always runs anyway</td><td>Seal when unsure (fail closed)</td><td>Creator can unseal; the change is logged</td><td><span class="chip b">Built</span></td></tr>
+<tr><td>RASCI roles</td><td>Missing or more than one Responsible</td><td>Item arrives with no roles</td><td>Roles can be filled on review</td><td>Never blocks approval</td><td><span class="chip b">Built</span></td></tr>
+<tr><td>Dictation</td><td>Browser unsupported, mic denied, or recognition stops</td><td>The room says why, in plain words</td><td>Typed notes in the room, credited to the typist</td><td>Paste on Intake</td><td><span class="chip b">Built</span></td></tr>
+<tr><td>Live room (LiveKit)</td><td>No keys, a guest, or the connection drops</td><td>LiveKit reconnects on its own</td><td>Notes-only room</td><td>Paste on Intake</td><td><span class="chip b">Built</span></td></tr>
+<tr><td>Desk voice (ElevenLabs)</td><td>Voice service errors or is slow</td><td>The written answer is already on screen</td><td>Browser speech, if the person allows it</td><td>Text only; voice is never the only output</td><td><span class="chip b"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.5l2.2 2.2 4.8-5"/></svg>Built</span></td></tr>
+<tr><td>Backend (Convex)</td><td>Unreachable</td><td>The Convex client retries; writes carry ids, so retries never duplicate</td><td>Banner: "Saving paused. Your work is kept."</td><td>Resend on reconnect</td><td><span class="chip r">Roadmap</span></td></tr>
+</tbody></table>
+<p class="small" style="margin-top:10px"><b>Breaker.</b> A reader that just failed is skipped and retested after 60 seconds, so nobody waits through the same failure twice. <b>No rerouting.</b> Notes never go to a second paid vendor the person didn't pick, and a refusal from a model is final. <b>Retesting.</b> "Simulate AI outage" in Intake drives the fallback on demand; a reading test checks the built-in reader (50 of 50) and OpenAI (55 of 56) against fixed meetings.</p>
+<h3 style="margin-top:20px">When two things land at once</h3>
+<p class="small muted">Built as repo rules R11 to R15 and Convex rule C8. Convex runs each mutation as a single transaction, so every check below happens with its write.</p>
+<table class="stack">
+<thead><tr><th>Situation</th><th>Rule</th><th>What people see</th></tr></thead>
+<tbody>
+<tr><td>Double tap on Approve</td><td>A retried approval returns the first item</td><td>One card</td></tr>
+<tr><td>Two people approve one draft</td><td>The first transaction wins</td><td>The second person is told it's already approved</td></tr>
+<tr><td>A move or undo on a stale copy</td><td>Rejected as a conflict</td><td>The newer state, and a plain notice</td></tr>
+<tr><td>A change that changes nothing</td><td>Writes nothing</td><td>No extra history line</td></tr>
+<tr><td>Notes submitted twice</td><td>Each submit carries a client key; one reading per meeting</td><td>One set of proposals, one AI charge</td></tr>
+</tbody></table>
+</div></section>
+
+<section class="band sec stone" id="s12"><div class="wrap">
+<h2><span class="n">12</span>Edge cases</h2>
+<div class="ec">
+<h3>Capture</h3>
+<p>If two people talk at once in the live room, both lines appear in time order, each credited to its own speaker.</p>
+<p>If someone mutes, dictation stops too, and the state shows as muted in words, not just color.</p>
+<p>If the file is Markdown or plain text, it is read as is. Nothing in an imported file is sent anywhere until the person presses Read.</p>
+<p>If two teammates share one physical room, both mics hear both voices. Push to talk is on the roadmap.</p>
+<h3>Reading</h3>
+<p>If the meeting has no action items, the review says so and offers Add by hand.</p>
+<p>If someone says "by Friday", the date is worked out in code from the meeting date, never guessed by the model.</p>
+<p>If the model returns something malformed, the schema rejects it and the person sees a calm notice, never raw output.</p>
+<h3>Sealing and access</h3>
+<p>If a person edits a standard draft's title to mention leave, the server seals it on approve.</p>
+<p>If a colleague guesses a sealed item's id, the lookup says not found, so its existence doesn't leak.</p>
+<p>If a card waits on a sealed card the viewer can't read, the link is hidden from them.</p>
+<p>If an invite is pending, it grants nothing until accepted.</p>
+<h3>Demo day</h3>
+<p>If the venue's Wi-Fi fails, the Loom shows the full flow and the demo desk loads from a cached reading.</p>
+<p>If the demo desk looks off, Settings resets it, then Load the demo desk refills it.</p>
+</div>
+</div></section>
+
+<section class="band sec" id="s13"><div class="wrap">
+<h2><span class="n">13</span>Success metrics</h2>
+<div class="callout"><b class="big">North Star: approved action items that reach Done</b>
+<p>Counted per HR lead per week. It captures the real value: promises made in meetings that actually get kept. Baseline is unknown today, since HR leads don't track this; a pilot would measure it from the first week. It lags, so we steer by the indicators below.</p></div>
+<table class="stack">
+<thead><tr><th>Leading indicator</th><th>Why it predicts the North Star</th><th>Target</th><th>Measured via</th></tr></thead>
+<tbody>
+<tr><td>Approve rate without edits</td><td>Proposals people trust get approved, and approved items get done</td><td>60% or more</td><td>proposal_approved, edited flag</td></tr>
+<tr><td>Meeting end to approved board</td><td>Speed while the meeting is fresh drives follow-through</td><td>Under 3 min</td><td>notes_sent to first proposal_approved</td></tr>
+<tr><td>Items with a stated owner</td><td>An item with an owner gets done</td><td>70% or more after review</td><td>proposal_approved, owner status</td></tr>
+<tr><td>Cards cleared from "Act now"</td><td>The pressure map only matters if it changes what gets done first</td><td>Most within 7 days</td><td>item_moved on Act now cards</td></tr>
+<tr><td>Weekly return of the HR lead</td><td>The habit is the product</td><td>3 meetings a week</td><td>notes_sent per user</td></tr>
+</tbody></table>
+<div class="callout s" style="margin-top:16px"><b class="big">Guardrails</b>
+<ul style="margin:0;padding-left:20px">
+<li><b>Sealed leaks: zero, always.</b> No sealed card in any colleague view, answer, brief or spoken reply.</li>
+<li><b>Invented owners or dates: zero</b> on the ten fictional meeting fixtures.</li>
+<li><b>Rubber stamping:</b> flag "approve all" of 10 or more proposals within 5 seconds.</li>
+<li><b>Undo rate:</b> above 15% means proposals are wrong, not that people are fast.</li>
+</ul></div>
+<h3 style="margin-top:18px">The business case, in two numbers</h3>
+<p><b>Under a cent of AI per meeting.</b> A 30 minute meeting is roughly 8,000 tokens in and 2,500 out. At OpenAI's listed GPT-5 mini price of $0.25 in and $2 out per million tokens (OpenAI model docs, checked Dec 5), that's about $0.007, plus any reasoning tokens. This is an estimate; the reading test will measure it.</p>
+<p><b>About 40 free live meetings a month.</b> LiveKit's free Build plan includes 5,000 participant minutes a month (livekit.com/pricing, checked Dec 4). Four people for 30 minutes uses 120.</p>
+</div></section>
+
+<section class="band sec stone" id="s14"><div class="wrap">
+<h2><span class="n">14</span>Analytics events <span class="chip r" style="vertical-align:middle">Roadmap</span></h2>
+<p>Not wired yet. Named noun then past-tense verb. No names, emails or meeting text in any property.</p>
+<table class="stack">
+<thead><tr><th>Event</th><th>Fires when</th><th>Key properties</th></tr></thead>
+<tbody>
+<tr><td class="id">demo_started</td><td>A guest loads the demo desk</td><td>source</td></tr>
+<tr><td class="id">notes_sent</td><td>Notes are pasted, imported, or sent from the room</td><td>source (paste, file, room), file_kind</td></tr>
+<tr><td class="id">room_joined</td><td>A participant connects</td><td>room_id, mode (live, notes only)</td></tr>
+<tr><td class="id">reading_completed</td><td>Proposals are ready</td><td>reader, proposals, sealed, latency_ms, prompt_version</td></tr>
+<tr><td class="id">reading_failed</td><td>A reader errors and the ladder steps down</td><td>reader, error_code, fell_back_to</td></tr>
+<tr><td class="id">proposal_approved</td><td>A proposal becomes an item</td><td>edited, owner_status, sealed</td></tr>
+<tr><td class="id">proposal_rejected</td><td>A proposal is dropped</td><td>sealed</td></tr>
+<tr><td class="id">item_moved</td><td>A card changes column</td><td>from, to, quadrant</td></tr>
+<tr><td class="id">change_undone</td><td>Undo is pressed</td><td>kind</td></tr>
+<tr><td class="id">desk_asked</td><td>Ask the desk answers</td><td>intent, by_voice</td></tr>
+<tr><td class="id">colleague_view_opened</td><td>Viewing as is switched</td><td>sealed_rows_returned (always 0)</td></tr>
+</tbody></table>
+</div></section>
+
+<section class="band sec" id="s15"><div class="wrap">
+<h2><span class="n">15</span>Dependencies, risks and assumptions</h2>
+<div class="two">
+<div>
+<h3>Dependencies</h3>
+<ul>
+<li><b>In place:</b> Vercel, Convex production, Clerk (invite only), LiveKit, and an OpenAI key with a spend cap.</li>
+<li><b>For voice:</b> an ElevenLabs key in Vercel, held only by a server route.</li>
+<li><b>For live connectors:</b> Granola and Tactiq API access per user, and their terms for third-party apps.</li>
+</ul>
+<h3 style="margin-top:14px">Assumptions</h3>
+<ul>
+<li>Judges open the link on a laptop in Chrome or Safari.</li>
+<li>Teammates can join the room for the Loom on Saturday night.</li>
+<li>HR teams already record meetings in Tactiq or Granola, so file import covers most real use until live connectors land.</li>
+</ul>
+</div>
+<table class="stack">
+<thead><tr><th>Risk</th><th>Odds</th><th>Impact</th><th>Mitigation</th></tr></thead>
+<tbody>
+<tr><td>One missed check leaks a sealed card, since Convex has no row level security</td><td>Medium</td><td>Critical</td><td>Shared access helpers in every function, plus contract tests that a colleague gets zero sealed rows</td></tr>
+<tr><td>The desk voice reads a sealed card aloud</td><td>Low</td><td>Critical</td><td>Voice speaks only the answer already shown to that viewer, built from shareable cards; tested the same way</td></tr>
+<tr><td>OpenAI lists GPT-5 mini as deprecated</td><td>Medium</td><td>Medium</td><td>The model is one setting (OPENAI_MODEL); run the reading test on its successor before switching</td></tr>
+<tr><td>The rate limit is per server instance</td><td>Low</td><td>Medium</td><td>Vendor spend caps are the hard stop; a shared limit store is on the roadmap</td></tr>
+<tr><td>Chrome dictation sends audio to Google</td><td>Certain</td><td>Medium</td><td>Said plainly in the room; typed notes always work</td></tr>
+<tr><td>Live connectors pull raw transcripts full of sensitive sentences</td><td>Medium</td><td>High</td><td>Same path as paste: creator only, source envelope, grounding and keyword net</td></tr>
+<tr><td>Live audio fails on demo day</td><td>Medium</td><td>High</td><td>Recorded room in the Loom; notes-only room and paste always work</td></tr>
+</tbody></table>
+</div>
+</div></section>
+
+<section class="band sec stone" id="s16"><div class="wrap">
+<h2><span class="n">16</span>QA checklist</h2>
+<p>Run it on the live link before freeze, and again Sunday morning. Ticks stay on your own device only.</p>
+<div id="qa" class="two" style="gap:0 28px"></div>
+</div></section>
+
+<section class="band sec" id="s17"><div class="wrap">
+<h2><span class="n">17</span>Roadmap</h2>
+<p>Sizes are S, M, L. Tasks tagged <span class="tag">first PR</span> are open to teammates.</p>
+<table class="stack">
+<thead><tr><th>When</th><th>Task</th><th>Size</th><th>Status</th></tr></thead>
+<tbody id="tasks"></tbody></table>
+</div></section>
+
+<section class="band sec stone" id="s18"><div class="wrap">
+<h2><span class="n">18</span>Open questions</h2>
+<table class="stack">
+<thead><tr><th>ID</th><th>Question</th><th>Recommendation</th><th>Owner</th></tr></thead>
+<tbody>
+
+
+<tr><td class="id">OQ-07</td><td>Add sensitivity categories for layoffs, immigration and background checks?</td><td><b>Recommend:</b> yes after Sunday. It is a schema change, so it needs its own tests and a fresh review.</td><td>Mo</td></tr>
+<tr><td class="id">OQ-08</td><td>Should <code>?demo=1</code> approve the demo cards on load?</td><td><b>Recommend:</b> keep it. The cards are fictional and hand-written, not AI output, and judges need a full board at once.</td><td>Mo</td></tr>
+<tr><td class="id">OQ-09</td><td>The product name</td><td>"HR Initiative Desk" is still a working name. Decide before any public launch.</td><td>Team</td></tr>
+</tbody></table>
+<h3 style="margin-top:18px">Settled since v1.1</h3>
+<ul>
+<li><b>OQ-05, what the desk voice says:</b> built as recommended. It speaks only what the screen shows (answers, the Monday brief, the agent's summary), in one ElevenLabs voice, when the person asks, and never sealed work.</li>
+<li><b>OQ-06, live Granola and Tactiq:</b> Mo chose live pulls over MCP for the submission (PR 45), with file import kept as the fallback.</li>
+<li><b>OQ-01, guest access:</b> built. Guests get a no-sign-in demo desk in their own browser.</li>
+<li><b>OQ-02, speech to text:</b> browser dictation first, typed notes as the fallback.</li>
+<li><b>OQ-03, transcript owner:</b> the person who starts the room. Private by default.</li>
+<li><b>OQ-04, AI vendor:</b> OpenAI is the live reader (D-004); Claude stays a switch.</li>
+<li><b>HR function tag:</b> built. Every item carries one, and the radar and pressure map color by it.</li>
+</ul>
+<p class="small muted" style="margin-top:24px">Changelog: v2.1, Sat Dec 5, 2026, 10 AM: through pull request 48. Desk voice built (PR 44), desk agent built (PR 46, 47), live Granola and Tactiq built (PR 45), Privacy, Terms, Feedback and sitemap built (PR 48); US-21, US-22, FR-32 to FR-34 added. v2.0, Sat Dec 5, 2026: rewritten against main through pull request 43. Adds "Where it stands", status on every story, requirement and task, US-12 to US-20, FR-25 to FR-31, the voice and connector roadmap, and new risks; moves analytics to the roadmap, since it isn't wired yet. v1.1, Dec 4: fallbacks and race conditions. v1.0, Dec 4: first draft. Names in examples are fictional.</p>
+</div></section>
+
+<script>
+{
+const L={b:"Built",p:"In progress",r:"Roadmap"};
+const CHECK='<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.5l2.2 2.2 4.8-5"/></svg>';
+const chip=s=>`<span class="chip ${s}">${s==="b"?CHECK:""}${L[s]}</span>`;
+
+const areas=[
+["Capture",[
+["Paste meeting notes on Intake","b","PR 12"],
+["Import a meeting file: Tactiq TXT, Granola CSV, VTT, SRT, text","b","PR 42"],
+["Meeting room: typed notes, Send to desk","b","PR 9"],
+["Live room: one mic per signed-in person, lines tagged by name","b","PR 5, 30"],
+["Browser dictation, mute stops it, live, paused and muted states","b","PR 31, 33"],
+["Tidy with AI: punctuation only, checked word for word","b","PR 32, D-005"],
+["Live pulls from Granola and Tactiq over MCP, auto-sync into Needs your yes","b","PR 45"],
+["Dictation topic channels","r","Backlog"],
+["In-person room: push to talk, per-mic credit, consent banner per person","r","Backlog"],
+["Otter, Fireflies and Fathom","r","Backlog"]]],
+["Read and check",[
+["OpenAI reads on live; Claude when its key is set; reader picker","b","PR 6, 8, 28"],
+["Built-in reader fallback, breaker, no cross-vendor reroute","b","PR 8"],
+["Grounding pass; relative dates worked out in code","b","PR 5, 42"],
+["Sealed lane checked in every Convex function","b","PR 5"],
+["Keyword net terms-v3, fail closed","b","PR 37, Ricky"],
+["Ten fictional meeting fixtures and a reading test","b","PR 40, 42"],
+["Eval runner over all ten fixtures, scored","r","Next"],
+["Categories for layoffs, immigration, background checks","r","OQ-07"]]],
+["Approve and work",[
+["Review: fill blanks, approve all, history, add by hand","b","PR 12"],
+["Safe retries and races (R11 to R15)","b","PR 7"],
+["Board with sealed lane, move, undo as a new event","b","PR 5, 14"],
+["Card drawer with source sentence and history","b","PR 23"],
+["Waits-on chips: one card waits on another","b","PR 42"],
+["Pressure map and top three this week","b","PR 21, 24"],
+["Due radar on Intake","b","PR 23"]]],
+["Today and People",[
+["Five demo projects, project rail and focus","b","PR 20"],
+["Ask the desk: no model call, never reads sealed","b","PR 21"],
+["Monday brief from shareable work, copied not sent","b","PR 15"],
+["Accountability web: counts, never ratings","b","PR 22"],
+["View as a colleague on every page","b","PR 5, 14"],
+["Desk voice: ask by voice, hear answers and the brief (ElevenLabs, browser fallback)","b","PR 44"],
+["Desk agent: plans with read-only tools, proposes steps and check-in drafts, you approve","b","PR 46, 47"]]],
+["Platform",[
+["Guest demo with no sign in, ?demo=1","b","PR 5, 13"],
+["Clerk sign-in, invite only; team roles and settings","b","PR 5, 17"],
+["Guided tour and welcome banner","b","PR 25"],
+["Accessibility: 0 violations, light and dark, 390 and 1280 px","b","PR 26"],
+["Hover, pressed, focus and disabled states on every button","b","PR 42"],
+["81 second narrated intro video","b","PR 29, Amith"],
+["Privacy, Terms, Feedback (opens a GitHub issue), sitemap and robots","b","PR 48"],
+["Help center and a richer settings page reused from Mo's builds","r","After Sunday"],
+["Design polish pass against current agentic UX patterns","r","After Sunday"],
+["Analytics events and an AI call log","r","Section 14"],
+["Shared rate limit store","r","Section 15"]]]];
+
+const all=areas.flatMap(a=>a[1]);
+const n=s=>all.filter(f=>f[1]===s).length;
+const pct=s=>(n(s)/all.length*100).toFixed(1);
+document.getElementById("tally").innerHTML=["b","p","r"].map(s=>`<div class="kpi"><b>${n(s)}</b><span>${L[s]}</span></div>`).join("");
+document.getElementById("tally").insertAdjacentHTML("afterend",`<div class="meter" role="img" aria-label="${n("b")} built, ${n("p")} in progress, ${n("r")} on the roadmap, of ${all.length} features"><i class="mb" style="width:${pct("b")}%"></i><i class="mp" style="width:${pct("p")}%"></i><i class="mr" style="width:${pct("r")}%"></i></div><p class="small muted" style="margin:6px 0 18px">${all.length} features in all.</p>`);
+const box=document.getElementById("areas");
+const paint=f=>{box.innerHTML=areas.map(([name,list])=>{const rows=list.filter(x=>f==="all"||x[1]===f);if(!rows.length)return"";const built=list.filter(x=>x[1]==="b").length;return`<div class="area"><h3>${name}<small>${built} of ${list.length} built</small></h3><ul class="feat">${rows.map(([t,s,r])=>`<li><span>${t}</span>${chip(s)}<span class="ref">${r}</span></li>`).join("")}</ul></div>`}).join("")};
+paint("all");
+document.querySelector(".filters").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;for(const x of document.querySelectorAll(".filters button"))x.setAttribute("aria-pressed",x===b?"true":"false");paint(b.dataset.f)});
+
+const stories=[
+["Must have",[
+["US-01","As a judge, I want to try the product without signing up, so that I can evaluate it in a minute.",["Given a new visitor on ?demo=1, then a filled demo desk with five fictional projects opens with no sign in."],"b"],
+["US-02","As an HR lead, I want my team in one live room, so that the transcript knows who said what.",["Given two signed-in people in a room, when each speaks, then every line shows the speaker's name.","Given anyone presses mute, then no new lines arrive from their mic and dictation stops."],"b"],
+["US-03","As an HR lead, I want drafted action items, so that I don't rewrite the meeting by hand.",["Given notes, when reading finishes, then each proposal shows its source sentence, and any owner or date not said is blank and flagged."],"b"],
+["US-04","As an HR lead, I want sensitive items sealed automatically, so that a mistake can't leak them.",["Given a proposal that names a person with leave, pay, medical, discipline or an investigation, then it's sealed with a one-line reason, even if the model said it wasn't."],"b"],
+["US-05","As an HR lead, I want to approve every item, so that the board only holds what I agreed to.",["Given proposals, when I approve one, then it appears on the board and an event is logged; rejected proposals never appear.","Given an edited title, when I approve it, then the server re-checks sensitivity before saving."],"b"],
+["US-06","As an HR teammate, I want to see my items without anything sealed, so that I trust the shared board.",["Given a sealed item I wasn't invited to, then it's absent from every page and every direct lookup says not found."],"b"],
+["US-07","As an HR lead, I want to undo any change, so that I can work fast without fear.",["Given a move, seal, link or approval, when I press Undo, then the prior state returns and a new event is logged; nothing is deleted."],"b"],
+["US-10","As an HR lead, I want the desk to keep working when an AI service fails, so that a bad network day never costs me a meeting.",["Given the paid reader fails twice, then proposals come from the built-in reader, labeled as such.","Given dictation stops or the mic is denied, then the room says why and typed notes keep working."],"b"],
+["US-11","As an HR lead, I want simultaneous actions to be safe, so that two teammates working at once never duplicate or overwrite each other.",["Given two approvals of one proposal, then exactly one item exists.","Given a move or undo on an out-of-date copy, then it's rejected and the newer state is shown."],"b"]]],
+["Should have",[
+["US-08","As an HR lead, I want to dictate notes and get a tidier version, so that I can capture a hallway conversation.",["Given dictation, then the raw words are kept and the tidied version is a choice: Use or Keep."],"b"],
+["US-09","As an HR lead, I want a Monday status brief, so that I can update leadership in one paste.",["Given a board with sealed items, then the brief mentions none of them."],"b"],
+["US-12","As an HR lead, I want work grouped by project, so that I can see one initiative at a time.",["Given a picked project, then Today, Intake, Work and People all focus on it.","Given a meeting with no project, then its cards show under Other work, never under the meeting's title."],"b"],
+["US-13","As an HR lead, I want to ask the desk plain questions, so that I don't hunt through columns.",["Given \"what is due this week\", then the answer lists only cards I can read, and nothing leaves my browser."],"b"],
+["US-14","As an HR lead, I want to see who carries what, so that I can rebalance work without judging anyone.",["Given the accountability web, then each person shows a count of cards by role, never a score."],"b"],
+["US-15","As an HR teammate, I want to mark a card as waiting on another, so that blockers are visible.",["Given a card waits on a sealed card I can't read, then I see no link at all."],"b"],
+["US-16","As an HR lead, I want to import my Tactiq or Granola export, so that I don't copy and paste a transcript.",["Given a Tactiq TXT, Granola CSV, VTT or SRT file, then speakers are joined into readable notes and nothing is sent until I press Read."],"b"],
+["US-17","As a first-time visitor, I want a short guided tour, so that I learn the four pages in two minutes.",["Given the tour, then each stop rings its panel and works by keyboard, at laptop and phone width."],"b"]]],
+["Next",[
+["US-18","As an HR lead, I want to ask the desk out loud and hear the answer, so that I can check in between meetings.",["Given a spoken question, then the answer appears on screen and is read aloud in the desk's voice.","Given sealed work exists, then the voice never says it, because it reads only what the screen shows me.","Given no voice key or a vendor error, then the browser's own voice speaks and nothing breaks."],"b"],
+["US-19","As an HR lead, I want my Granola and Tactiq meetings to arrive on their own, so that intake takes no effort.",["Given a connected account, then new meetings arrive as creator-only notes waiting to be read."],"b"],
+["US-21","As an HR lead, I want to give the desk a goal like \"clear the bottlenecks before Monday\" and get a plan, so that the desk helps me decide instead of only answering.",["Given a goal, then the agent shows the tool steps it took, then proposes up to six steps and four check-in drafts.","Given a proposed step, then nothing changes until I press Approve, and a change since the plan makes the step refuse rather than land on a different card.","Given a draft, then it goes only to an owner named on the board, carries no links, and I copy and send it myself.","Given sealed work, then the agent never sees it, and never compares or ranks people."],"b"],
+["US-22","As a visitor, I want to see where my words go and how to report a problem, so that I can trust a demo with an HR tool.",["Given the Privacy page, then each outside service (AI reader, ElevenLabs, browser speech, Convex, Clerk, LiveKit, Vercel) is named with what it receives.","Given Feedback, then it opens a pre-filled public GitHub issue and says it is public."],"b"],
+["US-20","As an HR lead, I want dictation channels by topic, so that hallway notes land in the right project.",["Given a channel for open enrollment, then dictated notes go to that project's Intake."],"r"]]]];
+document.getElementById("stories").innerHTML=stories.map(([h,list],i)=>`<h3${i?' style="margin-top:18px"':""}>${h}</h3>`+list.map(([id,t,ac,s])=>`<div class="story"><div class="row"><p><span class="id">${id}</span> ${t}</p>${chip(s)}</div><ul>${ac.map(a=>`<li>${a}</li>`).join("")}</ul></div>`).join("")).join("");
+
+const frs=[
+["FR-01","The app must offer a guest demo path that never shows a login wall.","Must","b"],
+["FR-02","The room must give each signed-in participant their own audio track and credit lines by identity, not by voice guessing.","Must","b"],
+["FR-03","The room must explain how words are captured before any mic goes live, and offer mute to everyone.","Must","b"],
+["FR-04","Text sent to any model must be wrapped in the source envelope and parsed against the extraction schema before use.","Must","b"],
+["FR-05","A grounding pass in code must blank any owner or date whose words aren't in the notes.","Must","b"],
+["FR-06","A keyword net must run after the model; if either says sensitive, the proposal is sealed (fail closed).","Must","b"],
+["FR-07","Every Convex query and mutation must check the caller's identity; sealed items follow the creator and accepted-invite rule.","Must","b"],
+["FR-08","Nothing becomes an item except through approval, which re-runs the net and grounding on the server.","Must","b"],
+["FR-09","Every change writes exactly one append-only event; undo writes a new event.","Must","b"],
+["FR-10","View as colleague must filter where data is read, on every page.","Must","b"],
+["FR-11","The read route must rate limit signed-in users and guests separately, and cap guest note length.","Must","b"],
+["FR-12","If the AI call fails, notes are kept and items can be added by hand.","Must","b"],
+["FR-13","The app must work at 390 px and 1280 px, in light and dark, with 0 axe violations.","Must","b"],
+["FR-18","Every AI call must have a timeout, one retry, and a named fallback; no fallback may lose the person's words.","Must","b"],
+["FR-19","Reading must fall back to the built-in reader (labeled), then to adding items by hand.","Must","b"],
+["FR-20","If the model's sensitivity answer is missing or invalid, the keyword net decides alone and seals when unsure.","Must","b"],
+["FR-21","Every repeatable write must carry an idempotency key; a repeat returns the first result.","Must","b"],
+["FR-22","A stale move or undo is rejected with the newer state shown, never silently applied.","Must","b"],
+["FR-23","Undo must apply only if the item still matches the change being undone.","Must","b"],
+["FR-24","A \"Simulate AI outage\" switch must drive the fallback on demand.","Must","b"],
+["FR-29","The desk voice must speak only answers already shown to that viewer, never sealed work, and its key stays on the server. The spoken text is checked again on the server and a refusal has no fallback.","Must","b"],
+["FR-32","The desk agent must only propose: tools read, every step needs a person's Approve, approvals are pinned to the card as it was when the plan ran, and drafts go only to owners on the board with no links.","Must","b"],
+["FR-33","The agent must see only shareable cards under short refs; the server drops any card the net flags and refuses a goal that names sealed work.","Must","b"],
+["FR-15","RASCI roles are suggested, at most one Responsible and one Approver, and kept on the card.","Should","b"],
+["FR-16","Dictation keeps raw words and offers the tidy version as a choice.","Should","b"],
+["FR-17","The Monday brief reads only shareable items.","Should","b"],
+["FR-25","A card may wait on one other card; the link shows only when the viewer can read both.","Should","b"],
+["FR-26","Meeting files (Tactiq, Granola, VTT, SRT, text) import locally and send nothing until Read.","Should","b"],
+["FR-27","Ask the desk answers without a model call and drops sealed cards before it reads.","Should","b"],
+["FR-28","The accountability web shows counts by role, never a rating.","Should","b"],
+["FR-30","Live Granola and Tactiq pulls land as creator-only notes on the same path as paste.","Could","b"],
+["FR-34","Privacy and Terms must describe the real data flows, and Feedback must say plainly that GitHub issues are public.","Should","b"],
+["FR-31","The section 14 events fire once per action, with no names or meeting text.","Could","r"]];
+document.getElementById("frs").innerHTML=frs.map(([id,t,p,s])=>`<tr><td class="id">${id}</td><td>${t}</td><td>${p}</td><td>${chip(s)}</td></tr>`).join("");
+
+const C=["Person","Browser","Clerk","LiveKit","Convex","Next route","AI reader"];
+const steps=[
+["Visitor opens the link: a guest gets the demo desk, a teammate signs in",{Person:"w",Browser:"w",Clerk:"c"}],
+["Notes arrive: pasted, imported from a file, or sent from the room",{Person:"w",Browser:"w"}],
+["In the live room, the server issues a token and each browser joins with its own mic",{"Next route":"w",LiveKit:"w",Clerk:"c",Browser:"c"}],
+["Meeting is saved as creator only, with a client key so a retry never doubles it",{Browser:"c",Convex:"s",Clerk:"c"}],
+["Person presses Read; the route checks the rate limit",{Person:"w","Next route":"w"}],
+["Notes go to the reader inside the source envelope",{"Next route":"w","AI reader":"c"}],
+["The reader returns structured proposals, or the ladder steps down",{"AI reader":"w","Next route":"c"}],
+["Schema check, grounding pass and keyword net run in code",{"Next route":"s"}],
+["Proposals are saved as creator only",{Convex:"s"}],
+["Person approves; the mutation re-runs the net and writes item and event",{Person:"w",Convex:"s"}],
+["Every page reads only items this identity may read",{Convex:"s",Browser:"c"}],
+["Viewing as a colleague runs the same reads as the colleague: 0 sealed rows",{Browser:"w",Convex:"s"}]];
+document.getElementById("swim").innerHTML=steps.map(([t,m],i)=>`<tr><td>${i+1}</td><td>${t}</td>${C.map(c=>`<td>${m[c]?`<i class="dot${m[c]==="c"?" o":m[c]==="s"?" s":""}" aria-label="${c}"></i>`:""}</td>`).join("")}</tr>`).join("");
+
+const qa=["Guest demo opens in a private window with no sign in","Two signed-in people in the room; every line credited correctly","Mute stops dictation and shows muted in words","Import a Tactiq TXT and a Granola CSV; speakers read cleanly","A sensitive line is sealed with a reason","No invented owner or date in the proposals","Approve, move, link a waits-on, undo: each logs an event","Viewing as a colleague hides sealed work on all four pages","Ask the desk never returns a sealed card, even by title search","Simulate AI outage: the built-in reader takes over, labeled","Double tap Approve creates one item","Works at 390 px and 1280 px, light and dark","Keyboard only: every control reachable, focus visible","Guided tour runs start to end at phone width"];
+let saved={};try{saved=JSON.parse(localStorage.getItem("hrid-prd-qa2")||"{}")}catch(e){}
+const qb=document.getElementById("qa");
+qb.innerHTML=qa.map((t,i)=>`<div class="done"><input type="checkbox" id="q${i}" ${saved["q"+i]?"checked":""}><label for="q${i}">${t}</label></div>`).join("");
+qb.addEventListener("change",e=>{saved[e.target.id]=e.target.checked;try{localStorage.setItem("hrid-prd-qa2",JSON.stringify(saved))}catch(err){}});
+
+const tasks=[
+["Before Sunday","Desk voice: ask by voice, answer read aloud, sealed-safe","M","b",0],
+["Before Sunday","Desk agent: tools, proposals, approvals, drafts","M","b",0],
+["Before Sunday","Real Claude run of the desk agent on the live link","S","r",0],
+["Before Sunday","Signed-in two person walk on the live link","S","r",0],
+["Before Sunday","Eval runner over the ten fixtures, scored","M","r",1],
+["Before Sunday","Invites from an archived desk still listed after a reset","S","r",1],
+["Before Sunday","Freeze Saturday night; record the Loom","S","r",0],
+
+["After Sunday","Dictation topic channels","M","r",0],
+["After Sunday","In-person room: push to talk, per-mic credit","L","r",0],
+["After Sunday","Help center and a richer settings page reused from Mo's builds","M","r",0],
+["After Sunday","Agent audit rows (ai_calls) and server-built speech from item ids","M","r",1],
+["After Sunday","Design polish pass against current agentic UX patterns","M","r",0],
+["After Sunday","Analytics events and AI call log","M","r",0],
+["After Sunday","Shared rate limit store","S","r",0],
+["After Sunday","New sensitivity categories, with tests","S","r",1],
+["After Sunday","Otter, Fireflies and Fathom imports","M","r",1]];
+document.getElementById("tasks").innerHTML=tasks.map(([w,t,s,st,f])=>`<tr><td class="nowrap">${w}</td><td>${t}${f?'<span class="tag">first PR</span>':""}</td><td>${s}</td><td>${chip(st)}</td></tr>`).join("");
+}
+</script>
+</body>
+</html>

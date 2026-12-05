@@ -92,6 +92,7 @@ It runs the typecheck, lint, the no-long-dash check and the tests. CI runs the s
 
 ## Project docs
 
+- `docs/product/`: the team brief and the PRD (standalone HTML)
 - `docs/PLAN.md`: the plan and the three founding decisions
 - `docs/contracts/`: the sealed lane and extraction rules
 - `docs/CHANGELOG.md`: what shipped, in order
