@@ -1,6 +1,7 @@
 "use client";
 
 // Today: what needs the person, what is stuck, and the board at a glance.
+import { DeskEmpty } from "@/components/desk/DeskEmpty";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowRight, Sparkles, Check, Clock, Inbox, KanbanSquare, User } from "lucide-react";
@@ -12,7 +13,7 @@ import AgentPanel from "@/components/desk/AgentPanel";
 import { useNow } from "@/components/desk/useNow";
 import { ProjectPicker, ProjectsPanel } from "@/components/desk/Projects";
 import { NO_PROJECT, inProject, proposalProject } from "@/lib/projects/summary";
-import { Button, Chip, CountUp, Empty, FN_MARK, FunctionChip, PageHeader, Panel, Progress, Row, Rows, isFn } from "@/ui/kit";
+import { Button, Chip, CountUp, FN_MARK, FunctionChip, PageHeader, Panel, Progress, Row, Rows, isFn } from "@/ui/kit";
 import { greeting, todayLabel } from "@/lib/greeting/greeting";
 import { daysUntil, shortDate } from "@/ui/format";
 import { copy } from "@/ui/copy";
@@ -57,7 +58,7 @@ export default function TodayPage() {
           {now && !empty ? <AgentPanel now={now} /> : null}
           {now && !empty ? <div data-advanced className="contents"><AskPanel now={now} /></div> : null}
           <Panel title={copy.today.waiting} icon={Check} meta={copy.today.waitingCount(proposals.length)} id="waiting">
-            {proposals.length === 0 ? <Empty>{copy.today.waitingEmpty}</Empty> : (
+            {proposals.length === 0 ? <DeskEmpty>{copy.today.waitingEmpty}</DeskEmpty> : (
               <Rows label={copy.today.waiting}>
                 {proposals.slice(0, 8).map((p) => {
                   const d = p.data;
@@ -85,7 +86,7 @@ export default function TodayPage() {
           </Panel>
           <Panel title={copy.today.needsPerson} icon={AlertTriangle} meta={gaps.length ? String(gaps.length) : undefined} id="needs-person">
             <p className="mb-2 text-sm text-muted">{copy.today.needsPersonNote}</p>
-            {gaps.length === 0 ? <Empty>{copy.today.needsPersonEmpty}</Empty> : (
+            {gaps.length === 0 ? <DeskEmpty>{copy.today.needsPersonEmpty}</DeskEmpty> : (
               <Rows label={copy.today.needsPerson}>
                 {gaps.slice(0, 6).map((i) => {
                   const late = i.dueDate && now ? -daysUntil(i.dueDate, now) : 0;
@@ -114,7 +115,7 @@ export default function TodayPage() {
                   {byFn.map(([f, n]) => <li key={f} className="flex items-center gap-1.5 text-sm text-ink-body"><FunctionChip fn={f} /><span className="tabular-nums"><CountUp value={n} /></span></li>)}
                 </ul>
               </>
-            ) : <Empty>{copy.regions.board.empty}</Empty>}
+            ) : <DeskEmpty>{copy.regions.board.empty}</DeskEmpty>}
             <p className="mt-3 text-xs text-muted">{copy.desk.shareable(desk.shareable)}</p>
           </Panel>
           {now ? <BriefPanel now={now} /> : null}

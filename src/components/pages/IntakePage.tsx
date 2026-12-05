@@ -1,6 +1,7 @@
 "use client";
 
 // Intake: bring in a meeting, read it, and approve what belongs on the board.
+import { DeskEmpty } from "@/components/desk/DeskEmpty";
 import { CheckCheck, ChevronLeft, ChevronRight, Eye, FileText, ListChecks } from "lucide-react";
 import { useState } from "react";
 import { stack as stackCopy } from "@/ui/copy/stack";
@@ -17,7 +18,7 @@ import MeetingSources from "@/components/desk/MeetingSources";
 import { ProjectPicker, projectLabel } from "@/components/desk/Projects";
 import { NO_PROJECT, proposalProject } from "@/lib/projects/summary";
 import { MAX_PROJECT } from "@/lib/data/types";
-import { Button, Empty, Field, PageHeader, Panel, Stat, fieldClass } from "@/ui/kit";
+import { Button, Field, PageHeader, Panel, Stat, fieldClass } from "@/ui/kit";
 import type { Reader } from "@/lib/ai/select";
 import { copy } from "@/ui/copy";
 
@@ -131,7 +132,7 @@ export default function IntakePage() {
           <TrustOffer tr={tr} />
           <QuickYes tr={tr} list={quick} onReview={(id) => { setPulled((s) => new Set(s).add(id)); setAt(0); }} />
           {each.length === 0 ? (
-            proposals.length ? null : <Empty>{desk.viewerIsColleague ? copy.desk.colleagueProposals : copy.regions.review.empty}</Empty>
+            proposals.length ? null : <DeskEmpty>{desk.viewerIsColleague ? copy.desk.colleagueProposals : copy.regions.review.empty}</DeskEmpty>
           ) : (
             <>
             {each.length > 1 ? (

@@ -244,4 +244,6 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
   }
   /* Progress bars glide to their new share when work moves. */
   [data-bar] { transition: width 600ms cubic-bezier(.2,.7,.2,1); }
+  /* Project rings draw themselves to their share, and glide when it changes. */
+  [data-ring] { transition: stroke-dasharray 800ms cubic-bezier(.2,.7,.2,1), stroke-dashoffset 800ms cubic-bezier(.2,.7,.2,1); }
 }

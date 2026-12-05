@@ -3,12 +3,13 @@
 // Work: the pressure map from the Version 3 mockup. Urgency across, reach (people a card names) up, four quadrants.
 // The drawing is sized to its box so text stays readable at every width. Dots are numbered to match the list under
 // it, which is the accessible version (cards open the drawer). Sealed and done work never gets a dot (src/lib/pressure).
+import { DeskEmpty } from "@/components/desk/DeskEmpty";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Gauge } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { useNow } from "@/components/desk/useNow";
-import { Empty, Panel } from "@/ui/kit";
+import { Panel } from "@/ui/kit";
 import { QUADRANTS, SOON_DAYS, WIDE_REACH, pressurePoints, type PressureInput, type PressurePoint, type Quadrant } from "@/lib/pressure/map";
 import { people } from "@/lib/ask/answer";
 import { proposalProject } from "@/lib/projects/summary";
@@ -90,7 +91,7 @@ export default function PressureMap({ items }: { items: Item[] }) {
     <Panel title={copy.pressure.title} icon={Gauge} id="pressure-map">
       <p className="-mt-1 mb-2 text-sm text-muted">{copy.pressure.note}</p>
       <div ref={box} className="w-full">
-        {!now || !W ? <div style={{ height: H }} /> : pts.length === 0 ? <Empty>{copy.pressure.empty}</Empty> : (
+        {!now || !W ? <div style={{ height: H }} /> : pts.length === 0 ? <DeskEmpty>{copy.pressure.empty}</DeskEmpty> : (
           <svg width={W} height={H} aria-hidden className="block">
             <rect x={X(-4)} y={m.t} width={X(0) - X(-4)} height={ih} rx={8} fill="var(--stone)" />
             <text x={X(-2)} y={m.t + ih - 10} textAnchor="middle" className="fill-muted text-[11px]">{copy.pressure.noDate}</text>

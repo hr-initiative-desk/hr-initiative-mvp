@@ -1,6 +1,7 @@
 "use client";
 
 // The Monday brief: built from the shareable list only, held here for a person to copy. Never sent by the app.
+import { DeskEmpty } from "@/components/desk/DeskEmpty";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ClipboardCopy, Newspaper, Square, Volume2 } from "lucide-react";
@@ -10,7 +11,7 @@ import { useDesk } from "@/components/desk/DeskProvider";
 import { buildBrief, briefText, type BriefLine } from "@/lib/brief/brief";
 import { todayLabel } from "@/lib/greeting/greeting";
 import { shortDate } from "@/ui/format";
-import { Button, Empty, Panel } from "@/ui/kit";
+import { Button, Panel } from "@/ui/kit";
 import { copy } from "@/ui/copy";
 
 export default function BriefPanel({ now }: { now: Date }) {
@@ -27,7 +28,7 @@ export default function BriefPanel({ now }: { now: Date }) {
   return (
     <Panel title={copy.brief.title} icon={Newspaper} id="brief" meta={any ? copy.brief.textCounts(brief.counts.open, brief.counts.inProgress, brief.counts.done) : undefined}>
       <p className="mb-3 text-sm text-muted">{copy.brief.note}</p>
-      {!any ? <Empty>{copy.brief.empty}</Empty> : (
+      {!any ? <DeskEmpty>{copy.brief.empty}</DeskEmpty> : (
         <>
           <div className="flex flex-col gap-3">
             {sections.filter(([, l]) => l.length).map(([h, ls]) => (

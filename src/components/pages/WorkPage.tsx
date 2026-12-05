@@ -1,6 +1,7 @@
 "use client";
 
 // Work: the board (Open, In progress, Done, Sealed) and the history ledger with undo.
+import { DeskEmpty } from "@/components/desk/DeskEmpty";
 import { useState } from "react";
 import PressureMap from "@/components/desk/PressureMap";
 import { ArrowLeft, ArrowRight, Columns3, Gauge, LayoutGrid, History, ListOrdered, Lock, LockOpen, Share2, Undo2, User, Clock, Link2 } from "lucide-react";
@@ -10,7 +11,7 @@ import { ProjectDot, ProjectPicker, projectLabel } from "@/components/desk/Proje
 import { inProject, projectOf } from "@/lib/projects/summary";
 import { people, topThree } from "@/lib/ask/answer";
 import { useNow } from "@/components/desk/useNow";
-import { Button, Chip, CountUp, Empty, FunctionChip, PageHeader, Panel } from "@/ui/kit";
+import { Button, Chip, CountUp, FunctionChip, PageHeader, Panel } from "@/ui/kit";
 import { clock, shortDate } from "@/ui/format";
 import type { Item, ItemEvent, ItemStatus } from "@/lib/data/types";
 import { copy } from "@/ui/copy";
@@ -86,7 +87,7 @@ function TopThree({ items }: { items: Item[] }) {
   return (
     <Panel title={copy.top.title} icon={ListOrdered} className="mb-5" id="top-three">
       <p className="-mt-1 mb-3 text-sm text-muted">{copy.top.note}</p>
-      {!now ? null : top.length === 0 ? <Empty>{copy.top.empty}</Empty> : (
+      {!now ? null : top.length === 0 ? <DeskEmpty>{copy.top.empty}</DeskEmpty> : (
         <ol className="grid grid-cols-1 gap-4 md:grid-cols-3 md:divide-x md:divide-line">
           {top.map((i, k) => (
             <li key={i.id} className="min-w-0 md:px-4 md:first:pl-0">
@@ -109,7 +110,7 @@ function CardGrid({ items }: { items: Item[] }) {
   const desk = useDesk();
   const now = useNow();
   if (!now) return null;
-  if (!items.length) return <Empty>{cardsCopy.empty}</Empty>;
+  if (!items.length) return <DeskEmpty>{cardsCopy.empty}</DeskEmpty>;
   const groups = new Map<CardState, Item[]>();
   // Sealed work keeps its own lane here too, set apart in porphyry, never mixed into the open groups.
   const sealed = cardOrder(items.filter((i) => i.sealed), now);
@@ -213,7 +214,7 @@ export default function WorkPage() {
         )}
         <div data-advanced className="contents">
         <Panel title={copy.work.history} icon={History} id="history">
-          {events.length === 0 ? <Empty>{copy.work.historyEmpty}</Empty> : (
+          {events.length === 0 ? <DeskEmpty>{copy.work.historyEmpty}</DeskEmpty> : (
             <ol className="flex flex-col">
               {events.map((e) => (
                 <li key={e.id} className="grid grid-cols-[14px_minmax(0,1fr)_auto] gap-x-2.5 border-line py-2.5 [&+li]:border-t">
