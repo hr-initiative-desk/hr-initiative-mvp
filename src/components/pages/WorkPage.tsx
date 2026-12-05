@@ -18,9 +18,12 @@ import { copy } from "@/ui/copy";
 import { openBlocker, shortTitle } from "@/lib/waits/waits";
 import { cardOrder, cardState, type CardState } from "@/lib/cards/order";
 import { cards as cardsCopy } from "@/ui/copy/cards";
+import { createMoveGuard } from "@/lib/cards/moveGuard";
 
 const ORDER: ItemStatus[] = ["open", "in_progress", "done"];
 const laneName = (s: ItemStatus) => (s === "in_progress" ? copy.lanes.inProgress : s === "done" ? copy.lanes.done : copy.lanes.open);
+// Shared by every card, so a double click on an arrow moves one card, not that card and then the one sliding in under it.
+const moveGuard = createMoveGuard();
 
 function ItemCard({ i }: { i: Item }) {
   const desk = useDesk();
@@ -47,11 +50,11 @@ function ItemCard({ i }: { i: Item }) {
         {blocker ? <Chip tone="warn" icon={Link2}><span aria-hidden title={blocker.title}>{copy.waits.chip(shortTitle(blocker.title))}</span><span className="sr-only">{copy.waits.chip(blocker.title)}</span></Chip> : null}
       </div>
       <div className="mt-3 flex items-center gap-2">
-        {back ? <Button variant="icon" size="sm" icon={ArrowLeft} aria-label={copy.desk.moveBack(laneName(back))} title={copy.desk.moveBack(laneName(back))} disabled={busy} onClick={() => desk.move(i, back)} /> : null}
+        {back ? <Button variant="icon" size="sm" icon={ArrowLeft} aria-label={copy.desk.moveBack(laneName(back))} title={copy.desk.moveBack(laneName(back))} disabled={busy} onClick={() => { if (moveGuard.allow(Date.now())) void desk.move(i, back); }} /> : null}
         <p className="min-w-0 flex-1 truncate text-center text-sm text-muted">
           {i.ownerName ?? copy.desk.noOwner}{i.dueDate ? `, ${shortDate(i.dueDate)}` : ""}
         </p>
-        {on ? <Button variant="icon" size="sm" icon={ArrowRight} aria-label={copy.desk.moveOn(laneName(on))} title={copy.desk.moveOn(laneName(on))} disabled={busy} onClick={() => desk.move(i, on)} /> : null}
+        {on ? <Button variant="icon" size="sm" icon={ArrowRight} aria-label={copy.desk.moveOn(laneName(on))} title={copy.desk.moveOn(laneName(on))} disabled={busy} onClick={() => { if (moveGuard.allow(Date.now())) void desk.move(i, on); }} /> : null}
       </div>
       {mine ? (
         <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line pt-2">

@@ -202,3 +202,8 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 
 ## Progress board: roadmap and contribution tasks (Dec 5)
 - Board grows to 31 items: Loom, eval run, deck, voiceover and the Ways to Contribute menu (tasks 1 to 15, C1 to C5). No item cap. Item 8 claimed earlier; Loom owner MohalesD.
+
+## A double click moves one card (2026-12-05)
+- On Work, a card's move arrow only blocked repeat clicks on its own card. The card slides away, the next card slides up under the mouse, and the second click of a double click moved that card too. One guard shared by every card (`src/lib/cards/moveGuard.ts`) now drops a move that comes within 0.6 s of the last one. Deliberate moves a second apart still work, and Undo is unchanged.
+- Tests first (watched to fail), `npm run verify` green. Checked by hand: on the live guest demo a double click moved 2 cards (Open 9 to 7); on `npm run dev` with the fix it moves 1; two single clicks 1.5 s apart move 2. No console errors.
+- Finding 8 of the Task 2 walkthrough, by Akbari (Group 40).
