@@ -45,3 +45,9 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Work: a Board or Pressure map toggle. The map (Version 3 mockup) plots open cards and waiting proposals by how soon they are due (across) and how many people the card names (up), split at 7 days and 3 people into Act now, Clear fast, Protect and Keep warm. Work with no date sits in a shaded band. Dots are colored by HR function and numbered to match the quadrant list beside "How to read the map", which is the accessible version; cards open the drawer. Reach is a fact about the work, never a rating of anyone. Sealed and done work is never plotted.
 - The drawing is sized to its box, so labels stay readable at 390 px, 1280 px and on a 27 inch screen.
 - Fresh review (Sonnet): 0 high; 2 mediums fixed (dots clamped to their own band, toggle controls at 8 px); lows fixed (tick text in copy, waiting proposals link to Intake, list rows keep their number and date in the accessible name).
+
+## Guided tour and welcome banner (2026-12-05)
+- A two minute guided tour (Version 3 mockup): twelve stops across Today, Intake, Work and People. Each stop moves to its page, rings the panel it explains with a 2 px hairline and places a card beside it (along the bottom on a phone). Next, Back, Close, Escape and the arrow keys work; focus moves to Next on each stop. A signed-in desk skips the viewer switch stop.
+- Today shows a welcome banner until the tour is started or skipped once (remembered in this browser). The Tour button sits in the rail and in the phone top bar.
+- The tour's words make no promise the desk does not keep: tested to never mention scores or ranks, and to say Ask the desk never reads sealed items.
+- Fresh review (Sonnet): 1 high fixed (tour keys no longer act while typing, in pickers or with the card drawer open); mediums fixed (a nav link mid-tour ends the tour instead of pulling you back; focus returns to the visible Tour button).

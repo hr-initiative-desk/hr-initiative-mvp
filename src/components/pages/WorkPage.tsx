@@ -99,7 +99,7 @@ function TopThree({ items }: { items: Item[] }) {
 function ViewToggle({ view, onView }: { view: "board" | "map"; onView: (v: "board" | "map") => void }) {
   const opts = [{ v: "board" as const, icon: Columns3 }, { v: "map" as const, icon: Gauge }];
   return (
-    <div role="group" aria-label={copy.pressure.viewLabel} className="mb-4 inline-flex gap-1 rounded-xl border border-line bg-raised p-1">
+    <div role="group" aria-label={copy.pressure.viewLabel} data-tour="views" className="mb-4 inline-flex gap-1 rounded-xl border border-line bg-raised p-1">
       {opts.map(({ v, icon: Icon }) => {
         const on = view === v;
         return (

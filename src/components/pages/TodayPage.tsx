@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowRight, Sparkles, Check, Clock, Inbox, KanbanSquare, User } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import BriefPanel from "@/components/desk/BriefPanel";
+import { WelcomeBanner } from "@/components/desk/Tour";
 import AskPanel from "@/components/desk/AskPanel";
 import { useNow } from "@/components/desk/useNow";
 import { ProjectPicker, ProjectsPanel } from "@/components/desk/Projects";
@@ -39,6 +40,7 @@ export default function TodayPage() {
   return (
     <>
       <PageHeader title={title} subtitle={subtitle} actions={<ProjectPicker />} />
+      <WelcomeBanner />
       {empty && desk.mode !== "loading" && desk.mode !== "joining" ? (
         <Panel title={copy.today.startTitle} icon={Inbox} className="mb-5">
           <p className="max-w-[60ch] text-ink-body">{copy.today.startBody}</p>
@@ -79,7 +81,7 @@ export default function TodayPage() {
               </Rows>
             )}
           </Panel>
-          <Panel title={copy.today.needsPerson} icon={AlertTriangle} meta={gaps.length ? String(gaps.length) : undefined}>
+          <Panel title={copy.today.needsPerson} icon={AlertTriangle} meta={gaps.length ? String(gaps.length) : undefined} id="needs-person">
             <p className="mb-2 text-sm text-muted">{copy.today.needsPersonNote}</p>
             {gaps.length === 0 ? <Empty>{copy.today.needsPersonEmpty}</Empty> : (
               <Rows label={copy.today.needsPerson}>
