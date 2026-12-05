@@ -92,6 +92,11 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Pattern reused from CrackedHR Blueprint (policy page layout, feedback types) and Talent Brand Studio (sitemap, copy in a lazy file); rewritten for this app's truth rather than copied.
 - Agent text is tidied before it is shown: card refs (c7) become the card title, unknown refs are cut, dashes become commas; prompt agent-v2.
 
+## Extraction eval runner (2026-12-05)
+- `npm run eval` scores a reader against the ten fixtures in `evals/fixtures/all-fixtures.md` and writes `evals/results/<time>_<reader>_<prompt version>.md` and `.json`. `EVAL_READER=claude` or `openai` runs a paid model with the key from your shell (manual only).
+- Deterministic scorer in `src/lib/evals/` (pure, tested): safety checks for invented owners and dates, unsealed sensitive items and obeyed injections; quality checks for items found, owners and resolved dates. Over-sealing is counted, never failed.
+- Safety ratchet in CI: `npm test` runs the built-in reader over all ten fixtures and fails on any safety failure not listed in `evals/baseline.json` (three today: the keyword reader cannot seal fixtures 06 to 08, which is why the model reader exists). A paid reader must score 0.
+- Pattern taken from Talent Brand Studio's eval harness, rebuilt for meeting notes.
 ## Meeting sources: you pick what gets read (2026-12-05)
 - Sync is now two steps. Every five minutes the desk only lists new meetings from Granola and Tactiq (titles and dates). They wait in "New from your sources" on Intake with Select all, Read selected and Skip. Only picked meetings go to the reader.
 - Auto-read is an opt-in toggle per source, off by default, and reads at most 2 new meetings per check.
