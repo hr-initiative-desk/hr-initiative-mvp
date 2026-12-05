@@ -1,4 +1,4 @@
-// POST /api/extract { notes, meetingDate? } -> ExtractResult. Uses Claude when the server has a key, else the built-in reader.
+// POST /api/extract { notes, meetingDate? } -> ExtractResult. Uses Claude or OpenAI when the server has a key (see select.ts), else the built-in reader.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { NextResponse, connection } from "next/server";
@@ -31,7 +31,7 @@ const Body = z.object({
   simulate: z.literal("outage").optional(),
 });
 const MAX_BODY_BYTES = 200_000;
-// Guests (judges) get Claude too, so the demo shows real AI, but on a short leash. These limits are per server instance;
+// Guests (judges) get the default paid reader too, so the demo shows real AI, but on a short leash. These limits are per server instance;
 // the hard cap is the monthly spend limit set in each vendor's console.
 const GUEST_NOTES_MAX = 8_000;
 const GUEST_PER_HOUR = Number(process.env.GUEST_EXTRACT_PER_HOUR ?? 3);

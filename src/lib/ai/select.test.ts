@@ -33,8 +33,9 @@ describe("pickReader", () => {
   it("falls back to Claude when OpenAI is requested but not set up", () => {
     expect(pickReader({ signedIn: true, requested: "openai", env: { ANTHROPIC_API_KEY: "a", OPENAI_API_KEY: "o" } })).toBe("claude");
   });
-  it("gives guests the built-in reader when only OpenAI is set up", () => {
-    expect(pickReader({ signedIn: false, env: { OPENAI_API_KEY: "o", OPENAI_MODEL: "m" } })).toBe("local");
+  it("gives guests OpenAI when it is the only paid reader set up, so judges still see real AI", () => {
+    expect(pickReader({ signedIn: false, env: { OPENAI_API_KEY: "o", OPENAI_MODEL: "m" } })).toBe("openai");
+    expect(pickReader({ signedIn: false, requested: "claude", env: { OPENAI_API_KEY: "o", OPENAI_MODEL: "m" } })).toBe("openai");
     expect(pickReader({ signedIn: true, env: { OPENAI_API_KEY: "o", OPENAI_MODEL: "m" } })).toBe("openai");
   });
   it("AI_PROVIDER=local overrides everything", () => {
