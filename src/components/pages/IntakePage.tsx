@@ -47,7 +47,7 @@ export default function IntakePage() {
   const now = useNow();
   const today = now ? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}` : null;
   const meetingDate = new Map(desk.meetings.map((m) => [m.id, m.meetingDate]));
-  const fills = new Map<string, Fill>(proposals.map((p) => [p.id, today ? fillFor({ ...p.data, hr_function: (picks[p.id]?.area ?? p.data.hr_function) as typeof p.data.hr_function }, { level, profiles: desk.profiles, meetingDate: meetingDate.get(p.meetingId), today }) : {}]));
+  const fills = new Map<string, Fill>(proposals.map((p) => [p.id, today ? fillFor({ ...p.data, hr_function: (picks[p.id]?.area ?? p.data.hr_function) as typeof p.data.hr_function }, { level, profiles: desk.profiles, meetingDate: meetingDate.get(p.meetingId), today, goal: goalFor(desk.goals, proposalProject(p, desk.meetings)) }) : {}]));
   const shown = (p: (typeof proposals)[number]) => {
     const f = fills.get(p.id) ?? {}, k = picks[p.id] ?? {};
     return { owner: k.owner ?? p.data.owner.name ?? f.owner?.name ?? "", due: k.due ?? p.data.due.date ?? f.due?.date ?? "" };

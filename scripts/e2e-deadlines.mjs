@@ -88,15 +88,19 @@ async function run(browser, width) {
   const r2 = p2.getByTestId("deadline-row").filter({ hasText: "review reminders" });
   check(`${tag}: chained card suggested`, (await r2.count()) === 1 && (await r2.textContent())?.includes("Sat, Dec 12") === true);
 
-  // Intake: a proposal with no date is offered the project goal as a quick pick.
+  // Intake: a proposal with no date gets the project goal, either as the AI fill (the dial's default, "fill") or as a quick pick.
   await page.goto(`${BASE}/intake`, { waitUntil: "networkidle" });
-  const goalPick = page.getByTestId("due-pick-goal").first();
   await page.getByTestId("proposal").first().waitFor({ timeout: 10_000 }).catch(() => undefined);
-  // On a phone proposals come one at a time: step to the one that has the pick.
+  const card = page.getByTestId("proposal").filter({ hasText: "publish the new handbook" });
+  // On a phone proposals come one at a time: step to that one.
   const next = page.getByRole("button", { name: "Next proposal" });
-  for (let k = 0; k < 8 && !(await goalPick.isVisible()) && (await next.isVisible()) && (await next.isEnabled()); k++) { await next.click(); await page.waitForTimeout(300); }
-  check(`${tag}: goal offered as a quick pick`, await goalPick.isVisible());
-  if (await goalPick.isVisible()) { await goalPick.scrollIntoViewIfNeeded(); await shot(page, `intake-${width}`); }
+  for (let k = 0; k < 8 && !(await card.isVisible()) && (await next.isVisible()) && (await next.isEnabled()); k++) { await next.click(); await page.waitForTimeout(300); }
+  const filled = card.locator("[data-ai=due]");
+  const byFill = (await filled.count()) === 1 && ((await filled.textContent()) ?? "").includes("Handbook refresh's goal date") && (await filled.locator("input[type=date]").inputValue()) === "2026-12-14";
+  const byPick = (await card.getByTestId("due-pick-goal").count()) === 1;
+  check(`${tag}: goal reaches the Intake card`, byFill || byPick, byFill ? "AI fill" : byPick ? "quick pick" : "none");
+  await card.scrollIntoViewIfNeeded();
+  await shot(page, `intake-${width}`);
 
   check(`${tag}: no page errors`, errors.length === 0, errors.join("; "));
   await page.close();
