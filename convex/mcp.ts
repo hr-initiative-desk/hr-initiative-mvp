@@ -7,7 +7,7 @@
 // M2 Identity. Every token call (begin, propose, finish) finds the token by hash, refuses a revoked one, follows the desk to its
 //    replacement after a reset, and checks again that the token's person is still a member. Failures return { ok: false, code } and
 //    never say whether a token, desk or item exists.
-// M3 The sealed lane. Token calls never return or count a sealed item or a sealed proposal, not even the caller's own: begin hands
+// M3 The sealed lane (items on the desk; a dry run, M10, reports categories only for the caller's own text). Token calls never return or count a sealed item or a sealed proposal, not even the caller's own: begin hands
 //    back only items the person can read (canRead) that are not sealed, blockers only when they are readable and not sealed, and
 //    open proposals of the person's own that are standard. AI callers outside the desk get the shared board and nothing more.
 // M4 Writes. The only write a token can make is propose: a new meeting and proposals in "Needs your yes", created by the token's
@@ -20,6 +20,8 @@
 //    the extraction post-pass again on the server (grounding, dates, net, RASCI), so client flags are never trusted and a quote that
 //    is not in the notes seals the proposal. A repeat returns only proposals that are still open and standard.
 // M8 After a desk reset a token follows the desk (M2), and Settings lists, caps and revokes it on the new desk.
+// M10 Dry run (preview): same token, scope, call binding and post-pass as propose, but stores nothing. Returns what would be shared and the
+//    categories (never the text) of what the sensitivity net would withhold. Needs a Propose connection and a propose_items begin.
 // M9 Bounded work: the shared board is read once per call with sealed rows dropped before any further read; at most 20 new tokens a day.
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
@@ -197,6 +199,33 @@ const priorMeeting = (ctx: QueryCtx, t: Doc<"mcpTokens">, wsId: Id<"workspaces">
   ctx.db.query("meetings").withIndex("by_ws_creator_key", (q) => q.eq("workspaceId", wsId).eq("createdBy", t.userId).eq("clientKey", meetingKey(t, clientKey))).first();
 const RawItem = ItemSchema.passthrough();
 
+type PostIn = { title: string; notes: string; meetingDate: string | null; proposals: unknown[] };
+/** M7: the server runs the extraction post-pass itself on the notes (grounding, dates, net, RASCI); client flags are dropped. Null when the input is unusable. */
+async function runPostPass(ctx: QueryCtx, wsId: Id<"workspaces">, a: PostIn) {
+  const items = [];
+  for (const raw of a.proposals) {
+    const parsed = RawItem.safeParse(raw);
+    if (!parsed.success) return null;
+    const { flags: _drop, ...item } = parsed.data as typeof parsed.data & { flags?: unknown };
+    void _drop;
+    items.push(ItemSchema.parse(item));
+  }
+  const people: string[] = [];
+  for (const m of await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", wsId)).take(200)) {
+    const u = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", m.userId)).first();
+    if (u) people.push(u.name);
+  }
+  const grounded = postPass({ schema_version: "1", meeting: { title: a.title.slice(0, 120), date_stated: null }, items, warnings: [] }, { notes: a.notes, meetingDate: a.meetingDate, knownPeople: people });
+  try { return grounded.map(serverNet); } catch { return null; }
+}
+const tooBig = (a: PostIn & { clientKey?: string }) =>
+  a.title.length > LIMIT.title || a.notes.length > LIMIT.notes || (a.clientKey?.length ?? 0) > 100 || a.proposals.length > LIMIT.proposals || (a.meetingDate !== null && !/^\d{4}-\d{2}-\d{2}$/.test(a.meetingDate));
+/** The unspent propose_items begin this call is bound to (M7), or null. */
+async function openCall(ctx: QueryCtx, t: Doc<"mcpTokens">, callId: string) {
+  const call = await loadMaybe(ctx, "mcpCalls", callId);
+  return call && call.tokenId === t._id && call.tool === "propose_items" && !call.spent && !call.closed && Date.now() - Date.parse(call.at) <= LIMIT.callAgeMs ? call : null;
+}
+
 /** M4 and M7: the token's person proposes, once per propose_items begin. Lands in "Needs your yes"; a person approves it in the desk. */
 export const propose = mutation({
   args: { token: v.string(), callId: v.string(), title: v.string(), notes: v.string(), meetingDate: v.union(v.string(), v.null()), clientKey: v.string(), proposals: v.array(v.any()) },
@@ -205,36 +234,17 @@ export const propose = mutation({
     if (!auth.ok) return auth;
     const { token: t, ws } = auth;
     if (t.scope !== "propose") return { ok: false as const, code: "read_only" as const };
-    const call = await loadMaybe(ctx, "mcpCalls", a.callId);
-    if (!call || call.tokenId !== t._id || call.tool !== "propose_items" || call.spent || call.closed || Date.now() - Date.parse(call.at) > LIMIT.callAgeMs) {
-      return { ok: false as const, code: "unauthorized" as const };
-    }
-    if (a.title.length > LIMIT.title || a.notes.length > LIMIT.notes || a.clientKey.length > 100 || a.proposals.length > LIMIT.proposals || (a.meetingDate !== null && !/^\d{4}-\d{2}-\d{2}$/.test(a.meetingDate))) {
-      return { ok: false as const, code: "invalid" as const };
-    }
+    const call = await openCall(ctx, t, a.callId);
+    if (!call) return { ok: false as const, code: "unauthorized" as const };
+    if (tooBig(a)) return { ok: false as const, code: "invalid" as const };
     await ctx.db.patch(call._id, { spent: true });
     const me = t.userId;
     const prior = await priorMeeting(ctx, t, ws._id, a.clientKey);
     let made: Doc<"proposals">[] = [];
     if (prior) made = (await ctx.db.query("proposals").withIndex("by_meeting", (q) => q.eq("meetingId", prior._id)).collect()).filter((p) => p.status === "open");
     else {
-      // M7: the server runs the post-pass itself on the notes it stores. Client flags are dropped; grounding, dates, net and RASCI are redone.
-      const items = [];
-      for (const raw of a.proposals) {
-        const parsed = RawItem.safeParse(raw);
-        if (!parsed.success) return { ok: false as const, code: "invalid" as const };
-        const { flags: _drop, ...item } = parsed.data as typeof parsed.data & { flags?: unknown };
-        void _drop;
-        items.push(ItemSchema.parse(item));
-      }
-      const people: string[] = [];
-      for (const m of await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", ws._id)).take(200)) {
-        const u = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", m.userId)).first();
-        if (u) people.push(u.name);
-      }
-      const grounded = postPass({ schema_version: "1", meeting: { title: a.title.slice(0, 120), date_stated: null }, items, warnings: [] }, { notes: a.notes, meetingDate: a.meetingDate, knownPeople: people });
-      let clean: ReturnType<typeof serverNet>[];
-      try { clean = grounded.map(serverNet); } catch { return { ok: false as const, code: "invalid" as const }; }
+      const clean = await runPostPass(ctx, ws._id, a);
+      if (!clean) return { ok: false as const, code: "invalid" as const };
       const meetingId = await ctx.db.insert("meetings", { workspaceId: ws._id, createdBy: me, title: a.title.trim() || `From ${t.label}`, notes: a.notes, meetingDate: a.meetingDate, createdAt: now(), clientKey: meetingKey(t, a.clientKey), project: projectName(null) });
       for (const data of clean) made.push((await ctx.db.get(await ctx.db.insert("proposals", { meetingId, workspaceId: ws._id, createdBy: me, status: "open", data })))!);
     }
@@ -242,6 +252,33 @@ export const propose = mutation({
     const shown = made.filter((p) => (p.data as { sensitivity?: { level?: string } }).sensitivity?.level === "standard")
       .map((p) => { const d = p.data as { title: string; owner: { name: string | null }; due: { date: string | null } }; return { id: p._id as string, title: d.title, owner: d.owner.name, due: d.due.date }; });
     return { ok: true as const, proposals: shown, repeated: prior !== null };
+  },
+});
+
+/** M10 Dry run: the same checks, spend and post-pass as propose, but nothing is stored (no meeting, no proposal). It answers what would be
+ *  shared (title, owner, date) and what the sensitivity net would withhold (the categories only, never the text), so a rehearsal or demo can
+ *  show the sealed lane working. Derived only from the notes the caller sent; it reads nothing else from the desk. */
+export const preview = mutation({
+  args: { token: v.string(), callId: v.string(), title: v.string(), notes: v.string(), meetingDate: v.union(v.string(), v.null()), proposals: v.array(v.any()) },
+  handler: async (ctx, a) => {
+    const auth = await byToken(ctx, a.token);
+    if (!auth.ok) return auth;
+    const { token: t, ws } = auth;
+    if (t.scope !== "propose") return { ok: false as const, code: "read_only" as const };
+    const call = await openCall(ctx, t, a.callId);
+    if (!call) return { ok: false as const, code: "unauthorized" as const };
+    if (tooBig(a)) return { ok: false as const, code: "invalid" as const };
+    await ctx.db.patch(call._id, { spent: true });
+    const clean = await runPostPass(ctx, ws._id, a);
+    if (!clean) return { ok: false as const, code: "invalid" as const };
+    const shared: { title: string; owner: string | null; due: string | null }[] = [];
+    const withheld: { categories: string[] }[] = [];
+    for (const d of clean) {
+      const data = d as unknown as { title: string; owner: { name: string | null }; due: { date: string | null }; sensitivity: { level: string; categories: string[] } };
+      if (data.sensitivity.level === "standard") shared.push({ title: data.title, owner: data.owner.name, due: data.due.date });
+      else withheld.push({ categories: [...data.sensitivity.categories] });
+    }
+    return { ok: true as const, shared, withheld };
   },
 });
 

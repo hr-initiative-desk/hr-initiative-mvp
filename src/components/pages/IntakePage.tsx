@@ -204,6 +204,7 @@ export default function IntakePage() {
               {each.map((p, k) => (
                 <ProposalCard
                   profiles={desk.profiles}
+                  people={desk.members.map((m) => m.name)}
                   key={p.id}
                   stack={k === at ? "current" : "hidden"}
                   n={k + 1}
