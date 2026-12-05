@@ -42,7 +42,7 @@ export default function AccountabilityWeb({ items }: { items: Item[] }) {
   const cardLit = (id: string) => !on || web.links.some((l) => l.person === on && l.card === id);
 
   return (
-    <Panel title={copy.people.web} icon={Network} id="web" meta={on ? <button className="text-sm font-semibold text-laurel-ink underline-offset-2 hover:underline" onClick={() => setFocus(null)}>{copy.people.webClear}</button> : undefined}>
+    <Panel title={copy.people.web} icon={Network} id="web" meta={on ? <button className="text-sm font-semibold text-laurel-ink cursor-pointer underline-offset-2 hover:underline active:text-ink" onClick={() => setFocus(null)}>{copy.people.webClear}</button> : undefined}>
       <p className="mb-3 text-sm text-muted">{copy.people.webNote}</p>
       <ul className="mb-4 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted" aria-label={copy.people.web}>
         {ROLE_ORDER.map((r) => <li key={r} className="flex items-center gap-1.5"><Swatch role={r} />{copy.people.webRoles[r]}</li>)}

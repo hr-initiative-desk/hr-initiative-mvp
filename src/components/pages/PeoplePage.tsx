@@ -50,7 +50,7 @@ export default function PeoplePage() {
             <ul className="flex flex-col gap-2.5">
               {sealed.map((i) => (
                 <li key={i.id} className="rounded-xl border border-porphyry-line bg-porphyry-soft p-3.5">
-                  <p className="flex items-start gap-2 font-semibold text-ink"><Lock size={16} aria-hidden className="mt-1 shrink-0 text-porphyry" /><button onClick={() => desk.openItem(i.id)} title={copy.drawer.open(i.title)} className="text-left underline-offset-2 hover:underline">{i.title}</button></p>
+                  <p className="flex items-start gap-2 font-semibold text-ink"><Lock size={16} aria-hidden className="mt-1 shrink-0 text-porphyry" /><button onClick={() => desk.openItem(i.id)} title={copy.drawer.open(i.title)} className="cursor-pointer text-left underline-offset-2 hover:underline hover:text-laurel-ink">{i.title}</button></p>
                   <p className="mt-1.5 text-sm text-muted">{copy.people.readers(`${desk.nameOf(i.createdBy)} (${copy.people.creator})`)}</p>
                 </li>
               ))}

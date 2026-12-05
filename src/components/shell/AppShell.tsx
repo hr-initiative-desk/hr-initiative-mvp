@@ -75,7 +75,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
     </div>
   ) : null;
 
-  const railBtn = "inline-flex min-h-[38px] flex-1 items-center justify-center gap-2 rounded-lg border border-[#2E3239] text-sm text-on-rail-muted hover:bg-rail-2 hover:text-on-rail";
+  const railBtn = "inline-flex min-h-[38px] flex-1 items-center justify-center gap-2 rounded-lg border border-[#2E3239] text-sm text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45";
   const tools = (
     <div className="flex flex-wrap gap-2">
       <button className={`${railBtn} basis-full`} onClick={startTour} data-tour-start title={copy.tour.buttonLabel}><Compass size={16} aria-hidden />{copy.tour.button}</button>
@@ -121,9 +121,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <div className="flex items-center justify-between gap-2">
             <p className="font-display text-base font-bold text-[#D9B45E]">{copy.appName}</p>
             <div className="flex items-center gap-2">
-              <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted" onClick={startTour} data-tour-start aria-label={copy.tour.buttonLabel}><Compass size={16} aria-hidden /></button>
-              <Link href="/settings" aria-label={copy.settings.nav} aria-current={path.startsWith("/settings") ? "page" : undefined} className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted"><Settings size={16} aria-hidden /></Link>
-              <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted" onClick={toggleMode} aria-label={mode === "dark" ? copy.theme.toggleToLight : copy.theme.toggleToDark}>
+              <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45" onClick={startTour} data-tour-start aria-label={copy.tour.buttonLabel}><Compass size={16} aria-hidden /></button>
+              <Link href="/settings" aria-label={copy.settings.nav} aria-current={path.startsWith("/settings") ? "page" : undefined} className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45"><Settings size={16} aria-hidden /></Link>
+              <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45" onClick={toggleMode} aria-label={mode === "dark" ? copy.theme.toggleToLight : copy.theme.toggleToDark}>
                 {mode === "dark" ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
               </button>
               {backendMode ? <AuthControls /> : null}
@@ -134,8 +134,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
               {viewer}
               <div className="flex gap-2">
-                <button className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-[#2E3239] px-3 text-sm text-on-rail-muted" disabled={desk.demoBusy} onClick={() => desk.loadDemo()} aria-label={copy.demo.load}><Sparkles size={16} aria-hidden /><span className="sr-only sm:not-sr-only">{copy.demo.short}</span></button>
-                <button className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-[#2E3239] px-3 text-sm text-on-rail-muted" onClick={() => desk.reset()}><RotateCcw size={16} aria-hidden />{copy.desk.reset}</button>
+                <button className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-[#2E3239] px-3 text-sm text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45" disabled={desk.demoBusy} onClick={() => desk.loadDemo()} aria-label={copy.demo.load}><Sparkles size={16} aria-hidden /><span className="sr-only sm:not-sr-only">{copy.demo.short}</span></button>
+                <button className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-[#2E3239] px-3 text-sm text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45" onClick={() => desk.reset()}><RotateCcw size={16} aria-hidden />{copy.desk.reset}</button>
               </div>
             </div>
           ) : null}

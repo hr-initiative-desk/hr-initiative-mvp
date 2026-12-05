@@ -36,7 +36,7 @@ export default function AskPanel({ now }: { now: Date }) {
       </form>
       <ul className="mt-3 flex flex-wrap gap-2">
         {copy.ask.suggestions.map((s) => (
-          <li key={s}><button type="button" onClick={() => ask(s)} className="min-h-9 rounded-lg border border-line bg-stone px-3 text-sm font-semibold text-ink-body hover:bg-stone-2">{s}</button></li>
+          <li key={s}><button type="button" onClick={() => ask(s)} className="min-h-9 rounded-lg border border-line bg-stone px-3 text-sm font-semibold text-ink-body cursor-pointer transition-colors duration-150 hover:border-muted hover:bg-stone-2 active:border-laurel active:bg-laurel-soft">{s}</button></li>
         ))}
       </ul>
       <div aria-live="polite" className="mt-3">

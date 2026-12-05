@@ -59,7 +59,7 @@ export function ProjectPicker() {
       <select
         value={desk.project ?? ""}
         onChange={(e) => desk.setProject(e.target.value || null)}
-        className="min-h-10 max-w-[18rem] rounded-lg border border-line-strong bg-raised px-2.5 text-[15px] font-semibold text-ink"
+        className="min-h-10 max-w-[18rem] cursor-pointer rounded-lg border border-line-strong bg-raised px-2.5 text-[15px] font-semibold text-ink transition-colors hover:border-muted"
       >
         <option value="">{copy.projects.all}</option>
         {desk.projects.map((p) => <option key={p.key} value={p.key}>{projectLabel(p)}</option>)}
@@ -82,7 +82,7 @@ export function ProjectsPanel() {
                 <button
                   onClick={() => desk.setProject(on ? null : p.key)}
                   aria-pressed={on}
-                  className={`-mx-2 block w-[calc(100%+1rem)] rounded-lg border px-2 py-3 text-left transition-colors ${on ? "border-laurel/40 bg-laurel-soft" : "border-transparent hover:bg-stone"}`}
+                  className={`-mx-2 block w-[calc(100%+1rem)] rounded-lg border px-2 py-3 text-left transition-colors ${on ? "border-laurel/40 bg-laurel-soft" : "border-transparent hover:border-line hover:bg-stone active:bg-stone-2"} cursor-pointer`}
                 >
                   <span className="flex items-baseline justify-between gap-3">
                     <span className="flex min-w-0 items-center gap-2 font-semibold text-ink"><ProjectDot p={p} /><span className="truncate">{projectLabel(p)}</span></span>

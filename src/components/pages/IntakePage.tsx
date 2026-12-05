@@ -71,7 +71,7 @@ export default function IntakePage() {
               <Button onClick={desk.loadSample}>{copy.desk.loadSample}</Button>
               <label className="ml-auto inline-flex items-center gap-2 text-sm text-muted">
                 {copy.desk.readerLabel}
-                <select value={desk.reader} onChange={(e) => desk.setReader(e.target.value as Reader)} disabled={desk.busy} className="min-h-10 rounded-lg border border-line-strong bg-raised px-2 text-sm text-ink">
+                <select value={desk.reader} onChange={(e) => desk.setReader(e.target.value as Reader)} disabled={desk.busy} className="min-h-10 cursor-pointer rounded-lg border border-line-strong bg-raised px-2 text-sm text-ink transition-colors hover:border-muted disabled:cursor-default disabled:opacity-45">
                   {desk.readers.map((r) => <option key={r} value={r}>{copy.desk.readerNames[r]}</option>)}
                 </select>
               </label>

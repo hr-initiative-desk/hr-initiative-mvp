@@ -63,7 +63,7 @@ export default function ImportFile({ imp }: { imp: ReturnType<typeof useImport> 
       {imp.rows ? (
         <div className="mt-2">
           <label htmlFor="import-pick" className="sr-only">{copy.importer.pickLabel}</label>
-          <select id="import-pick" defaultValue="" onChange={(e) => { if (e.target.value !== "") imp.pickRow(Number(e.target.value)); }} className="min-h-10 w-full rounded-lg border border-line-strong bg-raised px-2.5 text-[15px] text-ink hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laurel">
+          <select id="import-pick" defaultValue="" onChange={(e) => { if (e.target.value !== "") imp.pickRow(Number(e.target.value)); }} className="min-h-10 w-full cursor-pointer rounded-lg border border-line-strong bg-raised px-2.5 text-[15px] text-ink transition-colors hover:border-muted">
             <option value="" disabled>{copy.importer.pickLabel}</option>
             {imp.rows.map((m, k) => <option key={k} value={k}>{m.date ? `${m.title}, ${m.date}` : m.title}</option>)}
           </select>

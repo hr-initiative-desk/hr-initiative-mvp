@@ -34,7 +34,7 @@ function ItemCard({ i }: { i: Item }) {
   return (
     <li data-testid="item" className="rounded-xl border border-line bg-raised p-3.5 shadow-1">
       <p className="font-semibold leading-snug text-ink">
-        <button onClick={() => desk.openItem(i.id)} title={copy.drawer.open(i.title)} className="text-left underline-offset-2 hover:underline">{i.title}</button>
+        <button onClick={() => desk.openItem(i.id)} title={copy.drawer.open(i.title)} className="cursor-pointer text-left underline-offset-2 hover:underline hover:text-laurel-ink">{i.title}</button>
       </p>
       {proj ? <p className="mt-1 flex items-center gap-1.5 text-xs text-muted"><ProjectDot p={proj} />{projectLabel(proj)}</p> : null}
       <div className="mt-2 flex flex-wrap gap-1.5">
@@ -57,7 +57,7 @@ function ItemCard({ i }: { i: Item }) {
             desk.live ? (
               <span className="inline-flex items-center gap-1">
                 <label className="sr-only" htmlFor={`share-${i.id}`}>{copy.desk.shareWith}</label>
-                <select id={`share-${i.id}`} value={shareTo} onChange={(e) => setShareTo(e.target.value)} className="min-h-9 rounded-lg border border-line-strong bg-raised px-2 text-sm text-ink">
+                <select id={`share-${i.id}`} value={shareTo} onChange={(e) => setShareTo(e.target.value)} className="min-h-9 cursor-pointer rounded-lg border border-line-strong bg-raised px-2 text-sm text-ink transition-colors hover:border-muted">
                   <option value="">{copy.desk.shareWith}</option>
                   {others.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}
                 </select>
@@ -107,7 +107,7 @@ function ViewToggle({ view, onView }: { view: "board" | "map"; onView: (v: "boar
         const on = view === v;
         return (
           <button key={v} type="button" aria-pressed={on} onClick={() => onView(v)}
-            className={`inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-colors ${on ? "border-laurel/40 bg-laurel-soft text-ink" : "border-transparent text-muted hover:text-ink"}`}>
+            className={`inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-colors ${on ? "border-laurel/40 bg-laurel-soft text-ink" : "border-transparent text-muted hover:border-line hover:bg-stone hover:text-ink active:bg-stone-2"} cursor-pointer`}>
             <Icon size={18} aria-hidden />{copy.pressure.views[v]}
           </button>
         );

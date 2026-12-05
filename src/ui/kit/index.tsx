@@ -80,13 +80,15 @@ export function FunctionChip({ fn }: { fn: string }) {
 /* ---------- Buttons: ink primary, hairline quiet, 40 px square icon ---------- */
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "quiet" | "icon" | "ghost"; icon?: LucideIcon; size?: "md" | "sm" };
 export function Button({ variant = "quiet", icon: Icon, size = "md", className, children, type = "button", ...rest }: BtnProps) {
-  const base = "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border font-semibold transition-colors disabled:cursor-default disabled:opacity-50";
+  // States (Mo's bar): rest, hover (one step darker fill), pressed (two steps), focus (2 px laurel ring from globals), disabled (faded, no hover),
+  // and toggles (aria-pressed: laurel-soft fill inside a full laurel hairline). No lift, no glow.
+  const base = "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:cursor-default disabled:opacity-45 aria-pressed:border-laurel aria-pressed:bg-laurel-soft aria-pressed:text-laurel-ink";
   const sz = variant === "icon" ? (size === "sm" ? "size-9" : "size-10") : size === "sm" ? "min-h-9 px-3 text-sm" : "min-h-10 px-3.5 text-[15px]";
   const v = {
-    primary: "border-ink bg-ink text-surface hover:opacity-90",
-    quiet: "border-line-strong bg-raised text-ink hover:bg-stone active:bg-stone-2",
-    icon: "border-line-strong bg-raised text-ink hover:bg-stone",
-    ghost: "border-transparent bg-transparent text-ink hover:bg-stone",
+    primary: "border-ink bg-ink text-surface hover:border-laurel-ink hover:bg-laurel-ink active:border-ink active:bg-ink/80",
+    quiet: "border-line-strong bg-raised text-ink hover:border-muted hover:bg-stone active:bg-stone-2",
+    icon: "border-line-strong bg-raised text-ink hover:border-muted hover:bg-stone active:bg-stone-2",
+    ghost: "border-transparent bg-transparent text-ink hover:border-line hover:bg-stone active:bg-stone-2",
   }[variant];
   return (
     <button type={type} className={cx(base, sz, v, className)} {...rest}>
@@ -97,7 +99,9 @@ export function Button({ variant = "quiet", icon: Icon, size = "md", className, 
 }
 
 /* ---------- Form fields ---------- */
-export const fieldClass = "min-h-10 w-full min-w-0 rounded-lg border border-line-strong bg-raised px-3 text-[15px] text-ink placeholder:text-muted";
+export const fieldClass = "min-h-10 w-full min-w-0 rounded-lg border border-line-strong bg-raised px-3 text-[15px] text-ink transition-colors duration-150 placeholder:text-muted hover:border-muted focus-visible:border-laurel disabled:cursor-default disabled:opacity-45 disabled:hover:border-line-strong";
+/** Selects share the field look, with a pointer so they read as pickable. */
+export const selectClass = `${fieldClass} cursor-pointer pr-8`;
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {
   return (
     <label className="grid gap-1 text-sm font-medium text-muted">
