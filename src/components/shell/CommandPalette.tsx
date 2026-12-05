@@ -4,7 +4,7 @@
 // colleague can never find a sealed card here: `desk.items` holds only cards the viewer may read.
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowRight, CheckCheck, Compass, Keyboard, Lock, Moon, NotebookPen, Search, Sparkles, Sun, UserRound } from "lucide-react";
+import { ArrowRight, CheckCheck, Compass, Keyboard, Lock, Moon, NotebookPen, Sparkles, Search, Sun, UserRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { startTour } from "@/components/desk/Tour";
@@ -41,10 +41,10 @@ export default function CommandPalette() {
     // Safe, reversible commands first: Enter on an empty search must never approve anything.
     out.push({ id: "do-tour", group: "do", label: c.actions.tour, keywords: ["help", "walkthrough"], icon: Compass, run: () => { if (path !== "/") router.push("/"); setTimeout(startTour, path === "/" ? 0 : 400); } });
     out.push({ id: "do-keys", group: "do", label: c.actions.shortcuts, keywords: ["keyboard", "help", "keys"], icon: Keyboard, run: () => setSheet(true) });
-    out.push({ id: "do-sample", group: "do", label: c.actions.sample, hint: c.actions.sampleHint, keywords: ["notes", "meeting", "read"], icon: NotebookPen, run: () => { desk.loadSample(); router.push("/intake"); } });
+    if (!desk.draft.notes.trim()) out.push({ id: "do-sample", group: "do", label: c.actions.sample, hint: c.actions.sampleHint, keywords: ["notes", "meeting", "read"], icon: NotebookPen, run: () => { desk.loadSample(); router.push("/intake"); } });
     if (desk.mode === "guest") out.push({ id: "do-demo", group: "do", label: c.actions.demo, keywords: ["sample", "fill"], icon: Sparkles, run: () => { void desk.loadDemo(); } });
     out.push({ id: "do-mode", group: "do", label: mode === "dark" ? c.actions.light : c.actions.dark, keywords: ["theme", "dark", "light"], icon: mode === "dark" ? Sun : Moon, run: toggleMode });
-    if (waiting) out.push({ id: "do-approve", group: "do", label: c.actions.approveAll(waiting), hint: c.actions.approveAllHint, keywords: ["accept", "yes", "proposals"], icon: CheckCheck, run: () => { void desk.approveAll(); router.push("/work"); } });
+    if (waiting) out.push({ id: "do-review", group: "do", label: c.actions.review(waiting), hint: c.actions.reviewHint, keywords: ["approve", "accept", "proposals", "yes"], icon: CheckCheck, run: go("/intake") });
     for (const href of Object.values(CHORDS)) out.push({ id: `go-${href}`, group: "go", label: c.pages[href], hint: c.pageHint, icon: ArrowRight, run: go(href) });
     for (const i of desk.items) {
       out.push({
@@ -55,9 +55,9 @@ export default function CommandPalette() {
         run: () => desk.openItem(i.id),
       });
     }
-    const load = new Map<string, number>();
-    for (const i of desk.items) if (i.ownerName && i.status !== "done") load.set(i.ownerName, (load.get(i.ownerName) ?? 0) + 1);
-    for (const [name, n] of load) out.push({ id: `person-${name}`, group: "person", label: name, hint: c.personHint(n), icon: UserRound, run: go("/people") });
+    // People by name only: no per-person counts here, so the palette never reads as a workload score.
+    const names = new Set(desk.items.map((i) => i.ownerName).filter((n): n is string => !!n));
+    for (const name of names) out.push({ id: `person-${name}`, group: "person", label: name, hint: c.personHint, icon: UserRound, run: go("/people") });
     return out;
   }, [desk, router, path, mode, toggleMode]);
 
@@ -70,6 +70,8 @@ export default function CommandPalette() {
     const onKey = (e: KeyboardEvent) => {
       if (isPaletteKey(e)) { e.preventDefault(); if (open) setOpen(false); else show(); return; }
       if (e.metaKey || e.ctrlKey || e.altKey || isEditable(e.target) || open || sheet) return;
+      // Another modal (the card drawer, the tour) owns the keyboard while it is open.
+      if (document.querySelector('dialog[open], [aria-modal="true"]')) return;
       if (e.key === "?") { e.preventDefault(); setSheet(true); return; }
       if (e.key === "g") { chord = Date.now(); return; }
       if (chord && Date.now() - chord < 1200) {
@@ -105,6 +107,7 @@ export default function CommandPalette() {
   };
 
   const onInputKey = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return; // an IME is still composing a word
     if (e.key === "ArrowDown") { e.preventDefault(); setActive((current + 1) % Math.max(results.length, 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setActive((current - 1 + results.length) % Math.max(results.length, 1)); }
     else if (e.key === "Home") { e.preventDefault(); setActive(0); }
@@ -130,8 +133,8 @@ export default function CommandPalette() {
           <input
             ref={input}
             role="combobox"
-            aria-expanded="true"
-            aria-controls={listId}
+            aria-expanded={results.length > 0}
+            aria-controls={results.length ? listId : undefined}
             aria-activedescendant={results.length ? `${listId}-${current}` : undefined}
             aria-autocomplete="list"
             aria-label={c.placeholder}
@@ -141,7 +144,7 @@ export default function CommandPalette() {
             onKeyDown={onInputKey}
             className="min-h-12 w-full min-w-0 bg-transparent text-[15px] text-ink outline-none placeholder:text-muted focus-visible:outline-none"
           />
-          <kbd className="hidden shrink-0 rounded border border-line px-1.5 text-xs text-muted sm:inline">Esc</kbd>
+          <kbd className="hidden shrink-0 rounded border border-line px-1.5 text-xs text-muted sm:inline">{c.escKey}</kbd>
         </div>
         <p className="sr-only" role="status" aria-live="polite">{query ? c.count(results.length) : ""}</p>
         {results.length ? (

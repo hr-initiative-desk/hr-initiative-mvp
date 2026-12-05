@@ -99,8 +99,8 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Pattern taken from Talent Brand Studio's eval harness, rebuilt for meeting notes.
 
 ## Command palette and keyboard shortcuts (2026-12-05)
-- Ctrl K or Cmd K opens a palette: run a command (tour, shortcuts, sample meeting, demo desk, theme, approve all), jump to a page, open any card in the drawer, or find a person. Search ranks prefix, word, substring, keyword (owner, project, source line) and fuzzy matches, in that order (`src/lib/palette/rank.ts`, tested).
+- Ctrl K or Cmd K opens a palette: run a command (tour, shortcuts, sample meeting, demo desk, theme, review waiting proposals), jump to a page, open any card in the drawer, or find a person. Search ranks prefix, word, substring, keyword (owner, project, source line) and fuzzy matches, in that order (`src/lib/palette/rank.ts`, tested).
 - `?` shows the shortcuts sheet; `g` then t, i, w, p, r or s jumps to a page. Single keys never fire while typing in a field.
 - Native `<dialog>`: focus trap, Escape and backdrop for free; combobox and listbox roles with `aria-activedescendant`.
-- Sealed work stays sealed: the palette reads only `desk.items`, which holds only cards the viewer may read. Enter on an empty search never approves anything (safe commands come first).
+- Sealed work stays sealed: the palette reads only `desk.items`, which holds only cards the viewer may read. The palette never approves: "Review waiting proposals" only opens Intake. Shortcuts pause while the card drawer or another modal is open; "Read the sample meeting" hides when a draft has notes; people show by name only, with no counts.
 - Copy in `src/ui/copy/palette.ts`. Pattern from solo-recruit-os and the Builder Journal, rebuilt with no new dependency.

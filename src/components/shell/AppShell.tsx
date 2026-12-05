@@ -106,7 +106,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             {who ? <p className="mt-1 text-[13px] font-medium text-on-rail-muted">{who}</p> : null}
           </div>
           <button onClick={openPalette} title={palette.open} aria-keyshortcuts="Control+K Meta+K" className="flex min-h-[38px] w-full cursor-pointer items-center gap-2.5 rounded-lg border border-[#2E3239] px-2.5 text-sm text-on-rail-muted transition-colors duration-150 hover:bg-rail-2 hover:text-on-rail active:bg-rail-sel">
-            <Search size={16} aria-hidden />{palette.railButton}<kbd aria-hidden className="ml-auto rounded border border-[#3A3D44] px-1.5 font-sans text-xs">Ctrl K</kbd>
+            <Search size={16} aria-hidden />{palette.railButton}<kbd aria-hidden className="ml-auto rounded border border-[#3A3D44] px-1.5 font-sans text-xs">{palette.railKey}</kbd>
           </button>
           {nav(false)}
           <RailProjects />
