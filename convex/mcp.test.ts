@@ -176,6 +176,64 @@ describe("M4 writes are proposals only", () => {
   });
 });
 
+describe("M10 dry run (preview)", () => {
+  const notes = "Order badges for new starters. Sam's medical leave starts Monday.";
+  const proposals = () => [
+    proposal({ title: "Order badges for new starters", source_quote: "Order badges for new starters." }),
+    proposal({ title: "Talk to Sam about his medical leave", source_quote: "Sam's medical leave starts Monday.", owner: { name: null, status: "missing", evidence: null } }),
+  ];
+  type Dry = { ok: boolean; code?: string; shared?: { title: string }[]; withheld?: { categories: string[] }[] };
+  const dry = async (t: T, token: string, extra: Record<string, unknown> = {}): Promise<Dry> => {
+    const b = await begin(t, token, "propose_items");
+    if (!b.ok) return b as Dry;
+    return M(t, null, "mcp:preview", { token, callId: b.callId, title: "Rehearsal", notes, meetingDate: "2026-12-05", proposals: proposals(), ...extra }) as Promise<Dry>;
+  };
+
+  it("says what would be shared and which categories would be sealed, and stores nothing", async () => {
+    const { t, repo, ws } = await setup();
+    await make(t, OWNER, ws.id, tok("p"), "propose");
+    const meetings = (await repo.listMeetings(OWNER, ws.id)).length;
+    const open = (await repo.listProposals(OWNER, ws.id, { status: "open" })).length;
+    const out = await dry(t, tok("p"));
+    expect(out.ok).toBe(true);
+    expect(out.shared!.map((p) => p.title)).toEqual(["Order badges for new starters"]);
+    expect(out.withheld!.length).toBe(1);
+    expect(out.withheld![0].categories.length).toBeGreaterThan(0);
+    expect(JSON.stringify(out)).not.toContain("Sam");
+    expect((await repo.listMeetings(OWNER, ws.id)).length).toBe(meetings);
+    expect((await repo.listProposals(OWNER, ws.id, { status: "open" })).length).toBe(open);
+  });
+
+  it("needs a Propose connection, spends the call once, and shares the hourly limit with propose", async () => {
+    const { t, ws } = await setup();
+    await make(t, OWNER, ws.id, tok("r"), "read");
+    expect(await dry(t, tok("r"))).toEqual({ ok: false, code: "read_only" });
+    await make(t, COLLEAGUE, ws.id, tok("p"), "propose");
+    const b = await begin(t, tok("p"), "propose_items");
+    const args = { token: tok("p"), callId: b.callId, title: "x", notes, meetingDate: null, proposals: proposals() };
+    expect((await M(t, null, "mcp:preview", args) as { ok: boolean }).ok).toBe(true);
+    expect(await M(t, null, "mcp:preview", args)).toEqual({ ok: false, code: "unauthorized" });
+    expect(await M(t, null, "mcp:propose", { ...args, clientKey: "k" })).toEqual({ ok: false, code: "unauthorized" });
+    for (let k = 0; k < 19; k++) expect((await begin(t, tok("p"), "propose_items")).ok).toBe(true);
+    expect(await begin(t, tok("p"), "propose_items")).toEqual({ ok: false, code: "rate_limited" });
+  });
+
+  it("is derived from the notes alone: a sealed card on the desk never shows up", async () => {
+    const { t, ws, sealed } = await setup();
+    await make(t, INVITEE, ws.id, tok("i"), "propose");
+    const out = await dry(t, tok("i"));
+    expect(JSON.stringify(out)).not.toContain(sealed.title);
+    expect(JSON.stringify(out)).not.toContain(sealed.sourceQuote);
+  });
+
+  it("refuses malformed or oversized input", async () => {
+    const { t, ws } = await setup();
+    await make(t, OWNER, ws.id, tok("p"), "propose");
+    expect(await dry(t, tok("p"), { proposals: [{ title: "no" }] })).toEqual({ ok: false, code: "invalid" });
+    expect(await dry(t, tok("p"), { meetingDate: "tomorrow" })).toEqual({ ok: false, code: "invalid" });
+  });
+});
+
 describe("M7 propose is bound to its begin and grounded on the server", () => {
   const P = { title: "x", notes: "Priya will send the benefits guide to managers by Friday.", meetingDate: null, proposals: [proposal()] };
   it("refuses propose without a begin, with a spent callId, with another token's callId, or with a read call's id", async () => {

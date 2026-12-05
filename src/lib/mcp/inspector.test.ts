@@ -35,10 +35,11 @@ describe.skipIf(!process.env.MCP_INSPECTOR)("MCP Inspector against the desk", ()
       check: () => t.query(makeFunctionReference<"query">("mcp:check"), { token }) as Promise<boolean>,
       begin: (tool, clientKey) => t.mutation(makeFunctionReference<"mutation">("mcp:begin"), clientKey === undefined ? { token, tool } : { token, tool, clientKey }) as never,
       propose: (a) => t.mutation(makeFunctionReference<"mutation">("mcp:propose"), { token, ...a }) as never,
+      preview: (a) => t.mutation(makeFunctionReference<"mutation">("mcp:preview"), { token, ...a }) as never,
       finish: async (callId, ok, count) => { await t.mutation(makeFunctionReference<"mutation">("mcp:finish"), { token, callId, ok, count }); },
       extract: (input) => readWithFallback(input, [{ name: "local", provider: localProvider }], ""),
     });
-    const deps: Deps = { caller: (token) => ({ token, convexUrl: "local" }), backend: (c) => backend(c.token), deskUrl: () => "https://desk.test" };
+    const deps: Deps = { caller: (token) => ({ token, convexUrl: "local" }), backend: (c) => backend(c.token), deskUrl: () => "https://desk.test", workflows: async () => (await import("node:fs")).readFileSync("prompts/mcp-workflows.md", "utf8") };
     http = createServer(async (req, res) => {
       const chunks: Buffer[] = [];
       for await (const c of req) chunks.push(c as Buffer);
@@ -68,6 +69,15 @@ describe.skipIf(!process.env.MCP_INSPECTOR)("MCP Inspector against the desk", ()
     await expect(cli(RO, "--method", "tools/call", "--tool-name", "propose_items", "--tool-arg", "notes=Dana will book the trainer by Friday.")).rejects.toThrow(/isError/);
     const made = await cli(TOKEN, "--method", "tools/call", "--tool-name", "propose_items", "--tool-arg", "notes=Dana will book the trainer by Friday.", "meeting_date=2026-12-07");
     expect(made).toMatch(/waits? for a yes/);
+    // Dry run: shows what would be shared and sealed, saves nothing.
+    const dry = await cli(TOKEN, "--method", "tools/call", "--tool-name", "propose_items", "--tool-arg", "notes=Sam's medical leave starts Monday. Priya will order badges by Friday.", "dry_run=true", "meeting_date=2026-12-07");
+    expect(dry).toContain("Dry run, nothing saved");
+    expect(dry).not.toContain("Sam");
+    const prompts = JSON.parse(await cli(TOKEN, "--method", "prompts/list")) as { prompts: { name: string }[] };
+    expect(prompts.prompts.map((p) => p.name)).toContain("monday_email");
+    const got = await cli(TOKEN, "--method", "prompts/get", "--prompt-name", "project_status", "--prompt-args", "project=Open enrollment");
+    expect(got).toContain("Open enrollment");
+    expect(got).toContain("Never rate, rank or compare people");
     const wait = await cli(TOKEN, "--method", "tools/call", "--tool-name", "whats_waiting_on_me");
     expect(wait).toMatch(/Needs your yes: [1-9]/);
     console.log(owe.slice(0, 900), "\n---\n", made.slice(0, 600), "\n---\n", wait.slice(0, 500));
