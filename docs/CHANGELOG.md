@@ -31,3 +31,7 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Today: "Ask the desk" answers plain questions (what is waiting, bottlenecks, project summary, due this week, open cards by owner, title search) from the shareable board and your own waiting proposals. No model call, nothing leaves the browser. It drops anything not explicitly unsealed before it reads, so a sealed card never appears, even as a search hit. It follows the picked project.
 - Work: "Top three this week": open cards due within 7 days (or up to 2 weeks late), soonest first, then the most people involved. Never sealed.
 - Fresh review (Sonnet): 0 high, 0 medium; 8 lows fixed (whole-word intents, stopwords, wording, empty states, project focus, no empty flash).
+
+## Accountability web (2026-12-05)
+- People: the mockup's accountability web. People on the left, open cards on the right, one line per role (Responsible, Approves, Supporting, Consulted, Informed) from the RASCI names kept on each card. Tap a person to trace their cards. The badge is a count of cards, never a rating. Built only from cards the viewer can read, so a colleague never sees sealed cards. On a phone it becomes a list with the same facts.
+- Fresh review (Sonnet): 0 high; medium fixed (roles as screen reader text at every width); lows fixed (count in the button name, dimming by color not opacity, name spacing and case, empty state wording).

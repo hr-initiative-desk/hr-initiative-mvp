@@ -5,6 +5,7 @@ import { Eye, EyeOff, Lock, Users } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { Button, Empty, FN_MARK, PageHeader, Panel, isFn } from "@/ui/kit";
 import { ProjectPicker } from "@/components/desk/Projects";
+import AccountabilityWeb from "@/components/desk/AccountabilityWeb";
 import { inProject } from "@/lib/projects/summary";
 import { copy } from "@/ui/copy";
 
@@ -23,7 +24,9 @@ export default function PeoplePage() {
   return (
     <>
       <PageHeader title={copy.people.title} subtitle={copy.people.subtitle} actions={<ProjectPicker />} />
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]">
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]">
+        <div className="flex min-w-0 flex-col gap-5">
+        <AccountabilityWeb items={items} />
         <Panel title={copy.people.load} icon={Users} id="load">
           <p className="mb-3 text-sm text-muted">{copy.people.loadNote}</p>
           {people.length === 0 ? <Empty>{copy.people.loadEmpty}</Empty> : (
@@ -40,6 +43,7 @@ export default function PeoplePage() {
             </ul>
           )}
         </Panel>
+        </div>
         <Panel title={copy.people.sealedWork} icon={Lock} id="sealed">
           <p className="mb-3 text-sm text-ink-body">{copy.people.sealedBody}</p>
           {sealed.length === 0 ? <Empty>{desk.viewerIsColleague ? copy.desk.sealedHiddenNote : copy.people.sealedEmpty}</Empty> : (
