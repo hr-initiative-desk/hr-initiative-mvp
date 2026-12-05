@@ -18,7 +18,8 @@
     "e2e:agent": "node scripts/e2e-agent.mjs",
     "video:build": "bash media/video/build.sh",
     "video:future": "bash media/future/build.sh",
-    "eval": "vitest run --config evals/vitest.eval.config.mts"
+    "eval": "vitest run --config evals/vitest.eval.config.mts",
+    "e2e:polish": "node scripts/e2e-polish.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

@@ -64,8 +64,8 @@ export default function DueRadar() {
 
   const keyExtra = (
     <>
-      <p className="mt-3 text-xs font-semibold text-muted">{copy.radar.bandsKey}</p>
-      <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1.5 text-xs text-ink-body">
+      <p className="mt-3 text-sm font-semibold text-muted">{copy.radar.bandsKey}</p>
+      <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1.5 text-sm text-ink-body">
         {copy.radar.rings.map((name, k) => (
           <li key={name} className="flex items-center gap-1.5">
             <span aria-hidden className={`size-3.5 shrink-0 rounded-[2px] border border-line-strong ${k === 3 ? "border-dashed" : ""}`} style={{ background: BAND[k] }} />{name}
@@ -84,14 +84,17 @@ export default function DueRadar() {
         key: String(b),
         ids: nodes.filter((n) => bucket.get(n.id) === b).map((n) => n.id),
         head: (
-          <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-muted">
             <span aria-hidden className={`size-3 rounded-[2px] border border-line-strong ${b === 3 ? "border-dashed" : ""}`} style={{ background: BAND[b] }} />
             {copy.radar.rings[b]}
             <span className="ml-auto tabular-nums normal-case tracking-normal">{copy.pressure.count(counts[b])}</span>
           </h3>
         ),
       }))}
-      footer={<p className="mt-3 text-sm text-muted">{copy.radar.summary(counts[0], counts[1], counts[2], counts[3])}</p>}
+      counts={copy.radar.rings.map((name, b) => ({
+        key: String(b), label: name, value: counts[b],
+        swatch: <span aria-hidden className={`size-4 shrink-0 rounded-[2px] border border-line-strong ${b === 3 ? "border-dashed" : ""}`} style={{ background: BAND[b] }} />,
+      }))}
     />
   );
 }

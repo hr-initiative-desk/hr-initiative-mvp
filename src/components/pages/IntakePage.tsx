@@ -3,7 +3,8 @@
 // Intake: bring in a meeting, read it, and approve what belongs on the board.
 import { DeskEmpty } from "@/components/desk/DeskEmpty";
 import { CheckCheck, ChevronLeft, ChevronRight, Eye, FileText, ListChecks } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { onLandRequest, pendingLanding } from "@/lib/land/land";
 import { stack as stackCopy } from "@/ui/copy/stack";
 import { useTrust } from "@/components/desk/useTrust";
 import { QuickYes, TrustOffer, areaName } from "@/components/desk/QuickYes";
@@ -40,6 +41,15 @@ export default function IntakePage() {
   // Phone stack: which proposal is showing. Approving or rejecting one shrinks the list, so clamp.
   const [stackAt, setAt] = useState(0);
   const at = Math.max(0, Math.min(stackAt, each.length - 1));
+  // A landing on one proposal (from the radar, the pressure map or Today) brings it to the top of the phone stack,
+  // so the shell can find it, scroll to it and light it up. Ids only.
+  const eachIds = each.map((p) => p.id).join(",");
+  useEffect(() => {
+    const show = (id: string) => { const k = eachIds.split(",").indexOf(id); if (k >= 0) setAt(k); };
+    const p = pendingLanding();
+    if (p?.kind === "item") queueMicrotask(() => show(p.id));
+    return onLandRequest((t) => { if (t.kind === "item") show(t.id); });
+  }, [eachIds]);
   const standard = proposals.filter((p) => canGraduate(p.data));
   const stats = {
     actions: proposals.length,
@@ -81,7 +91,7 @@ export default function IntakePage() {
                   onChange={(e) => desk.setDraft({ notes: e.target.value })}
                   rows={12}
                   placeholder={copy.desk.notesPlaceholder}
-                  className="min-h-48 w-full resize-y rounded-lg border border-line-strong bg-raised p-3 text-[15px] leading-relaxed text-ink placeholder:text-muted"
+                  className="min-h-48 w-full resize-y rounded-lg border border-line-strong bg-raised p-3 text-[0.9375rem] leading-relaxed text-ink placeholder:text-muted"
                 />
               </Field>
               <ImportFile imp={imp} />
@@ -91,10 +101,10 @@ export default function IntakePage() {
                 {desk.busy ? copy.desk.reading : copy.intake.readTheNotes}
               </Button>
               <Button onClick={desk.loadSample}>{copy.desk.loadSample}</Button>
-              <label className="ml-auto inline-flex items-center gap-2 text-sm text-muted">
+              <label className="ml-auto inline-flex max-w-full flex-wrap items-center gap-2 text-sm text-muted">
                 {copy.desk.readerLabel}
-                <select value={desk.reader} onChange={(e) => desk.setReader(e.target.value as Reader)} disabled={desk.busy} className="min-h-10 cursor-pointer rounded-lg border border-line-strong bg-raised px-2 text-sm text-ink transition-colors hover:border-muted disabled:cursor-default disabled:opacity-45">
-                  {desk.readers.map((r) => <option key={r} value={r}>{copy.desk.readerNames[r]}</option>)}
+                <select value={desk.reader} onChange={(e) => desk.setReader(e.target.value as Reader)} disabled={desk.busy} className="min-h-10 max-w-full min-w-0 cursor-pointer rounded-lg border border-line-strong bg-raised px-2 text-sm text-ink transition-colors hover:border-muted disabled:cursor-default disabled:opacity-45">
+                  {desk.readers.map((r) => <option key={r} value={r}>{r === "openai" && desk.readers.includes("claude") ? copy.desk.readerShortBackup : copy.desk.readerShort[r]}</option>)}
                 </select>
               </label>
             </div>

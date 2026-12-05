@@ -17,6 +17,7 @@ import { Button, Chip, CountUp, FN_MARK, FunctionChip, PageHeader, Panel, Progre
 import { greeting, todayLabel } from "@/lib/greeting/greeting";
 import { daysUntil, shortDate } from "@/ui/format";
 import { copy } from "@/ui/copy";
+import { landOn } from "@/lib/land/land";
 
 const projectName = (k: string) => (k === NO_PROJECT ? copy.projects.none : k);
 
@@ -50,7 +51,7 @@ export default function TodayPage() {
           <p className="max-w-[60ch] text-ink-body">{copy.today.startBody}</p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Button variant="primary" icon={ArrowRight} onClick={() => { desk.loadSample(); router.push("/intake"); }}>{copy.today.loadCta}</Button>
-            <Link href="/intake" className="inline-flex min-h-10 items-center rounded-lg border border-line-strong bg-raised px-3.5 text-[15px] font-semibold text-ink hover:bg-stone">{copy.today.startCta}</Link>
+            <Link href="/intake" className="inline-flex min-h-10 items-center rounded-lg border border-line-strong bg-raised px-3.5 text-[0.9375rem] font-semibold text-ink hover:bg-stone">{copy.today.startCta}</Link>
             <Button icon={Sparkles} disabled={desk.demoBusy} onClick={() => desk.loadDemo()}>{desk.demoBusy ? copy.demo.loading : copy.demo.load}</Button>
           </div>
         </Panel>
@@ -78,7 +79,7 @@ export default function TodayPage() {
                       </>}
                       actions={<>
                         {!sealedP && d.owner.name ? <Button icon={Check} size="sm" disabled={desk.pending.has(`p:${p.id}`)} onClick={() => desk.approve(p)}>{copy.desk.approve}</Button> : null}
-                        <Link href="/intake" aria-label={copy.today.openIntake} title={copy.today.openIntake} className="inline-flex size-9 items-center justify-center rounded-lg border border-line-strong bg-raised text-ink hover:bg-stone"><ArrowRight size={16} aria-hidden /></Link>
+                        <Link href="/intake" onClick={() => landOn({ id: p.id, kind: "item" })} aria-label={copy.today.openIntake} title={copy.today.openIntake} className="inline-flex size-9 items-center justify-center rounded-lg border border-line-strong bg-raised text-ink hover:bg-stone"><ArrowRight size={16} aria-hidden /></Link>
                       </>}
                     />
                   );

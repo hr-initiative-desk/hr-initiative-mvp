@@ -378,11 +378,11 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: title || out.meeting.title || copy.regions.paste.title, notes, meetingDate: date || null, clientKey, project: proj || null });
       const saved = await repo.saveProposals(actor.id, meeting.id, out.proposals);
       logAi({ kind: "read", ok: true, ms: Date.now() - t0, ...readMeta(out, saved) }); logged = true;
-      const by = out.reader === "claude" ? copy.desk.readerClaude : out.reader === "openai" ? copy.desk.readerOpenai : copy.ai.localMode;
-      const from = out.requested === "openai" ? "OpenAI" : "Claude";
+      // No vendor names here: a neutral AI-drafted marker. Settings, AI and privacy says which vendor read it.
+      const by = out.reader === "claude" || out.reader === "openai" ? copy.desk.readerAi : copy.ai.localMode;
       readKey.current = null; // saved: the next press is a new reading
       setNotice(out.fellBack && out.requested !== "local"
-        ? { tone: "warn", text: `${copy.desk.found(out.proposals.length)} ${copy.desk.fellBack(from)}` }
+        ? { tone: "warn", text: `${copy.desk.found(out.proposals.length)} ${copy.desk.fellBack}` }
         : { tone: "ok", text: `${copy.desk.found(out.proposals.length)} ${by}` });
       await refresh();
       return true;
