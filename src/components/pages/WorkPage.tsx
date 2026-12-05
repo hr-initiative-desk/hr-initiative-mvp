@@ -144,9 +144,9 @@ export default function WorkPage() {
           </div>
         </Panel>
       ) : null}
-      <TopThree items={items} />
+      <div data-advanced className="contents"><TopThree items={items} /></div>
       <ViewToggle view={view} onView={setView} />
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div data-work-grid className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         {view === "map" ? <div className="min-w-0"><PressureMap items={items} /></div> : (
         <section aria-label={copy.regions.board.title} className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-4">
           {lanes.map((lane) => {
@@ -168,6 +168,7 @@ export default function WorkPage() {
           })}
         </section>
         )}
+        <div data-advanced className="contents">
         <Panel title={copy.work.history} icon={History} id="history">
           {events.length === 0 ? <Empty>{copy.work.historyEmpty}</Empty> : (
             <ol className="flex flex-col">
@@ -186,6 +187,7 @@ export default function WorkPage() {
             </ol>
           )}
         </Panel>
+        </div>
       </div>
     </>
   );

@@ -126,3 +126,8 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Approve as shared: a proposal the net sealed for a topic word, naming no one but its owner, can be approved and unsealed in one step. Checked again against edits. Never offered for review meetings, model seals or missing quotes.
 - Area roles (Mo, Dec 5): the reader picks the area; the card's creator or a desk owner changes it; only owners add or remove areas. Repo adds myRole.
 - Prompt extract-v2 adds performance to the sealed topics.
+
+## Simple and Full view (2026-12-05)
+- A "How much to show" switch in the rail (an icon toggle on phones). Simple, the default on a first visit, tucks away Ask the desk, the board at a glance and the Monday brief on Today, the stats and due radar on Intake, and Top three and history on Work. The desk agent, waiting proposals, gaps and projects always show.
+- Pure CSS (`data-view` on `<html>`, `[data-advanced]` panels), restored before first paint, so nothing flashes. A one-line hint with "Show everything" sits above Today, Intake and Work in Simple view. Starting the tour switches to Full, since it visits every panel.
+- Copy in `src/ui/copy/view.ts`.

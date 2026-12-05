@@ -85,6 +85,7 @@ export default function IntakePage() {
             </label>
             <HandItem open={desk.handOpen} onToggle={desk.setHandOpen} onAdd={desk.addHand} busy={desk.busy} />
           </Panel>
+          <div data-advanced className="contents">
           <Panel title={copy.intake.stats} icon={ListChecks}>
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               <Stat value={stats.actions} label={copy.intake.statActions} />
@@ -94,6 +95,7 @@ export default function IntakePage() {
             </div>
           </Panel>
           <div className="max-xl:order-last"><DueRadar /></div>
+          </div>
         </div>
         <Panel
           title={copy.intake.needsYes}
