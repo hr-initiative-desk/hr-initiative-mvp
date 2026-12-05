@@ -149,8 +149,10 @@
       "id": "phone-a11y-check",
       "title": "Phone and accessibility check (task 3)",
       "size": "S",
-      "status": "todo",
-      "owners": [],
+      "status": "doing",
+      "owners": [
+        "rickg-art"
+      ],
       "moscow": "Should"
     },
     {
@@ -176,8 +178,10 @@
       "id": "proofread-docs",
       "title": "Proofread the README, FAQ and demo script (task 5)",
       "size": "S",
-      "status": "todo",
-      "owners": [],
+      "status": "doing",
+      "owners": [
+        "rickg-art"
+      ],
       "moscow": "Should"
     },
     {
