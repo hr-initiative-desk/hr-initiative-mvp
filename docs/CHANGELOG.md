@@ -202,3 +202,7 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 
 ## Progress board: roadmap and contribution tasks (Dec 5)
 - Board grows to 31 items: Loom, eval run, deck, voiceover and the Ways to Contribute menu (tasks 1 to 15, C1 to C5). No item cap. Item 8 claimed earlier; Loom owner MohalesD.
+
+## Judge's-eye walkthrough report (2026-12-05)
+- `docs/WALKTHROUGH_TASK2.md`: the Task 2 walkthrough of the live guest demo at 1440 and 390 px (10 findings), with a status table: 1, 2, 5 and 6 fixed (PRs 73, 76, 78, 85), 3 and 4 partly, 7 to 10 open or questions for Mo.
+- By Akbari (Group 40).
