@@ -58,6 +58,9 @@ async function claudeLoop(goal: string, board: AgentCard[], today: string, steps
   return null;
 }
 
+/** Reasoning models think for many seconds by default; a planning loop of small steps wants the fast setting. Other models reject the field. */
+export const reasoning = (model?: string) => (model && /^(o\d|gpt-5)/i.test(model) ? { reasoning_effort: "minimal" as const } : {});
+
 type OaMsg = { role: string; content: string | null; tool_calls?: { id: string; type: "function"; function: { name: string; arguments: string } }[]; tool_call_id?: string };
 async function openaiLoop(goal: string, board: AgentCard[], today: string, steps: Step[], env: Env, deadline: number): Promise<Finish | null> {
   const system = await systemPrompt(today);
@@ -67,7 +70,7 @@ async function openaiLoop(goal: string, board: AgentCard[], today: string, steps
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST", signal: AbortSignal.timeout(left(deadline)),
       headers: { "content-type": "application/json", authorization: `Bearer ${env.OPENAI_API_KEY}` },
-      body: JSON.stringify({ model: env.OPENAI_MODEL, messages, tools, max_completion_tokens: 4000, tool_choice: turn === MAX_TURNS - 1 ? { type: "function", function: { name: "finish" } } : "required" }),
+      body: JSON.stringify({ model: env.OPENAI_MODEL, messages, tools, max_completion_tokens: 4000, ...reasoning(env.OPENAI_MODEL), tool_choice: turn === MAX_TURNS - 1 ? { type: "function", function: { name: "finish" } } : "required" }),
     });
     if (!res.ok) throw new Error(`OpenAI ${res.status}`);
     const body = (await res.json()) as { choices?: { message?: OaMsg & { refusal?: string | null } }[] };
