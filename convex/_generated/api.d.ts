@@ -12,6 +12,7 @@ import type * as admin from "../admin.js";
 import type * as demo from "../demo.js";
 import type * as desk from "../desk.js";
 import type * as lib_access from "../lib/access.js";
+import type * as mcp from "../mcp.js";
 
 import type {
   ApiFromModules,
@@ -24,6 +25,7 @@ declare const fullApi: ApiFromModules<{
   demo: typeof demo;
   desk: typeof desk;
   "lib/access": typeof lib_access;
+  mcp: typeof mcp;
 }>;
 
 /**

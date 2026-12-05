@@ -80,7 +80,7 @@ const log = (ctx: MutationCtx, e: { itemId: Id<"items">; actor: string; action: 
   ctx.db.insert("events", { ...e, at: now() });
 
 /** C3: the server never trusts the client's sensitivity. The net can only raise a proposal to sealed. */
-function serverNet(raw: unknown) {
+export function serverNet(raw: unknown) {
   if (JSON.stringify(raw ?? null).length > MAX.proposalBytes) return fail("AccessDenied");
   const parsed = ProposalSchema.safeParse(raw);
   if (!parsed.success) return fail("NotFound");
