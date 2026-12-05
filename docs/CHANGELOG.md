@@ -145,6 +145,8 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - "Approve N standard" on Intake now uses the same gate as the quick yes: sealed proposals and ones that name a sensitive matter about a person are left for a one-by-one look. A failed batch says how many went through.
 - Motion that says what changed: numbers on Intake stats, Today's HR area counts and the Work columns count to their new value (600 ms, eased), and progress bars glide to their new share. Screen readers get the final number at once; nothing moves under reduced motion.
 
+## Ways to contribute (2026-12-05)
+- PRD section 19 and a CONTRIBUTING pointer: a task menu teammates can do with their own AI and hand in without GitHub. Docs only; no product code touched.
 ## Project rings and demo script (2026-12-05)
 - Today, Projects: each project has a ring that draws itself on load (done, then in progress, end to end like the bar) with the done share counting up in the middle. It glides when work moves and is still under reduced motion. Geometry in `src/ui/kit/ring.ts` (tested), component `ProgressRing` in the kit. `CountUp` takes an optional `from`.
 - `docs/DEMO_SCRIPT.md` rewritten for the app as it is today, with reset steps for a guest window and the signed-in desk (PR 70).
