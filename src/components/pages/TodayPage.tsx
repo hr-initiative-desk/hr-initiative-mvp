@@ -12,7 +12,7 @@ import AgentPanel from "@/components/desk/AgentPanel";
 import { useNow } from "@/components/desk/useNow";
 import { ProjectPicker, ProjectsPanel } from "@/components/desk/Projects";
 import { NO_PROJECT, inProject, proposalProject } from "@/lib/projects/summary";
-import { Button, Chip, Empty, FN_MARK, FunctionChip, PageHeader, Panel, Progress, Row, Rows, isFn } from "@/ui/kit";
+import { Button, Chip, CountUp, Empty, FN_MARK, FunctionChip, PageHeader, Panel, Progress, Row, Rows, isFn } from "@/ui/kit";
 import { greeting, todayLabel } from "@/lib/greeting/greeting";
 import { daysUntil, shortDate } from "@/ui/format";
 import { copy } from "@/ui/copy";
@@ -111,7 +111,7 @@ export default function TodayPage() {
               <>
                 <Progress label={copy.today.byArea} parts={byFn.map(([f, n]) => ({ value: n, className: isFn(f) ? FN_MARK[f] : "bg-muted" }))} />
                 <ul className="mt-3 flex flex-wrap gap-1.5">
-                  {byFn.map(([f, n]) => <li key={f} className="flex items-center gap-1.5 text-sm text-ink-body"><FunctionChip fn={f} /><span className="tabular-nums">{n}</span></li>)}
+                  {byFn.map(([f, n]) => <li key={f} className="flex items-center gap-1.5 text-sm text-ink-body"><FunctionChip fn={f} /><span className="tabular-nums"><CountUp value={n} /></span></li>)}
                 </ul>
               </>
             ) : <Empty>{copy.regions.board.empty}</Empty>}

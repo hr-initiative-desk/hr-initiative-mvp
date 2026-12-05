@@ -4,6 +4,9 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { copy } from "@/ui/copy";
+import { CountUp } from "./CountUp";
+
+export { CountUp };
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -163,7 +166,7 @@ export function Quote({ children }: { children: ReactNode }) {
 export function Stat({ value, label }: { value: ReactNode; label: string }) {
   return (
     <div className="rounded-lg border border-line bg-stone px-3 py-2.5">
-      <b className="block text-[26px] leading-[1.1] text-ink tabular-nums">{value}</b>
+      <b className="block text-[26px] leading-[1.1] text-ink tabular-nums">{typeof value === "number" ? <CountUp value={value} /> : value}</b>
       <span className="text-[13px] text-muted">{label}</span>
     </div>
   );
@@ -179,7 +182,7 @@ export function Progress({ parts, label, total: of }: { parts: { value: number; 
   const total = of ?? (parts.reduce((a, p) => a + p.value, 0) || 1);
   return (
     <div role="img" aria-label={label} className="mt-2 flex h-2 overflow-hidden rounded-[2px] bg-stone-2">
-      {parts.map((p, i) => <i key={i} className={cx("block h-full", p.className)} style={{ width: `${(p.value / total) * 100}%`, ...(p.color ? { background: p.color } : {}) }} />)}
+      {parts.map((p, i) => <i key={i} data-bar className={cx("block h-full", p.className)} style={{ width: `${(p.value / total) * 100}%`, ...(p.color ? { background: p.color } : {}) }} />)}
     </div>
   );
 }

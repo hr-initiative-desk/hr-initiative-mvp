@@ -242,4 +242,6 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
   @starting-style {
     :root[data-ready] [data-testid="item"] { opacity: 0; transform: translateY(6px); }
   }
+  /* Progress bars glide to their new share when work moves. */
+  [data-bar] { transition: width 600ms cubic-bezier(.2,.7,.2,1); }
 }
