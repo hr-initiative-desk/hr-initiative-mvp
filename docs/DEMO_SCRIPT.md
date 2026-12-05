@@ -1,6 +1,6 @@
 # Demo script (screen share or Loom, about 5 minutes)
 
-Updated Sat Dec 5, 2026, to match `main` after PR 69. The short narrated intro video (about 80 seconds) is described in `docs/VIDEO.md`.
+Updated Sat Dec 5, 2026, to match `main` after PR 113 (labels checked on the live guest demo). The short narrated intro video (about 80 seconds) is described in `docs/VIDEO.md`.
 
 Use this when you share your screen or record the Loom. It follows the guest path on the live link, https://hr-initiative-mvp.vercel.app/?demo=1, so every person and meeting on screen is fictional. Backup screenshots of each station are in `/mnt/project-files/hrid-build/dec5/stations/`.
 
@@ -34,8 +34,8 @@ Then close other tabs and notifications, and check your microphone.
 | 1:35 | Intake | Approve two standard proposals one at a time. Optional: Load sample notes, Read the notes, to show pasted notes too. | "Nothing reaches the board without a human yes. After five clean yeses in one HR area, the desk offers a quick yes for that area. It is opt in, sealed work is never included, and two rejections switch it off." |
 | 2:00 | Work | Move one card forward, then Undo on the toast or in History. Switch Board, Cards, Pressure map. | "Every move is logged, and undo adds a new event instead of erasing the old one. Cards is the calmer view; the pressure map plots urgency against how many people the work names." |
 | 2:30 | Work | Open a card. Point at the source quote, the Area, and Waits on. | "Each card keeps its source sentence, its HR area and what it waits on." |
-| 2:45 | Today | Desk agent: press Clear the bottlenecks. Press Approve on one step, then Copy draft on the check-in. | "This is the agentic part. The agent reads the shareable board with its own tools, plans next moves and drafts check-ins. It never changes a card or sends a message by itself. Each step waits for my yes." |
-| 3:20 | Today | Ask the desk: Ask by voice, say "Where are the bottlenecks?" (or press the chip). Let it read the answer aloud. | "I can ask out loud. The answer comes from shareable cards only, and the desk voice never reads sealed work." |
+| 2:45 | Today | In the Desk panel, under Have it do, press Clear the bottlenecks. Press Approve on one step, then Copy draft on the check-in. | "This is the agentic part. The agent reads the shareable board with its own tools, plans next moves and drafts check-ins. It never changes a card or sends a message by itself. Each step waits for my yes." |
+| 3:20 | Today | In the Desk panel, turn Speak answers on. Ask by voice, say "What's stuck?" (or press that chip). Let it read the answer aloud. | "I can ask out loud. The answer comes from shareable cards only, and the desk voice never reads sealed work." |
 | 3:40 | People | Tap a person on the accountability web. Then Prove it: view as a colleague. | "Who carries what, by role. The number is a count of cards, never a rating. Now I am a colleague: sealed work is gone on every page, filtered where the data is read, not hidden on screen." |
 | 4:10 | Settings | Scroll to What the AI did. Then switch Viewing as back to You. | "Every AI call is logged with what it caught and what people decided. Counts only, never the notes." |
 | 4:25 | Today | Press Ctrl K (Cmd K on a Mac), type "laptops", press Enter to open that card, then Esc. Scroll to Monday brief, Copy brief. | "Everything is a keystroke away. The Monday brief is built from shareable work only. Nothing is sent; I copy it and send it myself." |
@@ -44,11 +44,12 @@ Then close other tabs and notifications, and check your microphone.
 ## Extras if you have time or a judge asks
 
 - **Landing page:** `/welcome` shows the loop on its own with a pause button. Good first screen for a judge.
+- **Follow-ups:** Today, Follow-ups. Each late or soon due card gets a drafted nudge that quotes its notes. Approve one, then Copy. Nothing is sent by the desk.
 - **Tour:** the Tour button in the rail walks a newcomer through 12 stops in about two minutes.
 - **Simple and Full:** Simple hides the advanced panels for a first visit; Full shows everything.
 - **Areas:** Settings, Areas. Nine built-in HR areas; desk owners can add their own, and a card's creator or an owner can move a card between areas.
 - **Live room:** rail, Live room. Signed-in teammates talk over LiveKit, notes are typed or dictated, and Send notes to the desk turns them into proposals.
-- **Import a file:** Intake, Import a file takes a Tactiq or Granola export, captions (.vtt, .srt), Markdown or text. Read in the browser until you press Read the notes.
+- **Import a file:** Intake, Import a file takes a Tactiq or Granola export, captions (.vtt, .srt), Markdown or text. The file is read in the browser; nothing goes to the AI until you press Read the notes.
 
 ## If something misbehaves
 
