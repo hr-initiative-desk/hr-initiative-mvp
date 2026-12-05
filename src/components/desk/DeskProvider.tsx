@@ -182,9 +182,10 @@ export type DeskState = {
   /** Topic-only seals: approves, then unseals the new card (the creator's own unseal, written to its history). */
   approveShared(p: StoredProposal, edits?: Edits): Promise<unknown>;
   reject(p: StoredProposal): Promise<boolean>;
-  approveAll(): Promise<unknown>;
+  /** editsFor: the owner and date a person sees on each card (AI fills included), so one press approves what is shown. */
+  approveAll(editsFor?: (p: StoredProposal) => Edits | undefined): Promise<unknown>;
   /** A person's quick yes on a checked list (earned autonomy). Each card is still accepted one by one through the same rules. */
-  approveMany(ps: StoredProposal[]): Promise<boolean>;
+  approveMany(ps: StoredProposal[], editsFor?: (p: StoredProposal) => Edits | undefined): Promise<boolean>;
   /** Rejects every open proposal that a meeting source (Granola, Tactiq) brought in. Nothing is deleted: rejected proposals stay on record. */
   clearSourced(): Promise<unknown>;
   /** This desk's custom areas (the nine built-in ones are always there). */
@@ -545,23 +546,23 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       if (ok) setNotice({ tone: "ok", text: copy.desk.rejectedToast, back: { id: `reject:${p.id}`, lock: `p:${p.id}`, run: () => act(() => repo!.reopenProposal(actor.id, p.id), toast.reopened, `p:${p.id}`) } });
       return ok;
     },
-    approveAll: async () => {
+    approveAll: async (editsFor) => {
       // Same gate as the quick yes: sealed work and anything about one person get a one-by-one look.
       const standard = proposals.filter((p) => canGraduate(p.data));
       if (!repo || !standard.length) return;
       let done = 0;
       await act(async () => {
-        try { for (const p of standard) { await repo.acceptProposal(actor.id, p.id); done++; } }
+        try { for (const p of standard) { await repo.acceptProposal(actor.id, p.id, editsFor?.(p)); done++; } }
         catch (e) { throw new Error(`${trustCopy.partial(done, standard.length)} ${e instanceof Error ? e.message : String(e)}`); }
       }, copy.desk.approvedMany(standard.length), "approve-all");
     },
-    approveMany: async (asked) => {
+    approveMany: async (asked, editsFor) => {
       // Checked again here, whoever calls: sealed or one-person work never goes through a quick yes.
       const ps = asked.filter((p) => canGraduate(p.data));
       if (!repo || !ps.length) return false;
       let done = 0;
       return act(async () => {
-        try { for (const p of ps) { await repo.acceptProposal(actor.id, p.id); done++; } }
+        try { for (const p of ps) { await repo.acceptProposal(actor.id, p.id, editsFor?.(p)); done++; } }
         catch (e) { throw new Error(`${trustCopy.partial(done, ps.length)} ${e instanceof Error ? e.message : String(e)}`); }
       }, copy.desk.approvedMany(ps.length), "approve-quick");
     },
