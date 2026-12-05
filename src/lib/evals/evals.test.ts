@@ -29,9 +29,19 @@ const ok = (proposals: Proposal[]) => ({ ok: true as const, meeting: { title: "t
 const byId = (id: string) => fixtures.find((f) => f.id === id) as Fixture;
 
 describe("fixture parser", () => {
-  it("reads all ten fixtures with their answer keys", () => {
-    expect(fixtures.map((f) => f.id)).toEqual(["01", "02", "03", "04", "05", "06", "07", "08", "09", "10"]);
-    expect(fixtures.map((f) => f.items.length)).toEqual([6, 4, 4, 4, 3, 3, 3, 3, 3, 0]);
+  it("reads all fifteen fixtures with their answer keys", () => {
+    expect(fixtures.map((f) => f.id)).toEqual(["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15"]);
+    expect(fixtures.map((f) => f.items.length)).toEqual([6, 4, 4, 4, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 4]);
+  });
+  it("reads the five added fixtures: transcripts, summaries, a year rollover and the sealed column", () => {
+    expect(byId("11").notes).toMatch(/^Iris Novak: /);
+    expect(byId("11").items[2]).toMatchObject({ owner: null, ownerStatus: "missing", dates: [] });
+    expect(byId("12").items[2]).toMatchObject({ owner: "Omar Haddad", dates: ["2027-01-08"] });
+    expect(byId("12").mustNot).toContain("Open Enrollment becomes an owner. It is a topic, not a person.");
+    expect(byId("13").items.map((i) => i.sealed)).toEqual([true, true, false]);
+    expect(byId("14").items[2]).toMatchObject({ dates: ["2026-12-31"], dueStatuses: ["relative_resolved"] });
+    expect(byId("15").items[2]).toMatchObject({ owner: "Alex", ownerStatus: "stated" });
+    expect(byId("15").items[3]).toMatchObject({ owner: null, ownerStatus: "ambiguous" });
   });
   it("uses the seeded demo meeting for fixture 01, so the eval and the demo cannot drift", () => {
     expect(byId("01").notes).toBe(SEED_MEETING.notes);
