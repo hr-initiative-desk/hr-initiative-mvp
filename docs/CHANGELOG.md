@@ -166,6 +166,9 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Fresh-context review: no high findings; the negation case it found is fixed with a test.
 - Found while resetting the signed-in desk for the demo: Start a fresh desk switched paused Granola and Tactiq back to live, so new real meetings could be listed mid demo. A pause now belongs to the person (kept per browser across desks), and going live never clears it. Today's summary line and the Waiting count wait for the desk to load instead of saying "0 projects".
 
+## Docs brought up to date (2026-12-05)
+- README "What's on the desk today" lists every shipped feature (desk agent, voice, Granola and Tactiq pick list, areas, cards, quick yes, AI activity, Ctrl K, /welcome) and the current checks (803 tests, 52 axe scans, eval runner). SUBMISSION fills the stack and test lines and drops voice from "What's next" (it shipped). PRD v2.2: the status map runs through PR 73 (49 built, 8 roadmap).
+
 ## Built-in reader: owner named mid line (2026-12-05)
 - The built-in reader now finds an owner whose name starts any sentence in a line, not only the first ("Reminder goes out Monday. Dana Ortiz sends it by December 8"). Before, 5 of the 7 Granola sample proposals showed "Owner not stated" although the notes named the person. "Priya Shah owns the guide" now gives "Priya Shah", not "Shah".
 - Labels never become owners: "Legal will", "The Team will" and "Monday will" stay blank ("The", "A" and "An" joined the not-a-name list).
