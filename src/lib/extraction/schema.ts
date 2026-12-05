@@ -3,7 +3,7 @@ import { z } from "zod";
 
 export const Status = z.enum(["stated", "missing", "ambiguous"]);
 export const DueStatus = z.enum(["stated", "relative_resolved", "relative_unresolved", "missing", "ambiguous"]);
-export const SensitivityCategory = z.enum(["individual_employee", "pay", "discipline", "medical", "leave", "investigation"]);
+export const SensitivityCategory = z.enum(["individual_employee", "pay", "discipline", "medical", "leave", "investigation", "performance"]);
 export const HrFunction = z.enum(["TA", "ON", "TR", "PY", "PD", "ER", "EX", "OPS", "OFF"]);
 
 export const Item = z.object({

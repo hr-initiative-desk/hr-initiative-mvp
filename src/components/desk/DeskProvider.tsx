@@ -129,6 +129,8 @@ export type DeskState = {
   ingest(m: Ingest): Promise<IngestResult>;
   addHand(h: HandInput): Promise<boolean>;
   approve(p: StoredProposal, edits?: Edits): Promise<unknown>;
+  /** Topic-only seals: approves, then unseals the new card (the creator's own unseal, written to its history). */
+  approveShared(p: StoredProposal, edits?: Edits): Promise<unknown>;
   reject(p: StoredProposal): Promise<unknown>;
   approveAll(): Promise<unknown>;
   /** Rejects every open proposal that a meeting source (Granola, Tactiq) brought in. Nothing is deleted: rejected proposals stay on record. */
@@ -431,6 +433,10 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     busy, pending, notice, say: setNotice,
     readNotes, ingest, addHand,
     approve: (p, edits) => act(() => repo!.acceptProposal(actor.id, p.id, edits), copy.desk.approvedToast, `p:${p.id}`),
+    approveShared: (p, edits) => act(async () => {
+      const item = await repo!.acceptProposal(actor.id, p.id, edits);
+      if (item.sealed) await repo!.setSealed(actor.id, item.id, false);
+    }, copy.desk.approvedShared, `p:${p.id}`),
     reject: (p) => act(() => repo!.rejectProposal(actor.id, p.id), copy.desk.rejectedToast, `p:${p.id}`),
     approveAll: async () => {
       const standard = proposals.filter((p) => p.data.sensitivity.level !== "sealed");

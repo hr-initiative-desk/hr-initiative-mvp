@@ -3,7 +3,7 @@ import { resolveRelative } from "./relative";
 import type { ExtractionT, ItemT } from "./schema";
 import { scanSensitivity } from "@/lib/sensitivity";
 
-export type Flag = "owner_not_in_text" | "due_not_in_text" | "quote_not_found" | "date_unresolved" | "sealed_by_net" | "rasci_dropped";
+export type Flag = "owner_not_in_text" | "due_not_in_text" | "quote_not_found" | "date_unresolved" | "sealed_by_net" | "rasci_dropped" | "review_meeting";
 
 export type Proposal = ItemT & { flags: Flag[] };
 
@@ -25,6 +25,9 @@ export type PostPassContext = {
  * 3 Sensitivity net: scanSensitivity over title + detail + source_quote. Any hit forces level "sealed" and adds the categories (union, no duplicates), flag sealed_by_net if the model had "standard".
  *   A quote not found in the notes also seals (the net could not see the real words).
  *   The net never lowers sensitivity: a model "sealed" stays sealed even with no hits.
+ * 3b Review meetings: when the notes as a whole hit the "performance" terms (a 90-day review, a performance review, probation),
+ *   every item from that meeting is sealed with category "performance" and flag review_meeting, because the meeting is about a person
+ *   even where a single line is not. The person can still approve a card and unseal it on the board.
  * 4 RASCI: names not present in notes and not in knownPeople are removed (responsible/approve set to null, arrays filtered), flag rasci_dropped if anything was removed.
  * Pure: does not mutate its input.
  */
@@ -43,6 +46,7 @@ export function postPass(extraction: ExtractionT, ctx: PostPassContext): Proposa
   const quoteInNotes = (s: string) => norm(s).length > 0 && notes.includes(norm(s));
   const known = new Set((ctx.knownPeople ?? []).map(norm));
   const allowedName = (n: string) => inNotes(n) || known.has(norm(n));
+  const reviewMeeting = scanSensitivity(ctx.notes).categories.includes("performance");
   const hasDate = (!!ctx.meetingDate && ISO_DATE.test(ctx.meetingDate)) || Boolean(extraction.meeting.date_stated);
 
   return extraction.items.map((src) => {
@@ -81,6 +85,12 @@ export function postPass(extraction: ExtractionT, ctx: PostPassContext): Proposa
       if (item.sensitivity.level === "standard") flags.push("sealed_by_net");
       item.sensitivity.level = "sealed";
       for (const c of scan.categories) if (!item.sensitivity.categories.includes(c)) item.sensitivity.categories.push(c);
+    }
+    // 3b A review meeting seals every item from it.
+    if (reviewMeeting) {
+      if (item.sensitivity.level === "standard") flags.push("review_meeting");
+      item.sensitivity.level = "sealed";
+      if (!item.sensitivity.categories.includes("performance")) item.sensitivity.categories.push("performance");
     }
 
     // 4 RASCI sanity

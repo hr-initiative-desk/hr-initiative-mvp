@@ -24,7 +24,7 @@ import { canRead, fail, isMember, load, loadMaybe, memberWorkspace, readableItem
 
 const status = v.union(v.literal("open"), v.literal("in_progress"), v.literal("done"));
 const proposalStatus = v.union(v.literal("open"), v.literal("approved"), v.literal("rejected"));
-const FLAGS = ["owner_not_in_text", "due_not_in_text", "quote_not_found", "date_unresolved", "sealed_by_net", "rasci_dropped"] as const;
+const FLAGS = ["owner_not_in_text", "due_not_in_text", "quote_not_found", "date_unresolved", "sealed_by_net", "rasci_dropped", "review_meeting"] as const;
 const ProposalSchema = ItemSchema.extend({ flags: z.array(z.enum(FLAGS)) }).strict();
 const ITEM_FIELDS = ["title", "status", "ownerName", "dueDate", "sealed"] as const;
 const UNDO_FIELDS = [...ITEM_FIELDS, "waitsOn", "hrFunction"] as const;
