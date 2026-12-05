@@ -13,13 +13,16 @@ export type PolishOutcome = { ok: true; rows: PolishRow[] } | { ok: false; code:
 
 async function ask(reader: Paid, system: string, user: string, env: Record<string, string | undefined>): Promise<{ stop: "ok" | "refusal"; output: unknown }> {
   if (reader === "claude") {
-    const msg = await new Anthropic().beta.messages.parse({
-      model: POLISH_MODEL,
-      max_tokens: 8000,
-      output_config: { format: betaZodOutputFormat(Polished) },
-      system,
-      messages: [{ role: "user", content: user }],
-    });
+    const msg = await new Anthropic().beta.messages.parse(
+      {
+        model: POLISH_MODEL,
+        max_tokens: 8000,
+        output_config: { format: betaZodOutputFormat(Polished) },
+        system,
+        messages: [{ role: "user", content: user }],
+      },
+      { timeout: 30_000, maxRetries: 0 },
+    );
     return msg.stop_reason === "refusal" ? { stop: "refusal", output: null } : { stop: "ok", output: msg.parsed_output };
   }
   const res = await fetch("https://api.openai.com/v1/chat/completions", {

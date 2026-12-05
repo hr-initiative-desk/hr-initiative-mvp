@@ -37,6 +37,16 @@ describe("checkPolished", () => {
     const [r] = checkPolished(["send 3 forms by march 5"], ["Send 3 forms by March 5."]);
     expect(r.changed).toBe(true);
   });
+  it("rejects dropped negations, swapped names and swapped numbers or days", () => {
+    expect(checkPolished(["we are not going to pay the vendor"], ["We are going to pay the vendor."])[0].changed).toBe(false);
+    expect(checkPolished(["dana told marcus to sign"], ["Marcus told Dana to sign."])[0].changed).toBe(false);
+    expect(checkPolished(["send it monday"], ["Send it Tuesday."])[0].changed).toBe(false);
+    expect(checkPolished(["march 5 or june 3"], ["March 3 or June 5."])[0].changed).toBe(false);
+  });
+  it("accepts apostrophes and a model echoing the line number", () => {
+    expect(checkPolished(["we dont know yet"], ["We don't know yet."])[0].changed).toBe(true);
+    expect(checkPolished(["send the faq friday"], ["1. Send the FAQ Friday."])[0].changed).toBe(true);
+  });
   it("rejects a line that grows or shrinks far beyond a tidy", () => {
     expect(checkPolished(["ok"], ["OK. Marcus will also handle the full benefits review for the whole company next quarter."])[0].changed).toBe(false);
     expect(checkPolished(["we should talk to dana about the open enrollment deadline and the vendor contract"], ["Talk."])[0].changed).toBe(false);

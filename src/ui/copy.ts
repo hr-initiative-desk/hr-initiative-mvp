@@ -482,6 +482,7 @@ export const copy = {
     tidiedTag: "tidied",
     tidyNothing: "Nothing needed tidying.",
     tidyFailed: "The tidy-up didn't work. Your words are unchanged.",
+    tidyTooBig: "That is a lot to tidy at once. Tidy a shorter stretch, or send the notes to the desk as they are.",
     tidyNoReader: "Tidy-up needs an AI reader, and none is set up here. Your words are unchanged.",
     listening: "Listening. A line appears after you pause for a moment.",
     noSpeech: "This browser can't take live notes by voice. Chrome and Edge can. Typing works everywhere.",

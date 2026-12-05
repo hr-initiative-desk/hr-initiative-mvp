@@ -9,7 +9,8 @@ import { copy } from "@/ui/copy";
 
 const clerkOn = Boolean(process.env.CLERK_SECRET_KEY && process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
 const Body = z.object({ lines: z.array(z.string().max(MAX_LINE)).min(1).max(100) });
-const GUEST_CHARS_MAX = 8_000;
+const GUEST_CHARS_MAX = 6_000;
+const USER_CHARS_MAX = 20_000;
 
 export async function POST(req: Request) {
   const raw = await req.text().catch(() => "");
@@ -23,9 +24,11 @@ export async function POST(req: Request) {
   let user: string | null = null;
   if (clerkOn) { const { auth } = await import("@clerk/nextjs/server"); user = (await auth()).userId ?? null; }
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
+  // Size is checked before a rate-limit slot is spent. Limits are per server instance; the vendor's monthly cap is the real ceiling.
+  if (lines.join("").length > (user ? USER_CHARS_MAX : GUEST_CHARS_MAX)) return NextResponse.json({ ok: false, code: "too_long", message: copy.room.tidyTooBig }, { status: 413 });
   const limited = user
     ? !allow(`polish:${user}`, 10, 60_000)
-    : !allow(`polish:guest:${ip}`, 6, 3_600_000) || !allow("polish:guest:all", 200, 86_400_000) || lines.join("").length > GUEST_CHARS_MAX;
+    : !allow(`polish:guest:${ip}`, 6, 3_600_000) || !allow("polish:guest:all", 200, 86_400_000);
   if (limited) return NextResponse.json({ ok: false, code: "too_many", message: copy.ai.tooMany }, { status: 429 });
 
   const reader = pickReader({ signedIn: Boolean(user), env: process.env });

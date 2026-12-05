@@ -1,4 +1,4 @@
-// Polish on send. The model may fix punctuation, capitals and obvious speech-to-text slips, nothing else. Its output is only a
+// Polish on send. The model may fix punctuation and capitals, nothing else. Its output is only a
 // proposal: it is checked line by line here, and a person chooses whether to use it. Pure, so it is tested without a network.
 import { z } from "zod";
 import { wrapSource } from "@/lib/envelope";
@@ -12,18 +12,15 @@ export function buildPolishMessage(lines: string[]): string {
   return wrapSource(lines.map((l, i) => `${i + 1}. ${clean(l)}`).join("\n"), { label: "dictated lines" });
 }
 
-const words = (s: string) => s.toLowerCase().match(/[a-z']+/g) ?? [];
-const digits = (s: string) => s.match(/\d+/g) ?? [];
+// A tidy may change only punctuation, capitals and apostrophes. Comparing the words one by one, in order, means a dropped "not",
+// swapped names, or a changed number or day cannot get through, whatever the model does.
+const tokens = (s: string) => s.toLowerCase().replace(/'/g, "").match(/[a-z0-9]+/g) ?? [];
+/** Models sometimes echo the "1. " the prompt numbered the lines with. */
+const unnumber = (s: string) => s.replace(/^\s*\d+[.)]\s+/, "");
 
-/** Accept a tidied line only if it still says the same thing. Anything else keeps the original words. */
 function sameThing(original: string, polished: string): boolean {
-  const o = words(original), p = words(polished);
-  if (!p.length || !o.length) return false;
-  if (p.length > o.length * 1.5 + 2 || p.length < o.length * 0.6) return false;
-  const known = new Set(digits(original));
-  if (digits(polished).some((d) => !known.has(d))) return false;
-  const seen = new Set(o);
-  return p.filter((w) => seen.has(w)).length / p.length >= 0.7;
+  const o = tokens(original), p = tokens(polished);
+  return o.length > 0 && o.length === p.length && o.every((w, i) => w === p[i]);
 }
 
 /** One row per original line. A wrong number of lines from the model means no line is changed. */
@@ -32,7 +29,7 @@ export function checkPolished(original: string[], polished: string[]): PolishRow
   return original.map((orig, i) => {
     const same: PolishRow = { original: orig, polished: orig, changed: false };
     if (!aligned) return same;
-    const p = clean(polished[i] ?? "");
+    const p = clean(unnumber(polished[i] ?? ""));
     if (!p || p === orig || !sameThing(orig, p)) return same;
     return { original: orig, polished: p, changed: true };
   });

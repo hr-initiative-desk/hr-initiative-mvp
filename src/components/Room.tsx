@@ -39,6 +39,7 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
   const [draft, setDraft] = useState("");
   const [tidy, setTidy] = useState<{ ids: string[]; rows: PolishRow[] } | null>(null);
   const [tidying, setTidying] = useState(false);
+  const tidyBusy = useRef(false);
   const roomRef = useRef<LkRoom | null>(null);
   const recRef = useRef<SpeechRec | null>(null);
   const notesRef = useRef(false);
@@ -142,16 +143,19 @@ export default function Room({ liveReady }: { liveReady: boolean }) {
 
   /** Ask the AI to tidy my own lines. It only proposes; nothing changes until I press Use. */
   async function tidyUp() {
-    const mine = lines.filter((l) => l.mine && !l.raw);
+    if (tidyBusy.current) return;
+    // The most recent stretch only, so a long meeting never hits the size limits.
+    let mine = lines.filter((l) => l.mine && !l.raw).slice(-40);
+    while (mine.length > 1 && mine.reduce((n, l) => n + l.text.length, 0) > 5_000) mine = mine.slice(1);
     if (!mine.length) { setError(copy.room.tidyNothing); return; }
-    setTidying(true); setError("");
+    tidyBusy.current = true; setTidying(true); setError("");
     try {
       const res = await fetch("/api/polish", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lines: mine.map((l) => l.text) }) });
       const out = (await res.json()) as { ok?: boolean; rows?: PolishRow[]; message?: string };
       if (!res.ok || !out.ok || !Array.isArray(out.rows)) { setError(out.message ?? copy.room.tidyFailed); return; }
       if (!out.rows.some((r) => r.changed)) { setError(copy.room.tidyNothing); return; }
       setTidy({ ids: mine.map((l) => l.id), rows: out.rows });
-    } catch { setError(copy.room.tidyFailed); } finally { setTidying(false); }
+    } catch { setError(copy.room.tidyFailed); } finally { tidyBusy.current = false; setTidying(false); }
   }
 
   function useTidy() {
