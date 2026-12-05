@@ -7,7 +7,7 @@ import { useDesk } from "@/components/desk/DeskProvider";
 import { eventText } from "@/components/desk/ItemHistory";
 import { ProjectDot, ProjectPicker, projectLabel } from "@/components/desk/Projects";
 import { inProject, projectOf } from "@/lib/projects/summary";
-import { topThree } from "@/lib/ask/answer";
+import { people, topThree } from "@/lib/ask/answer";
 import { useNow } from "@/components/desk/useNow";
 import { Button, Chip, Empty, FunctionChip, PageHeader, Panel } from "@/ui/kit";
 import { clock, shortDate } from "@/ui/format";
@@ -75,17 +75,16 @@ function ItemCard({ i }: { i: Item }) {
 function TopThree({ items }: { items: Item[] }) {
   const now = useNow();
   const top = now ? topThree(items, now) : [];
-  const involved = (i: Item) => (i.roles ? new Set([i.roles.responsible, i.roles.approve, ...i.roles.consult, ...i.roles.support, ...i.roles.inform].filter(Boolean)).size : i.ownerName ? 1 : 0);
   return (
     <Panel title={copy.top.title} icon={ListOrdered} className="mb-5" id="top-three">
       <p className="-mt-1 mb-3 text-sm text-muted">{copy.top.note}</p>
-      {top.length === 0 ? <Empty>{copy.top.empty}</Empty> : (
+      {!now ? null : top.length === 0 ? <Empty>{copy.top.empty}</Empty> : (
         <ol className="grid grid-cols-1 gap-4 md:grid-cols-3 md:divide-x md:divide-line">
           {top.map((i, k) => (
             <li key={i.id} className="min-w-0 md:px-4 md:first:pl-0">
               <span aria-hidden className="font-display text-2xl font-bold text-laurel">{copy.top.numerals[k]}</span>
               <p className="mt-1 font-semibold leading-snug text-ink">{i.title}</p>
-              <p className="mt-1 text-sm text-muted">{copy.desk.dueOn(shortDate(i.dueDate)!)}, {copy.top.people(involved(i))}</p>
+              <p className="mt-1 text-sm text-muted">{copy.desk.dueOn(shortDate(i.dueDate)!)}, {copy.top.people(people(i))}</p>
             </li>
           ))}
         </ol>

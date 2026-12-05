@@ -15,6 +15,8 @@ describe("Ask the desk (board data only)", () => {
     expect(intentOf("Summarize my projects")).toBe("projects");
     expect(intentOf("What's due this week?")).toBe("due");
     expect(intentOf("benefits")).toBe("search");
+    expect(intentOf("update the review template")).toBe("search");
+    expect(intentOf("the whole handbook")).toBe("search");
   });
 
   it("never mentions a sealed item, even when it matches", () => {
@@ -57,6 +59,7 @@ describe("Ask the desk (board data only)", () => {
     const items = [it_({ title: "Send the benefits FAQ" }), it_({ title: "Post roles" })];
     expect(answer("benefits", { items, waiting: [], now }).lines.map((l) => l.text)).toEqual(["Send the benefits FAQ"]);
     expect(answer("zebra", { items, waiting: [], now }).lines).toEqual([]);
+    expect(answer("tell me about the roles", { items, waiting: [], now }).lines.map((l) => l.text)).toEqual(["Post roles"]);
   });
 });
 
@@ -70,6 +73,7 @@ describe("top three this week", () => {
       it_({ title: "Sealed soon", dueDate: "2026-12-06", sealed: true }),
       it_({ title: "Done", dueDate: "2026-12-06", status: "done" }),
       it_({ title: "Next", dueDate: "2026-12-10" }),
+      it_({ title: "Ancient", dueDate: "2026-11-01" }),
     ];
     expect(topThree(items, now).map((i) => i.title)).toEqual(["Soon many", "Soon few", "Next"]);
   });

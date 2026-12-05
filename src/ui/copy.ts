@@ -282,7 +282,7 @@ export const copy = {
   },
   top: {
     title: "Top three this week",
-    note: "Open cards due within 7 days, soonest first, then the work that involves the most people. Sealed work is never listed.",
+    note: "Open cards due within 7 days (or up to 2 weeks late), soonest first, then the work that involves the most people. Sealed work is never listed.",
     empty: "Nothing open is due in the next 7 days.",
     people: (n: number) => (n === 1 ? "1 person involved" : `${n} people involved`),
     numerals: ["I", "II", "III"],
@@ -297,7 +297,8 @@ export const copy = {
     who: "Desk agent",
     note: "Reads only cards that can be shared. Sealed items are never read.",
     leadWaiting: (n: number) => (n === 0 ? "Nothing is waiting for your yes." : n === 1 ? "1 proposal is waiting for your yes:" : `${n} proposals are waiting for your yes:`),
-    leadStuck: (n: number) => (n === 0 ? "Nothing is stuck. Every open card has an owner, a date, and time left." : n === 1 ? "1 card needs a person:" : `${n} cards need a person:`),
+    leadStuck: (n: number) => (n === 0 ? "Nothing is stuck. Every open card has an owner, a date, and time left." : n === 1 ? "1 card needs attention:" : `${n} cards need attention:`),
+    leadEmpty: "Nothing on the board yet.",
     leadProjects: (n: number) => (n === 1 ? "1 project on the board:" : `${n} projects on the board:`),
     leadDue: (n: number) => (n === 0 ? "Nothing is due in the next 7 days." : n === 1 ? "1 card is due in the next 7 days:" : `${n} cards are due in the next 7 days:`),
     leadOwners: "Open cards by owner. A count of work, not a judgment of anyone:",

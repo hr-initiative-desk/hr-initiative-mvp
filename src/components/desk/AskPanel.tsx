@@ -17,11 +17,14 @@ export default function AskPanel({ now }: { now: Date }) {
   const ask = (text: string) => {
     const t = text.trim();
     if (!t) return;
-    const waiting = desk.proposals.map((p) => {
+    // Same focus as the page: a picked project narrows both the board and the waiting list.
+    const items = desk.project === null ? desk.shareableItems : desk.shareableItems.filter((i) => (i.project ?? NO_PROJECT) === desk.project);
+    const props = desk.project === null ? desk.proposals : desk.proposals.filter((p) => proposalProject(p, desk.meetings) === desk.project);
+    const waiting = props.map((p) => {
       const k = proposalProject(p, desk.meetings);
       return { title: p.data.title, project: k === NO_PROJECT ? null : k, sealed: p.data.sensitivity.level !== "standard" };
     });
-    setOut({ q: t, a: answer(t, { items: desk.shareableItems, waiting, now }) });
+    setOut({ q: t, a: answer(t, { items, waiting, now }) });
     setQ("");
   };
   return (

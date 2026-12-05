@@ -11,7 +11,10 @@ export type Answer = { intent: Intent; lead: string; lines: AnswerLine[] };
 export type Waiting = { title: string; project: string | null; sealed: boolean };
 export type AskInput = { items: Item[]; waiting: Waiting[]; now: Date };
 
-const has = (q: string, words: string[]) => words.some((w) => q.includes(w));
+const escRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Whole words or phrases (plural s allowed), so "late" never matches "template". "summar" is a stem on purpose. */
+const has = (q: string, words: string[]) => words.some((w) => new RegExp(`(?<![\\p{L}])${escRe(w)}${w === "summar" ? "" : "(?:e?s)?(?![\\p{L}])"}`, "u").test(q));
+const STOP = new Set(["the", "and", "for", "are", "what", "who", "how", "about", "with", "this", "that", "tell", "show", "from", "any", "all", "our", "your", "you", "can", "has", "have", "was", "were", "does", "did", "please", "there"]);
 
 export function intentOf(question: string): Intent {
   const q = question.toLowerCase();
@@ -24,17 +27,18 @@ export function intentOf(question: string): Intent {
 }
 
 const byDue = (a: Item, b: Item) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999");
-const people = (i: Item) => {
+/** How many distinct people a card names in its roles: a count about the work, not about anyone. */
+export const people = (i: Item) => {
   const r = i.roles;
   if (!r) return i.ownerName ? 1 : 0;
   return new Set([r.responsible, r.approve, ...r.consult, ...r.support, ...r.inform].filter(Boolean)).size;
 };
 const active = (i: Item) => i.status !== "done";
 
-/** Open work due within 7 days (or already late), nearest date first, then the most people it touches. Never a sealed item. */
+/** Open work due within 7 days (or late by at most 14 days), nearest date first, then the most people it touches. Never a sealed item. */
 export function topThree(input: Item[], now: Date): Item[] {
   return input
-    .filter((i) => i.sealed === false && active(i) && !!i.dueDate && daysUntil(i.dueDate, now) <= 7)
+    .filter((i) => i.sealed === false && active(i) && !!i.dueDate && daysUntil(i.dueDate, now) <= 7 && daysUntil(i.dueDate, now) >= -14)
     .sort((a, b) => byDue(a, b) || people(b) - people(a) || a.title.localeCompare(b.title))
     .slice(0, 3);
 }
@@ -62,7 +66,7 @@ export function answer(question: string, input: AskInput): Answer {
     const by = new Map<string, Item[]>();
     for (const i of items) { const k = i.project ?? copy.projects.none; by.set(k, [...(by.get(k) ?? []), i]); }
     const lines = [...by.entries()].map(([name, l]) => ({ id: name, text: a.projectLine(name, l.filter((i) => i.status === "done").length, l.length, l.filter((i) => i.status === "open").length) }));
-    return { intent, lead: a.leadProjects(by.size), lines };
+    return { intent, lead: by.size ? a.leadProjects(by.size) : a.leadEmpty, lines };
   }
   if (intent === "due") {
     const week = items.filter((i) => active(i) && i.dueDate && daysUntil(i.dueDate, input.now) >= 0 && daysUntil(i.dueDate, input.now) <= 7).sort(byDue);
@@ -72,9 +76,10 @@ export function answer(question: string, input: AskInput): Answer {
     const by = new Map<string, number>();
     for (const i of items.filter(active)) { const k = i.ownerName ?? a.noOwner; by.set(k, (by.get(k) ?? 0) + 1); }
     const lines = [...by.entries()].sort((x, y) => x[0].localeCompare(y[0])).map(([who, k]) => ({ id: who, text: a.ownerLine(who, k) }));
-    return { intent, lead: a.leadOwners, lines };
+    return { intent, lead: lines.length ? a.leadOwners : a.leadEmpty, lines };
   }
-  const words = question.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2);
-  const hits = words.length ? items.filter((i) => words.some((w) => i.title.toLowerCase().includes(w))).sort(byDue) : [];
+  const words = question.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2 && !STOP.has(w));
+  const titleWords = (t: string) => new Set(t.toLowerCase().split(/[^\p{L}\p{N}]+/u));
+  const hits = words.length ? items.filter((i) => { const tw = titleWords(i.title); return words.some((w) => tw.has(w) || [...tw].some((x) => x.length > 3 && x.startsWith(w) && w.length > 3)); }).sort(byDue) : [];
   return { intent, lead: hits.length ? a.leadSearch(hits.length) : a.leadNone, lines: hits.map((i) => ({ id: i.id, text: i.title, note: due(i) })) };
 }
