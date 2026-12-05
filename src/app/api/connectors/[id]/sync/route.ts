@@ -34,6 +34,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
           if (m) meetings.push(m); else waiting.push({ externalId: ref.externalId, title: ref.title, date: ref.date });
         } catch (e) {
           if (e instanceof NeedsReconnect) throw e;
+          console.warn(`[connectors] ${id} read failed: ${String(e).slice(0, 300)}`);
           failed.push(ref.externalId);
         }
       }
@@ -42,6 +43,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     return NextResponse.json({ ok: true, ...out, at: new Date().toISOString() });
   } catch (e) {
     if (e instanceof NeedsReconnect) return NextResponse.json({ ok: false, code: "reconnect" }, { status: 401 });
+    console.warn(`[connectors] ${id} sync failed: ${String(e).slice(0, 300)}`);
     return NextResponse.json({ ok: false, code: "source_down" }, { status: 502 });
   }
 }

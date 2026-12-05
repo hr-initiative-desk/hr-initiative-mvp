@@ -129,7 +129,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         // One new sample meeting per check, so the second one arrives on its own, like a real day.
         meetings = sampleMeetings(id).filter((m) => !s.seen.includes(m.externalId)).slice(0, 1);
       } else {
-        const res = await fetch(`/api/connectors/${id}/sync`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ since: s.since, skip: s.seen }) });
+        const res = await fetch(`/api/connectors/${id}/sync`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ since: s.since, skip: s.seen }), signal: AbortSignal.timeout(75_000) });
         const out = (await res.json()) as { ok: boolean; code?: string; meetings?: SyncedMeeting[]; waiting?: typeof waiting; failed?: string[] };
         if (!out.ok) {
           const problem = out.code === "reconnect" ? "reconnect" : "error";
