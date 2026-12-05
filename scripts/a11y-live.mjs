@@ -49,6 +49,20 @@ for (const mode of ["light", "dark"]) {
     await page.waitForTimeout(800);
     await scan(page, `${mode} ${width} quick yes list`);
     await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith("hrid-trust-v1:")) localStorage.removeItem(k); });
+    // People: the RACI table view and the profile editor (the demo desk loads profiles for the guest owner).
+    await page.goto(`${BASE}/people`);
+    await page.waitForTimeout(1500);
+    await page.getByRole("tab", { name: "RACI table" }).click();
+    await page.waitForTimeout(500);
+    await scan(page, `${mode} ${width} /people RACI table`);
+    await page.getByRole("tab", { name: "Web" }).click();
+    const editBtn = page.getByRole("button", { name: /^Edit .+'s profile$/ }).first();
+    if (await editBtn.isVisible().catch(() => false)) {
+      await editBtn.click();
+      await page.waitForTimeout(500);
+      await scan(page, `${mode} ${width} /people profile editor`);
+      await page.keyboard.press("Escape");
+    }
     await page.goto(`${BASE}/work`);
     await page.waitForTimeout(1500);
     await page.getByRole("button", { name: "Pressure map", exact: true }).click();

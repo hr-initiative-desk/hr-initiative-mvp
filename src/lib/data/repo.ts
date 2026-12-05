@@ -1,5 +1,5 @@
 // R-Tier 1 contract for every data adapter (docs/contracts/sealed-lane.md, enforced in code for adapters without row level security).
-import type { Item, ItemEvent, ItemStatus, Meeting, StoredProposal, UserId, Workspace } from "./types";
+import type { Item, ItemEvent, ItemStatus, Meeting, Profile, StoredProposal, UserId, Workspace } from "./types";
 import type { Proposal } from "@/lib/extraction/postpass";
 
 /**
@@ -58,4 +58,10 @@ export interface Repo {
   setAreas(actor: UserId, workspaceId: string, areas: string[]): Promise<string[]>;
   myRole(actor: UserId, workspaceId: string): Promise<"owner" | "member" | null>;
   boardShareable(actor: UserId, workspaceId: string): Promise<Item[]>;
+  /** R19 Profiles (Mo, Dec 5): who someone is on the desk (title, areas they own, start date), so the desk can suggest an owner.
+   *  listProfiles: members get the desk's profiles ([] for non-members). setProfiles: owners only (else AccessDenied); the list is
+   *  cleaned by cleanProfiles (one per name, at most 200) and replaces the stored list; an archived desk throws Conflict.
+   *  A profile describes a role. It has no score, rating or note field, and no rule ranks people by it. */
+  listProfiles(actor: UserId, workspaceId: string): Promise<Profile[]>;
+  setProfiles(actor: UserId, workspaceId: string, profiles: Profile[]): Promise<Profile[]>;
 }

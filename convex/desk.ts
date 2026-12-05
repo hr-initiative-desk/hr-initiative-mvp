@@ -19,6 +19,7 @@ import { Item as ItemSchema } from "../src/lib/extraction/schema";
 import { scanSensitivity } from "../src/lib/sensitivity";
 import { projectName, rolesOf, sourceOf } from "../src/lib/data/projects";
 import { cleanAreas, isArea } from "../src/lib/data/areas";
+import { cleanProfiles } from "../src/lib/people/profiles";
 import { MAX_PROJECT } from "../src/lib/data/types";
 import { canRead, fail, isMember, load, loadMaybe, memberWorkspace, readableItem, who, whoMaybe } from "./lib/access";
 
@@ -506,5 +507,30 @@ export const roomAccess = query({
     const ws = await ctx.db.query("workspaces").withIndex("by_demo", (q) => q.eq("demo", true)).first();
     if (!ws || !(await isMember(ctx, me, ws._id))) return null;
     return { room: `ws-${String(ws._id).toLowerCase().replace(/[^a-z0-9]/g, "")}`.slice(0, 40), name: (await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", me)).first())?.name ?? me };
+  },
+});
+
+// R19 profiles. Members read; owners write the whole list (cleaned on the server, so a client cannot store a field the schema lacks).
+const profileArg = v.object({ name: v.string(), title: v.union(v.string(), v.null()), areas: v.array(v.string()), startDate: v.union(v.string(), v.null()), userId: v.optional(v.union(v.string(), v.null())) });
+export const listProfiles = query({
+  args: { workspaceId: v.string() },
+  handler: async (ctx, { workspaceId }) => {
+    const me = await whoMaybe(ctx);
+    const ws = me ? await loadMaybe(ctx, "workspaces", workspaceId) : null;
+    if (!me || !ws || !(await isMember(ctx, me, ws._id))) return [];
+    return ws.profiles ?? [];
+  },
+});
+export const setProfiles = mutation({
+  args: { workspaceId: v.string(), profiles: v.array(profileArg) },
+  handler: async (ctx, { workspaceId, profiles }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    if ((await roleIn(ctx, me, ws._id)) !== "owner") return fail("AccessDenied");
+    if (ws.archivedAt !== undefined) return fail("Conflict");
+    if (profiles.length > 400) return fail("AccessDenied");
+    const clean = cleanProfiles(profiles);
+    await ctx.db.patch(ws._id, { profiles: clean });
+    return clean;
   },
 });

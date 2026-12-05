@@ -2,6 +2,7 @@
 import type { Repo } from "./repo";
 import { projectName, rolesOf, sourceOf } from "./projects";
 import { cleanAreas, isArea } from "./areas";
+import { cleanProfiles } from "@/lib/people/profiles";
 import { AccessDenied, Conflict, MAX_PROJECT, NotFound, type Item, type ItemEvent, type Meeting, type StoredProposal, type UserId, type Workspace } from "./types";
 
 export type KV = { getItem(k: string): string | null; setItem(k: string, v: string): void };
@@ -274,6 +275,19 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
       ws.areas = cleanAreas(areas);
       save();
       return [...ws.areas];
+    },
+    async listProfiles(actor, workspaceId) {
+      if (!isMember(actor, workspaceId)) return [];
+      return clone(s.workspaces.find((w) => w.id === workspaceId)?.profiles ?? []);
+    },
+    async setProfiles(actor, workspaceId, profiles) {
+      requireMember(actor, workspaceId);
+      if (roleOf(actor, workspaceId) !== "owner") throw new AccessDenied("Only owners edit profiles");
+      if (!Array.isArray(profiles) || profiles.length > 400) throw new AccessDenied();
+      const ws = s.workspaces.find((w) => w.id === workspaceId)!;
+      ws.profiles = cleanProfiles(profiles);
+      save();
+      return clone(ws.profiles);
     },
     async boardShareable(actor, workspaceId) {
       if (!isMember(actor, workspaceId)) return [];
