@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { routeOf } from "./route";
+import { docOf, routeOf } from "./route";
 import { intentOf } from "@/lib/ask/answer";
 
 const r = (q: string, hits = 1) => routeOf(q, { intent: intentOf(q), hits });
@@ -23,5 +23,17 @@ describe("one Desk box: quick questions answer instantly, jobs go to the agent",
   it("hands a longer question the board cannot answer to the agent, but keeps a short miss instant", () => {
     expect(r("how do we get onboarding back on track", 0)).toBe("agent");
     expect(r("zebra", 0)).toBe("answer");
+  });
+});
+
+describe("documents from the Desk box", () => {
+  it("spots the three document types and keeps the words that name the card", () => {
+    expect(docOf("Draft an offer letter for the senior recruiter")).toEqual({ type: "offer_letter", rest: "senior recruiter" });
+    expect(docOf("write a policy acknowledgment for the remote work policy")).toEqual({ type: "policy_ack", rest: "remote work" });
+    expect(docOf("make the weekly status report")?.type).toBe("status_report");
+  });
+  it("leaves questions alone", () => {
+    expect(docOf("is the offer letter done?")).toBeNull();
+    expect(docOf("what's stuck")).toBeNull();
   });
 });
