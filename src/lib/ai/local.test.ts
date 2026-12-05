@@ -130,3 +130,55 @@ describe("taskTitle", () => {
     expect(taskTitle("Marcus Lee will not post the roles by Friday")).toBe("Marcus Lee will not post the roles by Friday");
   });
 });
+
+describe("built-in reader finds an owner named mid line", () => {
+  const read = async (notes: string) => {
+    const r = await runExtraction({ notes, meetingDate: "2026-12-05" }, localProvider, "");
+    expect(r.ok).toBe(true);
+    return r.ok ? r.proposals : [];
+  };
+
+  it("names the owner when the name starts the second sentence of a bullet (Granola sample meetings)", async () => {
+    const { sampleMeetings } = await import("@/lib/connectors/samples");
+    const ps = await read(sampleMeetings("granola").map((m) => m.text).join("\n\n"));
+    const owner = (re: RegExp) => ps.find((p) => re.test(p.source_quote))?.owner.name;
+    expect(owner(/reminder email goes out Monday/)).toBe("Dana Ortiz");
+    expect(owner(/interactive process/)).toBe("Dana Ortiz");
+    expect(owner(/Two recruiter seats/)).toBe("Marcus Lee");
+    expect(owner(/welcome kit is out of date/)).toBe("Priya Shah");
+    expect(owner(/30-day check-in/)).toBe("Marcus Lee");
+    expect(owner(/one-page guide/)).toBe("Priya Shah");
+    // Nobody was named, so the owner stays blank.
+    expect(owner(/same-day setup plan/)).toBeNull();
+  });
+
+  it("never takes a topic as the owner (Mo's review of PR 76)", async () => {
+    const ps = await read([
+      "Open Enrollment will start Monday and needs a lead.",
+      "- Kit is old. Open Enrollment will start Monday and needs a lead.",
+      "- Prizes are ready. Benefits Fair will run on Friday, December 11.",
+      "- Room is booked. Wellness Week will open by December 14.",
+    ].join("\n"));
+    expect(ps.length).toBeGreaterThan(0);
+    for (const p of ps) expect(p.owner.name).toBeNull();
+  });
+
+  it("takes a mid line name only when the notes list that person as an attendee or a speaker", async () => {
+    const unlisted = await read("- Reminder email goes out Monday. Dana Ortiz sends it by December 8.");
+    expect(unlisted[0]?.owner.name).toBeNull();
+    const listed = await read("Attendees: Dana Ortiz, Marcus Lee\n- Reminder email goes out Monday. Dana Ortiz sends it by December 8.");
+    expect(listed[0]?.owner.name).toBe("Dana Ortiz");
+    expect(listed.some((p) => /Attendees/.test(p.title))).toBe(false);
+    const spoke = await read("Dana Ortiz: I can pull the census file.\nSam Okafor: Email goes out Monday. Dana sends it by December 8.");
+    expect(spoke.find((p) => /goes out Monday/.test(p.source_quote))?.owner.name).toBe("Dana Ortiz");
+  });
+
+  it("never takes a label or a team as the owner mid line", async () => {
+    const ps = await read([
+      "- The draft is late. Legal will review the new state notices by December 11.",
+      "- Policy is stale. The Team will refresh it by December 12.",
+      "- Kickoff moved. Monday will be the new date for the review by December 14.",
+    ].join("\n"));
+    for (const p of ps) expect(p.owner.name).toBeNull();
+  });
+});
