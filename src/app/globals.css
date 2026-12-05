@@ -45,6 +45,8 @@
   --w-off: #efe5de; --w-off-ink: #5a3a28; --w-off-mark: #8a5e44;
   /* Accountability roles (R, A, S, C, I): one hue each, plus a line pattern and a letter, so color is never the only cue. */
   --role-r: #e1ecf5; --role-r-ink: #164a6c; --role-r-mark: #1d6fa5;
+  /* AI-filled fields on proposals: a blue apart from laurel, so a fill never reads as something the notes said. Follows role-r in every theme. */
+  --ai: var(--role-r); --ai-ink: var(--role-r-ink); --ai-mark: var(--role-r-mark);
   --role-a: #f7e4d9; --role-a-ink: #6e2e0e; --role-a-mark: #b04f1c;
   --role-s: #e0efe5; --role-s-ink: #1f5a3a; --role-s-mark: #2d7a4f;
   --role-c: #ede3f3; --role-c-ink: #4e2a6b; --role-c-mark: #7b4ba3;
@@ -203,6 +205,9 @@
   --color-w-off: var(--w-off);
   --color-w-off-ink: var(--w-off-ink);
   --color-w-off-mark: var(--w-off-mark);
+  --color-ai: var(--ai);
+  --color-ai-ink: var(--ai-ink);
+  --color-ai-mark: var(--ai-mark);
   --color-role-r: var(--role-r);
   --color-role-r-ink: var(--role-r-ink);
   --color-role-r-mark: var(--role-r-mark);
@@ -552,4 +557,24 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
   --role-s-ink: #b9f5cf;
   --role-c-ink: #ecd9ff;
   --role-i-ink: #e6e6e6;
+}
+
+/* Thumb targets: on a touch screen or a phone-width window, every button, select, text field, summary and standalone link
+   is at least 44 x 44 px (a mouse keeps the denser 36 to 40 px sizes). Unlayered on purpose, so it wins over the size utilities.
+   Links inside a sentence are inline boxes, where a minimum height has no effect, so they stay as they are. The visually hidden
+   skip link and check boxes (their label is the target) are left alone. */
+@media (pointer: coarse), (max-width: 640px) {
+  button,
+  [role="button"],
+  select,
+  summary,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+  a {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  a.sr-only:not(:focus) { min-width: 0; min-height: 0; }
+  footer a, a[class*="inline-flex"], a[class*="size-"] { display: inline-flex; align-items: center; }
+  footer a { padding-inline: 4px; }
+  input[type="checkbox"], input[type="radio"] { min-width: 24px; min-height: 24px; }
 }

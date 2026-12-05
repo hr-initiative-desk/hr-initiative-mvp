@@ -299,3 +299,14 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Prompt extract-v3: the same owner and date rules for the paid reader (people only, roster full names, heading dates, split lines).
 - Proposal card: calm dashed "Needs an owner" and "Needs a date" chips (with the notes' words when there are some), date quick picks (Today, Tomorrow, Friday, Next Friday, End of month) and "Named in this line" owner picks. Nothing is set until a person approves.
 - Evals: fixtures 11 to 15 and two new measures. Built-in reader, before and after on all 15: owners right 64% to 92%, dates right 66% to 89%, items found 77% to 94%, safety failures 10 to 3 (the 3 are the known keyword-only sealing cases). Paid reader with extract-v3: NOT RUN (no key in this environment).
+
+## Launch kit: share card, description, favicon, tab titles (2026-12-05)
+- Share card for every link preview (WhatsApp, LinkedIn, Slack, X): `public/og/home-v1.jpg`, 1200 x 630, 93 KB, with og and twitter tags, width, height, type and alt. Only the home page names a canonical URL.
+- Description rewritten for search and previews (151 characters): what the desk does, the human yes, the sealed lane, and that the demo needs no sign-up.
+- New favicon: a gold tile with an ink tray and a check (notes go in, approved work comes out), replacing the default Next.js mark. SVG, 32 px PNG, a 16/32/48 ICO, a 180 px Apple touch icon, 192 and 512 px icons, and `site.webmanifest`. Theme color matches the ink rail.
+- Every screen has its own tab title ("Work · HR Initiative Desk"); pages give only their short name and the root layout adds the product.
+- `node scripts/brand/make-brand.mjs` regenerates the whole set from `public/favicon.svg` and `scripts/brand/og-card.html` (`--shot` refreshes the screenshot). Change the card's file name (home-v2.jpg) when it changes, so share caches refetch.
+
+## Tap targets and 404 tab title (2026-12-05)
+- On a touch screen or a window 640 px wide or less, every button, select, text field, summary and standalone link is at least 44 x 44 px (a mouse keeps the denser 36 to 40 px sizes). One rule at the end of `globals.css`. The pre-launch audit at 390 px now finds no control under 44 px except the hidden skip link, check boxes (24 px, their label is the target) and one link inside a sentence.
+- The "Nothing here" page now names itself in the tab ("Nothing here · HR Initiative Desk"). Next applies no metadata to its not-found page and rewrites the home title after hydration, so the page sets the title and holds it while it is showing.
