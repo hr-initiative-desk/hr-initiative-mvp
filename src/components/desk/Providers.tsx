@@ -11,6 +11,25 @@ import { createConvexRepo, type Transport } from "@/lib/data/convex";
 import { backendMode } from "@/lib/config";
 import { DeskCore, type DeskInfo, type DeskPerson, type LiveSource, type McpCall, type McpToken, type Notice } from "./DeskProvider";
 import { copy } from "@/ui/copy";
+import { invites as inviteCopy } from "@/ui/copy/invites";
+import { errorCode } from "@/lib/data/convex";
+import { liveInvites } from "@/lib/team/client";
+import { TOKEN, type InviteView } from "@/lib/team/invite";
+
+const INVITE_KEY = "hrid-invite-token";
+/** Move ?invite=... out of the address bar into this tab's session storage (so it survives sign-in) and hand it over once. */
+function stashInviteToken() {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  const t = url.searchParams.get("invite");
+  if (!t) return;
+  url.searchParams.delete("invite");
+  window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  if (TOKEN.test(t)) { try { sessionStorage.setItem(INVITE_KEY, t); } catch { /* private mode: the email match still works */ } }
+}
+function takeInviteToken(): string | null {
+  try { const t = sessionStorage.getItem(INVITE_KEY); sessionStorage.removeItem(INVITE_KEY); return t && TOKEN.test(t) ? t : null; } catch { return null; }
+}
 
 function LiveDeskProvider({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading } = useConvexAuth();
@@ -19,6 +38,7 @@ function LiveDeskProvider({ children }: { children: ReactNode }) {
   const [failed, setFailed] = useState(false);
   // Shown by the new desk after an owner reset (the desk remounts, so the old one cannot say it).
   const [resetNotice, setResetNotice] = useState<Notice>(null);
+  useEffect(() => { stashInviteToken(); }, []);
   const name = user?.fullName || user?.username || user?.primaryEmailAddress?.emailAddress?.split("@")[0] || "";
 
   const transport = useMemo<Transport | null>(() => convexClient ? {
@@ -29,7 +49,15 @@ function LiveDeskProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isAuthenticated || !transport) return;
     let alive = true;
-    transport.mutation("", "desk:joinDemo", name ? { name } : {})
+    // An invite link (?invite=...) is accepted first, so the person lands with the role the owner picked. The token was
+    // moved to this tab's session storage on load, so it survives the sign-in round trip and never stays in the address bar.
+    const token = takeInviteToken();
+    const accept = token
+      ? transport.mutation("", "team:acceptInvite", { token })
+        .then((r) => { const role = (r as { role?: string }).role === "owner" ? inviteCopy.ownerWord : inviteCopy.memberWord; if (alive) setResetNotice({ tone: "ok", text: inviteCopy.accepted(role) }); })
+        .catch((e) => { if (alive) setResetNotice({ tone: "warn", text: errorCode(e) === "AccessDenied" ? inviteCopy.acceptWrongEmail : inviteCopy.acceptFailed }); })
+      : Promise.resolve();
+    void accept.then(() => transport.mutation("", "desk:joinDemo", name ? { name } : {}))
       .then((ws) => { if (alive) setWorkspaceId((ws as { id: string }).id); })
       .catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
@@ -70,6 +98,7 @@ function LiveDeskProvider({ children }: { children: ReactNode }) {
           setResetNotice({ tone: "ok", text: copy.settings.freshDone });
           setWorkspaceId(r.workspaceId);
         },
+        invites: liveInvites(() => transport.query("", "team:listInvites", {}) as Promise<InviteView[]>),
       },
     };
   }, [transport, workspaceId, user, name, isAuthenticated]);

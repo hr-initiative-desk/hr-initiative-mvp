@@ -18,6 +18,7 @@ export const copy = {
     failed: "We couldn't load the demo desk. Try again.",
     emptyHint: "Nothing on the board yet. Paste notes, or load the demo desk to see a filled one.",
   },
+  invitesDeskFallback: "the desk",
   settings: {
     title: "Settings",
     subtitle: "Demo data, your team, and how the AI is allowed to work on this desk.",
@@ -46,7 +47,7 @@ export const copy = {
     makeMember: "Make member",
     roleSaved: "Role saved.",
     lastOwner: "A desk always keeps at least one owner. Make someone else an owner first.",
-    teamJoin: "Teammates join by signing in. Roles only decide who can run the desk; nothing here rates or ranks anyone.",
+    teamJoin: "Owners invite teammates below; they join with the role you pick. Roles only decide who can run the desk; nothing here rates or ranks anyone.",
     guestTeam: "The guest demo has two people, Sam (you) and Dana (a colleague). Switch with Viewing as in the rail. Sign in to use the shared team desk.",
     aiTitle: "AI and privacy",
     readers: "Readers on this server",
