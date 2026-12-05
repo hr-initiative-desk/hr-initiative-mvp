@@ -2,7 +2,8 @@
 
 // Work: the board (Open, In progress, Done, Sealed) and the history ledger with undo.
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, History, ListOrdered, Lock, LockOpen, Share2, Undo2, User, Clock } from "lucide-react";
+import PressureMap from "@/components/desk/PressureMap";
+import { ArrowLeft, ArrowRight, Columns3, Gauge, History, ListOrdered, Lock, LockOpen, Share2, Undo2, User, Clock } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { eventText } from "@/components/desk/ItemHistory";
 import { ProjectDot, ProjectPicker, projectLabel } from "@/components/desk/Projects";
@@ -95,8 +96,26 @@ function TopThree({ items }: { items: Item[] }) {
   );
 }
 
+function ViewToggle({ view, onView }: { view: "board" | "map"; onView: (v: "board" | "map") => void }) {
+  const opts = [{ v: "board" as const, icon: Columns3 }, { v: "map" as const, icon: Gauge }];
+  return (
+    <div role="group" aria-label={copy.pressure.viewLabel} className="mb-4 inline-flex gap-1 rounded-xl border border-line bg-raised p-1">
+      {opts.map(({ v, icon: Icon }) => {
+        const on = view === v;
+        return (
+          <button key={v} type="button" aria-pressed={on} onClick={() => onView(v)}
+            className={`inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-colors ${on ? "border-laurel/40 bg-laurel-soft text-ink" : "border-transparent text-muted hover:text-ink"}`}>
+            <Icon size={18} aria-hidden />{copy.pressure.views[v]}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function WorkPage() {
   const desk = useDesk();
+  const [view, setView] = useState<"board" | "map">("board");
   const lanes: { key: ItemStatus | "sealed"; name: string }[] = [
     { key: "open", name: copy.lanes.open }, { key: "in_progress", name: copy.lanes.inProgress },
     { key: "done", name: copy.lanes.done }, { key: "sealed", name: copy.lanes.sealed },
@@ -123,7 +142,9 @@ export default function WorkPage() {
         </Panel>
       ) : null}
       <TopThree items={items} />
+      <ViewToggle view={view} onView={setView} />
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+        {view === "map" ? <div className="min-w-0"><PressureMap items={items} /></div> : (
         <section aria-label={copy.regions.board.title} className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-4">
           {lanes.map((lane) => {
             const list = inLane(lane.key);
@@ -143,6 +164,7 @@ export default function WorkPage() {
             );
           })}
         </section>
+        )}
         <Panel title={copy.work.history} icon={History} id="history">
           {events.length === 0 ? <Empty>{copy.work.historyEmpty}</Empty> : (
             <ol className="flex flex-col">
