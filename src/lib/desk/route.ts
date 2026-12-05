@@ -20,3 +20,23 @@ export function routeOf(text: string, opts: { intent: Intent; hits: number }): R
   if (opts.hits === 0 && q.split(/\s+/).length >= 4) return "agent";
   return "answer";
 }
+
+/** The three documents the studio drafts. Kept here as a plain union so routing stays pure; it matches src/lib/documents/templates.ts. */
+export type DeskDoc = "offer_letter" | "policy_ack" | "status_report";
+const DOCS: [DeskDoc, RegExp][] = [
+  ["offer_letter", /\boffer(?: letter)?s?\b/],
+  ["policy_ack", /\b(policy )?acknowledg(e?ment|e)s?\b|\bpolicy ack\b|\bsign-?off on (the )?policy\b/],
+  ["status_report", /\b(status|weekly|progress) (report|update)s?\b/],
+];
+const MAKE = /\b(draft|write|make|create|prepare|prep|start|generate|need|build|produce)\b/;
+
+/** A request to draft one of the studio's documents, and the words left over for finding the card it is about. Null otherwise. */
+export function docOf(text: string): { type: DeskDoc; rest: string } | null {
+  const q = text.trim().toLowerCase();
+  if (!MAKE.test(q)) return null;
+  for (const [type, re] of DOCS) if (re.test(q)) {
+    const rest = q.replace(re, " ").replace(MAKE, " ").replace(/\b(an?|the|for|about|on|me|please|letter|policy)\b/g, " ").replace(/\s+/g, " ").trim();
+    return { type, rest };
+  }
+  return null;
+}

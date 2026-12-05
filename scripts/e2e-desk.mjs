@@ -87,6 +87,21 @@ async function run(browser, width) {
     await turn.getByText(/put back/).waitFor({ timeout: 15_000 }).then(() => check(`${tag}: Undo all puts both cards back`, true)).catch(() => check(`${tag}: Undo all puts both cards back`, false));
     check(`${tag}: steps can be approved again after the undo`, (await page.locator("[data-testid=agent-action]").getByRole("button", { name: /^Approve the step/ }).count()) === 2);
   } else check(`${tag}: Approve all shows for two changes`, false);
+  // 7. Documents: a draft request asks which card, then opens the studio; the status report opens straight away.
+  await page.keyboard.press("Escape").catch(() => {});
+  const callsBefore = agentCalls;
+  await box.fill("Draft an offer letter"); await box.press("Enter");
+  const docTurn = page.locator("[data-testid=desk-doc]");
+  await docTurn.waitFor({ timeout: 5000 });
+  check(`${tag}: a draft request asks which card it is for`, (await docTurn.locator("button").count()) >= 1);
+  await docTurn.locator("button").first().click();
+  const studio = page.locator("dialog[aria-labelledby=doc-title]");
+  await studio.locator("[data-testid=doc-paper]").waitFor({ timeout: 15_000 }).then(() => check(`${tag}: picking a card opens the document studio`, true)).catch(() => check(`${tag}: picking a card opens the document studio`, false));
+  await page.waitForTimeout(800);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/desk-doc-${width}.png` });
+  await page.keyboard.press("Escape"); await page.waitForTimeout(400);
+  check(`${tag}: nothing was sent to the agent for a document`, agentCalls === callsBefore);
+
   check(`${tag}: no page errors`, errors.length === 0, errors[0]);
   await ctx.close();
 }
