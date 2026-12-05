@@ -574,7 +574,8 @@ export const meetingStats = query({
           if (created && (first === null || created.at < first)) first = created.at;
         }
       }
-      out.push({ at: m.createdAt, firstApprovedAt: first });
+      // A meeting with no standard approved card yet is not listed: its existence and time stay with its creator.
+      if (first !== null) out.push({ at: m.createdAt, firstApprovedAt: first });
     }
     return out;
   },

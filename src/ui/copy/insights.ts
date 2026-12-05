@@ -6,6 +6,7 @@ export const insights = {
   demoNote: "These come from the demo desk in this browser. Sign in to see your own desk.",
   window: "Time window",
   days: (n: number) => `${n} days`,
+  failed: "The numbers could not be loaded. Try again in a moment.",
   loading: "Counting the desk.",
   tiles: {
     meetingToBoard: { label: "Meeting to approved board", target: "Target: median under 3 minutes", unit: (v: number) => (v < 1 ? "under 1 min" : `${Math.round(v)} min`) },
@@ -27,7 +28,7 @@ export const insights = {
   savedEstimate: "Estimate",
   saved: (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`),
   perMeeting: (m: number | null) => (m === null ? "No meetings in this window" : `About ${m} min per meeting. Target: 30 min or more.`),
-  formula: "Formula: (cards approved × 3) + (meetings × 15) + (briefs opened × 20) + (follow-ups copied × 5) − (meetings × 5 to review). Briefs opened and follow-ups copied are not logged yet, so they count as 0.",
+  formula: "Formula: (cards approved × 3) + (meetings × 15) + (briefs opened × 20) + (follow-ups copied × 5) − (meetings × 5 to review). Briefs opened and follow-ups copied are not logged yet, so they count as 0 and have no setting here.",
   inputs: (approved: number, meetings: number) => `This window: ${approved} cards approved, ${meetings} meetings.`,
   assumptions: "Change the assumptions",
   assumptionsNote: "Minutes of manual work each step replaces. These are assumptions, not measurements. Saved in this browser only.",
@@ -45,7 +46,7 @@ export const insights = {
   trendLabel: (a: number, d: number) => `Last 8 weeks: ${a} cards approved, ${d} done.`,
   areasTitle: "Done by area",
   areasEmpty: "No area has 3 or more cards done in this window yet.",
-  hidden: (n: number) => (n === 0 ? "" : `${n} ${n === 1 ? "area has" : "areas have"} fewer than 3 cards and ${n === 1 ? "is" : "are"} left out, so no small group points at a person.`),
+  hidden: (n: number) => (n === 0 ? "" : "Some areas have fewer than 3 cards and are left out, so no small group points at a person."),
   area: "Area",
   rules: "No per-person view, no leaderboard, no score. Groups under 3 cards stay hidden.",
 };

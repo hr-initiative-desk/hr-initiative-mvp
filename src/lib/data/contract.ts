@@ -1284,13 +1284,15 @@ export function repoContract(label: string, make: () => Repo): void {
       const it = await w.repo.acceptProposal(OWNER, p.id);
       const after = await w.repo.meetingStats(OWNER, w.ws.id);
       expect(after.length).toBe(rows.length + 1);
-      expect(after.some((r) => r.firstApprovedAt !== null)).toBe(true);
       expect(JSON.stringify(after)).not.toContain("Secret");
-      const before = JSON.stringify(after);
+      // Sealing the only card of a meeting removes its row entirely, so a sealed-only meeting is invisible here.
       await w.repo.setSealed(OWNER, it.id, true);
       const sealedNow = await w.repo.meetingStats(OWNER, w.ws.id);
-      expect(sealedNow.filter((r) => r.firstApprovedAt !== null).length).toBe(after.filter((r) => r.firstApprovedAt !== null).length - 1);
-      expect(JSON.stringify(sealedNow)).not.toBe(before);
+      expect(sealedNow.length).toBe(rows.length);
+      // A meeting with only an open proposal has no row either.
+      const m2 = await w.repo.saveMeeting(OWNER, w.ws.id, { title: "Draft only", notes: "Sam will book the room by Monday." });
+      await w.repo.saveProposals(OWNER, m2.id, [proposal({ temp_id: "z2" })]);
+      expect((await w.repo.meetingStats(OWNER, w.ws.id)).length).toBe(rows.length);
     });
   });
 

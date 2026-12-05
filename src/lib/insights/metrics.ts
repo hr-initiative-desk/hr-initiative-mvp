@@ -46,6 +46,8 @@ export function median(xs: number[]): number | null {
 }
 
 const t = (iso: string) => Date.parse(iso);
+/** Local calendar date, the way due dates are written, so an evening in New York is not already tomorrow. */
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const pct = (a: number, b: number) => Math.round((a / b) * 100);
 const measured = (value: number | null, n: number, met: (v: number) => boolean): Tile => (value === null || n === 0 ? { kind: "measured", value: 0, n: 0, met: null } : { kind: "measured", value, n, met: met(value) });
 
@@ -63,7 +65,7 @@ export function computeInsights(input: { items: Item[]; history: Record<string, 
   const end = now.getTime();
   const start = end - window * DAY;
   const inWin = (iso: string | null) => !!iso && t(iso) >= start && t(iso) <= end;
-  const today = now.toISOString().slice(0, 10);
+  const today = ymd(now);
   // Sealed work is removed first, so no number below can count it.
   const cards = input.items.filter((i) => !i.sealed).map((i) => ({ i, ...cardTimes(i, input.history[i.id] ?? []) }));
 
@@ -71,7 +73,7 @@ export function computeInsights(input: { items: Item[]; history: Record<string, 
   const doneIn = cards.filter((c) => inWin(c.doneAt));
   const ttd = doneIn.filter((c) => c.approvedAt).map((c) => (t(c.doneAt!) - t(c.approvedAt!)) / DAY);
   const dated = doneIn.filter((c) => c.i.dueDate);
-  const onTime = dated.filter((c) => c.doneAt!.slice(0, 10) <= c.i.dueDate!).length;
+  const onTime = dated.filter((c) => ymd(new Date(c.doneAt!)) <= c.i.dueDate!).length;
   const open = cards.filter((c) => c.i.status !== "done" && c.i.dueDate);
   const late = open.filter((c) => c.i.dueDate! < today).length;
   const approvedIn = cards.filter((c) => inWin(c.approvedAt));
@@ -82,7 +84,7 @@ export function computeInsights(input: { items: Item[]; history: Record<string, 
   const trend = Array.from({ length: 8 }, (_, k) => {
     const s = end - (8 - k) * 7 * DAY, e = s + 7 * DAY;
     const between = (iso: string | null) => !!iso && t(iso) > s && t(iso) <= e;
-    return { weekStart: new Date(s + DAY).toISOString().slice(0, 10), approved: cards.filter((c) => between(c.approvedAt)).length, done: cards.filter((c) => between(c.doneAt)).length };
+    return { weekStart: ymd(new Date(s)), approved: cards.filter((c) => between(c.approvedAt)).length, done: cards.filter((c) => between(c.doneAt)).length };
   });
   const areas = new Map<string, number>();
   for (const c of doneIn) areas.set(c.i.hrFunction, (areas.get(c.i.hrFunction) ?? 0) + 1);

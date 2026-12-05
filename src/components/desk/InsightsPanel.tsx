@@ -35,10 +35,11 @@ export default function InsightsPanel() {
   const repo = desk.repo;
   const ws = desk.workspaceId;
   const guest = desk.mode === "guest";
-  const allowed = guest || desk.role === "owner";
+  const allowed = desk.role === "owner"; // the guest's "you" is an owner; the colleague view is not
   const [win, setWin] = useState<Window>(30);
   const [weights, setWeights] = useState<Weights>(DEFAULT_WEIGHTS);
   const [stats, setStats] = useState<MeetingStat[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [view, setView] = useState<"chart" | "table">("chart");
 
   useEffect(() => { queueMicrotask(() => { setWeights(readWeights()); setWin(readWindow()); }); }, []);
@@ -47,7 +48,7 @@ export default function InsightsPanel() {
   useEffect(() => {
     if (!allowed || !repo || !ws) return;
     let live = true;
-    repo.meetingStats(desk.actor.id, ws).then((s) => { if (live) setStats(s); }, () => { if (live) setStats([]); });
+    repo.meetingStats(desk.actor.id, ws).then((s) => { if (live) { setStats(s); setFailed(false); } }, () => { if (live) setFailed(true); });
     return () => { live = false; };
   }, [allowed, repo, ws, desk.actor.id, boardKey]);
 
@@ -58,7 +59,7 @@ export default function InsightsPanel() {
 
   const pickWindow = (w: Window) => { setWin(w); try { localStorage.setItem(WINDOW_KEY, String(w)); } catch { /* private mode */ } };
   const setWeight = (k: keyof Weights, v: string) => {
-    const next = cleanWeights({ ...weights, [k]: v === "" ? NaN : Number(v) });
+    const next = cleanWeights({ ...weights, [k]: v === "" ? 0 : Number(v) });
     setWeights(next);
     try { localStorage.setItem(WEIGHTS_KEY, JSON.stringify(next)); } catch { /* private mode */ }
   };
@@ -81,7 +82,7 @@ export default function InsightsPanel() {
         ))}
       </div>
 
-      {!data ? <div className="mt-4"><Pending>{c.loading}</Pending></div> : (
+      {failed ? <div className="mt-4"><Empty>{c.failed}</Empty></div> : !data ? <div className="mt-4"><Pending>{c.loading}</Pending></div> : (
         <>
           <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="insight-tiles">
             {MEASURED.map((k) => {
@@ -91,7 +92,7 @@ export default function InsightsPanel() {
               return (
                 <li key={k} className="flex flex-col gap-1.5 rounded-xl border border-line bg-raised px-3.5 py-3">
                   <p className="text-sm font-semibold text-ink-body">{t.label}</p>
-                  <p className="text-2xl font-semibold tabular-nums text-ink">{has ? t.unit(tile.value) : <span aria-hidden className="text-muted">{"\u00b7"}</span>}</p>
+                  <p className="text-2xl font-semibold tabular-nums text-ink">{has ? t.unit(tile.value) : <span className="text-muted"><span aria-hidden>{"\u00b7"}</span><span className="sr-only">{c.noData}</span></span>}</p>
                   <p className="text-sm text-muted">{t.target}</p>
                   <div className="flex flex-wrap items-center gap-2">
                     <Status tile={tile} k={k} />
@@ -123,7 +124,7 @@ export default function InsightsPanel() {
               <summary className="cursor-pointer text-sm font-semibold text-ink">{c.assumptions}</summary>
               <p className="mt-2 text-sm text-muted">{c.assumptionsNote}</p>
               <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {(Object.keys(DEFAULT_WEIGHTS) as (keyof Weights)[]).map((k) => (
+                {((["approved", "meeting", "review"]) as (keyof Weights)[]).map((k) => (
                   <label key={k} className="flex items-center justify-between gap-2 text-sm text-ink-body">
                     <span>{c.weights[k]}</span>
                     <span className="flex items-center gap-1.5">

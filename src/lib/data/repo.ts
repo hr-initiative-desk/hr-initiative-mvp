@@ -67,9 +67,8 @@ export interface Repo {
   listProfiles(actor: UserId, workspaceId: string): Promise<Profile[]>;
   setProfiles(actor: UserId, workspaceId: string, profiles: Profile[]): Promise<Profile[]>;
   upsertProfile(actor: UserId, workspaceId: string, profile: Profile): Promise<Profile[]>;
-  /** R20 Insights (PRD 13.1): owners only (members and non-members: AccessDenied). One row per meeting on the desk, every creator's,
-   *  with only { at: createdAt, firstApprovedAt }: the earliest approval of a card from it that is standard now (sealed cards are
-   *  never counted), or null. No title, notes, creator or id, so it reveals nothing a member could not already see, and
-   *  nothing about sealed work. */
+  /** R20 Insights (PRD 13.1): owners only (members and non-members: AccessDenied). One row per meeting that has at least one
+   *  approved card that is standard now, every creator's, with only { at: createdAt, firstApprovedAt }. A meeting whose cards are
+   *  all sealed or unapproved gets no row, so neither its existence nor its time reaches the owner. No title, notes, creator or id. */
   meetingStats(actor: UserId, workspaceId: string): Promise<{ at: string; firstApprovedAt: string | null }[]>;
 }
