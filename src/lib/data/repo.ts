@@ -22,6 +22,12 @@ import type { Proposal } from "@/lib/extraction/postpass";
  * R15 undoEvent throws Conflict, changing nothing, when the event was already undone, or when any field the event changed no longer holds the event's "after" value (someone changed it since). An event stays undone for good: after an undo is itself undone (redo), only the newest event can be undone.
  * R16 Projects: saveMeeting stores input.project trimmed, or null when blank (never the creator-only meeting title) or when the sensitivity net flags it; longer than 80 characters: AccessDenied.
  *     acceptProposal copies the meeting's project and the proposal's RASCI names (roles) onto the item. A sealed item's roles are as sealed as the item.
+ * R17 Waits on: setWaitsOn links an item to one blocker (or clears it with null). The item must be readable by the actor (else NotFound); a non-null blocker must be an item
+ *     the actor can read in the same workspace (else NotFound). Linking an item to itself, or a link that would make a cycle, throws Conflict and changes nothing.
+ *     A standard item may not wait on a sealed item: AccessDenied. Setting the current value returns the item and writes no event; otherwise exactly one "linked" event
+ *     with before {waitsOn: old ?? null} and after {waitsOn: new}. listItems, getItem and boardShareable return waitsOn only when the actor can read the blocker and
+ *     not (the item is standard and the blocker is sealed); otherwise waitsOn is null. undoEvent on a "linked" event restores the previous link (R9, R15), and throws
+ *     Conflict, changing nothing, when that link is no longer valid (a cycle, or a standard item whose old blocker is now sealed).
  */
 export interface Repo {
   createWorkspace(actor: UserId, name: string): Promise<Workspace>;
@@ -40,5 +46,6 @@ export interface Repo {
   acceptInvite(actor: UserId, itemId: string): Promise<void>;
   listEvents(actor: UserId, itemId: string): Promise<ItemEvent[]>;
   undoEvent(actor: UserId, eventId: string): Promise<Item>;
+  setWaitsOn(actor: UserId, itemId: string, waitsOn: string | null): Promise<Item>;
   boardShareable(actor: UserId, workspaceId: string): Promise<Item[]>;
 }

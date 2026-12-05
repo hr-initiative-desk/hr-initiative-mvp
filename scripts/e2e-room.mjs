@@ -19,9 +19,9 @@ const FAKE = () => {
   }
   window.SpeechRecognition = FakeRec;
   const last = () => recs[recs.length - 1];
-  window.__say = (t, i) => { const r = i == null ? last() : recs[i]; r.onresult && r.onresult({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: t } }] }); };
+  window.__say = (t, i) => { const r = i == null ? last() : recs[i]; if (r.onresult) r.onresult({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: t } }] }); };
   window.__silence = () => recs.forEach((r) => { if (r.active) { r.active = false; r.onend && r.onend(); } });
-  window.__err = (e) => last().onerror && last().onerror({ error: e });
+  window.__err = (e) => { if (last().onerror) last().onerror({ error: e }); };
   window.__active = () => recs.filter((r) => r.active).length;
   window.__count = () => recs.length;
 };

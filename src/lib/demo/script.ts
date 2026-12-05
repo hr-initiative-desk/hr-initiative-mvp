@@ -91,7 +91,7 @@ export const DEMO_PLAN: DemoStep[] = [
 ];
 
 /** One demo meeting: a project, its notes, the cached reading of those notes, and where each proposal lands. */
-export type DemoMeeting = { key: string; project: string; title: string; meetingDate: string; notes: string; extraction: ExtractionT; plan: DemoStep[] };
+export type DemoMeeting = { key: string; project: string; title: string; meetingDate: string; notes: string; extraction: ExtractionT; plan: DemoStep[]; links?: [from: string, waitsOn: string][] };
 
 const item = (o: Omit<ItemT, "sensitivity" | "detail"> & { detail?: string | null; sensitivity?: ItemT["sensitivity"] }): ItemT =>
   ({ detail: null, sensitivity: standard, ...o });
@@ -144,6 +144,7 @@ export const DEMO_MEETINGS: DemoMeeting[] = [
       item({ temp_id: "reminders", title: "Set up review reminders in the HRIS", source_quote: "Jordan will set up the review reminders in the HRIS by Dec 14.", hr_function: "OPS", owner: owner("Jordan Kim", "Jordan will set up"), due: due("2026-12-14", "by Dec 14"), rasci: rasci({ responsible: "Jordan Kim", basis: "stated" }) }),
     ]),
     plan: [{ temp_id: "timeline", to: "in_progress" }, { temp_id: "selfform", to: "open" }, { temp_id: "training", to: "review" }, { temp_id: "reminders", to: "open" }],
+    links: [["reminders", "timeline"]],
   },
   {
     key: "hrid-demo-v2-handbook", project: "Handbook refresh", title: "Handbook refresh", meetingDate: "2026-11-30", notes: HANDBOOK_NOTES,
@@ -154,6 +155,7 @@ export const DEMO_MEETINGS: DemoMeeting[] = [
       item({ temp_id: "publish", title: "Set a date to publish the new handbook", detail: "The notes give no owner and no date.", source_quote: "We still need a date to publish the new handbook to everyone.", hr_function: "EX", owner: owner(null), due: due(null, null), rasci: rasci({ basis: "inferred" }) }),
     ]),
     plan: [{ temp_id: "legalread", to: "open" }, { temp_id: "travel", to: "open" }, { temp_id: "accommodation", to: "open" }, { temp_id: "publish", to: "review" }],
+    links: [["travel", "legalread"]],
   },
   {
     key: "hrid-demo-v2-rfp", project: "Benefits vendor RFP", title: "Benefits vendor RFP check-in", meetingDate: "2026-11-24", notes: RFP_NOTES,

@@ -5,6 +5,7 @@ import { CheckCheck, Eye, FileText, ListChecks } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import ProposalCard from "@/components/desk/ProposalCard";
 import HandItem from "@/components/desk/HandItem";
+import ImportFile, { useImport } from "@/components/desk/ImportFile";
 import DueRadar from "@/components/desk/DueRadar";
 import { ProjectPicker, projectLabel } from "@/components/desk/Projects";
 import { NO_PROJECT, proposalProject } from "@/lib/projects/summary";
@@ -16,6 +17,7 @@ import { copy } from "@/ui/copy";
 export default function IntakePage() {
   const desk = useDesk();
   const { draft } = desk;
+  const imp = useImport();
   const proposals = desk.project === null ? desk.proposals : desk.proposals.filter((p) => proposalProject(p, desk.meetings) === desk.project);
   const standard = proposals.filter((p) => p.data.sensitivity.level !== "sealed");
   const stats = {
@@ -52,12 +54,15 @@ export default function IntakePage() {
               <Field label={copy.desk.notesLabel}>
                 <textarea
                   value={draft.notes}
+                  onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
+                  onDrop={imp.onDrop}
                   onChange={(e) => desk.setDraft({ notes: e.target.value })}
                   rows={12}
                   placeholder={copy.desk.notesPlaceholder}
                   className="min-h-48 w-full resize-y rounded-lg border border-line-strong bg-raised p-3 text-[15px] leading-relaxed text-ink placeholder:text-muted"
                 />
               </Field>
+              <ImportFile imp={imp} />
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <Button variant="primary" icon={Eye} disabled={desk.busy || !draft.notes.trim() || !desk.repo} onClick={() => desk.readNotes()}>
@@ -66,7 +71,7 @@ export default function IntakePage() {
               <Button onClick={desk.loadSample}>{copy.desk.loadSample}</Button>
               <label className="ml-auto inline-flex items-center gap-2 text-sm text-muted">
                 {copy.desk.readerLabel}
-                <select value={desk.reader} onChange={(e) => desk.setReader(e.target.value as Reader)} disabled={desk.busy} className="min-h-10 rounded-lg border border-line-strong bg-raised px-2 text-sm text-ink">
+                <select value={desk.reader} onChange={(e) => desk.setReader(e.target.value as Reader)} disabled={desk.busy} className="min-h-10 cursor-pointer rounded-lg border border-line-strong bg-raised px-2 text-sm text-ink transition-colors hover:border-muted disabled:cursor-default disabled:opacity-45">
                   {desk.readers.map((r) => <option key={r} value={r}>{copy.desk.readerNames[r]}</option>)}
                 </select>
               </label>

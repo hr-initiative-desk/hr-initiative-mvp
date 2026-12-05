@@ -78,7 +78,7 @@ export default function DueRadar() {
                     return (
                       <li key={p.id}>
                         {go ? (
-                          <button type="button" onClick={go} title={copy.drawer.open(p.title)} className="flex min-h-9 w-full items-center gap-2.5 rounded-lg px-1.5 text-left text-sm text-ink-body hover:bg-stone focus-visible:outline-2 focus-visible:outline-[var(--laurel)]">{body}</button>
+                          <button type="button" onClick={go} title={copy.drawer.open(p.title)} className="flex min-h-9 w-full items-center gap-2.5 rounded-lg px-1.5 text-left text-sm text-ink-body cursor-pointer transition-colors hover:bg-stone active:bg-stone-2 focus-visible:outline-2 focus-visible:outline-[var(--laurel)]">{body}</button>
                         ) : <div className="flex min-h-9 items-center gap-2.5 px-1.5 text-sm text-ink-body">{body}</div>}
                       </li>
                     );

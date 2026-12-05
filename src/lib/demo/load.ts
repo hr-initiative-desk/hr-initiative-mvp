@@ -2,7 +2,7 @@
 // Safe to run twice: the meeting has a fixed clientKey (R11), proposals are stored once per meeting (R12),
 // and a repeated approval returns the first item (R13). Nothing here bypasses a rule.
 import type { Repo } from "@/lib/data/repo";
-import { Conflict, type ItemStatus } from "@/lib/data/types";
+import { AccessDenied, Conflict, type ItemStatus } from "@/lib/data/types";
 import { postPass } from "@/lib/extraction/postpass";
 import { DEMO_MEETINGS, DEMO_PEOPLE, type DemoMeeting } from "./script";
 
@@ -35,6 +35,7 @@ async function loadOnce(repo: Repo, actor: string, workspaceId: string): Promise
 async function loadMeeting(repo: Repo, actor: string, workspaceId: string, m: DemoMeeting, out: DemoResult) {
   const meeting = await repo.saveMeeting(actor, workspaceId, { title: m.title, notes: m.notes, meetingDate: m.meetingDate, clientKey: m.key, project: m.project });
   const stored = await repo.saveProposals(actor, meeting.id, demoProposals(m));
+  const made = new Map<string, { id: string; fresh: boolean }>();
   for (const step of m.plan) {
     const p = stored.find((s) => s.data.temp_id === step.temp_id);
     if (!p) continue;
@@ -45,6 +46,7 @@ async function loadMeeting(repo: Repo, actor: string, workspaceId: string, m: De
     try { item = await repo.acceptProposal(actor, p.id); } catch (e) { if (e instanceof Conflict) continue; throw e; }
     out.approved++;
     if (item.sealed) out.sealed++;
+    made.set(step.temp_id, { id: item.id, fresh });
     // Only a card this run just made is walked to its lane, so a second load never undoes someone's later move.
     if (!fresh) continue;
     let at: ItemStatus = item.status;
@@ -54,5 +56,11 @@ async function loadMeeting(repo: Repo, actor: string, workspaceId: string, m: De
       catch (e) { if (e instanceof Conflict) break; throw e; } // someone moved it first: leave it where they put it
       at = item.status;
     }
+  }
+  // R17: "waits on" links, only on cards this run just made (a second load never overrides someone's later change).
+  for (const [from, to] of m.links ?? []) {
+    const a = made.get(from), b = made.get(to);
+    if (!a?.fresh || !b) continue;
+    try { await repo.setWaitsOn(actor, a.id, b.id); } catch (e) { if (e instanceof Conflict || e instanceof AccessDenied) continue; throw e; }
   }
 }

@@ -53,6 +53,34 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
   };
   const pick = (i: Item, fields: readonly (keyof Item)[]): Partial<Item> => Object.fromEntries(fields.map((f) => [f, i[f]])) as Partial<Item>;
   const log = (e: Omit<ItemEvent, "id" | "at">) => { s.events.push({ ...clone(e), id: id(), at: now() }); };
+  // R17: a blocker shows only when the actor can read it, and a standard item never points at a sealed one.
+  const shownBlocker = (u: UserId, i: Item, blockerId: string | null | undefined): string | null => {
+    if (!blockerId) return null;
+    const b = s.items.find((x) => x.id === blockerId);
+    if (!b || !canRead(u, b) || (!i.sealed && b.sealed)) return null;
+    return blockerId;
+  };
+  const out = (u: UserId, i: Item): Item => ({ ...clone(i), waitsOn: shownBlocker(u, i, i.waitsOn) });
+  /** Following the links `u` can see from `from` reaches `target` (or loops). Hidden links are never followed, so a refusal never reveals them. */
+  const reaches = (u: UserId, from: string, target: string) => {
+    const seen = new Set<string>();
+    let cur: Item | undefined = s.items.find((x) => x.id === from);
+    while (cur) {
+      if (cur.id === target) return true;
+      if (seen.has(cur.id)) return false;
+      seen.add(cur.id);
+      const next = shownBlocker(u, cur, cur.waitsOn);
+      cur = next ? s.items.find((x) => x.id === next) : undefined;
+    }
+    return false;
+  };
+  /** Throws unless `u` may make item `i` wait on `blockerId`: a card `u` can read, in the same desk, no sealed card behind a shared one, no loop. */
+  const checkLink = (u: UserId, i: Item, blockerId: string, onSealed: () => Error) => {
+    const b = s.items.find((x) => x.id === blockerId);
+    if (!b || b.workspaceId !== i.workspaceId || !canRead(u, b)) throw new NotFound();
+    if (!i.sealed && b.sealed) throw onSealed();
+    if (blockerId === i.id || reaches(u, blockerId, i.id)) throw new Conflict();
+  };
 
   const repo: Repo = {
     async createWorkspace(actor, name) {
@@ -136,28 +164,43 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
     },
     async listItems(actor, workspaceId) {
       if (!isMember(actor, workspaceId)) return [];
-      return clone(s.items.filter((i) => i.workspaceId === workspaceId && canRead(actor, i)));
+      return s.items.filter((i) => i.workspaceId === workspaceId && canRead(actor, i)).map((i) => out(actor, i));
     },
-    async getItem(actor, itemId) { return clone(readable(actor, itemId)); },
+    async getItem(actor, itemId) { return out(actor, readable(actor, itemId)); },
     async moveItem(actor, itemId, status, o = {}) {
       const i = readable(actor, itemId);
       if (o.expected !== undefined && i.status !== o.expected) throw new Conflict();
-      if (i.status === status) return clone(i);
+      if (i.status === status) return out(actor, i);
       const before = pick(i, ["status"]);
       i.status = status;
       log({ itemId, actor, action: "moved", before, after: pick(i, ["status"]) });
       save();
-      return clone(i);
+      return out(actor, i);
     },
     async setSealed(actor, itemId, sealed) {
       const i = readable(actor, itemId);
       if (i.createdBy !== actor) throw new AccessDenied("Only the creator can change sealing");
-      if (i.sealed === sealed) return clone(i);
+      if (i.sealed === sealed) return out(actor, i);
       const before = pick(i, ["sealed"]);
       i.sealed = sealed;
       log({ itemId, actor, action: sealed ? "sealed" : "unsealed", before, after: pick(i, ["sealed"]) });
       save();
-      return clone(i);
+      return out(actor, i);
+    },
+    async setWaitsOn(actor, itemId, waitsOn) {
+      const i = readable(actor, itemId);
+      if (waitsOn !== null) {
+        const b = readable(actor, waitsOn);
+        if (b.workspaceId !== i.workspaceId) throw new NotFound();
+        checkLink(actor, i, waitsOn, () => new AccessDenied());
+      }
+      // Compare with what the actor can see, so clearing a hidden link is a no-op and never reveals it.
+      const prev = shownBlocker(actor, i, i.waitsOn);
+      if (prev === waitsOn) return out(actor, i);
+      i.waitsOn = waitsOn;
+      log({ itemId, actor, action: "linked", before: { waitsOn: prev }, after: { waitsOn } });
+      save();
+      return out(actor, i);
     },
     async inviteToItem(actor, itemId, userId) {
       const i = readable(actor, itemId);
@@ -177,7 +220,10 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
     async listEvents(actor, itemId) {
       const i = s.items.find((x) => x.id === itemId);
       if (!i || !canRead(actor, i)) return [];
-      return clone(s.events.filter((e) => e.itemId === itemId));
+      // R17: a hidden blocker's id never shows in history either.
+      // An event that names a blocker this viewer cannot see is left out whole, so not even its shape gives the link away.
+      const hidden = (v: Partial<Item> | null) => !!v && !!v.waitsOn && shownBlocker(actor, i, v.waitsOn) === null;
+      return clone(s.events.filter((e) => e.itemId === itemId && !hidden(e.before) && !hidden(e.after)));
     },
     async undoEvent(actor, eventId) {
       const e = s.events.find((x) => x.id === eventId);
@@ -189,15 +235,19 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
       if (s.events.some((x) => x.undoes === e.id)) throw new Conflict("Already undone");
       const after = (e.after ?? {}) as Record<string, unknown>;
       if (fields.some((f) => ((i as Record<string, unknown>)[f] ?? null) !== (after[f] ?? null))) throw new Conflict();
+      const restoreTo = (e.before as Partial<Item>).waitsOn;
+      if (fields.includes("waitsOn") && restoreTo) {
+        try { checkLink(actor, i, restoreTo, () => new Conflict()); } catch { throw new Conflict(); }
+      }
       const before = pick(i, fields);
       Object.assign(i, clone(e.before));
       log({ itemId: i.id, actor, action: "undo", before, after: pick(i, fields), undoes: e.id });
       save();
-      return clone(i);
+      return out(actor, i);
     },
     async boardShareable(actor, workspaceId) {
       if (!isMember(actor, workspaceId)) return [];
-      return clone(s.items.filter((i) => i.workspaceId === workspaceId && !i.sealed));
+      return s.items.filter((i) => i.workspaceId === workspaceId && !i.sealed).map((i) => out(actor, i));
     },
   };
   return repo;

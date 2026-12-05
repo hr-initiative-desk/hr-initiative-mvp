@@ -3,7 +3,7 @@
 // Work: the board (Open, In progress, Done, Sealed) and the history ledger with undo.
 import { useState } from "react";
 import PressureMap from "@/components/desk/PressureMap";
-import { ArrowLeft, ArrowRight, Columns3, Gauge, History, ListOrdered, Lock, LockOpen, Share2, Undo2, User, Clock } from "lucide-react";
+import { ArrowLeft, ArrowRight, Columns3, Gauge, History, ListOrdered, Lock, LockOpen, Share2, Undo2, User, Clock, Link2 } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { eventText } from "@/components/desk/ItemHistory";
 import { ProjectDot, ProjectPicker, projectLabel } from "@/components/desk/Projects";
@@ -14,6 +14,7 @@ import { Button, Chip, Empty, FunctionChip, PageHeader, Panel } from "@/ui/kit";
 import { clock, shortDate } from "@/ui/format";
 import type { Item, ItemEvent, ItemStatus } from "@/lib/data/types";
 import { copy } from "@/ui/copy";
+import { openBlocker, shortTitle } from "@/lib/waits/waits";
 
 const ORDER: ItemStatus[] = ["open", "in_progress", "done"];
 const laneName = (s: ItemStatus) => (s === "in_progress" ? copy.lanes.inProgress : s === "done" ? copy.lanes.done : copy.lanes.open);
@@ -28,17 +29,19 @@ function ItemCard({ i }: { i: Item }) {
   const busy = desk.pending.has(`i:${i.id}`);
   const shared = desk.live ? desk.invited.has(i.id) : desk.sharedLocal.includes(i.id);
   const proj = desk.project === null ? desk.projects.find((p) => p.key === projectOf(i)) : undefined;
+  const blocker = openBlocker(i, desk.items);
   const others = desk.live ? desk.members.filter((m) => m.userId !== desk.actor.id) : [{ userId: desk.other.id, name: desk.other.name }];
   return (
     <li data-testid="item" className="rounded-xl border border-line bg-raised p-3.5 shadow-1">
       <p className="font-semibold leading-snug text-ink">
-        <button onClick={() => desk.openItem(i.id)} title={copy.drawer.open(i.title)} className="text-left underline-offset-2 hover:underline">{i.title}</button>
+        <button onClick={() => desk.openItem(i.id)} title={copy.drawer.open(i.title)} className="cursor-pointer text-left underline-offset-2 hover:underline hover:text-laurel-ink">{i.title}</button>
       </p>
       {proj ? <p className="mt-1 flex items-center gap-1.5 text-xs text-muted"><ProjectDot p={proj} />{projectLabel(proj)}</p> : null}
       <div className="mt-2 flex flex-wrap gap-1.5">
         <FunctionChip fn={i.hrFunction} />
         {i.sealed ? <Chip tone="seal" icon={Lock}>{laneName(i.status)}</Chip> : null}
         {shared ? <Chip>{copy.desk.sharedChip}</Chip> : null}
+        {blocker ? <Chip tone="warn" icon={Link2}><span aria-hidden title={blocker.title}>{copy.waits.chip(shortTitle(blocker.title))}</span><span className="sr-only">{copy.waits.chip(blocker.title)}</span></Chip> : null}
       </div>
       <div className="mt-3 flex items-center gap-2">
         {back ? <Button variant="icon" size="sm" icon={ArrowLeft} aria-label={copy.desk.moveBack(laneName(back))} title={copy.desk.moveBack(laneName(back))} disabled={busy} onClick={() => desk.move(i, back)} /> : null}
@@ -54,7 +57,7 @@ function ItemCard({ i }: { i: Item }) {
             desk.live ? (
               <span className="inline-flex items-center gap-1">
                 <label className="sr-only" htmlFor={`share-${i.id}`}>{copy.desk.shareWith}</label>
-                <select id={`share-${i.id}`} value={shareTo} onChange={(e) => setShareTo(e.target.value)} className="min-h-9 rounded-lg border border-line-strong bg-raised px-2 text-sm text-ink">
+                <select id={`share-${i.id}`} value={shareTo} onChange={(e) => setShareTo(e.target.value)} className="min-h-9 cursor-pointer rounded-lg border border-line-strong bg-raised px-2 text-sm text-ink transition-colors hover:border-muted">
                   <option value="">{copy.desk.shareWith}</option>
                   {others.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}
                 </select>
@@ -104,7 +107,7 @@ function ViewToggle({ view, onView }: { view: "board" | "map"; onView: (v: "boar
         const on = view === v;
         return (
           <button key={v} type="button" aria-pressed={on} onClick={() => onView(v)}
-            className={`inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-colors ${on ? "border-laurel/40 bg-laurel-soft text-ink" : "border-transparent text-muted hover:text-ink"}`}>
+            className={`inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-colors ${on ? "border-laurel/40 bg-laurel-soft text-ink" : "border-transparent text-muted hover:border-line hover:bg-stone hover:text-ink active:bg-stone-2"} cursor-pointer`}>
             <Icon size={18} aria-hidden />{copy.pressure.views[v]}
           </button>
         );

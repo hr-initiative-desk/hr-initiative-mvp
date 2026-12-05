@@ -7,6 +7,7 @@
 // C5 myInvites returns only the caller's own pending invites as { itemId, from } with no title or other item fields.
 // C6 joinDemo is idempotent: it creates the shared demo workspace on first call (caller becomes owner) and adds later callers as members. It also records the caller's display name.
 // C7 listMembers returns { userId, name } for members of a workspace the caller belongs to, else [].
+// C9 R17 waits on: setWaitsOn, and every item or event read hides a blocker the caller cannot read (or a sealed one behind a shared card).
 // C8 Safe retries and races (R11 to R15): Conflict is ConvexError code "Conflict". Convex runs each mutation as one serializable
 // transaction and retries it on a write conflict, so two submits with the same clientKey or two approvals of one proposal
 // cannot both write: the second sees the first one's row and returns it (or throws Conflict).
@@ -25,7 +26,8 @@ const proposalStatus = v.union(v.literal("open"), v.literal("approved"), v.liter
 const FLAGS = ["owner_not_in_text", "due_not_in_text", "quote_not_found", "date_unresolved", "sealed_by_net", "rasci_dropped"] as const;
 const ProposalSchema = ItemSchema.extend({ flags: z.array(z.enum(FLAGS)) }).strict();
 const ITEM_FIELDS = ["title", "status", "ownerName", "dueDate", "sealed"] as const;
-type ItemField = (typeof ITEM_FIELDS)[number] | "status" | "sealed";
+const UNDO_FIELDS = [...ITEM_FIELDS, "waitsOn"] as const;
+type ItemField = (typeof UNDO_FIELDS)[number];
 const now = () => new Date().toISOString();
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 // Size caps (review finding 2): one member must not be able to make the board unreadable for everyone.
@@ -39,8 +41,37 @@ const proposalOut = (p: Doc<"proposals">) => ({ id: p._id as string, meetingId: 
 const itemOut = (i: Doc<"items">) => ({
   id: i._id as string, workspaceId: i.workspaceId as string, createdBy: i.createdBy, proposalId: i.proposalId as string | null,
   title: i.title, detail: i.detail, status: i.status, ownerName: i.ownerName, dueDate: i.dueDate, hrFunction: i.hrFunction, sealed: i.sealed, sourceQuote: i.sourceQuote,
-  project: i.project ?? null, roles: i.roles ?? null,
+  project: i.project ?? null, roles: i.roles ?? null, waitsOn: null as string | null,
 });
+type Ctx = Parameters<typeof canRead>[0];
+/** R17: a blocker shows only when the caller can read it, and a standard item never points at a sealed one. */
+async function shownBlocker(ctx: Ctx, me: string, i: Doc<"items">, raw: unknown): Promise<string | null> {
+  if (typeof raw !== "string") return null;
+  const b = await loadMaybe(ctx, "items", raw);
+  if (!b || !(await canRead(ctx, me, b)) || (!i.sealed && b.sealed)) return null;
+  return b._id as string;
+}
+const itemFor = async (ctx: Ctx, me: string, i: Doc<"items">) => ({ ...itemOut(i), waitsOn: await shownBlocker(ctx, me, i, i.waitsOn) });
+/** Following the links `me` can see from `from` reaches `target` (or loops). Hidden links are never followed, so a refusal never reveals them. Fails closed at the cap. */
+async function reaches(ctx: Ctx, me: string, from: Doc<"items">, target: Id<"items">) {
+  const seen = new Set<string>();
+  let cur: Doc<"items"> | null = from;
+  for (let n = 0; cur; n++) {
+    if (n >= 500) return true;
+    if (cur._id === target) return true;
+    if (seen.has(cur._id)) return false;
+    seen.add(cur._id);
+    const next = await shownBlocker(ctx, me, cur, cur.waitsOn);
+    cur = next ? await loadMaybe(ctx, "items", next) : null;
+  }
+  return false;
+}
+/** Throws unless `me` may make item `i` wait on `b`: a card `me` can read, in the same desk, no sealed card behind a shared one, no loop. */
+async function checkLink(ctx: Ctx, me: string, i: Doc<"items">, b: Doc<"items"> | null, sealedCode: "AccessDenied" | "Conflict") {
+  if (!b || b.workspaceId !== i.workspaceId || !(await canRead(ctx, me, b))) return fail("NotFound");
+  if (!i.sealed && b.sealed) return fail(sealedCode);
+  if (b._id === i._id || (await reaches(ctx, me, b, i._id))) return fail("Conflict");
+}
 const eventOut = (e: Doc<"events">) => ({ id: e._id as string, itemId: e.itemId as string, actor: e.actor, action: e.action, before: e.before, after: e.after, at: e.at, ...(e.undoes ? { undoes: e.undoes as string } : {}) });
 
 const pick = (i: Doc<"items">, fields: readonly ItemField[]) => Object.fromEntries(fields.map((f) => [f, i[f]]));
@@ -200,7 +231,7 @@ export const acceptProposal = mutation({
     if (p.status === "approved") {
       // R13: a retried approval returns the item the first one made.
       const made = await ctx.db.query("items").withIndex("by_proposal", (q) => q.eq("proposalId", p._id)).first();
-      if (made) return itemOut(made);
+      if (made) return itemFor(ctx, me, made);
     }
     if (p.status !== "open") return fail("Conflict");
     const d = ProposalSchema.parse(p.data);
@@ -220,7 +251,7 @@ export const acceptProposal = mutation({
     await ctx.db.patch(p._id, { status: "approved" });
     const item = (await ctx.db.get(id))!;
     await log(ctx, { itemId: id, actor: me, action: "created", before: null, after: pick(item, ITEM_FIELDS) });
-    return itemOut(item);
+    return itemFor(ctx, me, item);
   },
 });
 
@@ -249,7 +280,7 @@ export const listItems = query({
     const me = await whoMaybe(ctx);
     const ws = me ? await loadMaybe(ctx, "workspaces", workspaceId) : null;
     if (!me || !ws || !(await isMember(ctx, me, ws._id))) return [];
-    return (await readableIn(ctx, me, ws._id)).map(itemOut);
+    return Promise.all((await readableIn(ctx, me, ws._id)).map((i) => itemFor(ctx, me, i)));
   },
 });
 
@@ -257,7 +288,7 @@ export const getItem = query({
   args: { itemId: v.string() },
   handler: async (ctx, { itemId }) => {
     const me = await who(ctx);
-    return itemOut(await readableItem(ctx, me, itemId));
+    return itemFor(ctx, me, await readableItem(ctx, me, itemId));
   },
 });
 
@@ -268,12 +299,12 @@ export const moveItem = mutation({
     const i = await readableItem(ctx, me, itemId);
     // R14: a stale expected status means someone moved it first; a no-op move writes nothing.
     if (expected !== undefined && i.status !== expected) return fail("Conflict");
-    if (i.status === st) return itemOut(i);
+    if (i.status === st) return itemFor(ctx, me, i);
     const before = pick(i, ["status"]);
     await ctx.db.patch(i._id, { status: st });
     const after = (await ctx.db.get(i._id))!;
     await log(ctx, { itemId: i._id, actor: me, action: "moved", before, after: pick(after, ["status"]) });
-    return itemOut(after);
+    return itemFor(ctx, me, after);
   },
 });
 
@@ -283,15 +314,34 @@ export const setSealed = mutation({
     const me = await who(ctx);
     const i = await readableItem(ctx, me, itemId);
     if (i.createdBy !== me) return fail("AccessDenied");
-    if (i.sealed === sealed) return itemOut(i);
+    if (i.sealed === sealed) return itemFor(ctx, me, i);
     const before = pick(i, ["sealed"]);
     await ctx.db.patch(i._id, { sealed });
     const after = (await ctx.db.get(i._id))!;
     await log(ctx, { itemId: i._id, actor: me, action: sealed ? "sealed" : "unsealed", before, after: pick(after, ["sealed"]) });
-    return itemOut(after);
+    return itemFor(ctx, me, after);
   },
 });
 
+export const setWaitsOn = mutation({
+  args: { itemId: v.string(), waitsOn: v.union(v.string(), v.null()) },
+  handler: async (ctx, { itemId, waitsOn }) => {
+    const me = await who(ctx);
+    const i = await readableItem(ctx, me, itemId);
+    let next: Id<"items"> | null = null;
+    if (waitsOn !== null) {
+      const b = await readableItem(ctx, me, waitsOn);
+      await checkLink(ctx, me, i, b, "AccessDenied");
+      next = b._id;
+    }
+    // Compare with what the caller can see, so clearing a hidden link is a no-op and never reveals it.
+    const prev = (await shownBlocker(ctx, me, i, i.waitsOn)) as Id<"items"> | null;
+    if (prev === next) return itemFor(ctx, me, i);
+    await ctx.db.patch(i._id, { waitsOn: next });
+    await log(ctx, { itemId: i._id, actor: me, action: "linked", before: { waitsOn: prev }, after: { waitsOn: next } });
+    return itemFor(ctx, me, (await ctx.db.get(i._id))!);
+  },
+});
 export const inviteToItem = mutation({
   args: { itemId: v.string(), userId: v.string() },
   handler: async (ctx, { itemId, userId }) => {
@@ -343,7 +393,15 @@ export const listEvents = query({
     const item = me ? await loadMaybe(ctx, "items", itemId) : null;
     if (!me || !item || !(await canRead(ctx, me, item))) return [];
     const rows = await ctx.db.query("events").withIndex("by_item", (q) => q.eq("itemId", item._id)).collect();
-    return rows.map(eventOut);
+    // R17: a hidden blocker's id never shows in history either.
+    // An event that names a blocker this caller cannot see is left out whole, so not even its shape gives the link away.
+    const hidden = async (v: unknown) => {
+      const w = v && typeof v === "object" ? (v as { waitsOn?: unknown }).waitsOn : null;
+      return typeof w === "string" && (await shownBlocker(ctx, me, item, w)) === null;
+    };
+    const out = [];
+    for (const e of rows) if (!(await hidden(e.before)) && !(await hidden(e.after))) out.push(eventOut(e));
+    return out;
   },
 });
 
@@ -355,17 +413,20 @@ export const undoEvent = mutation({
     const i = await readableItem(ctx, me, e.itemId);
     if (!e.before || e.action === "created" || e.action === "invited") return fail("AccessDenied");
     const restore = e.before as Record<string, unknown>;
-    const fields = Object.keys(restore).filter((f): f is ItemField => (ITEM_FIELDS as readonly string[]).includes(f));
+    const fields = Object.keys(restore).filter((f): f is ItemField => (UNDO_FIELDS as readonly string[]).includes(f));
     if (fields.includes("sealed") && i.createdBy !== me) return fail("AccessDenied");
     // R15: never undo twice, and never undo over a newer change.
     if (await ctx.db.query("events").withIndex("by_undoes", (q) => q.eq("undoes", e._id)).first()) return fail("Conflict");
     const changed = (e.after ?? {}) as Record<string, unknown>;
     if (fields.some((f) => (i[f] ?? null) !== (changed[f] ?? null))) return fail("Conflict");
+    if (fields.includes("waitsOn") && typeof restore.waitsOn === "string") {
+      await checkLink(ctx, me, i, await loadMaybe(ctx, "items", restore.waitsOn), "Conflict").catch(() => fail("Conflict"));
+    }
     const before = pick(i, fields);
     await ctx.db.patch(i._id, Object.fromEntries(fields.map((f) => [f, restore[f]])) as Partial<Doc<"items">>);
     const after = (await ctx.db.get(i._id))!;
     await log(ctx, { itemId: i._id, actor: me, action: "undo", before, after: pick(after, fields), undoes: e._id });
-    return itemOut(after);
+    return itemFor(ctx, me, after);
   },
 });
 
@@ -376,7 +437,7 @@ export const boardShareable = query({
     const ws = me ? await loadMaybe(ctx, "workspaces", workspaceId) : null;
     if (!me || !ws || !(await isMember(ctx, me, ws._id))) return [];
     const rows = await ctx.db.query("items").withIndex("by_ws", (q) => q.eq("workspaceId", ws._id)).collect();
-    return rows.filter((i) => !i.sealed).map(itemOut);
+    return Promise.all(rows.filter((i) => !i.sealed).map((i) => itemFor(ctx, me, i)));
   },
 });
 

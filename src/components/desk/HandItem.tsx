@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ChevronRight, Plus } from "lucide-react";
 import { copy } from "@/ui/copy";
 import type { HandInput } from "@/lib/extraction/hand";
-import { Button, Field, fieldClass } from "@/ui/kit";
+import { Button, Field, fieldClass, selectClass } from "@/ui/kit";
 
 const FUNCS = Object.keys(copy.functions) as (keyof typeof copy.functions)[];
 
@@ -27,7 +27,7 @@ export default function HandItem({ open, onToggle, onAdd, busy }: { open: boolea
           <Field label={copy.desk.due}><input type="date" value={due} onChange={(e) => setDue(e.target.value)} className={fieldClass} /></Field>
         </div>
         <Field label={copy.hand.area}>
-          <select value={fn} onChange={(e) => setFn(e.target.value as typeof fn)} className={fieldClass}>
+          <select value={fn} onChange={(e) => setFn(e.target.value as typeof fn)} className={selectClass}>
             {FUNCS.map((k) => <option key={k} value={k}>{copy.functions[k]}</option>)}
           </select>
         </Field>

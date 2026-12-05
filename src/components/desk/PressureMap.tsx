@@ -165,8 +165,8 @@ export default function PressureMap({ items }: { items: Item[] }) {
                         return (
                           <li key={p.id}>
                             {p.kind === "card" ? (
-                              <button type="button" onClick={() => desk.openItem(p.id)} title={copy.drawer.open(p.title)} className="flex min-h-9 w-full items-center gap-2.5 rounded-lg px-1.5 text-left text-sm text-ink-body hover:bg-stone">{body}</button>
-                            ) : <Link href="/intake#needs-yes" title={copy.pressure.toIntake} className="flex min-h-9 items-center gap-2.5 rounded-lg px-1.5 text-sm text-ink-body hover:bg-stone">{body}</Link>}
+                              <button type="button" onClick={() => desk.openItem(p.id)} title={copy.drawer.open(p.title)} className="flex min-h-9 w-full items-center gap-2.5 rounded-lg px-1.5 text-left text-sm text-ink-body cursor-pointer transition-colors hover:bg-stone active:bg-stone-2">{body}</button>
+                            ) : <Link href="/intake#needs-yes" title={copy.pressure.toIntake} className="flex min-h-9 items-center gap-2.5 rounded-lg px-1.5 text-sm text-ink-body transition-colors hover:bg-stone active:bg-stone-2">{body}</Link>}
                           </li>
                         );
                       })}
