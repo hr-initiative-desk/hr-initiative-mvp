@@ -48,12 +48,15 @@ export const tidy = (s: string) => s.replace(/\s+/g, " ").replace(/^[\s"'“”�
 const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Finds the value in the source with whole words at both ends (case, quotes, dashes and spacing may differ) and returns the source's
  *  own words, so what lands on the page is the card's text, never the model's spelling of it. */
-export function sliceOf(source: string, value: string): string | null {
+export function sliceOf(source: string, value: string, cue?: RegExp): string | null {
   const words = norm(value).replace(/["']/g, " ").split(" ").filter(Boolean);
   if (!words.length) return null;
   const re = new RegExp(`(?<![\\p{L}\\p{N}])${words.map(esc).join("[\\s\\-\u2013\u2014\"'\u2018\u2019\u201C\u201D]+")}(?![\\p{L}\\p{N}])`, "iu");
-  const m = source.normalize("NFKC").match(re);
-  return m ? m[0].trim() : null;
+  const text = source.normalize("NFKC");
+  const m = text.match(re);
+  if (!m) return null;
+  if (cue && !cue.test(text.slice(Math.max(0, m.index! - 40), m.index!))) return null;
+  return m[0].trim();
 }
 
 /** The check every value passes, from any writer: the cited field is allowed for this slot, and the value is in it word for word.
@@ -68,7 +71,7 @@ export function grounded(type: DocType, key: string, value: string, source: stri
   if (!s) return null;
   let out: string;
   if (source === "owner" || source === "due") { if (norm(v) !== norm(s)) return null; out = s.trim(); }
-  else { const hit = sliceOf(s, v); if (!hit) return null; out = hit; }
+  else { const hit = sliceOf(s, v, def.cue); if (!hit) return null; out = hit; }
   // A copied value never carries anything the net flags (it should not: the card passed, but check the slot on its own too).
   if (scanSensitivity(out).categories.length) return null;
   return out;

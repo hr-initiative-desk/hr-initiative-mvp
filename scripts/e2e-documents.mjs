@@ -44,7 +44,7 @@ async function run(browser, width) {
   check(`${tag}: candidate, role, start date and manager come from the card`, (await val("candidate")) === "Nina Alvarez" && (await val("role")) === "Support Specialist" && /January 12/.test(await val("start_date")) && (await val("manager")) === "Jordan Kim",
     `${await val("candidate")} | ${await val("role")} | ${await val("start_date")} | ${await val("manager")}`);
   check(`${tag}: pay stays blank and is never filled for you`, (await val("pay")) === "");
-  check(`${tag}: each value says where it came from`, (await dlg.locator("[data-field=candidate]").innerText()).includes("From the notes") && (await dlg.locator("[data-field=sender]").innerText()).includes("From the card owner"));
+  check(`${tag}: each value says where it came from`, /From the (notes|card title)/.test(await dlg.locator("[data-field=candidate]").innerText()) && (await dlg.locator("[data-field=sender]").innerText()).includes("From the card owner"));
   const blanks = await paper.locator("[data-blank]").count();
   check(`${tag}: blanks show on the page as [Label]`, blanks >= 2 && /\[Pay\]/.test(await paper.innerText()), `${blanks} blanks`);
   check(`${tag}: the offer letter carries the not legal advice note`, /Not legal advice/.test(await paper.innerText()));
