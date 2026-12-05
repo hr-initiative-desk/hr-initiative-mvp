@@ -21,6 +21,7 @@ import type { Reader } from "@/lib/ai/select";
 import { DESK_HANDOFF_KEY } from "@/lib/room/transcript";
 import { handNotes, handProposal, type HandInput } from "@/lib/extraction/hand";
 import { NO_PROJECT, summarize, type ProjectSummary } from "@/lib/projects/summary";
+import type { BriefFilter } from "@/lib/brief/filter";
 import { readWho, saveWho, tabStore } from "@/lib/viewer/stored";
 
 const DATA_KEY = "hrid-data-v1";
@@ -46,6 +47,17 @@ export type LiveSource = {
   myInvites(): Promise<{ itemId: string; from: string }[]>;
   /** Settings and admin (convex/demo.ts, convex/admin.ts). The server checks the owner role on every call. */
   admin?: DeskAdmin;
+  /** Connect Claude or ChatGPT (convex/mcp.ts). The server checks the caller on every call. */
+  connect?: DeskConnect;
+};
+
+export type McpToken = { id: string; label: string; scope: "read" | "propose"; prefix: string; createdAt: string; lastUsedAt: string | null };
+export type McpCall = { id: string; tool: string; ok: boolean; count: number; at: string; app: string };
+export type DeskConnect = {
+  tokens(): Promise<McpToken[]>;
+  create(label: string, scope: "read" | "propose", token: string): Promise<string>;
+  revoke(id: string): Promise<void>;
+  calls(): Promise<McpCall[]>;
 };
 
 export type DeskInfo = { workspaceId: string; name: string; role: "owner" | "member"; generation: number };
@@ -118,6 +130,9 @@ export type DeskState = {
   /** The project picked in the rail; null shows every project. */
   project: string | null;
   setProject(p: string | null): void;
+  /** A Monday brief number tapped through to Work: show only the cards it counted. Null shows everything. */
+  workFilter: BriefFilter | null;
+  setWorkFilter(f: BriefFilter | null): void;
   loadSample(): void;
   readers: Reader[];
   reader: Reader;
@@ -195,6 +210,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
 
   const [draft, setDraftState] = useState<Draft>({ title: "", date: "", notes: "", project: "" });
   const [project, setProject] = useState<string | null>(null);
+  const [workFilter, setWorkFilter] = useState<BriefFilter | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [readers, setReaders] = useState<Reader[]>(["local"]);
@@ -468,12 +484,12 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     mode: live ? "live" : joining ? "joining" : repo ? "guest" : "loading",
     live, repo, workspaceId: meta?.workspaceId ?? null,
     actor, personName: live ? live.me.name : null,
-    who, setWho: (w) => { setWhoState(w); setShareableItems([]); setNotice(null); setOpenId(null); }, other,
+    who, setWho: (w) => { setWhoState(w); setShareableItems([]); setNotice(null); setOpenId(null); setWorkFilter(null); }, other,
     viewerIsColleague: !live && who === "colleague",
     members, nameOf,
     meetings, proposals, items, history, lastEvent, shareable, shareableItems, invited, sharedLocal: meta?.shared ?? [], pendingShares,
     draft, setDraft: (d) => setDraftState((s) => ({ ...s, ...d })),
-    projects, project: picked, setProject,
+    projects, project: picked, setProject, workFilter, setWorkFilter,
     openId: openId && items.some((i) => i.id === openId) ? openId : null, openItem: setOpenId,
     loadSample: () => setDraftState({ notes: SEED_MEETING.notes, title: SEED_MEETING.title, date: SEED_MEETING.meetingDate, project: copy.projects.sampleProject }),
     readers, reader, setReader, outage, setOutage, handOpen, setHandOpen,
@@ -536,7 +552,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     reset: async () => {
       try { localStorage.removeItem(DATA_KEY); localStorage.removeItem(META_KEY); } catch { /* demo only */ }
       const b = await boot();
-      setRepo(b.repo); setMeta(b.meta); setWhoState("you"); setDraftState({ title: "", date: "", notes: "", project: "" }); setProject(null); setNotice(null);
+      setRepo(b.repo); setMeta(b.meta); setWhoState("you"); setDraftState({ title: "", date: "", notes: "", project: "" }); setProject(null); setWorkFilter(null); setNotice(null);
     },
     loadDemo: loadDemoNow, demoBusy,
     refresh,

@@ -1,6 +1,6 @@
 {
   "updated": "2026-12-05",
-  "how": "Each item has a number. Up to 2 owners per item (GitHub handles). Claim by saying the number to Claude (\"I'm taking 4\"), or by putting [item:4] or [item:ID] in a PR title, PR body or commit message. Merged PRs tagged with an item move it to done.",
+  "how": "Each item has a number. Up to 2 owners per item (GitHub handles). Claim by saying the number to Claude (\"I'm taking 4\"), or by putting [item:4] or [item:ID] in a PR title, PR body or commit message. Merged PRs tagged with an item move it to done. Each item carries a MoSCoW priority for the Sunday submission (Must, Should, Could, Won't).",
   "items": [
     {
       "n": 1,
@@ -8,7 +8,8 @@
       "title": "Real Claude run of the desk agent on the live link",
       "size": "S",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Could"
     },
     {
       "n": 2,
@@ -16,7 +17,8 @@
       "title": "Signed-in two person walk on the live link",
       "size": "S",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Should"
     },
     {
       "n": 3,
@@ -24,7 +26,8 @@
       "title": "Invites from an archived desk still listed after a reset",
       "size": "S",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Could"
     },
     {
       "n": 4,
@@ -34,7 +37,8 @@
       "status": "todo",
       "owners": [
         "MohalesD"
-      ]
+      ],
+      "moscow": "Must"
     },
     {
       "n": 5,
@@ -48,7 +52,8 @@
       "prs": [
         76,
         84
-      ]
+      ],
+      "moscow": "Should"
     },
     {
       "n": 6,
@@ -58,7 +63,8 @@
       "status": "doing",
       "owners": [
         "MohalesD"
-      ]
+      ],
+      "moscow": "Should"
     },
     {
       "n": 7,
@@ -66,7 +72,8 @@
       "title": "Dictation topic channels",
       "size": "M",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Could"
     },
     {
       "n": 8,
@@ -76,7 +83,8 @@
       "status": "todo",
       "owners": [
         "MohalesD"
-      ]
+      ],
+      "moscow": "Won't"
     },
     {
       "n": 9,
@@ -86,7 +94,8 @@
       "status": "todo",
       "owners": [
         "MohalesD"
-      ]
+      ],
+      "moscow": "Could"
     },
     {
       "n": 10,
@@ -96,7 +105,8 @@
       "status": "todo",
       "owners": [
         "MohalesD"
-      ]
+      ],
+      "moscow": "Could"
     },
     {
       "n": 11,
@@ -104,7 +114,8 @@
       "title": "Run the eval runner with the paid Claude reader and record results",
       "size": "M",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Could"
     },
     {
       "n": 12,
@@ -112,7 +123,8 @@
       "title": "Draft the 8-slide deck (task 9)",
       "size": "M",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Must"
     },
     {
       "n": 13,
@@ -120,7 +132,8 @@
       "title": "Script the 5-minute demo voiceover (task 10)",
       "size": "S",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Should"
     },
     {
       "n": 14,
@@ -128,7 +141,8 @@
       "title": "Judge's-eye walkthrough with a bug report (task 2)",
       "size": "S",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Should"
     },
     {
       "n": 15,
@@ -136,7 +150,8 @@
       "title": "Phone and accessibility check (task 3)",
       "size": "S",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Should"
     },
     {
       "n": 16,
@@ -144,7 +159,8 @@
       "title": "Try the Granola or Tactiq flow with your own account (task 4)",
       "size": "S",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Could"
     },
     {
       "n": 17,
@@ -152,7 +168,8 @@
       "title": "Write 5 fictional HR meetings with answer keys (task 1)",
       "size": "M",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Should"
     },
     {
       "n": 18,
@@ -160,7 +177,8 @@
       "title": "Proofread the README, FAQ and demo script (task 5)",
       "size": "S",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Should"
     },
     {
       "n": 19,
@@ -168,7 +186,8 @@
       "title": "Copy and tone review of the app's text (task 6)",
       "size": "S",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Could"
     },
     {
       "n": 20,
@@ -176,7 +195,8 @@
       "title": "Explain it to a fifth grader, one page (task 7)",
       "size": "S",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Could"
     },
     {
       "n": 21,
@@ -184,7 +204,8 @@
       "title": "Plain-language glossary (task 8)",
       "size": "S",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Could"
     },
     {
       "n": 22,
@@ -192,7 +213,8 @@
       "title": "Short explainer video of one feature (task 11)",
       "size": "M",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Could"
     },
     {
       "n": 23,
@@ -200,7 +222,8 @@
       "title": "Brand assets: favicon, social preview, hero image (task 12)",
       "size": "M",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Could"
     },
     {
       "n": 24,
@@ -208,7 +231,8 @@
       "title": "Translate the landing page (task 13)",
       "size": "S",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Could"
     },
     {
       "n": 25,
@@ -216,7 +240,8 @@
       "title": "Market numbers with source links (task 14)",
       "size": "S",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Could"
     },
     {
       "n": 26,
@@ -224,7 +249,8 @@
       "title": "One-page spec for a stretch feature (task 15)",
       "size": "M",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Could"
     },
     {
       "n": 27,
@@ -232,7 +258,8 @@
       "title": "Add edge-case tests to a helper that already has tests (C1)",
       "size": "S",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Could"
     },
     {
       "n": 28,
@@ -240,7 +267,8 @@
       "title": "Apply your copy review to the app's text (C2)",
       "size": "S",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Could"
     },
     {
       "n": 29,
@@ -248,7 +276,8 @@
       "title": "Add your test meetings to the evals folder (C3)",
       "size": "S",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Should"
     },
     {
       "n": 30,
@@ -256,7 +285,8 @@
       "title": "One small accessibility fix from your phone check (C4)",
       "size": "S",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Could"
     },
     {
       "n": 31,
@@ -264,7 +294,85 @@
       "title": "Add a translation file for the README (C5)",
       "size": "S",
       "status": "todo",
-      "owners": []
+      "owners": [],
+      "moscow": "Could"
+    },
+    {
+      "n": 32,
+      "id": "insights-admin",
+      "title": "Success metrics and admin insights panel: time to completion, tasks completed, estimated time saved, agent assists (section 13.1)",
+      "size": "L",
+      "status": "todo",
+      "owners": [
+        "MohalesD"
+      ],
+      "moscow": "Could"
+    },
+    {
+      "n": 33,
+      "id": "people-profiles-owner-suggest",
+      "title": "People profiles and role-based owner suggestions (in flight in a build thread)",
+      "size": "L",
+      "status": "doing",
+      "owners": [],
+      "moscow": "Should"
+    },
+    {
+      "n": 34,
+      "id": "raci-table-tab",
+      "title": "RACI table tab beside the accountability web (in flight in a build thread)",
+      "size": "M",
+      "status": "doing",
+      "owners": [],
+      "moscow": "Should"
+    },
+    {
+      "n": 35,
+      "id": "work-drag-drop",
+      "title": "Drag and drop on Work (in flight in a build thread)",
+      "size": "M",
+      "status": "doing",
+      "owners": [],
+      "moscow": "Could"
+    },
+    {
+      "n": 36,
+      "id": "landing-highlight",
+      "title": "Landing page highlight section (in flight in a build thread)",
+      "size": "S",
+      "status": "doing",
+      "owners": [],
+      "moscow": "Could"
+    },
+    {
+      "n": 37,
+      "id": "text-size-control",
+      "title": "Text size accessibility control (in flight in a build thread)",
+      "size": "S",
+      "status": "doing",
+      "owners": [],
+      "moscow": "Should"
+    },
+    {
+      "n": 38,
+      "id": "live-room-explainer-test",
+      "title": "Live Room explainer and a multi-user test (in flight in a build thread)",
+      "size": "M",
+      "status": "doing",
+      "owners": [],
+      "moscow": "Should"
+    },
+    {
+      "n": 39,
+      "id": "desk-mcp-server",
+      "title": "Desk as an MCP server (PR 100)",
+      "size": "L",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        100
+      ]
     }
   ]
 }

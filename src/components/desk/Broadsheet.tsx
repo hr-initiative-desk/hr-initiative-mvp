@@ -11,7 +11,9 @@ import type { Edition, Kicker, Story } from "@/lib/brief/edition";
 import { featured } from "@/lib/brief/edition";
 import type { BriefLine } from "@/lib/brief/brief";
 import { shortDate } from "@/ui/format";
-import { areaName, Button, Chip, CountUp, FunctionChip, type ChipTone } from "@/ui/kit";
+import BriefStats from "@/components/desk/BriefStats";
+import type { BriefFilter } from "@/lib/brief/filter";
+import { areaName, Button, Chip, FunctionChip, type ChipTone } from "@/ui/kit";
 import { copy } from "@/ui/copy";
 
 const p = copy.brief.paper;
@@ -57,8 +59,8 @@ function Line({ l }: { l: BriefLine }) {
   );
 }
 
-export default function Broadsheet({ open, onClose, edition, dateLabel, actions }: {
-  open: boolean; onClose: () => void; edition: Edition; dateLabel: string; actions: ReactNode;
+export default function Broadsheet({ open, onClose, edition, dateLabel, actions, onPick }: {
+  open: boolean; onClose: () => void; edition: Edition; dateLabel: string; actions: ReactNode; onPick: (k: BriefFilter) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -103,14 +105,7 @@ export default function Broadsheet({ open, onClose, edition, dateLabel, actions 
 
           <section {...step()} aria-labelledby="paper-numbers" className="mt-7">
             <Rule id="paper-numbers">{p.numbers}</Rule>
-            <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-6">
-              {numbers.map((n) => (
-                <div key={n.key} className="flex flex-col-reverse items-center bg-raised px-2 py-4 text-center">
-                  <dt className="text-[13px] font-semibold text-muted">{p.stat[n.key]}</dt>
-                  <dd className={`font-display text-[clamp(2rem,4vw,2.75rem)] leading-none font-bold tabular-nums ${n.key === "overdue" && n.value > 0 ? "text-danger" : "text-ink"}`}><CountUp value={n.value} from={0} /></dd>
-                </div>
-              ))}
-            </dl>
+            <BriefStats numbers={numbers} size="lg" onPick={onPick} label={p.numbers} className="grid-cols-3 sm:grid-cols-6" />
           </section>
 
           <div className="mt-9 grid gap-9 lg:grid-cols-[minmax(0,2fr)_1px_minmax(0,1fr)]">
