@@ -123,7 +123,7 @@ td .tag{margin-left:6px}
 
 /* progress board */
 .board td.ow{white-space:nowrap}.own{display:inline-block;border:1px solid var(--line);border-radius:2px;padding:1px 7px;margin-right:4px;font-size:14px;background:var(--raised)}
-.own.live{border-style:dashed}.board .st{font-weight:600}.boardmeta{font-size:14px;color:var(--muted);margin:8px 0 0}
+.own.live{border-style:dashed}.board .st{font-weight:600}.board tr.dn td:not(:nth-child(3)){color:var(--muted);text-decoration:line-through;text-decoration-thickness:1px}.board tr.dn a{color:var(--muted)}.boardmeta{font-size:14px;color:var(--muted);margin:8px 0 0}
 
 /* v2 status language: three states, always a word, never color alone */
 :root{--ok:light-dark(#2F5D46,#9FD3B8);--ok-soft:light-dark(#E2EEE6,#17261E)}
@@ -738,7 +738,7 @@ document.getElementById("tasks").innerHTML=tasks.map(([w,t,s,st,f])=>`<tr><td cl
 }
 
 {
-const SNAP={"updated":"2026-12-05","how":"Each item has a number. Up to 2 owners per item (GitHub handles). Claim by saying the number to Claude (\"I'm taking 4\"), or by putting [item:4] or [item:ID] in a PR title, PR body or commit message. Merged PRs tagged with an item move it to done.","items":[{"n":1,"id":"claude-agent-run","title":"Real Claude run of the desk agent on the live link","size":"S","status":"todo","owners":[]},{"n":2,"id":"two-person-walk","title":"Signed-in two person walk on the live link","size":"S","status":"todo","owners":[]},{"n":3,"id":"archived-invites","title":"Invites from an archived desk still listed after a reset","size":"S","status":"todo","owners":[]},{"n":4,"id":"freeze-loom","title":"Freeze Saturday night; record the Loom","size":"S","status":"todo","owners":["MohalesD"]},{"n":5,"id":"reader-midline-owner","title":"Built-in reader: find an owner named mid line","size":"S","status":"doing","owners":["applications-akbari"],"prs":[76]},{"n":6,"id":"ui-polish","title":"Visual polish pass (motion, density, newcomer view)","size":"M","status":"doing","owners":["MohalesD"]},{"n":7,"id":"topic-channels","title":"Dictation topic channels","size":"M","status":"todo","owners":[]},{"n":8,"id":"room-push-to-talk","title":"In-person room: push to talk, per-mic credit","size":"L","status":"todo","owners":[]},{"n":9,"id":"agent-audit","title":"Agent audit rows (ai_calls) and server-built speech","size":"M","status":"todo","owners":[]},{"n":10,"id":"analytics","title":"Analytics events and AI call log","size":"M","status":"todo","owners":[]}]};
+const SNAP={"updated":"2026-12-05","how":"Each item has a number. Up to 2 owners per item (GitHub handles). Claim by saying the number to Claude (\"I'm taking 4\"), or by putting [item:4] or [item:ID] in a PR title, PR body or commit message. Merged PRs tagged with an item move it to done.","items":[{"n":1,"id":"claude-agent-run","title":"Real Claude run of the desk agent on the live link","size":"S","status":"todo","owners":[]},{"n":2,"id":"two-person-walk","title":"Signed-in two person walk on the live link","size":"S","status":"todo","owners":[]},{"n":3,"id":"archived-invites","title":"Invites from an archived desk still listed after a reset","size":"S","status":"todo","owners":[]},{"n":4,"id":"freeze-loom","title":"Freeze Saturday night; record the Loom","size":"S","status":"todo","owners":["MohalesD"]},{"n":5,"id":"reader-midline-owner","title":"Built-in reader: find an owner named mid line","size":"S","status":"done","owners":["applications-akbari"],"prs":[76,84]},{"n":6,"id":"ui-polish","title":"Visual polish pass (motion, density, newcomer view)","size":"M","status":"doing","owners":["MohalesD"]},{"n":7,"id":"topic-channels","title":"Dictation topic channels","size":"M","status":"todo","owners":[]},{"n":8,"id":"room-push-to-talk","title":"In-person room: push to talk, per-mic credit","size":"L","status":"todo","owners":["MohalesD"]},{"n":9,"id":"agent-audit","title":"Agent audit rows (ai_calls) and server-built speech","size":"M","status":"todo","owners":["MohalesD"]},{"n":10,"id":"analytics","title":"Analytics events and AI call log","size":"M","status":"todo","owners":["MohalesD"]}]};
 const REPO="hr-initiative-desk/hr-initiative-mvp";
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const TAG=/\[item:([a-z0-9-]+)\]/gi;
@@ -753,6 +753,7 @@ async function cached(key,url){
 function build(data,prs,commits){
   data={...data,items:data.items.map((i,k)=>({n:k+1,...i}))};
   const live={};
+  const mergedSet=new Set(prs.filter(p=>p.merged_at).map(p=>p.number));
   const byN={};data.items.forEach(i=>byN[i.n]=i.id);
   const key=t=>/^\d+$/.test(t)?(byN[+t]||t):t.toLowerCase();
   const add=(id,k,v)=>{(live[id]=live[id]||{open:[],merged:[],people:[],commits:0});if(k==="people"){if(!live[id].people.includes(v))live[id].people.push(v)}else if(k==="commits")live[id].commits++;else live[id][k].push(v)};
@@ -768,7 +769,9 @@ function build(data,prs,commits){
     const l=live[it.id]||{open:[],merged:[],people:[],commits:0};
     let status=it.status;
     if(l.open.length&&status==="todo")status="doing";
+    const listed=it.prs||[];
     if(l.merged.length&&!l.open.length)status="done";
+    if(listed.length&&listed.every(n=>mergedSet.has(n)))status="done";
     const fixed=it.owners.slice(0,2);
     const extra=l.people.filter(p=>!fixed.includes(p));
     const room=2-fixed.length;
@@ -788,7 +791,7 @@ function render(rows,note){
     const full=r.full>0?` <span class="muted">(full, ${r.full} waiting)</span>`:"";
     const prs=r.prn.map(n=>`<a href="https://github.com/${REPO}/pull/${n}">#${n}</a>`).join(", ")||"";
     const cm=r.commits?` <span class="muted">${r.commits} commit${r.commits>1?"s":""}</span>`:"";
-    return`<tr><td class="id">${r.it.n}</td><td>${esc(r.it.title)} <span class="tag">${esc(r.it.size)}</span></td><td><span class="chip ${C[r.status]}">${W[r.status]}</span></td><td class="ow">${owners}${full}</td><td>${prs}${cm}</td></tr>`;
+    return`<tr class="${r.status==="done"?"dn":""}"><td class="id">${r.it.n}</td><td>${esc(r.it.title)} <span class="tag">${esc(r.it.size)}</span></td><td><span class="chip ${C[r.status]}">${W[r.status]}</span></td><td class="ow">${owners}${full}</td><td>${prs}${cm}</td></tr>`;
   }).join("");
   const done=rows.filter(r=>r.status==="done").length;
   document.getElementById("boardmeta").textContent=`${done} of ${rows.length} done. ${note}`;
