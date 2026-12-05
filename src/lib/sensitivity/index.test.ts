@@ -135,3 +135,25 @@ describe("maskSensitive", () => {
     expect(maskSensitive("")).toBe("");
   });
 });
+
+describe("scanSensitivity: terms-v3 HR additions", () => {
+  const cases: Array<[CategoryT, string[]]> = [
+    ["medical", ["She was injured on the loading dock.", "File the workers comp claim.", "Schedule the drug test for the new driver."]],
+    ["leave", ["Her maternity starts in March.", "He asked about paternity time."]],
+    ["pay", ["Draft the severance agreement.", "He is owed back pay for October.", "Review the pay adjustment for her role."]],
+    ["discipline", ["He was demoted last month.", "Document the demotion decision."]],
+    ["investigation", ["She filed a grievance with the union.", "Log the discrimination report.", "Two people reported bullying on the night shift.", "He described a hostile work environment."]],
+  ];
+
+  for (const [category, texts] of cases) {
+    for (const text of texts) {
+      it(`detects ${category} in "${text}"`, () => {
+        expect(cats(text)).toContain(category);
+      });
+    }
+  }
+
+  it("still ignores neutral HR logistics", () => {
+    expect(cats("Run payroll Friday and post the holiday calendar.")).toEqual([]);
+  });
+});
