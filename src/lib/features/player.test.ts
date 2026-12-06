@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { features } from "@/ui/copy/features";
 import { hrFit } from "@/lib/connectors/hrFit";
 import { sitemap } from "@/ui/copy/sitemap";
+import { welcome } from "@/ui/copy/welcome";
+import { DEFAULT_WEIGHTS as W } from "@/lib/insights/metrics";
 import { fromHash, go, open, resume, tick } from "./player";
 
 describe("feature player", () => {
@@ -49,11 +51,11 @@ describe("feature copy keeps its promises", () => {
   });
   it("time saved matches the desk's own formula", () => {
     // (cards approved × 3) + (meetings × 15) − (meetings × 5): 18 × 3 + 4 × 15 − 4 × 5 = 94 min.
-    expect(18 * 3 + 4 * 15 - 4 * 5).toBe(94);
+    expect(18 * W.approved + 4 * W.meeting - 4 * W.review).toBe(94);
     expect(features.scene.roi.saved).toBe("1 h 34 min");
   });
   it("never promises undo of an approval", () => {
-    const all = JSON.stringify(features);
+    const all = JSON.stringify([features, welcome]);
     expect(all).not.toMatch(/un-?approve (it|a card)|undo (an|the) approval|can be undone/i);
   });
   it("the page is on the sitemap", () => {

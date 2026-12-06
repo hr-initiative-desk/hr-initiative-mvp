@@ -53,10 +53,10 @@ export function More() {
               <button type="button" className="wl-undo shrink-0" style={{ animation: "none" }} onClick={() => setPosted((n) => n + 1)}><RotateCcw size={14} aria-hidden className="mr-1 inline" />{m.brief.again}</button>
             )}
           </div>
-          <div className="wl-slack mt-4" aria-label={m.brief.sample} role="img">
+          <div className="wl-slack mt-4" aria-label={m.brief.label} role="img">
             <div className="wl-slack-head"><Hash size={14} aria-hidden />{m.brief.channel}<span className="wl-sample">{m.brief.sample}</span></div>
             <div key={posted} className="wl-slack-post" data-on={shown ? "" : undefined}>
-              <span className="wl-slack-ava" aria-hidden>HR</span>
+              <span className="wl-slack-ava" aria-hidden>{m.brief.ava}</span>
               <div className="min-w-0">
                 <p className="wl-slack-by"><b>{m.brief.bot}</b><span>{m.brief.app}</span><small>{m.brief.time}</small></p>
                 <p className="wl-slack-title">{m.brief.post}</p>
@@ -71,8 +71,8 @@ export function More() {
         <div className="rounded-xl border border-line bg-raised p-5 shadow-1" data-testid="welcome-mcp">
           <h3 className="text-lg font-bold text-ink">{m.mcp.head}</h3>
           <p className="mt-1 text-ink-body">{m.mcp.body}</p>
-          <div className="wl-dark wl-chat mt-4" role="img" aria-label={`${m.mcp.ask} ${m.mcp.answer}`}>
-            <p className="wl-chat-head"><Sparkles size={13} aria-hidden />Claude</p>
+          <div className="wl-dark wl-chat mt-4" role="img" aria-label={`${m.mcp.sample}. ${m.mcp.ask} ${m.mcp.answer}`}>
+            <p className="wl-chat-head"><Sparkles size={13} aria-hidden />{m.mcp.app}<span className="wl-sample wl-sample-dark">{m.mcp.sample}</span></p>
             <p className="wl-chat-me">{m.mcp.ask}</p>
             <p className="wl-chat-tool"><Wrench size={12} aria-hidden />{m.mcp.tool}</p>
             <p className="wl-chat-bot">{m.mcp.answer}</p>

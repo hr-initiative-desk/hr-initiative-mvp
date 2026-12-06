@@ -73,14 +73,19 @@ async function run(browser, width, height, still) {
   await mcp.scrollIntoViewIfNeeded();
   check(`${tag}: the MCP section lists 6 tools and 5 slash commands`, (await mcp.locator(".ft-tool-row").count()) === 11);
   await mcp.getByRole("button", { name: /^Copy: What is waiting on me/ }).click();
-  await mcp.getByText("Copied", { exact: true }).waitFor({ timeout: 2000 }).catch(() => {});
-  check(`${tag}: a prompt can be copied`, (await mcp.getByText("Copied", { exact: true }).count()) === 1);
+  const copyBtn = mcp.getByRole("button", { name: /^Copy: What is waiting on me/ });
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="feature-mcp"] .ft-copy')].some((b) => b.hasAttribute("data-done")), null, { timeout: 2000 }).catch(() => {});
+  check(`${tag}: a prompt can be copied`, (await copyBtn.getAttribute("data-done")) === "" && (await copyBtn.innerText()).includes("Copied"));
   if (SHOTS) await mcp.screenshot({ path: `${SHOTS}/features-mcp-section-${width}${still ? "-still" : ""}.png` });
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/features-top-${width}${still ? "-still" : ""}.png` });
 
   // A hash opens a card directly.
+  await page.goto(`${BASE}/welcome`, { waitUntil: "networkidle" });
   await page.goto(`${BASE}/features#mcp`, { waitUntil: "networkidle" });
-  check(`${tag}: /features#mcp opens the MCP card`, (await player.evaluate((d) => d.open)) && (await player.getAttribute("data-feature")) === "mcp");
+  check(`${tag}: a fresh load of /features#mcp opens the MCP card on step 1, with a Sample badge`, (await player.evaluate((d) => d.open)) && (await player.getAttribute("data-feature")) === "mcp" && (await body.getAttribute("data-step")) === "0" && (await player.locator(".ft-stage-sample").count()) === 1);
+  await page.getByTestId("feature-try").click();
+  await page.waitForURL(/\/settings\?demo=1#connections/, { timeout: 10000 }).catch(() => {});
+  check(`${tag}: the MCP try link opens Settings, Connections, on the demo`, /\/settings\?demo=1#connections$/.test(page.url()), page.url());
 
   // Welcome: the More section and the link.
   await page.goto(`${BASE}/welcome`, { waitUntil: "networkidle" });

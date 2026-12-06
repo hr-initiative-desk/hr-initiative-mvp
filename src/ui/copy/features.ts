@@ -1,6 +1,6 @@
 // Features page copy (/features). Read only by that page and the welcome strip that links to it (D483 pattern).
-// Honest by rule: every card shows something that is on main today (check docs/CHANGELOG.md and the code). Numbers in a
-// scene are made up and say "Sample". Never promise undo of an approval. No dashes. Never name the plant art's image tool.
+// Honest by rule: every card shows something that is on main today (check docs/CHANGELOG.md and the code). Everything in
+// a scene is made up, and every stage carries a Sample badge. Never promise undo of an approval. No dashes. Never name the plant art's image tool.
 export type FeatureId = "dial" | "mcp" | "sources" | "agent" | "room" | "brief" | "roi" | "followups" | "documents" | "desktop" | "reminders";
 export type Feature = {
   id: FeatureId;
@@ -25,7 +25,6 @@ export const features = {
   title: "Everything the desk does, one card at a time",
   lede: "Press a card and it plays through in a few steps. Each one ends with a link to the real thing in the demo desk, no sign in.",
   play: "Play",
-  playLabel: (title: string) => `Play: ${title}`,
   sample: "Sample",
   player: {
     close: "Close",
@@ -44,12 +43,12 @@ export const features = {
       line: "Suggest, Fill in or Auto. A risk heat map decides what may land by itself, and Sprig does the routine work with Stop.",
       steps: [
         "Suggest: the desk proposes each card. Nothing lands by itself.",
-        "Fill in: a blank owner or date is filled from the notes and marked AI filled. You still say yes.",
+        "Fill in: a blank owner is suggested from People, who owns that area, and a blank date from the meeting date. Each is marked AI filled with its reason. You still say yes.",
         "Auto: a complete, routine card lands after an 8 second hold. Stop is there the whole time.",
         "The heat map: sealed, one person, flagged, from another app and anything sent out always wait for a person.",
       ],
-      tryHref: "/?demo=1", tryLabel: "Open Today with Sprig",
-      note: "AI can make mistakes, so Auto shows in red. A card on the board cannot be un-approved yet, so the hold with Stop is the way to stop one.",
+      tryHref: "/intake?demo=1", tryLabel: "Try Auto in Intake",
+      note: "On the demo, set AI help to Auto and read new notes in Intake to see the hold; the demo's own sample meetings always wait. AI can make mistakes, so Auto shows in red. A card on the board cannot be un-approved yet, so the hold with Stop is the way to stop one.",
     },
     {
       id: "mcp", kicker: "MCP server", title: "Ask your desk from Claude",
@@ -58,11 +57,11 @@ export const features = {
         "You ask Claude a plain question about your week.",
         "Claude calls the desk's whats_waiting_on_me tool. Only shared cards come back.",
         "The answer quotes the notes behind each card, and says sealed work stays in the desk.",
-        "Paste notes and ask for a dry run: the desk shows what it would propose and how many items it would seal, and saves nothing.",
+        "Paste notes and ask for a dry run: the desk shows what it would propose and how many items it would seal, and saves nothing. This needs a connection made with Read and propose.",
         "A real propose waits under Needs your yes. Nothing reaches the board until a person approves.",
       ],
       tryHref: "/settings?demo=1#connections", tryLabel: "See Connect Claude or ChatGPT",
-      note: "Connecting an app needs a signed in desk. Proposals from an app never land by themselves, at any AI help level.",
+      note: "Connecting an app needs a signed in desk. Read only is the default; pick Read and propose to let it suggest cards. Proposals from an app never land by themselves, at any AI help level.",
     },
     {
       id: "sources", kicker: "Meeting sources", title: "Meetings from Granola and Tactiq",
@@ -82,8 +81,8 @@ export const features = {
       steps: [
         "Ask by voice or type: what is late this week?",
         "A plain question is answered right away from the shared board, and read aloud if you like.",
-        "Hand it a job, like getting open enrollment back on track. The agent plans steps: move, link, draft a check in.",
-        "Each step waits for your click, or Approve all does them in one press. Undo all puts the moves back, as new events in the history.",
+        "Hand it a job, like getting open enrollment back on track. The agent plans moves and links, and drafts a check in for you to send.",
+        "At Suggest and Fill in each move waits for your yes, or Approve all does them in one press. At Auto it applies moves on shared cards by itself, with one Undo. Check ins are yours to copy and send.",
       ],
       tryHref: "/?demo=1", tryLabel: "Open the Desk on Today",
       note: "The Desk never reads sealed work and never talks about how someone is doing. Asking by voice works in Chrome, Edge and Safari.",
@@ -122,7 +121,7 @@ export const features = {
         "Desk insights show whether work moves faster. Desk totals only, never a person.",
       ],
       tryHref: "/settings?demo=1#usage", tryLabel: "Open Usage and cost",
-      note: "The numbers in this card are sample numbers. The demo shows sample panels too; a signed in desk shows its own.",
+      note: "The numbers in this card are sample numbers. Time saved and the other insights sit next door in Desk insights. The demo shows sample panels too; a signed in desk shows its own.",
     },
     {
       id: "followups", kicker: "Follow ups", title: "Kind nudges for late work",
@@ -138,7 +137,7 @@ export const features = {
     },
     {
       id: "documents", kicker: "Documents", title: "Real documents from a card",
-      line: "A policy card offers a policy acknowledgment, an SOP or a checklist: full pages with sections and signature blocks.",
+      line: "A card is offered only the documents its words fit, such as a policy, an acknowledgment or a checklist: full pages with sections and signature blocks.",
       steps: [
         "Open a card that needs a document. The desk offers only documents people read, follow or sign.",
         "Pick one and it drafts a full layout: title block, facts table, numbered sections.",
@@ -178,10 +177,9 @@ export const features = {
     dial: {
       levels: ["Suggest", "Fill in", "Auto"],
       card: "Send the updated benefits FAQ",
-      owner: "Priya", due: "Fri",
+      owner: "Priya", due: "Fri", blank: "No owner yet",
       waiting: "Waits for your yes",
       filled: "AI filled",
-      holding: (s: number) => `Lands in ${s}`,
       stop: "Stop",
       landed: "On the board",
       warn: "AI can make mistakes.",
@@ -191,17 +189,17 @@ export const features = {
         { name: "High", body: "One person, flagged, from another app, anything sent out", at: "Always waits" },
         { name: "Critical", body: "Sealed work", at: "Always waits" },
       ],
-      sprig: ["I will propose. You decide.", "I filled the owner from the notes.", "Routine and complete, so I am landing it.", "These always wait for you."],
+      sprig: ["I will propose. You decide.", "I suggested an owner from People.", "Routine and complete, so I am landing it.", "These always wait for you."],
     },
     mcp: {
-      you: "You", app: "Claude",
+      app: "Claude",
       ask: "What is waiting on me this week?",
       tool: "whats_waiting_on_me",
       answer: ["Needs your yes: 2 proposals.", "Your cards others are waiting on:", "Send the updated benefits FAQ, Priya, due Fri", "From the notes: \"Priya will send the updated benefits FAQ by Friday.\""],
       sealed: "Sealed cards are never shared with connected apps.",
       ask2: "Propose cards from these notes, dry run.",
       tool2: "propose_items, dry_run",
-      dry: ["Dry run, nothing saved. 2 proposals would be shared, and 1 would be sealed.", "Book the enrollment kickoff room (no owner yet)", "Publish the open enrollment calendar (Lee)"],
+      dry: ["Dry run, nothing saved. 2 proposals would be shared, and 1 would be sealed.", "Send the updated benefits FAQ (Priya), due Fri", "Book the enrollment kickoff room (no owner yet)"],
       waits: "2 proposals now wait for a yes in the desk. Nothing is on the board until a person approves.",
     },
     sources: {
@@ -222,15 +220,16 @@ export const features = {
       answer: "2 cards are late: Publish the enrollment calendar (Lee) and Send the benefits FAQ (Sam).",
       speaking: "Speaking",
       job: "Get open enrollment back on track",
-      steps: ["Move Publish the enrollment calendar to In progress", "Link Book the kickoff room to the calendar", "Draft a check in to Lee"],
-      approve: "Approve", approveAll: "Approve all 3", undoAll: "Undo all 3",
+      steps: ["Move Publish the enrollment calendar to In progress", "Link Book the kickoff room to the calendar"],
+      draftHead: "Check in drafts, for you to send", draft: "Check in to Lee about the enrollment calendar", copyDraft: "Copy draft",
+      approve: "Approve", approveAll: "Approve all 2", undoAll: "Undo all 2",
       done: "Done",
     },
     followups: {
       card: "Publish the enrollment calendar", late: "Late by 2 days", to: "To Lee",
       draft: "Hi Lee, a quick check on the enrollment calendar. From Monday's notes: \"Lee will publish the enrollment calendar on Monday.\" Anything I can help with?",
       tones: ["Warm", "Brief", "Formal"], ways: ["Email", "Chat"],
-      approveAll: "Approve all 2", ready: "Ready for you to send",
+      approveAll: "Approve all 2", approved: "Approved", ready: "Ready for you to send",
       copyBtn: "Copy", mail: "Open in mail",
       never: "Nothing is sent by the desk.",
     },
@@ -241,7 +240,7 @@ export const features = {
         { who: "Priya", text: "Let's book the kickoff room for Wednesday." },
       ],
       send: "Send 3 lines to the desk",
-      intake: "Intake", titleLabel: "Title", title: "Open enrollment sync", projectLabel: "Project", project: "Open enrollment",
+      intake: "Intake", titleLabel: "Title", title: "Benefits planning", projectLabel: "Project", project: "Benefits",
       landed: "On the board", waits: "Waits for you",
       cards: [
         { title: "Publish the enrollment calendar", meta: "Lee, Mon", lands: true },
@@ -252,7 +251,7 @@ export const features = {
     brief: {
       time: "Monday, 8:00 AM",
       channel: "#people-team",
-      bot: "HR Initiative Desk", app: "App",
+      bot: "HR Initiative Desk", app: "App", ava: "HR", at: "8:00 AM",
       head: "The Monday Brief",
       counts: ["2 overdue", "5 due this week", "3 in progress", "1 with no owner yet"],
       line: "Send the updated benefits FAQ, Priya, due Fri",
@@ -280,8 +279,9 @@ export const features = {
     },
     documents: {
       card: "Roll out the remote work policy", offer: "Documents for this card",
-      kinds: ["Policy acknowledgment", "Policy", "Checklist"],
-      docTitle: "Remote Work Policy Acknowledgment",
+      kinds: ["Policy"],
+      docTitle: "Remote Work Policy",
+      facts: [{ k: "Policy", v: "Remote work" }],
       sections: ["1. Purpose", "2. Who this covers", "3. The rule", "4. Signature"],
       filled: "Filled from the card", typed: "You type this",
       page: "Page 1 of 4",
@@ -302,7 +302,7 @@ export const features = {
         { title: "Send the updated benefits FAQ", when: "Due now" },
         { title: "Publish the enrollment calendar", when: "Due now" },
       ],
-      ics: "Download .ics", mine: "My due dates (.ics)",
+      mine: "My due dates (.ics)",
       cal: "Your calendar",
     },
   },
@@ -310,7 +310,7 @@ export const features = {
   // The MCP showcase below the cards: the real tools and the slash command workflows, with prompts to copy.
   mcp: {
     title: "Commands to try in Claude",
-    lede: "Once the desk is connected, type these in Claude. Every tool returns shared cards only, and every workflow ends with a draft, never a send.",
+    lede: "Once the desk is connected, type these in Claude. Every tool returns shared cards only, and every workflow ends with a draft or proposals that wait for a person, never a send.",
     toolsHead: "Tools the desk offers",
     tools: [
       { name: "whats_waiting_on_me", body: "Proposals that need your yes, and cards that wait on yours." },
@@ -318,7 +318,7 @@ export const features = {
       { name: "search_board", body: "Find shared cards by any word in the title, owner or source quote." },
       { name: "get_item", body: "One card with its quote, what it waits on and what waits on it." },
       { name: "monday_brief", body: "The weekly status brief as plain text. Nothing is sent." },
-      { name: "propose_items", body: "Read notes and suggest cards. Try dry_run first: nothing is saved." },
+      { name: "propose_items", body: "Read notes and suggest cards. Try dry_run first: nothing is saved. Needs a connection made with Read and propose." },
     ],
     promptsHead: "Things to say",
     prompts: [
@@ -326,9 +326,10 @@ export const features = {
       "What is overdue on the whole desk? Quote the notes for each card.",
       "Search my desk for anything about open enrollment.",
       "Give me the Monday brief from my desk.",
-      "Read these notes and propose cards, as a dry run: Priya will send the updated benefits FAQ by Friday. Someone should book the enrollment kickoff room.",
+      "Read these notes and propose cards, as a dry run: Priya will send the updated benefits FAQ by Friday. Someone should book the enrollment kickoff room. Marcus asked about Ana's leave paperwork.",
     ],
     workflowsHead: "Slash commands",
+    workflowsNote: "In Claude on the web and the desktop app, pick these from the desk's connector menu. In Claude Code, type them as /mcp__ followed by the server name and the command, for example /mcp__hrdesk__monday_email if you named the desk hrdesk.",
     workflows: [
       { name: "monday_email", body: "Drafts the weekly status email from shared cards." },
       { name: "project_status", body: "A status update for one project: done, in progress, blocked, missing an owner." },

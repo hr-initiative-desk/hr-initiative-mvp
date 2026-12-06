@@ -62,7 +62,7 @@ export default function FeaturesPage() {
             const Icon = ICONS[x.id];
             return (
               <li key={x.id} style={{ ["--i" as string]: i }}>
-                <button type="button" className="ft-tile" data-testid={`feature-card-${x.id}`} aria-haspopup="dialog" aria-label={F.playLabel(x.title)} onClick={() => show(x.id)}>
+                <button type="button" className="ft-tile" data-testid={`feature-card-${x.id}`} aria-haspopup="dialog" onClick={() => show(x.id)}>
                   <span className="ft-tile-top">
                     <span className="ft-ico"><Icon size={22} aria-hidden /></span>
                     <span className="ft-kick">{x.kicker}</span>

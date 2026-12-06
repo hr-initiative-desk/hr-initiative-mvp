@@ -121,7 +121,8 @@ export const welcome = {
     brief: {
       head: "The Monday brief posts itself",
       body: "Every Monday at 8 AM, by email or in a Slack channel a desk owner connects. Shared cards only, sealed work never read.",
-      channel: "people-team", bot: "HR Initiative Desk", app: "App", time: "8:00 AM",
+      channel: "people-team", bot: "HR Initiative Desk", app: "App", ava: "HR", time: "8:00 AM",
+      label: "Sample Slack post in people-team: The Monday Brief. 2 overdue, 5 due this week, 1 with no owner yet. Shared cards only. Sealed work is never read.",
       post: "The Monday Brief", counts: ["2 overdue", "5 due this week", "1 with no owner yet"],
       mail: "Also by email, to the address an owner types.",
       sealed: "Shared cards only. Sealed work is never read.",
@@ -130,6 +131,7 @@ export const welcome = {
     mcp: {
       head: "Ask your desk from Claude",
       body: "Connect the desk over MCP and ask in plain words. Apps only see shared cards, and anything they propose waits for a person.",
+      app: "Claude", sample: "Sample",
       ask: "What is waiting on me this week?",
       tool: "whats_waiting_on_me",
       answer: "Needs your yes: 2 proposals. Send the updated benefits FAQ, Priya, due Fri.",
