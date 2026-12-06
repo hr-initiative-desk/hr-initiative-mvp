@@ -11,7 +11,7 @@ Deadline: Sun Dec 6, 10:00 AM ET. Team target: submit by 9:30 AM ET.
 | For judges (walkthrough in order, and what a sign in adds) | https://hr-initiative-mvp.vercel.app/judges | Live once merged |
 | Live demo (open, no sign in) | https://hr-initiative-mvp.vercel.app/?demo=1 | Live |
 | Code | https://github.com/hr-initiative-desk/hr-initiative-mvp | Public |
-| Loom walkthrough (2 to 3 minutes) | [Mo pastes the new Loom link here after recording] | The Dec 5 Loom is retired: it predates the AI help dial, Sprig and MCP. Script: `docs/DEMO_SCRIPT.md` |
+| Loom walkthrough, 2 min 58 s | https://www.loom.com/share/42f086d123684d82ad86142087db9ca6 | Recorded Sun Dec 6 on the live guest demo, AI narration. Covers the AI help dial, Granola and Tactiq, the core flow, the sealed lane, the desk agent, view as a colleague and MCP. Script: the HRID Loom plan doc |
 | Deck, 8 slides | https://docs.google.com/presentation/d/1SQxb4uNz1HPSFjCTtLstcqkKGM50Qs7L2axXxb0A8j0/edit?usp=sharing | PDF copy in `docs/deck/`, exported Sat Dec 5. Slides may need a refresh for Sprig, the dial and MCP |
 | Landing page | https://hr-initiative-mvp.vercel.app/welcome | The playable desk, in one page |
 | Features page | https://hr-initiative-mvp.vercel.app/features | Every feature as a card you can play |
