@@ -11,6 +11,7 @@ import { DrawerFollowup } from "@/components/desk/FollowupsPanel";
 import { DrawerDocuments } from "@/components/desk/Documents";
 import { DrawerDeadline } from "@/components/desk/Deadlines";
 import { CardBasics } from "@/components/desk/CardBasics";
+import { DrawerReminders } from "@/components/desk/Reminders";
 import { useNow } from "@/components/desk/useNow";
 import { ProjectDot, projectLabel } from "@/components/desk/Projects";
 import { AreaSelect, Button, Chip, Field, Quote } from "@/ui/kit";
@@ -71,6 +72,7 @@ export default function ItemDrawer() {
           </div>
           {!item.sealed && item.status !== "done" ? <DrawerDeadline key={item.id} item={item} /> : null}
           <CardBasics key={`basics:${item.id}`} item={item} />
+          <DrawerReminders key={`remind:${item.id}`} item={item} />
           <Field label={copy.areas.label} hint={item.createdBy === desk.actor.id || desk.role === "owner" ? undefined : copy.areas.whoCanChange}>
             <AreaSelect id="drawer-area" value={item.hrFunction} custom={desk.areas} disabled={desk.pending.has(`i:${item.id}`) || (item.createdBy !== desk.actor.id && desk.role !== "owner")} onChange={(v) => { void desk.setArea(item, v); }} />
           </Field>

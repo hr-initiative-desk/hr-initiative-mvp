@@ -760,6 +760,10 @@ html { scrollbar-color: var(--scroll-thumb) var(--scroll-track); scrollbar-width
   [data-rail], .bg-rail { scrollbar-color: auto; }
 }
 
+/* Reminders: the bell rings once when something is due (Reminders.tsx). */
+@keyframes reminder-ring { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(14deg); } 30% { transform: rotate(-12deg); } 45% { transform: rotate(8deg); } 60% { transform: rotate(-5deg); } 75% { transform: rotate(2deg); } }
+.reminder-ring { transform-origin: 50% 10%; animation: reminder-ring 900ms ease-in-out 2; }
+@media (prefers-reduced-motion: reduce) { .reminder-ring { animation: none; } }
 /* Sitemap and other short lists (after Talent Brand Studio): rows arrive one at a time, 40 ms apart up to the eighth, and an
    arrow leans toward where its link goes. Opacity and a small rise only, no fill after: a transform left on a row would trap
    any fixed dialog opened inside it. Off under reduced motion. */
