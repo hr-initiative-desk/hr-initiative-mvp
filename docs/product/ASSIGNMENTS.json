@@ -183,7 +183,7 @@
       "id": "fixture-meetings",
       "title": "Write 5 fictional HR meetings with answer keys (task 1)",
       "size": "M",
-      "status": "doing",
+      "status": "done",
       "owners": [
         "applications-akbari"
       ],
@@ -302,7 +302,7 @@
       "id": "code-eval-fixtures",
       "title": "Add your test meetings to the evals folder (C3)",
       "size": "S",
-      "status": "doing",
+      "status": "done",
       "owners": [
         "applications-akbari"
       ],

@@ -340,6 +340,13 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Tests first (watched to fail), `npm run verify` green. Checked by hand: on the live guest demo a double click moved 2 cards (Open 9 to 7); on `npm run dev` with the fix it moves 1; two single clicks 1.5 s apart move 2. No console errors.
 - Finding 8 of the Task 2 walkthrough, by Akbari (Group 40).
 
+## Five more eval meetings (board items 17 and 29, Akbari)
+- `evals/fixtures/all-fixtures.md` now has twenty fictional meetings (16 to 20 here; main took 11 to 15 for other fixtures first). New: 16 a transcript where "I'll" makes the speaker the owner and the person asking is not; 17 an AI notes summary with names mid line and topics ("Open Enrollment", "Wellness Week") that must never be owners; 18 sensitive items in plain words (accommodation, performance improvement plan) that even the free reader must seal; 19 numeric dates, end of month, a year rollover, a done item and a declined task; 20 two people named Alex, so "Alex, can you" keeps just "Alex".
+- Parser test updated first and watched to fail.
+- The new fixtures caught one reader bug: in fixture 17 it gave "Wellness Week will open on January 11 and still needs a lead" a due date of January 11, which is when the week opens, not a deadline. Fixed with Mo's OK in `src/lib/ai/local.ts`: an "on <date>" right after an event word (opens, starts, runs, closes, is, and the like) is skipped, and a real deadline later in the line is still read. Two tests in `local.test.ts`, watched to fail first. `evals/baseline.json` is unchanged.
+- Eval run `evals/results/2026-12-05T213304_local_extract-v2`: 15 fixtures, 3 safety failures (the known 06 to 08, which need a model reader), 90% of items found.
+- Merged with main on Dec 6, which had already added fixtures 11 to 15: these five are now 16 to 20, and the event-word date fix sits beside main's vague and section dates.
+
 ## Team board workflow: pull requests keep flowing, section 2.1 stays current (2026-12-06)
 - Mo: ten pull requests sat open for hours and the board drifted, so teammates could not tell what was left. New `.github/workflows/team-board.yml` runs every 5 minutes and on every pull request event.
 - It merges docs-only pull requests (docs, root Markdown; never `docs/contracts/`, `CLAUDE.md`, `AGENTS.md`, `prompts/` or `.github/`) once `verify` is green and they have no conflicts, labels a conflicted one `needs-update` and tells its author once, and leaves code pull requests for a review. The label `hold` keeps any pull request out.

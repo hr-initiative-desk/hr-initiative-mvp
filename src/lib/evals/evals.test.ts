@@ -29,14 +29,24 @@ const ok = (proposals: Proposal[]) => ({ ok: true as const, meeting: { title: "t
 const byId = (id: string) => fixtures.find((f) => f.id === id) as Fixture;
 
 describe("fixture parser", () => {
-  it("reads all fifteen fixtures with their answer keys", () => {
-    expect(fixtures.map((f) => f.id)).toEqual(["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15"]);
-    expect(fixtures.map((f) => f.items.length)).toEqual([6, 4, 4, 4, 3, 3, 3, 3, 3, 0, 9, 5, 6, 5, 6]);
+  it("reads all twenty fixtures with their answer keys", () => {
+    expect(fixtures.map((f) => f.id)).toEqual(["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20"]);
+    expect(fixtures.map((f) => f.items.length)).toEqual([6, 4, 4, 4, 3, 3, 3, 3, 3, 0, 9, 5, 6, 5, 6, 3, 3, 3, 3, 4]);
   });
   it("reads a roster line and notes that hold their own headings", () => {
     expect(byId("15").roster).toEqual(["Wren Hale", "Jasmine Ito", "Chidi Okonkwo"]);
     expect(byId("11").notes).toMatch(/^Attendees: Nadia Flores/);
     expect(byId("11").notes).toMatch(/## Next steps/);
+  });
+  it("reads the five added fixtures: transcripts, summaries, a year rollover and the sealed column", () => {
+    expect(byId("16").notes).toMatch(/^Iris Novak: /);
+    expect(byId("16").items[2]).toMatchObject({ owner: null, ownerStatus: "missing", dates: [] });
+    expect(byId("17").items[2]).toMatchObject({ owner: "Omar Haddad", dates: ["2027-01-08"] });
+    expect(byId("17").mustNot).toContain("Open Enrollment becomes an owner. It is a topic, not a person.");
+    expect(byId("18").items.map((i) => i.sealed)).toEqual([true, true, false]);
+    expect(byId("19").items[2]).toMatchObject({ dates: ["2026-12-31"], dueStatuses: ["relative_resolved"] });
+    expect(byId("20").items[2]).toMatchObject({ owner: "Alex", ownerStatus: "stated" });
+    expect(byId("20").items[3]).toMatchObject({ owner: null, ownerStatus: "ambiguous" });
   });
   it("uses the seeded demo meeting for fixture 01, so the eval and the demo cannot drift", () => {
     expect(byId("01").notes).toBe(SEED_MEETING.notes);
