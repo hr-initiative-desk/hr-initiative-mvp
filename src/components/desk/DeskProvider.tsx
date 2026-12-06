@@ -84,6 +84,27 @@ export type LiveSource = {
   briefMail?: DeskBriefMail;
   /** The weekly Monday brief in Slack (convex/briefSlack.ts). The server checks the owner role on every call. */
   briefSlack?: DeskBriefSlack;
+  /** SaaS company accounts (convex/accounts.ts), only when NEXT_PUBLIC_COMPANIES is on. The server checks every call. */
+  company?: DeskCompany;
+};
+
+export type AccountRole = "owner" | "admin" | "member";
+export type AccountInvite = { id: string; role: "member" | "admin"; deskId: string; deskName: string; createdAt: number; expiresAt: number };
+export type DeskCompany = {
+  accountId: string;
+  accountName: string;
+  role: AccountRole;
+  accounts: { id: string; name: string; region: "us" | "eu"; role: AccountRole }[];
+  desks: { id: string; name: string; role: "owner" | "member" }[];
+  switchDesk(deskId: string): void;
+  switchAccount(accountId: string): void;
+  createDesk(name: string): Promise<void>;
+  createAccount(name: string, deskName: string, region: "us" | "eu"): Promise<void>;
+  people(): Promise<{ userId: string; name: string; role: AccountRole }[]>;
+  invites(): Promise<AccountInvite[]>;
+  /** Returns the join link to share. */
+  createInvite(deskId: string, role: "member" | "admin"): Promise<string>;
+  revokeInvite(inviteId: string): Promise<void>;
 };
 
 export type BriefSlackLog = { id: string; kind: "scheduled" | "now" | "off"; status: "pending" | "sent" | "dry_run" | "failed" | "off"; label: string; cards: number; held: number; at: string };

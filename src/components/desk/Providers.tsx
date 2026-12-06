@@ -8,7 +8,8 @@ import { useConvexAuth } from "convex/react";
 import { makeFunctionReference } from "convex/server";
 import { convexClient } from "@/components/ConvexClerk";
 import { createConvexRepo, type Transport } from "@/lib/data/convex";
-import { backendMode } from "@/lib/config";
+import { backendMode, companiesMode } from "@/lib/config";
+import CompanyDeskProvider from "@/components/company/CompanyDeskProvider";
 import { DeskCore, markDemoNext, type MyNameResult, type BriefMailSetup, type BriefSlackSetup, type DeskInfo, type DeskPerson, type LiveSource, type McpCall, type McpToken, type Notice } from "./DeskProvider";
 import { copy } from "@/ui/copy";
 import { invites as inviteCopy } from "@/ui/copy/invites";
@@ -148,6 +149,8 @@ function LiveDeskProvider({ children }: { children: ReactNode }) {
 }
 
 export default function DeskProvider({ children }: { children: ReactNode }) {
+  // SaaS company accounts (F1 part 2) replace the shared demo desk only when NEXT_PUBLIC_COMPANIES=1.
+  if (companiesMode) return <CompanyDeskProvider>{children}</CompanyDeskProvider>;
   if (backendMode) return <LiveDeskProvider>{children}</LiveDeskProvider>;
   return <DeskCore live={null}>{children}</DeskCore>;
 }

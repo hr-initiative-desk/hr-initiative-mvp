@@ -56,6 +56,14 @@ dev:cloud does not push functions. To run your branch's backend there, also run 
 
 `NEXT_PUBLIC_COMPANIES=1` (on in both templates) shows the company screens: create your company, pick a desk, invite people. Without it the app behaves like production today: everyone joins the shared demo desk.
 
+How to try it with two people:
+1. Sign in. With no company yet you see **Set up your company**: name it, name the first desk, pick US or EU.
+2. Open **Company settings** (under the company name on the left rail). Make an invite link for a desk.
+3. Open the link in a private window and sign in as a second person. They join that company and desk.
+4. Add a second desk, switch between desks from the rail, or start another company.
+
+Not yet in company mode (they still work on the shared demo desk only, so they are hidden or may not work): the owner panels in Settings (desk rename, reset, team email invites), the Monday brief by email and Slack, calling people from the Live room, and connecting Claude or ChatGPT through the sign-in prompt (connecting with a token in Settings works).
+
 ## If something fails
 
 - `The local Convex database did not start`: another copy may be running. Stop it (`pkill -f convex-local-backend`) and try again.
