@@ -390,7 +390,8 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
 :root[data-text="125"] { font-size: 125%; }
 :root[data-text="150"] { font-size: 150%; }
 /* With bigger text a long chip may wrap onto a second line instead of running past the edge of its card. */
-:root[data-text] [data-chip] { white-space: normal; }
+:root[data-text] button { white-space: normal; max-width: 100%; }
+:root[data-text] [data-chip], :root[data-text] [data-chip] > span, [data-chip].whitespace-normal > span { white-space: normal; overflow: visible; text-overflow: clip; }
 
 /* The Desk: a chip or number pops once when it lands; three bars move while the desk is talking. Off under reduced motion. */
 @keyframes desk-pop { 0% { transform: scale(.85); opacity: .4; } 60% { transform: scale(1.06); opacity: 1; } 100% { transform: none; } }
@@ -637,11 +638,11 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
   --role-i-ink: #e6e6e6;
 }
 
-/* Containment: a grid item may shrink below its content. Without this a grid with no column template (`grid gap-2`) sizes its one
+/* Containment: in a grid with no column template, an item may shrink below its content. Without this (`grid gap-2`) the grid sizes its one
    track to the longest nowrap row, and the rows push out of their card when the window is narrow (Mo, Dec 6: Documents rows on a
    laptop with a side panel open). In the base layer with zero specificity, so any min-w utility still wins. */
 @layer base {
-  :where(.grid) > * { min-width: 0; }
+  :where(.grid:not([class*="grid-cols"])) > * { min-width: 0; }
 }
 
 /* Thumb targets: on a touch screen or a phone-width window, every button, select, text field, summary and standalone link

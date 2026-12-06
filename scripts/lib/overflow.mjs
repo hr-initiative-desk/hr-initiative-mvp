@@ -28,7 +28,7 @@ export function findOverflow({ touch = false, tolerance = 1 } = {}) {
     return parts.join(" > ");
   };
   const text = (el) => (el.innerText || el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 60);
-  // The content box of the parent: its border box minus borders and padding.
+  // The inside edge of the parent: its border box minus its borders (running into the padding is fine; past the border is not).
   const inner = (p) => {
     const r = p.getBoundingClientRect(); const s = getComputedStyle(p);
     return { left: r.left + parseFloat(s.borderLeftWidth), right: r.right - parseFloat(s.borderRightWidth) };
@@ -68,9 +68,9 @@ export function findOverflow({ touch = false, tolerance = 1 } = {}) {
     let reported = false; for (let n = p; n; n = n.parentElement) if (seen.has(n)) { reported = true; break; }
     if (reported) continue;
     const range = document.createRange(); range.selectNodeContents(t);
-    const r = range.getBoundingClientRect(); const b = p.getBoundingClientRect();
+    const r = range.getBoundingClientRect(); const b = inner(p);
     const over = Math.max(r.right - b.right, b.left - r.left, r.right - vw);
-    if (over > tolerance + 1) { seen.add(p); out.escapes.push({ where: `${name(p)} (text)`, text: t.textContent.trim().slice(0, 60), over: Math.round(over), w: Math.round(r.width), parentW: Math.round(b.width) }); }
+    if (over > tolerance + 1) { seen.add(p); out.escapes.push({ where: `${name(p)} (text)`, text: t.textContent.trim().slice(0, 60), over: Math.round(over), w: Math.round(r.width), parentW: Math.round(b.right - b.left) }); }
   }
   if (touch) {
     for (const el of document.body.querySelectorAll("button, [role=button], select, summary, a[href], input:not([type=checkbox]):not([type=radio]):not([type=hidden])")) {

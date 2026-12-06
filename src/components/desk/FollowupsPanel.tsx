@@ -60,7 +60,7 @@ function save(scope: string, k: Kept) {
 /* ---------- Small shared pieces ---------- */
 export function Toggle<T extends string>({ label, value, options, names, onChange, disabled }: { label: string; value: T; options: readonly T[]; names: Record<T, string>; onChange: (v: T) => void; disabled?: boolean }) {
   return (
-    <div role="group" aria-label={label} className="flex items-center gap-2">
+    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-2">
       <span className="text-sm font-medium text-muted">{label}</span>
       <span className="inline-flex gap-1">
         {options.map((o) => <Button key={o} size="sm" aria-pressed={value === o} disabled={disabled} onClick={() => onChange(o)}>{names[o]}</Button>)}
@@ -285,7 +285,7 @@ export default function FollowupsPanel({ now }: { now: Date }) {
             <MoonStar size={18} aria-hidden className="text-muted" />
             <h3 className="font-semibold text-ink">{c.overnight.title}</h3>
             <Chip tone={kept.on ? "ok" : "neutral"}>{kept.on ? c.overnight.on : c.overnight.off}</Chip>
-            <span className="ml-auto flex gap-1.5">
+            <span className="ml-auto flex flex-wrap gap-1.5">
               {kept.on ? <Button size="sm" variant="ghost" icon={RotateCcw} onClick={prep}>{c.overnight.runNow}</Button> : null}
               <Button size="sm" onClick={() => update((k) => ({ ...k, on: !k.on }))}>{kept.on ? c.overnight.turnOff : c.overnight.turnOn}</Button>
             </span>
