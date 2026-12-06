@@ -633,3 +633,11 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
   .run-glide { transform: none; }
   .run-fill { transition: none; }
 }
+
+/* Pop out Sprig call-out (src/components/desk/SprigPromo.tsx). Two allowed exceptions to "motion only says what changed": a short
+   entrance for the card, and a soft ring on the header button that pulses three times and stops. Both off under reduced motion. */
+@keyframes sprig-attn-ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--laurel) 60%, transparent); } 100% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--laurel) 0%, transparent); } }
+@media (prefers-reduced-motion: no-preference) {
+  .sprig-promo { animation: fadein .32s cubic-bezier(.2,.7,.2,1) both; }
+  .sprig-attn { animation: sprig-attn-ring 1.4s ease-out 3; }
+}

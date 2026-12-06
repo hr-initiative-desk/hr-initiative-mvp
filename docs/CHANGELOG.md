@@ -400,3 +400,10 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - v4 takes no speed setting and only stability steps 0, 0.5 or 1, so it gets 0.5 and the speed knob applies only to the older models.
 - Cost: same 1 credit per character as Multilingual v2 (measured); the cue adds about 10 characters per line.
 - `/api/speak` audio now carries `x-sprig-voice: <voice id>/<model>` so a live check can confirm the voice without listening.
+
+## Pop out Sprig gets the spotlight (2026-12-06)
+- A call-out card on Today for guests and new signed-in people: Sprig, "Meet Sprig. Pop him out and he floats over your other windows.", one plain line on what he does, and a primary **Pop out Sprig** button that opens the same window as the header button. **Not now** hides it and is remembered per browser (`hrid-sprig-promo-dismissed`); a guest on `?demo=1` sees it again in each fresh session. Where the browser has no Document Picture-in-Picture it becomes a one-line hint ("Open this desk in Chrome or Edge to pop Sprig out.") with no button.
+- The header button is filled laurel (with its text label) for guests and first-time people, with a soft ring that pulses three times and stops, until Sprig has been opened once. Off under reduced motion. Two allowed exceptions to "motion only says what changed": the card's short entrance and the three-pulse cue.
+- The Tour gains a stop, third of fifteen: **Pop Sprig out**. It rings the header button, says what the window does (floats over other windows, counts only, push to talk, notes become proposals you approve, Live Room in one click) and presses nothing. It is skipped where the browser cannot pop out.
+- New `src/lib/sprig/promo.ts` (`showPromo`, `attentionOn`, 9 tests) and `src/components/desk/SprigPromo.tsx`. No new endpoint, no paid AI call, no Convex change, nothing under `supabase/`.
+- Checks: `e2e:sprig-pop` 72, `e2e:tour` 33 (new check: the stop is within the first four, rings the button, presses nothing).

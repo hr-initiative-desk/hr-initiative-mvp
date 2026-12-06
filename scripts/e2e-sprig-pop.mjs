@@ -247,6 +247,79 @@ try {
     check(`${width} px: without documentPictureInPicture the button is absent`, (await page.evaluate(() => typeof window.documentPictureInPicture)) === "undefined" && (await page.getByTestId("sprig-pop-button").count()) === 0 && (await page.getByText("Pop out Sprig").count()) === 0);
     await ctx.close();
   }
+
+  // 5. The call-out for guests and new people: card on Today, header button made prominent, dismissal, no-API hint.
+  {
+    const { ctx, page, errors } = await demo(browser);
+    const promo = page.getByTestId("sprig-promo");
+    await promo.waitFor({ timeout: 15_000 }).catch(() => {});
+    check("promo: a fresh guest sees the Pop out Sprig card on Today with Sprig on it", (await promo.count()) === 1 && (await promo.locator(".sprig").count()) === 1 && /Meet Sprig\. Pop him out and he floats over your other windows\./.test(await promo.innerText()));
+    check("promo: the card sits above the tour welcome banner", await page.evaluate(() => { const a = document.querySelector('[data-testid="sprig-promo"]'), b = document.querySelector('[aria-labelledby="welcome-title"]'); return !!a && (!b || !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)); }));
+    const hb = button(page);
+    check("promo: the header button is the filled attention style with a text label", (await hb.getAttribute("data-attention")) === "true" && (await hb.innerText()).trim() === "Pop out Sprig" && await hb.evaluate((e) => getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)" && getComputedStyle(e).animationName !== "none" && getComputedStyle(e).animationIterationCount === "3"));
+    if (SHOTS) {
+      await promo.screenshot({ path: `${SHOTS}/promo-card-1280-light.png` });
+      await page.screenshot({ path: `${SHOTS}/promo-today-1280-light.png` });
+      await page.screenshot({ path: `${SHOTS}/promo-header-1280-light.png`, clip: { x: 0, y: 0, width: 1280, height: 120 } });
+    }
+    await page.getByTestId("sprig-promo-pop").click();
+    check("promo: its button opens the same pop-out window", await page.waitForFunction(() => !!window.documentPictureInPicture.window, null, { timeout: 8000 }).then(() => true, () => false));
+    check("promo: opening Sprig drops the header button's attention style and the button says Close Sprig", (await hb.getAttribute("data-attention")) === "false" && (await hb.innerText()).trim() === "Close Sprig");
+    await hb.click();
+    await page.waitForFunction(() => !window.documentPictureInPicture.window, null, { timeout: 8000 }).catch(() => {});
+    await page.getByTestId("sprig-promo-dismiss").click();
+    check("promo: Not now hides the card", (await promo.count()) === 0);
+    check("promo: the dismissal is stored under hrid-sprig-promo-dismissed", (await page.evaluate(() => localStorage.getItem("hrid-sprig-promo-dismissed"))) === "1");
+    await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
+    await page.getByRole("link", { name: /^Intake/ }).locator("visible=true").first().waitFor({ timeout: 20_000 });
+    await page.waitForTimeout(600);
+    check("promo: after a reload without ?demo=1 the card stays dismissed", (await page.getByTestId("sprig-promo").count()) === 0);
+    await page.goto(`${BASE}/?demo=1`, { waitUntil: "networkidle" });
+    await page.waitForTimeout(600);
+    check("promo: in the same session ?demo=1 respects the dismissal", (await page.getByTestId("sprig-promo").count()) === 0);
+    // A fresh session (new context, but the old localStorage dismissal copied in) on ?demo=1 sees it again.
+    const fresh = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const fp = await fresh.newPage();
+    await fp.addInitScript(() => localStorage.setItem("hrid-sprig-promo-dismissed", "1"));
+    await fp.goto(`${BASE}/?demo=1`, { waitUntil: "networkidle" });
+    await fp.getByTestId("sprig-promo").waitFor({ timeout: 15_000 }).catch(() => {});
+    check("promo: a fresh guest session on ?demo=1 shows it again even after an old dismissal", (await fp.getByTestId("sprig-promo").count()) === 1);
+    await fresh.close();
+    check("promo: no page errors", errors.length === 0, errors[0] ?? "");
+    await ctx.close();
+  }
+  for (const [width, height, dark] of [[390, 844, false], [390, 844, true], [2560, 1440, false], [2560, 1440, true], [1280, 800, true]]) {
+    const { ctx, page } = await demo(browser, { width, height, dark });
+    const promo = page.getByTestId("sprig-promo");
+    await promo.waitFor({ timeout: 15_000 }).catch(() => {});
+    check(`promo ${width} px ${dark ? "dark" : "light"}: the card fits the screen and Pop out Sprig is reachable`, (await promo.count()) === 1 && await promo.evaluate((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.height > 0; }) && await page.getByTestId("sprig-promo-pop").isVisible());
+    if (SHOTS) {
+      await promo.screenshot({ path: `${SHOTS}/promo-card-${width}-${dark ? "dark" : "light"}.png` });
+      await page.screenshot({ path: `${SHOTS}/promo-header-${width}-${dark ? "dark" : "light"}.png`, clip: { x: 0, y: 0, width, height: width < 600 ? 460 : 120 } });
+    }
+    await ctx.close();
+  }
+  // Signed-in people are "live" mode, which a local build cannot reach; showPromo and attentionOn cover that rule in unit tests.
+  for (const [width, height] of [[1280, 800], [390, 844]]) {
+    const ctx = await browser.newContext({ viewport: { width, height } });
+    const page = await ctx.newPage();
+    await page.addInitScript(NO_PIP);
+    await page.goto(`${BASE}/?demo=1`, { waitUntil: "networkidle" });
+    const hint = page.getByTestId("sprig-promo-hint");
+    await hint.waitFor({ timeout: 15_000 }).catch(() => {});
+    check(`promo ${width} px: without documentPictureInPicture the card is a one-line browser hint with no button`, (await hint.count()) === 1 && /Chrome or Edge/.test(await hint.innerText()) && (await page.getByTestId("sprig-promo-pop").count()) === 0 && (await page.getByTestId("sprig-pop-button").count()) === 0);
+    if (SHOTS && width === 390) await page.getByTestId("sprig-promo").screenshot({ path: `${SHOTS}/promo-hint-390-light.png` });
+    await ctx.close();
+  }
+  // Reduced motion: no entrance and no pulse.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" });
+    const page = await ctx.newPage();
+    await page.goto(`${BASE}/?demo=1`, { waitUntil: "networkidle" });
+    await page.getByTestId("sprig-promo").waitFor({ timeout: 15_000 }).catch(() => {});
+    check("promo: under reduced motion neither the card nor the button animates", await page.evaluate(() => { const a = getComputedStyle(document.querySelector('[data-testid="sprig-promo"]')).animationName; const b = [...document.querySelectorAll('[data-testid="sprig-pop-button"]')].find((e) => e.getClientRects().length); return a === "none" && !!b && getComputedStyle(b).animationName === "none"; }));
+    await ctx.close();
+  }
 } finally { await browser.close(); }
 const failed = results.filter((r) => !r).length;
 console.log(`\n${results.length - failed}/${results.length} checks passed`);

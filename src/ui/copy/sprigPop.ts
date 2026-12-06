@@ -42,4 +42,16 @@ export const sprigPop = {
   quietOff: "Quiet mode is off",
   quietHint: "Pauses the status nudge, for when you share your screen.",
   quietState: { on: "On", off: "Off" },
+  // The call-out on Today for guests and new signed-in people, and the stronger header button.
+  promo: {
+    title: "Meet Sprig. Pop him out and he floats over your other windows.",
+    body: "He shows how many things need your yes (counts only, never titles), lets you talk a note that waits for your approval, and opens the Live Room in one click.",
+    button: "Pop out Sprig",
+    open: "Sprig is open in his own window",
+    dismiss: "Not now",
+    dismissLabel: "Not now, hide the Pop out Sprig tip",
+    label: "Pop out Sprig",
+    hintTitle: "Sprig can float over your other windows",
+    hint: "Open this desk in Chrome or Edge to pop Sprig out.",
+  },
 } as const;

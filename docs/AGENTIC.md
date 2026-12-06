@@ -69,10 +69,10 @@ Written 2026-12-06 for the day Mo picks this up again. One page per capability: 
 
 ## 7. Sprig: the Tour and Sprig daily
 
-- **What:** one character, two jobs, kept separate in code. The **Tour** (`Tour.tsx`, `src/lib/tour/steps.ts`, 14 stops) presents how the app works and presses nothing. **Sprig daily** (the renamed Guide mode, `Guide.tsx`, `src/lib/guide/day.ts`) walks through today's top tasks: proposals waiting, then your own late, due-soon and undated cards (max 4).
+- **What:** one character, two jobs, kept separate in code. The **Tour** (`Tour.tsx`, `src/lib/tour/steps.ts`, 15 stops; stop 3 is Pop out Sprig and is skipped where the browser has no pop-out) presents how the app works and presses nothing. **Sprig daily** (the renamed Guide mode, `Guide.tsx`, `src/lib/guide/day.ts`) walks through today's top tasks: proposals waiting, then your own late, due-soon and undated cards (max 4).
 - **Why:** Mo's rule, Dec 5. Guide v1 was jagged and did not click enough; v2 lands the hand, then talks, and "Press it for me" uses the person's own tap as the yes. The hand only makes safe moves by itself; Approve, Read and Seal wait for the person. Sealed cards are pointed at, never opened or read. The mascot idea is David Keys's; Mo picked the folder buddy design.
 - **Voice:** ElevenLabs through `/api/speak` (Multilingual v2, chosen by Mo over Flash). After Mo called the first read "extremely fast, dry and clinical" the settings became speed 0.86, stability 0.42, style 0.3, with a browser fallback. Spoken text is net-checked on client and server.
-- **Verified:** `e2e:tour` (30), `e2e:guide` (67), `e2e:voice`, a11y sweep. **Not verified:** the voice by ear, a real mic, a signed-in walk. **Open:** the idle loop motion on the presenter bends Mo's "motion only to say what changed" rule (flagged). A desktop Sprig companion spike is in `docs/handoffs/HRID_SprigDesktop_Spike_261206_EVE.md` (route chosen, installed window not tested).
+- **Verified:** `e2e:tour` (33), `e2e:guide` (67), `e2e:voice`, a11y sweep. **Not verified:** the voice by ear, a real mic, a signed-in walk. **Open:** the idle loop motion on the presenter bends Mo's "motion only to say what changed" rule (flagged). A desktop Sprig companion spike is in `docs/handoffs/HRID_SprigDesktop_Spike_261206_EVE.md` (route chosen, installed window not tested).
 
 ## 8. Suggested deadlines
 
@@ -100,3 +100,8 @@ Written 2026-12-06 for the day Mo picks this up again. One page per capability: 
 - Each capability has an `npm run e2e:<name> [url]` script that takes a deployed or local URL. Restart `next start` after a rebuild.
 - Before adding a model call: add its prompt file with a version line, list it in `outputFileTracingIncludes`, put notes only in the `<source>` envelope, validate output with Zod, run it through the sensitivity net, and give it a built-in fallback that never goes to another paid vendor.
 - Before adding anything that acts by itself: place it on the heat map first, make it stoppable and undoable, and keep Critical on a person.
+
+## 8. Pop out Sprig is the first thing a judge is shown
+- **What:** a call-out card on Today (`SprigPromo.tsx`, rule in `src/lib/sprig/promo.ts`) for guests and signed-in people: "Meet Sprig. Pop him out and he floats over your other windows." with a primary Pop out Sprig button that opens the same window as the header button. Dismiss is remembered in `localStorage` (`hrid-sprig-promo-dismissed`); a guest on `?demo=1` sees it again in each fresh session. Where the browser has no Document Picture-in-Picture (Safari, Firefox, phones) it is a one-line hint to open the desk in Chrome or Edge, with no button. The header button turns filled laurel with a ring that pulses three times (off under reduced motion) until Sprig has been opened once (`hrid-sprig-pop-seen`). The Tour's third stop rings that button and presses nothing.
+- **Why:** the pop-out is the feature a judge must try, and it was a quiet button in the header. No endpoint, no AI call, no Convex change.
+- **Verified:** `e2e:sprig-pop` (72, includes the call-out), `e2e:tour` (33), unit tests for `showPromo` and `attentionOn`. **Not verified:** a signed-in walk (the local build cannot reach live mode, the rule is unit tested), the real pop-out window.

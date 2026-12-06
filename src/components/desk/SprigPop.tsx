@@ -14,6 +14,7 @@ import { useDesk } from "@/components/desk/DeskProvider";
 import { canListen, useListen } from "@/components/desk/useVoice";
 import { Button, Chip, fieldClass } from "@/ui/kit";
 import { LAUGH_MS, LISTEN_MAX_MS, POP_SIZE, QUIET_KEY, SPRIG_PX, popStatus, speechLine, statusLabel, waitingCounts } from "@/lib/sprig/pop";
+import { POP_SEEN_KEY, attentionOn } from "@/lib/sprig/promo";
 import { sprigPop as t } from "@/ui/copy/sprigPop";
 
 type DocPip = { requestWindow(o?: { width?: number; height?: number }): Promise<Window> };
@@ -73,21 +74,42 @@ async function openPop() {
   finally { opening = false; }
 }
 const closePop = () => { pip?.close(); };
-export const togglePop = () => { if (pip) closePop(); else void openPop(); };
+export const togglePop = () => {
+  if (pip) closePop();
+  else { try { localStorage.setItem(POP_SEEN_KEY, "1"); } catch { /* private mode */ } void openPop(); }
+};
+/** True where the browser has Document Picture-in-Picture (Chrome and Edge 116+). */
+export const popSupported = () => pipApi() !== undefined;
+/** The same two facts the header button reads, for the Today call-out. */
+export const usePopSupported = () => useSyncExternalStore(noop, popSupported, () => false);
+export const usePopOpen = () => useSyncExternalStore(subscribe, () => pip !== null, () => false);
 
-/** The header button. Not rendered at all where the browser has no Document Picture-in-Picture. */
+/** The header button. Not rendered at all where the browser has no Document Picture-in-Picture. Guests and first-time people get
+ *  a filled look and a soft ring that pulses three times (off under reduced motion), until they have opened Sprig once. */
 export function PopOutSprigButton({ className = "" }: { className?: string }) {
-  const supported = useSyncExternalStore(noop, () => pipApi() !== undefined, () => false);
-  const open = useSyncExternalStore(subscribe, () => pip !== null, () => false);
+  const supported = usePopSupported();
+  const open = usePopOpen();
+  const desk = useDesk();
+  const [attn, setAttn] = useState(false);
+  useEffect(() => {
+    let seen = false;
+    try { seen = localStorage.getItem(POP_SEEN_KEY) === "1"; } catch { /* private mode: treat as new */ }
+    const demo = new URLSearchParams(window.location.search).get("demo") === "1";
+    const on = attentionOn(desk.mode, seen, demo);
+    queueMicrotask(() => setAttn(on));
+  }, [desk.mode]);
   if (!supported) return null;
+  const loud = attn && !open;
   return (
     <Button
       data-testid="sprig-pop-button"
+      data-tour="sprig-pop"
       data-state={open ? "open" : "closed"}
+      data-attention={loud ? "true" : "false"}
       icon={PictureInPicture2}
       onClick={togglePop}
       title={open ? t.closeHint : t.openHint}
-      className={`${open ? "border-laurel! bg-laurel-soft! text-laurel-ink!" : ""} ${className}`}
+      className={`${open ? "border-laurel! bg-laurel-soft! text-laurel-ink!" : ""} ${loud ? "sprig-attn border-laurel! bg-laurel! text-surface! hover:border-laurel-ink! hover:bg-laurel-ink! active:bg-laurel!" : ""} ${className}`}
     >
       {open ? t.close : t.open}
     </Button>
