@@ -122,9 +122,12 @@
       "id": "deck-8-slides",
       "title": "Draft the 8-slide deck (task 9)",
       "size": "M",
-      "status": "todo",
+      "status": "done",
       "owners": [],
-      "moscow": "Must"
+      "moscow": "Must",
+      "prs": [
+        144
+      ]
     },
     {
       "n": 13,
@@ -140,20 +143,28 @@
       "id": "judge-walkthrough",
       "title": "Judge's-eye walkthrough with a bug report (task 2)",
       "size": "S",
-      "status": "todo",
-      "owners": [],
-      "moscow": "Should"
+      "status": "doing",
+      "owners": [
+        "applications-akbari"
+      ],
+      "moscow": "Should",
+      "prs": [
+        94
+      ]
     },
     {
       "n": 15,
       "id": "phone-a11y-check",
       "title": "Phone and accessibility check (task 3)",
       "size": "S",
-      "status": "doing",
+      "status": "done",
       "owners": [
         "rickg-art"
       ],
-      "moscow": "Should"
+      "moscow": "Should",
+      "prs": [
+        147
+      ]
     },
     {
       "n": 16,
@@ -178,11 +189,14 @@
       "id": "proofread-docs",
       "title": "Proofread the README, FAQ and demo script (task 5)",
       "size": "S",
-      "status": "doing",
+      "status": "done",
       "owners": [
         "rickg-art"
       ],
-      "moscow": "Should"
+      "moscow": "Should",
+      "prs": [
+        119
+      ]
     },
     {
       "n": 19,
@@ -288,9 +302,14 @@
       "id": "code-a11y-fix",
       "title": "One small accessibility fix from your phone check (C4)",
       "size": "S",
-      "status": "todo",
-      "owners": [],
-      "moscow": "Could"
+      "status": "done",
+      "owners": [
+        "rickg-art"
+      ],
+      "moscow": "Could",
+      "prs": [
+        150
+      ]
     },
     {
       "n": 31,
@@ -609,6 +628,19 @@
       "prs": [
         151,
         153
+      ]
+    },
+    {
+      "n": 57,
+      "id": "double-click-move",
+      "title": "A double click on a move arrow moves one card (walkthrough finding 8)",
+      "size": "S",
+      "status": "doing",
+      "owners": [
+        "applications-akbari"
+      ],
+      "prs": [
+        95
       ]
     }
   ]
