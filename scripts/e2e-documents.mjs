@@ -63,6 +63,7 @@ async function run(browser, width) {
   await paper.locator("[data-slot=pay]").first().click();
   check(`${tag}: clicking a blank on the page focuses its field`, await dlg.locator("#docf-pay").evaluate((e) => e === document.activeElement));
   await dlg.locator("#docf-pay").fill("$28 an hour");
+  check(`${tag}: the demo company fills the letter, so it is never blank`, (await dlg.locator("#docf-company").inputValue()) === "Outskill International", await dlg.locator("#docf-company").inputValue());
   await dlg.locator("#docf-company").fill("Northwind Outfitters");
   check(`${tag}: typed values are marked as yours`, (await dlg.locator("[data-field=pay]").innerText()).includes("Typed by you"));
   check(`${tag}: approve turns on once required fields are filled`, await approve.isEnabled());
@@ -89,7 +90,7 @@ async function run(browser, width) {
   await paper.waitFor({ timeout: 10_000 });
   await page.waitForTimeout(900);
   const rep = await paper.innerText();
-  check(`${tag}: the status report remembers the company name`, rep.includes("Northwind Outfitters"));
+  check(`${tag}: the status report prints the desk's company name`, rep.includes("Outskill International"));
   check(`${tag}: the status report names no sealed card`, !SEALED.test(rep));
   const people = ["Sam Okafor", "Dana Reyes", "Jordan Kim", "Maya Chen", "Priya Shah", "Ravi Patel", "Elena Park"];
   check(`${tag}: the status report names no person`, !people.some((p) => rep.includes(p)));

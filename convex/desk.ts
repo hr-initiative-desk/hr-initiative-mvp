@@ -20,6 +20,7 @@ import { scanSensitivity } from "../src/lib/sensitivity";
 import { isDemoKey, projectName, rolesOf, sourceIdOf, sourceOf } from "../src/lib/data/projects";
 import { cleanAreas, isArea } from "../src/lib/data/areas";
 import { isDay, withGoal } from "../src/lib/data/goals";
+import { TEAM_COMPANY, companyName } from "../src/lib/data/company";
 import { PROJECT_STATUSES, checkedProject, ownerName as cleanOwner, renameIn, takenBy, withInfo } from "../src/lib/data/projectInfo";
 import { cleanProfile, cleanProfiles, upsertProfile as upsertInto } from "../src/lib/people/profiles";
 import { claimInto, cleanDisplayName, nameTaken, normName } from "../src/lib/people/mine";
@@ -125,10 +126,12 @@ export const joinDemo = mutation({
     await upsertUser(ctx, me, display);
     let ws = await ctx.db.query("workspaces").withIndex("by_demo", (q) => q.eq("demo", true)).first();
     if (!ws) {
-      const id = await ctx.db.insert("workspaces", { name: "People team (demo)", ownerId: me, demo: true });
+      const id = await ctx.db.insert("workspaces", { name: "People team (demo)", ownerId: me, demo: true, company: TEAM_COMPANY });
       await ctx.db.insert("members", { workspaceId: id, userId: me, role: "owner" });
       ws = (await ctx.db.get(id))!;
     } else {
+      // Backfill (Mo, Dec 6): the shared team desk is Mo's team, so it gets his company once if nobody set one. An owner can change it.
+      if (ws.company === undefined) { await ctx.db.patch(ws._id, { company: TEAM_COMPANY }); ws = (await ctx.db.get(ws._id))!; }
       // T4 (convex/team.ts): an open invite for this verified sign-in email sets the role the owner chose, even when the link was lost.
       const inv = await inviteForEmail(ctx, ident.email, ident.emailVerified, ws);
       if (inv) {
@@ -697,6 +700,29 @@ export const setDue = mutation({
 });
 
 // R22 goal dates: members read, owners set. Read and written in one transaction, so two owners never drop each other's goal.
+// The company the desk works for (Mo, Dec 6). "" until an owner sets it; the app then asks the owner once.
+export const getCompany = query({
+  args: { workspaceId: v.string() },
+  handler: async (ctx, { workspaceId }) => {
+    const me = await whoMaybe(ctx);
+    const ws = me ? await loadMaybe(ctx, "workspaces", workspaceId) : null;
+    if (!me || !ws || !(await isMember(ctx, me, ws._id))) return "";
+    return ws.company ?? "";
+  },
+});
+export const setCompany = mutation({
+  args: { workspaceId: v.string(), name: v.string() },
+  handler: async (ctx, { workspaceId, name }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    if ((await roleIn(ctx, me, ws._id)) !== "owner") return fail("AccessDenied");
+    if (ws.archivedAt !== undefined) return fail("Conflict");
+    const v = companyName(name);
+    if (!v) return fail("AccessDenied");
+    await ctx.db.patch(ws._id, { company: v });
+    return v;
+  },
+});
 export const listGoals = query({
   args: { workspaceId: v.string() },
   handler: async (ctx, { workspaceId }) => {

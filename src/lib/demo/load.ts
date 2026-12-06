@@ -6,6 +6,7 @@ import { AccessDenied, Conflict, type ItemStatus } from "@/lib/data/types";
 import { postPass } from "@/lib/extraction/postpass";
 import { DEMO_GOALS, DEMO_MEETINGS, DEMO_PEOPLE, DEMO_PROFILES, type DemoMeeting } from "./script";
 import { cleanProfiles } from "@/lib/people/profiles";
+import { DEMO_COMPANY } from "@/lib/data/company";
 import { demoGoalsFor, demoMeetingsFor } from "./dates";
 import { localDay } from "@/lib/guide/tasks";
 import { withDemoTitles } from "./titles";
@@ -41,7 +42,15 @@ async function loadOnce(repo: Repo, actor: string, workspaceId: string, today: s
   onStep?.({ meetings: of, of, stage: "people" });
   await loadProfiles(repo, actor, workspaceId);
   await loadGoals(repo, actor, workspaceId, today);
+  await loadCompany(repo, actor, workspaceId);
   return out;
+}
+
+/** Names the demo company when the desk has none, so demo documents never print a blank company. Owners only. */
+async function loadCompany(repo: Repo, actor: string, workspaceId: string) {
+  if ((await repo.getCompany(actor, workspaceId).catch(() => "x")) !== "") return;
+  try { await repo.setCompany(actor, workspaceId, DEMO_COMPANY); }
+  catch (e) { if (!(e instanceof AccessDenied)) throw e; }
 }
 
 /** Adds the demo goal dates a desk does not have yet; a goal someone already set is left as it is. Owners only (R22). */

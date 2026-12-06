@@ -3,6 +3,7 @@ import type { Repo } from "./repo";
 import { isDemoKey, projectName, rolesOf, sourceIdOf, sourceOf } from "./projects";
 import { cleanAreas, isArea } from "./areas";
 import { isDay, withGoal } from "./goals";
+import { companyName } from "./company";
 import { checkedProject, ownerName as cleanOwner, renameIn, takenBy, withInfo } from "./projectInfo";
 import { cleanProfile, cleanProfiles, upsertProfile } from "@/lib/people/profiles";
 import { claimInto } from "@/lib/people/mine";
@@ -342,6 +343,19 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
       log({ itemId, actor, action: "due", before, after: pick(i, ["dueDate"]) });
       save();
       return out(actor, i);
+    },
+    async getCompany(actor, workspaceId) {
+      if (!isMember(actor, workspaceId)) return "";
+      return s.workspaces.find((w) => w.id === workspaceId)?.company ?? "";
+    },
+    async setCompany(actor, workspaceId, name) {
+      requireMember(actor, workspaceId);
+      if (roleOf(actor, workspaceId) !== "owner") throw new AccessDenied("Only owners set the company");
+      const v = companyName(name);
+      if (!v) throw new AccessDenied();
+      s.workspaces.find((w) => w.id === workspaceId)!.company = v;
+      save();
+      return v;
     },
     async listGoals(actor, workspaceId) {
       if (!isMember(actor, workspaceId)) return [];

@@ -9,7 +9,7 @@ import type { Block, FieldDef, Template } from "./templates";
 
 const COPIED = "Copied word for word from the card's detail or notes. Edit it into your own words before you approve.";
 const DATE_CUE = /\b(effective|takes effect|starts? applying|in force)/i;
-const COMPANY: FieldDef = { key: "company", label: "Company name", required: true, from: [], remember: true, hint: "Typed once, then remembered in this browser." };
+const COMPANY: FieldDef = { key: "company", label: "Company name", required: true, from: [], remember: true, hint: "Comes from Settings, where a desk owner sets it once." };
 const DOC_NO: FieldDef = { key: "doc_no", label: "Document number", required: false, from: [], hint: "Your own numbering, for example HR-POL-014. Typed by you." };
 const APPROVER: FieldDef = { key: "approver", label: "Approved by", required: false, from: [], hint: "The person who signs it off. Typed by you." };
 const EFFECTIVE: FieldDef = { key: "effective_date", label: "Effective date", required: false, from: ["quote", "detail"], kind: "date", cue: DATE_CUE };

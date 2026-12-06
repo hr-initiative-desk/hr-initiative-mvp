@@ -8,7 +8,7 @@ export type UserId = string;
 export type Role = "owner" | "member";
 export type ItemStatus = "open" | "in_progress" | "done";
 
-export type Workspace = { id: string; name: string; ownerId: UserId; areas?: string[]; profiles?: Profile[]; goals?: Goal[]; projectInfo?: ProjectInfo[] };
+export type Workspace = { id: string; name: string; ownerId: UserId; areas?: string[]; profiles?: Profile[]; goals?: Goal[]; projectInfo?: ProjectInfo[]; company?: string };
 /** R22: a project's goal date (the critical date a desk owner sets). Deadline suggestions are worked back from it. */
 export type Goal = { project: string; date: string };
 /** At most this many goal dates per desk. */
