@@ -53,7 +53,9 @@ export function placeCard(target: Rect | null, cw: number, ch: number, W: number
 export function fitRing(ring: Rect, ch: number, W: number, H: number): Rect {
   if (W >= WIDE) return ring;
   const room = H - ch - EDGE - GAP - Math.max(ring.top, 0);
-  if (ring.top + ring.height / 2 > H / 2 || ring.height <= room) return ring;
+  // It fits above a bottom dock, or it starts below a top dock: ring it whole.
+  if (ring.height <= room || ring.top >= ch + EDGE + GAP) return ring;
+  // Otherwise (a tall panel the page cannot scroll any higher, near its end) ring its top part and dock below it.
   return { ...ring, height: Math.max(48, room) };
 }
 

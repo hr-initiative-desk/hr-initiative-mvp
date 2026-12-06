@@ -11,21 +11,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Pause, Play, Volume2, VolumeX } from "lucide-react";
-import { useDesk } from "@/components/desk/DeskProvider";
 import { preloadVoice, useVoice } from "@/components/desk/useVoice";
 import { popSupported } from "@/components/desk/SprigPop";
 import { Presenter } from "@/components/desk/Presenter";
 import { Sprig } from "@/components/desk/Sprig";
 import { Button } from "@/ui/kit";
-import { TOUR_SEEN_KEY, TOUR_STEPS } from "@/lib/tour/steps";
+import { TOUR_SEEN_KEY, TOUR_STEPS, type TourKind } from "@/lib/tour/steps";
 import { WIDE, fitRing, placeCard } from "@/lib/presenter/place";
 import { copy } from "@/ui/copy";
 import { setView } from "@/components/shell/useView";
 import { closeGuidePicker, setGuide, useGuide } from "@/components/desk/Guide";
 
-type State = { on: boolean; k: number; seen: boolean; paused: boolean; voice: boolean };
+type State = { on: boolean; k: number; seen: boolean; paused: boolean; voice: boolean; kind: TourKind };
 const VOICE_KEY = "hrid-tour-voice";
-let state: State = { on: false, k: 0, seen: true, paused: false, voice: true };
+let state: State = { on: false, k: 0, seen: true, paused: false, voice: true, kind: "quick" };
 let booted = false;
 const subs = new Set<() => void>();
 const emit = (next: Partial<State>) => {
@@ -43,11 +42,12 @@ const subscribe = (f: () => void) => {
   }
   return () => { subs.delete(f); };
 };
-const SERVER: State = { on: false, k: 0, seen: true, paused: false, voice: true };
+const SERVER: State = { on: false, k: 0, seen: true, paused: false, voice: true, kind: "quick" };
 const markSeen = () => { try { window.localStorage.setItem(TOUR_SEEN_KEY, "1"); } catch { /* private mode: the banner just comes back */ } };
 
-// The tour visits every panel, so it switches to the Full view first.
-export const startTour = () => { closeGuidePicker(); setView("full"); markSeen(); emit({ on: true, k: 0, seen: true, paused: false }); };
+// The tour visits every panel, so it switches to the Full view first. A button's click passes its event, so anything
+// that is not a kind starts the quick tour.
+export const startTour = (kind?: unknown) => { closeGuidePicker(); setView("full"); markSeen(); emit({ on: true, k: 0, seen: true, paused: false, kind: kind === "full" ? "full" : "quick" }); };
 export const skipTour = () => { markSeen(); emit({ seen: true }); };
 /** Sprig daily takes over the screen: it closes a running tour first so the two never overlap. */
 export const stopTour = () => { if (state.on) emit({ on: false }); };
@@ -74,8 +74,9 @@ export function WelcomeBanner() {
         <p className="text-sm text-ink-body">{copy.tour.welcomeBody}</p>
       </div>
       <div className="col-span-2 flex flex-wrap gap-2 sm:col-span-1">
-        <Button variant="primary" onClick={startTour}>{copy.tour.welcomeStart}</Button>
-        <Button onClick={skipTour}>{copy.tour.welcomeSkip}</Button>
+        <Button variant="primary" onClick={() => startTour("quick")} title={copy.tour.quickLen} data-tour-pick="quick">{copy.tour.welcomeStart}</Button>
+        <Button onClick={() => startTour("full")} title={copy.tour.fullLen} data-tour-pick="full">{copy.tour.welcomeFull}</Button>
+        <Button variant="ghost" onClick={skipTour}>{copy.tour.welcomeSkip}</Button>
       </div>
     </section>
   );
@@ -92,7 +93,6 @@ export function TourOverlay() {
   const t = useTour();
   // Every stop needs its panel on screen: keep the Full view for as long as the tour runs, even if someone switches mid-way.
   useEffect(() => { if (t.on) setView("full"); }, [t.on, t.k]);
-  const desk = useDesk();
   const path = usePathname();
   const router = useRouter();
   const voice = useVoice();
@@ -107,7 +107,7 @@ export function TourOverlay() {
   const guide = useGuide();
   const voiceRef = useRef(voice);
   useEffect(() => { voiceRef.current = voice; });
-  const steps = useMemo(() => TOUR_STEPS.filter((s) => (s.key !== "try" || desk.mode === "guest") && (s.key !== "popout" || popSupported())), [desk.mode]);
+  const steps = useMemo(() => TOUR_STEPS[t.kind].filter((s) => s.key !== "popout" || popSupported()), [t.kind]);
   const k = Math.min(t.k, steps.length - 1);
   const step = steps[k];
   const words = step ? copy.tour.steps[step.key as keyof typeof copy.tour.steps] : null;
@@ -126,7 +126,7 @@ export function TourOverlay() {
   // Go to the stop's page, wait for its target, bring it into view, then keep the ring on it while the page moves.
   useEffect(() => {
     if (!t.on || !step) { reached.current = null; return; }
-    if (path !== step.path) {
+    if (step.path && path !== step.path) {
       // Left the stop's page by a nav link: the person has taken over, so the tour ends instead of pulling them back.
       if (reached.current === step.key) { reached.current = null; endTour(); return; }
       router.push(step.path);
@@ -148,21 +148,29 @@ export function TourOverlay() {
         if (window.innerWidth >= WIDE) el.scrollIntoView({ block: "center", behavior });
         else window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - 16), behavior });
       }
-      // Let a smooth scroll settle, then place the card (hidden until placed) and focus Next.
-      frame = requestAnimationFrame(() => {
-        setTimeout(() => {
-          place(el);
-          setPlacedKey(`${k}:${step.key}`);
-          focusFrame = requestAnimationFrame(() => card.current?.querySelector<HTMLButtonElement>("[data-tour-next]")?.focus({ preventScroll: true }));
-        }, el && !reduced() ? 360 : 0);
-      });
+      // Let a smooth scroll settle (a long one, after a page change, runs well past a fixed pause): wait until the page has
+      // stopped moving for a few frames, up to two seconds, then place the card (hidden until placed) and focus Next.
+      let still = 0, lastY = -1, n = 0;
+      const settle = () => {
+        still = window.scrollY === lastY ? still + 1 : 0;
+        lastY = window.scrollY;
+        if (el && !reduced() && still < 4 && n++ < 120) { frame = requestAnimationFrame(settle); return; }
+        place(el);
+        setPlacedKey(`${k}:${step.key}`);
+        focusFrame = requestAnimationFrame(() => card.current?.querySelector<HTMLButtonElement>("[data-tour-next]")?.focus({ preventScroll: true }));
+      };
+      frame = requestAnimationFrame(settle);
     };
     frame = requestAnimationFrame(find);
     // Scrolling keeps the ring on its target, but only once the search is over (a page change scrolls before it renders).
     const follow = () => { if (!found) return; cancelAnimationFrame(followFrame); followFrame = requestAnimationFrame(() => place(el)); };
     window.addEventListener("scroll", follow, { passive: true });
     window.addEventListener("resize", follow);
-    return () => { cancelAnimationFrame(frame); cancelAnimationFrame(focusFrame); cancelAnimationFrame(followFrame); sizes?.disconnect(); window.removeEventListener("scroll", follow); window.removeEventListener("resize", follow); };
+    // Something above the target can grow or shrink (a progress card ending, a banner closing) and move it with no scroll
+    // or resize event: watch where it sits and bring the ring along.
+    let at = "";
+    const drift = setInterval(() => { if (!found || !el) return; const r = el.getBoundingClientRect(), now = `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}`; if (now !== at) { at = now; follow(); } }, 150);
+    return () => { clearInterval(drift); cancelAnimationFrame(frame); cancelAnimationFrame(focusFrame); cancelAnimationFrame(followFrame); sizes?.disconnect(); window.removeEventListener("scroll", follow); window.removeEventListener("resize", follow); };
   }, [t.on, step, k, path, router, place]);
 
   // Sprig reads the stop once it has landed, and warms up the next line so there is no gap.
@@ -234,6 +242,7 @@ export function TourOverlay() {
           <button type="button" onClick={endTour} className="cursor-pointer text-sm font-semibold text-muted underline-offset-2 hover:text-ink hover:underline active:text-ink">{copy.tour.close}</button>
           <span className="flex-1" />
           {k > 0 ? <Button size="sm" variant="icon" icon={ArrowLeft} aria-label={copy.tour.back} onClick={() => go(k - 1)} /> : null}
+          {last && t.kind === "quick" ? <Button size="sm" data-tour-full onClick={() => { voice.stop(); startTour("full"); }}>{copy.tour.toFull}</Button> : null}
           {last && !guide.on ? <Button size="sm" data-tour-daily onClick={() => { voice.stop(); emit({ on: false }); setGuide(true); }}>{copy.tour.tryDaily}</Button> : null}
           <Button size="sm" variant="primary" data-tour-next onClick={() => (last ? endTour() : go(k + 1))}>
             {last ? copy.tour.done : copy.tour.next}{last ? null : <ArrowRight size={16} aria-hidden />}

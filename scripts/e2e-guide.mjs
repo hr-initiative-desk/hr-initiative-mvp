@@ -88,6 +88,9 @@ async function run(browser, width) {
   check(`${tag}: after the yes the guide goes to the Work board`, page.url().endsWith("/work"), page.url());
   await page.locator('[data-testid="guide-ring"][data-marked="added"]').waitFor({ timeout: 10_000 }).catch(() => {});
   check(`${tag}: the new card is ringed and labelled Just added`, (await page.locator('[data-testid="guide-ring"][data-marked="added"]').count()) === 1);
+  await page.waitForTimeout(1500);
+  const sits = await page.evaluate(() => { const r = document.querySelector('[data-testid="guide-ring"]')?.getBoundingClientRect(); if (!r) return 999; return Math.min(...[...document.querySelectorAll("[data-item],[data-proposal],[data-guide]")].filter((e) => e.getClientRects().length).map((e) => { const b = e.getBoundingClientRect(); return Math.abs(b.top - 6 - r.top) + Math.abs(b.left - 6 - r.left); })); });
+  check(`${tag}: the ring sits on the card it marks (no drift)`, sits <= 8, `${Math.round(sits)}`);
   if (SHOTS) { await page.waitForTimeout(900); await page.screenshot({ path: `${SHOTS}/guide-added-${width}.png` }); }
   await page.goto(`${BASE}/intake`, { waitUntil: "networkidle" }).catch(() => {});
   await page.getByTestId("proposal").first().waitFor({ timeout: 10_000 }).catch(() => {});

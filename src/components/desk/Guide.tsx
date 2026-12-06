@@ -449,7 +449,16 @@ export function GuideOverlay() {
     const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => follow());
     if (sizes && card.current) sizes.observe(card.current);
     const watch = setInterval(() => { if (target.current && sizes) { sizes.observe(target.current); clearInterval(watch); } }, 200);
-    return () => { cleanup(); clearInterval(watch); sizes?.disconnect(); window.removeEventListener("scroll", follow); window.removeEventListener("resize", follow); };
+    // Something above the target can grow or shrink (the read's progress card ending, a new card arriving) and move it
+    // with no scroll or resize event: watch where it sits and bring the ring, hand and card along.
+    let at = "";
+    const drift = setInterval(() => {
+      const el = target.current;
+      if (!el?.isConnected) return;
+      const r = el.getBoundingClientRect(), now = `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}`;
+      if (now !== at) { const first = at === ""; at = now; if (!first) follow(); }
+    }, 150);
+    return () => { cleanup(); clearInterval(watch); clearInterval(drift); sizes?.disconnect(); window.removeEventListener("scroll", follow); window.removeEventListener("resize", follow); };
     // The step runs once per step id and page; place, act and finish are stable, and steps follows stepId.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.on, stepId, path]);

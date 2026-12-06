@@ -456,3 +456,11 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 
 ## Sprig daily on the top card (2026-12-06)
 - With Sprig daily on, the Sprig on the corner of Today's top card (the Sprig stops card) is the Sprig daily one: click her for the page read. With the switch off the card keeps its plain Sprig. The card and plant rail look are unchanged. Sprig copy says she and her.
+
+## A shorter Tour, and rings that stay on target (2026-12-06)
+- The Tour comes in two lengths (the RIVANI Welcome pattern): a quick tour of five stops (hello, Needs your yes, the sealed lane told as a whispered secret, the AI help dial, Sprig daily) and a full walkthrough of eight. The welcome banner offers both; the rail's Tour button and Cmd+K start the quick one, Cmd+K also has the full one, and the quick tour's last stop offers the full walkthrough.
+- The tour only moves forward: once it leaves a page it never comes back. The dial and Sprig daily stops point at the top bar on whatever page the tour is on, so it no longer hops back to Today just to point at the header.
+- The highlight ring follows its target when something above it moves without a scroll (a progress card ending, a new card arriving), in the Tour and in Sprig daily's walks. The Tour also waits for a long scroll to settle before placing its card.
+- On a phone, a tall panel near the end of a page gets its top ringed and the card docked below it, so the card never covers what is ringed.
+- The Accessibility menu opens above everything on the page: the rail now sits above page content, so the Sprig cards no longer float over the menu.
+- Checks: `src/lib/tour/steps.test.ts`, `src/lib/presenter/place.test.ts`, `npm run e2e:tour` (both lengths at 1280 and 390, quick at 2560, ring on target at every stop, Accessibility menu on top), `npm run e2e:guide` (ring on the card it marks).
