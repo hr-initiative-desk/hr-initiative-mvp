@@ -78,10 +78,10 @@ export function Panel({ title, icon: Icon, meta, children, tone, className, id, 
     )}>
       {title ? (() => {
         const h = (
-          <h2 id={id ? `${id}-title` : undefined} className={cx("flex items-center gap-2.5 text-[1.0625rem] font-bold text-ink", tip ? "min-w-0 flex-1" : "mb-3")}>
+          <h2 id={id ? `${id}-title` : undefined} className={cx("flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[1.0625rem] font-bold text-ink", tip ? "min-w-0 flex-1" : "mb-3")}>
             {Icon ? <IconTile icon={Icon} hue={tileHue} /> : null}
-            <span className="min-w-0">{title}</span>
-            {meta ? <small className="ml-auto text-sm font-medium text-muted">{meta}</small> : null}
+            <span className="min-w-0 break-words">{title}</span>
+            {meta ? <small className="ml-auto min-w-0 text-right text-sm font-medium text-muted">{meta}</small> : null}
           </h2>
         );
         return tip ? <div className="mb-3 flex items-center gap-2">{h}{tip}</div> : h;
@@ -104,8 +104,9 @@ const CHIP: Record<ChipTone, string> = {
 export function Chip({ tone = "neutral", icon: Icon, children, className }: { tone?: ChipTone; icon?: LucideIcon; children: ReactNode; className?: string }) {
   return (
     <span data-chip className={cx("inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-[2px] px-2.5 text-[0.8125rem] font-semibold leading-[22px]", CHIP[tone], className)}>
-      {Icon ? <Icon size={13} aria-hidden /> : null}
-      {children}
+      {Icon ? <Icon size={13} aria-hidden className="shrink-0" /> : null}
+      {/* Plain text truncates with an ellipsis inside a narrow card; mixed content (a status dot and words) keeps its own gap. */}
+      {typeof children === "string" || typeof children === "number" ? <span className="min-w-0 truncate">{children}</span> : children}
     </span>
   );
 }
@@ -141,7 +142,7 @@ export function AreaSelect({ value, custom, onChange, id, disabled }: { value: s
 
 export function FunctionChip({ fn }: { fn: string }) {
   if (!isFn(fn)) return <Chip>{fn}</Chip>;
-  return <span className={cx("inline-flex items-center whitespace-nowrap rounded-[2px] px-2.5 text-[0.8125rem] font-semibold leading-[22px]", FN[fn])}>{copy.functions[fn]}</span>;
+  return <span title={copy.functions[fn]} className={cx("inline-block max-w-full truncate align-middle rounded-[2px] px-2.5 text-[0.8125rem] font-semibold leading-[22px]", FN[fn])}>{copy.functions[fn]}</span>;
 }
 
 /* ---------- Buttons: ink primary, hairline quiet, 40 px square icon ---------- */
@@ -185,13 +186,13 @@ export function Rows({ children, label }: { children: ReactNode; label?: string 
 }
 export function Row({ title, meta, actions, children }: { title: ReactNode; meta?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 py-3 first:pt-1">
-      <div className="min-w-0">
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-1.5 py-3 first:pt-1">
+      <div className="min-w-[min(100%,12rem)] flex-1">
         <p className="font-semibold leading-snug text-ink">{title}</p>
         {meta ? <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm text-muted">{meta}</div> : null}
         {children}
       </div>
-      {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="ml-auto flex shrink-0 items-center gap-2">{actions}</div> : null}
     </li>
   );
 }
