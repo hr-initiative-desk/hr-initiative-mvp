@@ -123,7 +123,9 @@
       "title": "Draft the 8-slide deck (task 9)",
       "size": "M",
       "status": "done",
-      "owners": [],
+      "owners": [
+        "rickg-art"
+      ],
       "moscow": "Must",
       "prs": [
         144
@@ -163,6 +165,7 @@
       ],
       "moscow": "Should",
       "prs": [
+        116,
         147
       ]
     },
@@ -180,11 +183,14 @@
       "id": "fixture-meetings",
       "title": "Write 5 fictional HR meetings with answer keys (task 1)",
       "size": "M",
-      "status": "doing",
+      "status": "done",
       "owners": [
         "applications-akbari"
       ],
-      "moscow": "Should"
+      "moscow": "Should",
+      "prs": [
+        110
+      ]
     },
     {
       "n": 18,
@@ -197,6 +203,7 @@
       ],
       "moscow": "Should",
       "prs": [
+        116,
         119
       ]
     },
@@ -295,11 +302,14 @@
       "id": "code-eval-fixtures",
       "title": "Add your test meetings to the evals folder (C3)",
       "size": "S",
-      "status": "doing",
+      "status": "done",
       "owners": [
         "applications-akbari"
       ],
-      "moscow": "Should"
+      "moscow": "Should",
+      "prs": [
+        110
+      ]
     },
     {
       "n": 30,
@@ -639,7 +649,7 @@
       "id": "double-click-move",
       "title": "A double click on a move arrow moves one card (walkthrough finding 8)",
       "size": "S",
-      "status": "doing",
+      "status": "done",
       "owners": [
         "applications-akbari"
       ],
