@@ -34,7 +34,7 @@ async function full(name, targets = {}) {
   console.log("shot", name, Object.keys(boxes).join(","));
 }
 /** One panel or region, whole even when taller than the window (the sticky top bar is hidden for these). */
-async function part(name, sel, pad = 12) {
+async function part(name, sel) {
   const el = page.locator(`${sel} >> visible=true`).first();
   await el.scrollIntoViewIfNeeded().catch(() => {});
   await settle();
@@ -110,7 +110,7 @@ await page.locator('[data-testid=reminder-bell][aria-label*="new"] >> visible=tr
 await page.locator("[data-testid=reminder-bell] >> visible=true").first().click();
 await page.addStyleTag({ content: "[data-testid=reminder-inbox]{max-height:none!important;overflow:visible!important}" });
 await page.waitForTimeout(600);
-await part("reminders", "[data-testid=reminder-inbox]", 10);
+await part("reminders", "[data-testid=reminder-inbox]");
 await page.setViewportSize({ width: W, height: H });
 
 // Sprig as her own app.
