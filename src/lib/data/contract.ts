@@ -1440,4 +1440,79 @@ export function repoContract(label: string, make: () => Repo): void {
       expect((await w.repo.setGoal(OWNER, w.ws.id, "Project 1", "2026-12-21")).length).toBe(MAX_GOALS);
     });
   });
+
+  describe(`${label}: R27 project basics`, () => {
+    it("the creator or an owner moves a card between projects, with one undoable event", async () => {
+      const w = await world(make());
+      await rejects(w.repo.setItemProject(COLLEAGUE, w.standard.id, "Benefits"), AccessDenied);
+      await rejects(w.repo.setItemProject(STRANGER, w.standard.id, "Benefits"), NotFound, AccessDenied);
+      await rejects(w.repo.setItemProject(OWNER, w.standard.id, "x".repeat(81)), AccessDenied);
+      const moved = await w.repo.setItemProject(OWNER, w.standard.id, "  Benefits ");
+      expect(moved.project).toBe("Benefits");
+      await w.repo.setItemProject(OWNER, w.standard.id, "Benefits");
+      const evs = await w.repo.listEvents(OWNER, w.standard.id);
+      const ev = evs[evs.length - 1];
+      expect(evs.filter((e) => e.action === "project")).toHaveLength(1);
+      expect(ev.before).toEqual({ project: null });
+      expect(ev.after).toEqual({ project: "Benefits" });
+      expect((await w.repo.undoEvent(OWNER, ev.id)).project ?? null).toBeNull();
+      expect((await w.repo.setItemProject(OWNER, w.standard.id, "   ")).project ?? null).toBeNull();
+    });
+    it("the creator or an owner sets a card's owner, undoable; members cannot", async () => {
+      const w = await world(make());
+      await rejects(w.repo.setOwner(COLLEAGUE, w.standard.id, "Jordan Kim"), AccessDenied);
+      await rejects(w.repo.setOwner(COLLEAGUE, w.sealed.id, "Jordan Kim"), NotFound);
+      await rejects(w.repo.setOwner(OWNER, w.standard.id, "123"), AccessDenied);
+      await rejects(w.repo.setOwner(OWNER, w.standard.id, "x".repeat(81)), AccessDenied);
+      const was = w.standard.ownerName;
+      expect((await w.repo.setOwner(OWNER, w.standard.id, " Jordan  Kim ")).ownerName).toBe("Jordan Kim");
+      const ev = (await w.repo.listEvents(OWNER, w.standard.id)).pop()!;
+      expect(ev.action).toBe("owner");
+      expect(ev.before).toEqual({ ownerName: was });
+      expect((await w.repo.undoEvent(OWNER, ev.id)).ownerName).toBe(was);
+      expect((await w.repo.setOwner(OWNER, w.standard.id, null)).ownerName).toBeNull();
+    });
+    it("members read project status; only owners set it; bad values and flagged notes are refused", async () => {
+      const w = await world(make());
+      expect(await w.repo.listProjectInfo(COLLEAGUE, w.ws.id)).toEqual([]);
+      await rejects(w.repo.setProjectInfo(COLLEAGUE, w.ws.id, "Launch", { status: "active" }), AccessDenied);
+      await rejects(w.repo.setProjectInfo(STRANGER, w.ws.id, "Launch", { status: "active" }), AccessDenied, NotFound);
+      await rejects(w.repo.setProjectInfo(OWNER, w.ws.id, "Launch", { status: "late" as never }), AccessDenied);
+      await rejects(w.repo.setProjectInfo(OWNER, w.ws.id, "   ", { status: "active" }), AccessDenied);
+      await rejects(w.repo.setProjectInfo(OWNER, w.ws.id, "Launch", { status: "active", note: "x".repeat(161) }), AccessDenied);
+      await rejects(w.repo.setProjectInfo(OWNER, w.ws.id, "Launch", { status: "at_risk", note: "Dana is on medical leave" }), AccessDenied);
+      const set = await w.repo.setProjectInfo(OWNER, w.ws.id, " Launch ", { status: "at_risk", note: " Vendor slipped a week ", lead: "Sam Okafor" });
+      expect(set).toEqual([{ project: "Launch", status: "at_risk", note: "Vendor slipped a week", lead: "Sam Okafor" }]);
+      expect(await w.repo.listProjectInfo(COLLEAGUE, w.ws.id)).toEqual(set);
+      expect(await w.repo.listProjectInfo(STRANGER, w.ws.id)).toEqual([]);
+      expect(await w.repo.setProjectInfo(OWNER, w.ws.id, "launch", { status: "done" })).toEqual([{ project: "launch", status: "done", note: null, lead: null }]);
+      expect(await w.repo.setProjectInfo(OWNER, w.ws.id, "Launch", null)).toEqual([]);
+    });
+    it("only owners rename a project; cards, goal and status follow; a taken name is refused", async () => {
+      const w = await world(make());
+      await w.repo.setItemProject(OWNER, w.standard.id, "Open enrollment");
+      await w.repo.setItemProject(OWNER, w.sealed.id, "Open enrollment");
+      await w.repo.setGoal(OWNER, w.ws.id, "Open enrollment", "2026-12-20");
+      await w.repo.setProjectInfo(OWNER, w.ws.id, "Open enrollment", { status: "active" });
+      await w.repo.setGoal(OWNER, w.ws.id, "Benefits", "2026-12-21");
+      await rejects(w.repo.renameProject(COLLEAGUE, w.ws.id, "Open enrollment", "OE 2027"), AccessDenied);
+      await rejects(w.repo.renameProject(STRANGER, w.ws.id, "Open enrollment", "OE 2027"), AccessDenied, NotFound);
+      await rejects(w.repo.renameProject(OWNER, w.ws.id, "Open enrollment", "benefits"), Conflict);
+      await rejects(w.repo.renameProject(OWNER, w.ws.id, "Open enrollment", "  "), AccessDenied);
+      expect((await w.repo.getItem(OWNER, w.standard.id)).project).toBe("Open enrollment");
+      expect(await w.repo.renameProject(OWNER, w.ws.id, "Open enrollment", " OE 2027 ")).toBe("OE 2027");
+      expect((await w.repo.getItem(OWNER, w.standard.id)).project).toBe("OE 2027");
+      expect((await w.repo.getItem(OWNER, w.sealed.id)).project).toBe("OE 2027");
+      expect((await w.repo.listGoals(OWNER, w.ws.id)).map((g) => g.project)).toEqual(["Benefits", "OE 2027"]);
+      expect((await w.repo.listProjectInfo(OWNER, w.ws.id)).map((x) => x.project)).toEqual(["OE 2027"]);
+      const ev = (await w.repo.listEvents(OWNER, w.standard.id)).pop()!;
+      expect(ev.action).toBe("project");
+      expect(ev.after).toEqual({ project: "OE 2027" });
+      // A colleague who cannot read the sealed card sees nothing new about it.
+      await rejects(w.repo.getItem(COLLEAGUE, w.sealed.id), NotFound);
+      // Undo is a rename back.
+      expect(await w.repo.renameProject(OWNER, w.ws.id, "OE 2027", "Open enrollment")).toBe("Open enrollment");
+      expect((await w.repo.getItem(OWNER, w.standard.id)).project).toBe("Open enrollment");
+    });
+  });
 }

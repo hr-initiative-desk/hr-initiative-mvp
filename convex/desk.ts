@@ -20,6 +20,7 @@ import { scanSensitivity } from "../src/lib/sensitivity";
 import { projectName, rolesOf, sourceIdOf, sourceOf } from "../src/lib/data/projects";
 import { cleanAreas, isArea } from "../src/lib/data/areas";
 import { isDay, withGoal } from "../src/lib/data/goals";
+import { PROJECT_STATUSES, checkedProject, ownerName as cleanOwner, renameIn, takenBy, withInfo } from "../src/lib/data/projectInfo";
 import { cleanProfile, cleanProfiles, upsertProfile as upsertInto } from "../src/lib/people/profiles";
 import { claimInto, cleanDisplayName, nameTaken, normName } from "../src/lib/people/mine";
 import { MAX_PROJECT } from "../src/lib/data/types";
@@ -31,7 +32,7 @@ const proposalStatus = v.union(v.literal("open"), v.literal("approved"), v.liter
 const FLAGS = ["owner_not_in_text", "due_not_in_text", "quote_not_found", "date_unresolved", "sealed_by_net", "rasci_dropped", "review_meeting"] as const;
 const ProposalSchema = ItemSchema.extend({ flags: z.array(z.enum(FLAGS)) }).strict();
 const ITEM_FIELDS = ["title", "status", "ownerName", "dueDate", "sealed"] as const;
-const UNDO_FIELDS = [...ITEM_FIELDS, "waitsOn", "hrFunction"] as const;
+const UNDO_FIELDS = [...ITEM_FIELDS, "waitsOn", "hrFunction", "project"] as const;
 type ItemField = (typeof UNDO_FIELDS)[number];
 const now = () => new Date().toISOString();
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -715,6 +716,94 @@ export const setGoal = mutation({
     try { goals = withGoal(ws.goals ?? [], project, date); } catch { return fail("AccessDenied"); }
     await ctx.db.patch(ws._id, { goals });
     return goals;
+  },
+});
+
+// R27 project basics (see src/lib/data/repo.ts). Card changes: the creator or an owner, one undoable event each.
+// Project changes: owners only, read and written in one transaction.
+export const setItemProject = mutation({
+  args: { itemId: v.string(), project: v.union(v.string(), v.null()) },
+  handler: async (ctx, { itemId, project }) => {
+    const me = await who(ctx);
+    const i = await readableItem(ctx, me, itemId);
+    if (i.createdBy !== me && (await roleIn(ctx, me, i.workspaceId)) !== "owner") return fail("AccessDenied");
+    if (project !== null && project.length > 200) return fail("AccessDenied");
+    let next: string | null = null;
+    if (project !== null && project.trim()) { try { next = checkedProject(project); } catch { return fail("AccessDenied"); } }
+    if ((i.project ?? null) === next) return itemFor(ctx, me, i);
+    const before = { project: i.project ?? null };
+    await ctx.db.patch(i._id, { project: next });
+    await log(ctx, { itemId: i._id, actor: me, action: "project", before, after: { project: next } });
+    return itemFor(ctx, me, (await ctx.db.get(i._id))!);
+  },
+});
+export const setOwner = mutation({
+  args: { itemId: v.string(), ownerName: v.union(v.string(), v.null()) },
+  handler: async (ctx, { itemId, ownerName }) => {
+    const me = await who(ctx);
+    const i = await readableItem(ctx, me, itemId);
+    if (i.createdBy !== me && (await roleIn(ctx, me, i.workspaceId)) !== "owner") return fail("AccessDenied");
+    if (ownerName !== null && ownerName.length > 200) return fail("AccessDenied");
+    let next: string | null;
+    try { next = cleanOwner(ownerName); } catch { return fail("AccessDenied"); }
+    if (i.ownerName === next) return itemFor(ctx, me, i);
+    const before = pick(i, ["ownerName"]);
+    await ctx.db.patch(i._id, { ownerName: next });
+    const after = (await ctx.db.get(i._id))!;
+    await log(ctx, { itemId: i._id, actor: me, action: "owner", before, after: pick(after, ["ownerName"]) });
+    return itemFor(ctx, me, after);
+  },
+});
+export const listProjectInfo = query({
+  args: { workspaceId: v.string() },
+  handler: async (ctx, { workspaceId }) => {
+    const me = await whoMaybe(ctx);
+    const ws = me ? await loadMaybe(ctx, "workspaces", workspaceId) : null;
+    if (!me || !ws || !(await isMember(ctx, me, ws._id))) return [];
+    return ws.projectInfo ?? [];
+  },
+});
+const infoArg = v.union(v.null(), v.object({ status: v.string(), note: v.union(v.string(), v.null()), lead: v.union(v.string(), v.null()) }));
+export const setProjectInfo = mutation({
+  args: { workspaceId: v.string(), project: v.string(), info: infoArg },
+  handler: async (ctx, { workspaceId, project, info }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    if ((await roleIn(ctx, me, ws._id)) !== "owner") return fail("AccessDenied");
+    if (ws.archivedAt !== undefined) return fail("Conflict");
+    if (project.length > 200 || (info && ((info.note?.length ?? 0) > 1000 || (info.lead?.length ?? 0) > 200))) return fail("AccessDenied");
+    if (info && !(PROJECT_STATUSES as readonly string[]).includes(info.status)) return fail("AccessDenied");
+    let list;
+    try { list = withInfo(ws.projectInfo ?? [], project, info as Parameters<typeof withInfo>[2]); } catch { return fail("AccessDenied"); }
+    await ctx.db.patch(ws._id, { projectInfo: list });
+    return list;
+  },
+});
+export const renameProject = mutation({
+  args: { workspaceId: v.string(), from: v.string(), to: v.string() },
+  handler: async (ctx, { workspaceId, from, to }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    if ((await roleIn(ctx, me, ws._id)) !== "owner") return fail("AccessDenied");
+    if (ws.archivedAt !== undefined) return fail("Conflict");
+    if (from.length > 200 || to.length > 200) return fail("AccessDenied");
+    let a: string, b: string;
+    try { a = checkedProject(from); b = checkedProject(to); } catch { return fail("AccessDenied"); }
+    const cards = await ctx.db.query("items").withIndex("by_ws", (q) => q.eq("workspaceId", ws._id)).collect();
+    const meets = await ctx.db.query("meetings").withIndex("by_ws_creator", (q) => q.eq("workspaceId", ws._id)).collect();
+    const names = [...cards.map((i) => i.project), ...meets.map((m) => m.project), ...(ws.goals ?? []).map((g) => g.project), ...(ws.projectInfo ?? []).map((x) => x.project)];
+    if (takenBy(names, a, b)) return fail("Conflict");
+    const hit = (p: string | null | undefined) => !!p && p.toLowerCase() === a.toLowerCase();
+    // Every card that changes writes its own "project" event (the law: every change to a card is in its history).
+    for (const i of cards) {
+      if (!hit(i.project) || i.project === b) continue;
+      const before = { project: i.project ?? null };
+      await ctx.db.patch(i._id, { project: b });
+      await log(ctx, { itemId: i._id, actor: me, action: "project", before, after: { project: b } });
+    }
+    for (const m of meets) if (hit(m.project)) await ctx.db.patch(m._id, { project: b });
+    await ctx.db.patch(ws._id, { goals: renameIn(ws.goals ?? [], a, b), projectInfo: renameIn(ws.projectInfo ?? [], a, b) });
+    return b;
   },
 });
 
