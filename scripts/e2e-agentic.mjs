@@ -146,7 +146,10 @@ for (const [w, h, tag] of [[1280, 800, "1280"], [2560, 1440, "27in"], [390, 844,
   const inject = (ids) => page.evaluate((ids) => {
     const s = JSON.parse(localStorage.getItem("hrid-data-v1"));
     const base = s.proposals.find((p) => p.data.sensitivity.level === "standard" && p.data.sensitivity.categories.length === 0);
-    for (const [id, sealed] of ids) { const p = JSON.parse(JSON.stringify(base)); p.id = id; p.status = "open"; p.data.title = `Stated in full ${id}`; p.data.flags = [];
+    // A pasted meeting of their own: the demo's meetings wait for a person at every level, so Line up is tried on notes read in.
+    const from = s.meetings.find((m) => m.id === base.meetingId);
+    if (!s.meetings.some((m) => m.id === "pasted1")) s.meetings.push({ ...from, id: "pasted1", title: "Pasted notes", demo: undefined });
+    for (const [id, sealed] of ids) { const p = JSON.parse(JSON.stringify(base)); p.id = id; p.meetingId = "pasted1"; p.status = "open"; p.data.title = `Stated in full ${id}`; p.data.flags = [];
       p.data.owner = { name: "Priya Shah", status: "stated", evidence: "Priya" }; p.data.due = { date: "2026-12-18", raw: "Dec 18", status: "stated" };
       if (sealed) p.data.sensitivity = { level: "sealed", categories: ["leave"], reason: "About one person's leave." };
       s.proposals.push(p); }

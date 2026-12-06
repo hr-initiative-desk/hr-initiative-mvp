@@ -1,6 +1,6 @@
 // Local adapter: in-memory, optionally persisted to a Storage (localStorage in the browser). Enforces Repo rules in code.
 import type { Repo } from "./repo";
-import { projectName, rolesOf, sourceIdOf, sourceOf } from "./projects";
+import { isDemoKey, projectName, rolesOf, sourceIdOf, sourceOf } from "./projects";
 import { cleanAreas, isArea } from "./areas";
 import { isDay, withGoal } from "./goals";
 import { cleanProfile, cleanProfiles, upsertProfile } from "@/lib/people/profiles";
@@ -114,7 +114,7 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
         if (prior) return clone(prior);
       }
       const project = projectName(input.project);
-      const m: Meeting = { id: id(), workspaceId, createdBy: actor, title: input.title, notes: input.notes, meetingDate: input.meetingDate ?? null, createdAt: now(), project, source: sourceOf(ck), sourceId: sourceIdOf(ck) };
+      const m: Meeting = { id: id(), workspaceId, createdBy: actor, title: input.title, notes: input.notes, meetingDate: input.meetingDate ?? null, createdAt: now(), project, source: sourceOf(ck), sourceId: sourceIdOf(ck), ...(isDemoKey(ck) ? { demo: true } : {}) };
       s.meetings.push(m);
       if (slot) s.meetingKeys[slot] = m.id;
       save();
@@ -122,7 +122,9 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
     },
     async listMeetings(actor, workspaceId) {
       if (!isMember(actor, workspaceId)) return [];
-      return clone(s.meetings.filter((m) => m.workspaceId === workspaceId && m.createdBy === actor));
+      // Desks saved before the demo flag existed: read it off the stored keys, so their demo proposals wait too.
+      const demo = new Set(Object.entries(s.meetingKeys ?? {}).filter(([slot]) => isDemoKey((JSON.parse(slot) as string[])[2])).map(([, mid]) => mid));
+      return clone(s.meetings.filter((m) => m.workspaceId === workspaceId && m.createdBy === actor).map((m) => (demo.has(m.id) && !m.demo ? { ...m, demo: true } : m)));
     },
     async saveProposals(actor, meetingId, proposals) {
       const m = s.meetings.find((x) => x.id === meetingId);

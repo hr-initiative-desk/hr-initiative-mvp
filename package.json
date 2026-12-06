@@ -42,7 +42,8 @@
     "e2e:hrgate": "node scripts/e2e-hrgate.mjs",
     "e2e:settings": "node scripts/e2e-settings.mjs",
     "e2e:agent-lineup": "node scripts/e2e-agent-lineup.mjs",
-    "e2e:sprig-app": "node scripts/e2e-sprig-app.mjs"
+    "e2e:sprig-app": "node scripts/e2e-sprig-app.mjs",
+    "e2e:demo": "node scripts/e2e-demo.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
