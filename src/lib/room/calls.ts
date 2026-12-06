@@ -25,7 +25,8 @@ export function putCalls(next: RoomCall[], source: "server" | "sample") {
 }
 
 export function addSampleCall(from: string, now = Date.now()) {
-  putCalls([{ id: `sample-${now}`, from, at: now, sample: true }, ...calls.filter((c) => c.sample)], "sample");
+  // One sample at a time: a second press replaces it, so Later never just reveals another.
+  putCalls([{ id: `sample-${now}-${Math.random().toString(36).slice(2, 7)}`, from, at: now, sample: true }], "sample");
 }
 
 export function dismissCall(id: string) {

@@ -41,7 +41,10 @@ async function run(browser, width, query) {
   await page.getByTestId("room-invite").click();
   await page.locator("#room-invite-pick label").filter({ hasText: "Jordan Kim" }).click();
   await page.getByTestId("room-invite-send").click();
-  check(`${tag}: sample invite confirmation`, (await page.getByText(/Sample invite sent to Jordan Kim/).count()) === 1);
+  check(`${tag}: sample invite confirmation, waits for consent`, (await page.getByText(/Sample invite sent to Jordan Kim.*once you are in the room/).count()) === 1);
+  await page.waitForTimeout(2600);
+  check(`${tag}: nobody joins before the person is in`, (await page.getByTestId("room-sample-people").count()) === 0);
+  await page.getByRole("button", { name: "Start taking notes" }).click();
   await page.waitForSelector('[data-testid="room-sample-people"] [data-person="Jordan Kim"]', { timeout: 6000 }).catch(() => {});
   check(`${tag}: sample teammate joins`, (await page.locator('[data-testid="room-sample-people"] [data-person="Jordan Kim"]').count()) === 1);
   await page.waitForSelector('ol[aria-live] > li[data-who="Jordan Kim"]', { timeout: 6000 }).catch(() => {});
@@ -57,6 +60,18 @@ async function run(browser, width, query) {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/room-call-${width}${query ? "-demo" : ""}.png` });
   await call.getByRole("button", { name: "Later" }).click();
   check(`${tag}: Later clears it`, (await page.getByTestId("room-call").count()) === 0);
+
+  // Leave cancels a sample join that has not happened yet.
+  await page.getByTestId("room-invite").click();
+  await page.locator("#room-invite-pick label").filter({ hasText: "Dana Reyes" }).click();
+  await page.getByTestId("room-invite-send").click();
+  await page.getByRole("button", { name: /^(Stop|Leave)/ }).first().click();
+  await page.waitForTimeout(3000);
+  check(`${tag}: Leave cancels a pending sample join`, (await page.getByTestId("room-sample-people").count()) === 0);
+
+  // Keyboard: opening the walkthrough moves focus to its controls, closing returns it to Play.
+  await page.getByRole("button", { name: "Close the walkthrough" }).click();
+  check(`${tag}: focus returns to Play`, await page.evaluate(() => document.activeElement?.getAttribute("data-testid") === "walk-play"));
 
   check(`${tag}: no page errors`, errors.length === 0, errors.join(" | ").slice(0, 200));
   await page.close();

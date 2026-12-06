@@ -153,11 +153,11 @@ function SprigSignIn({ onOpen }: { onOpen?: () => void }) {
     </SignInButton>
   );
 }
-function LinkRow({ href, icon: Icon, testId, title, openLink, children }: { href: string; icon: LucideIcon; testId?: string; title?: string; openLink?: OpenLink; children: ReactNode }) {
+function LinkRow({ href, icon: Icon, testId, title, openLink, onBefore, children }: { href: string; icon: LucideIcon; testId?: string; title?: string; openLink?: OpenLink; onBefore?: () => void; children: ReactNode }) {
   // Absolute, so it opens the desk even though this document is not the desk's own page.
   const abs = typeof window === "undefined" ? href : new URL(href, window.location.origin).href;
   // The desktop app opens links in the person's own browser (where their sign-in is), not inside Sprig's window.
-  const onClick = openLink ? (e: React.MouseEvent) => { e.preventDefault(); openLink(abs); } : undefined;
+  const onClick = openLink ? (e: React.MouseEvent) => { onBefore?.(); e.preventDefault(); openLink(abs); } : onBefore;
   return <a href={abs} target="_blank" rel="noopener" data-testid={testId} title={title} onClick={onClick} className={item}><Icon size={18} aria-hidden />{children}</a>;
 }
 
@@ -248,7 +248,7 @@ export function SprigFace({ host, onClose, onMenu, openLink, onGrab, onSignIn }:
         <div data-testid="sprig-pop-call" className="sprig-bubble absolute inset-x-3 z-10 grid gap-1.5 rounded-xl border border-line-strong bg-raised px-3 py-2.5 shadow-[0_6px_18px_rgba(22,24,44,.14)]" style={{ bottom: SPRIG_PX + 18 }}>
           <span className="font-display text-base font-semibold text-porphyry">{ri.incoming(call.from)}{call.sample ? <span className="ml-1 text-xs font-normal text-muted">({ri.sampleTag})</span> : null}</span>
           <div className="flex items-center gap-1.5">
-            <span className="min-w-0 flex-1" onClick={() => dismissCall(call.id)}><LinkRow href={href("/room")} icon={Radio} testId="sprig-pop-call-join" openLink={openLink}>{ri.join}</LinkRow></span>
+            <span className="min-w-0 flex-1"><LinkRow href={href("/room")} icon={Radio} testId="sprig-pop-call-join" openLink={openLink} onBefore={() => dismissCall(call.id)}>{ri.join}</LinkRow></span>
             <button type="button" onClick={() => dismissCall(call.id)} aria-label={ri.dismissLabel} className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted hover:bg-stone hover:text-ink"><X size={16} aria-hidden /></button>
           </div>
         </div>

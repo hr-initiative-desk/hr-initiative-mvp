@@ -51,8 +51,12 @@ export default function Room({ liveReady, relay = null }: { liveReady: boolean; 
   const { level } = useAgentic();
   // Invites: real ones go to signed-in members; on the demo (guests, judges) they are samples, and a sample teammate joins.
   const desk = useDesk();
-  const sample = desk.mode !== "live";
+  const sample = desk.mode === "guest";
   const [samplePeers, setSamplePeers] = useState<Invitee[]>([]);
+  // Sample invitees wait here until the person is inside the room (consent first), then join one by one.
+  const sampleQueue = useRef<Invitee[]>([]);
+  const sampleTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const clearSampleTimers = () => { sampleTimers.current.forEach(clearTimeout); sampleTimers.current = []; };
   const invitees: Invitee[] = sample
     ? DEMO_PEOPLE.filter((p) => p.name !== desk.actor.name).map((p) => ({ id: `sample-${p.name}`, name: p.name }))
     : desk.members.filter((m) => m.userId !== desk.actor.id).map((m) => ({ id: m.userId, name: m.name }));
@@ -139,6 +143,7 @@ export default function Room({ liveReady, relay = null }: { liveReady: boolean; 
   function startSolo() {
     mutedRef.current = false; setMuted(false);
     setError(""); setPhase("solo");
+    flushSamples();
   }
 
   async function join(withMic: boolean) {
@@ -167,7 +172,7 @@ export default function Room({ liveReady, relay = null }: { liveReady: boolean; 
       try { await room.setMic(withMic); } catch { withMic = false; setError(copy.room.micBlocked); }
       if (gone.current) return;
       mutedRef.current = !withMic; setMuted(!withMic);
-      setPhase("in");
+      setPhase("in"); flushSamples();
       if (withMic) startDictation();
     } catch {
       roomRef.current = null;
@@ -181,6 +186,7 @@ export default function Room({ liveReady, relay = null }: { liveReady: boolean; 
     roomRef.current = null; // first, so the disconnect this causes is not reported as a drop
     await room?.leave();
     mutedRef.current = false; setMuted(false);
+    clearSampleTimers(); sampleQueue.current = [];
     setPeople([]); setPresence(""); setSamplePeers([]); setPhase("consent");
   }
 
@@ -232,20 +238,31 @@ export default function Room({ liveReady, relay = null }: { liveReady: boolean; 
 
   /** Demo invite: opens the notes room if needed, then the first invitee "joins" as a sample person and says one line. */
   async function sendSampleInvite(ids: string[]): Promise<boolean> {
-    const first = invitees.find((p) => p.id === ids[0]);
-    if (!first) return false;
-    if (phase !== "in" && phase !== "solo") startSolo();
-    setTimeout(() => {
-      if (gone.current) return;
-      setSamplePeers((xs) => (xs.some((x) => x.id === first.id) ? xs : [...xs, first]));
-      setPresence(ri.sampleJoined(first.name)); setPresenceKey((k) => k + 1);
-      setTimeout(() => { if (!gone.current) addLine({ id: newId(), who: first.id, name: first.name, text: ri.sampleLine, at: Date.now(), mine: false, typed: true, sample: true }); }, 1800);
-    }, 2200);
+    const picked = invitees.filter((p) => ids.includes(p.id) && !samplePeers.some((x) => x.id === p.id));
+    if (!ids.length) return false;
+    const q = sampleQueue.current;
+    sampleQueue.current = [...q, ...picked.filter((p) => !q.some((x) => x.id === p.id))];
+    if (phase === "in" || phase === "solo") flushSamples();
     return true;
   }
 
+  /** Once inside, each queued sample person joins a couple of seconds apart; the first one also says a line. Leave cancels it all. */
+  function flushSamples() {
+    const queue = sampleQueue.current;
+    if (!queue.length) return;
+    sampleQueue.current = [];
+    const speaker = samplePeers.length === 0 ? queue[0] : null;
+    queue.forEach((p, i) => {
+      sampleTimers.current.push(setTimeout(() => {
+        setSamplePeers((xs) => (xs.some((x) => x.id === p.id) ? xs : [...xs, p]));
+        setPresence(ri.sampleJoined(p.name)); setPresenceKey((k) => k + 1);
+      }, 2200 + i * 1500));
+    });
+    if (speaker) sampleTimers.current.push(setTimeout(() => addLine({ id: newId(), who: speaker.id, name: speaker.name, text: ri.sampleLine, at: Date.now(), mine: false, typed: true, sample: true }), 4000));
+  }
+
   function previewIncoming() {
-    setTimeout(() => { if (!gone.current) addSampleCall(ri.sampleIncomingFrom); }, 1200);
+    sampleTimers.current.push(setTimeout(() => addSampleCall(ri.sampleIncomingFrom), 1200));
   }
 
   function sendToDesk() {
@@ -255,7 +272,7 @@ export default function Room({ liveReady, relay = null }: { liveReady: boolean; 
     router.push("/intake");
   }
 
-  useEffect(() => { gone.current = false; return () => { gone.current = true; wantRef.current = false; stopRec(); void roomRef.current?.leave(); roomRef.current = null; }; }, []);
+  useEffect(() => { gone.current = false; return () => { gone.current = true; sampleTimers.current.forEach(clearTimeout); wantRef.current = false; stopRec(); void roomRef.current?.leave(); roomRef.current = null; }; }, []);
 
   const inside = phase === "in" || phase === "solo";
   const dict = dictationState({ want, muted });
@@ -300,7 +317,7 @@ export default function Room({ liveReady, relay = null }: { liveReady: boolean; 
           <span><strong className="font-semibold">{g.stateLabel[status]}.</strong> <span className="text-ink">{statusText}</span></span>
         </div>
         <div className="mt-3 flex flex-wrap items-start gap-2">
-          {sample ? <RoomInvite people={invitees} sample onSend={sendSampleInvite} /> : null}
+          {sample ? <RoomInvite people={invitees} sample onSend={sendSampleInvite} after={inside ? null : ri.sampleAfterConsent} /> : null}
           {sample ? <Button variant="ghost" icon={Bell} onClick={previewIncoming} title={ri.previewHint} data-testid="room-preview-call">{ri.previewIncoming}</Button> : null}
         </div>
         {!inside ? (
@@ -350,7 +367,7 @@ export default function Room({ liveReady, relay = null }: { liveReady: boolean; 
                 <p className="mt-2 text-xs text-muted" aria-live="polite"><span key={presenceKey}>{presence || g.lateJoin}</span></p>
               </>
             ) : <p className="mt-4 text-sm text-muted">{copy.room.soloNote}</p>}
-            {phase === "solo" && samplePeers.length ? (
+            {samplePeers.length ? (
               <>
                 <ul className="mt-3 flex flex-wrap gap-2" aria-label={copy.room.people} data-testid="room-sample-people">
                   {samplePeers.map((p) => (

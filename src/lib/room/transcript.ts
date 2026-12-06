@@ -22,5 +22,6 @@ export const shown = (l: Line) => (l.mine ? l.text : maskSensitive(l.text, HIDDE
 
 /** Transcript text for the desk's notes box, one "Name: words" line per entry. */
 export function toDeskNotes(lines: Line[]): string {
-  return lines.map((l) => `${clean(l.name)}: ${shown(l)}`).join("\n");
+  // A sample teammate (the demo invite) is named as a sample, so nothing on the desk passes for a real person's words.
+  return lines.map((l) => `${clean(l.name)}${l.sample ? " (sample)" : ""}: ${shown(l)}`).join("\n");
 }

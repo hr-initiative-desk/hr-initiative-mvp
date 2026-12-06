@@ -21,11 +21,11 @@ export default function RoomCallToast() {
   if (!c) return null;
   const join = () => { dismissCall(c.id); if (path !== "/room") router.push("/room"); };
   return (
-    <div role="status" aria-live="polite" data-testid="room-call" data-sample={c.sample ? "1" : undefined}
-      className="fixed right-3 top-3 z-[80] w-[min(360px,calc(100vw-24px))] rounded-xl border border-rail-line bg-rail p-3.5 text-sm text-on-rail shadow-2 motion-safe:animate-[fadein_300ms_ease-out] lg:top-16">
+    <div role="region" aria-label={t.incoming(c.from)} data-testid="room-call" data-sample={c.sample ? "1" : undefined}
+      className="fixed bottom-20 right-3 z-[80] w-[min(360px,calc(100vw-24px))] rounded-xl border border-rail-line bg-rail p-3.5 text-sm text-on-rail shadow-2 motion-safe:animate-[fadein_300ms_ease-out] lg:bottom-auto lg:top-16">
       <div className="flex items-start gap-2.5">
         <Bell size={18} aria-hidden className="mt-0.5 shrink-0 text-[#D9B45E]" />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1" role="status" aria-live="polite">
           <p className="font-semibold">{t.incoming(c.from)}</p>
           <p className="mt-0.5 text-on-rail-muted">{whenText(c)}{c.sample ? ` ${t.sampleTag}.` : ""}</p>
         </div>

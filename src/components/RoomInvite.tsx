@@ -9,7 +9,7 @@ import { roomInvite as t } from "@/ui/copy/roomInvite";
 
 export type Invitee = { id: string; name: string };
 
-export default function RoomInvite({ people, sample, onSend }: { people: Invitee[]; sample: boolean; onSend: (ids: string[]) => Promise<boolean> }) {
+export default function RoomInvite({ people, sample, onSend, after }: { people: Invitee[]; sample: boolean; onSend: (ids: string[]) => Promise<boolean>; after?: string | null }) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -33,7 +33,7 @@ export default function RoomInvite({ people, sample, onSend }: { people: Invitee
     const names = people.filter((p) => picked.has(p.id)).map((p) => p.name).join(", ");
     const ok = await onSend(ids).catch(() => false);
     setBusy(false);
-    setSaid(ok ? { ok, text: sample ? t.sampleSent(names) : t.sent(names) } : { ok, text: t.failed });
+    setSaid(ok ? { ok, text: `${sample ? t.sampleSent(names) : t.sent(names)}${after ? ` ${after}` : ""}` } : { ok, text: t.failed });
     if (ok) { setOpen(false); setPicked(new Set()); }
   }
 

@@ -20,11 +20,15 @@ export default function RoomWalkthrough() {
   const [t, setT] = useState(0);
   const playRef = useRef<HTMLButtonElement>(null);
 
+  const running = playing && t < TOTAL;
   useEffect(() => {
-    if (!playing) return;
-    const id = setInterval(() => setT((x) => { const n = x + TICK; if (n >= TOTAL) { setPlaying(false); return TOTAL; } return n; }), TICK);
+    if (!running) return;
+    const id = setInterval(() => setT((x) => Math.min(TOTAL, x + TICK)), TICK);
     return () => clearInterval(id);
-  }, [playing]);
+  }, [running]);
+  // Focus follows the switch: into the controls on open, back to Play on close, so a keyboard user never lands on the page body.
+  const opened = useRef(false);
+  useEffect(() => { if (open) { opened.current = true; document.querySelector<HTMLButtonElement>('[data-testid="walk-toggle"]')?.focus(); } else if (opened.current) playRef.current?.focus(); }, [open]);
 
   const beat = beatAt(Math.min(t, TOTAL - 1));
   const scene = sceneAt(beat);
@@ -75,7 +79,7 @@ export default function RoomWalkthrough() {
         {done ? (
           <Button variant="primary" icon={RotateCcw} onClick={() => { setT(0); setPlaying(true); }}>{w.restart}</Button>
         ) : (
-          <Button variant="primary" icon={playing ? Pause : Play} onClick={() => setPlaying(!playing)} data-testid="walk-toggle">{playing ? w.pause : w.resume}</Button>
+          <Button variant="primary" icon={running ? Pause : Play} onClick={() => setPlaying(!running)} data-testid="walk-toggle">{running ? w.pause : w.resume}</Button>
         )}
         <Button variant="icon" icon={ChevronLeft} aria-label={w.prev} disabled={beat === 0} onClick={() => go(beat - 1)} />
         <Button variant="icon" icon={ChevronRight} aria-label={w.next} disabled={beat === BEATS.length - 1} onClick={() => go(beat + 1)} data-testid="walk-next" />
@@ -107,7 +111,7 @@ function Pane({ who, scene }: { who: Who; scene: Scene }) {
       {s.menu ? (
         <div className={`absolute left-3 top-24 z-10 w-56 rounded-lg border border-line-strong bg-raised p-2 shadow-2 ${fade}`}>
           <p className="px-1 text-xs font-semibold text-muted">{w.inviteMenu}</p>
-          {[w.b.name, "Dana Reyes", "Sam Okafor"].map((n, i) => (
+          {[w.b.name, ...w.menuOthers].map((n, i) => (
             <p key={n} className={`mt-1 flex items-center gap-2 rounded-md px-2 py-1.5 text-sm ${i === 0 ? "bg-laurel-soft text-laurel-ink" : "text-ink"}`}>
               <span className={`grid size-4 place-items-center rounded border ${i === 0 ? "border-laurel bg-laurel text-surface" : "border-line-strong"}`}>{i === 0 ? <Check size={12} /> : null}</span>{n}
             </p>
