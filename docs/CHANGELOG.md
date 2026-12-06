@@ -448,6 +448,32 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Any page opened with `?invite=` goes to `/join` first, so nobody is left on the guest desk pressing Sign in. `/join` says which email the invite is for, and that Google or GitHub work only with that same email.
 - Tests: convex/team.test.ts T7 real-link and look-alike cases (watched to fail on the old code), T8 and T9; inviteHttp redeem and revoke-all; joinFlow steps, redirect, loop guard. Fresh-context review: fixed 1 high (owner invites by link), 1 medium-high (revoke left copied-link tickets alive), 2 medium (redeem before sign-in state was known; loop guard stranded a retry).
 
+## Sprig daily on watch (2026-12-06)
+- The Sprig daily switch now means Sprig is working. While it is on, Sprig sits at the top of every page (beside the switch, which now says Watching) and the Tasks list stays one tap away.
+- A click on Sprig reads the page: "I can do" (walk your day, pull up late cards, set suggested dates from a project goal, read notes left in the box, fill a sample) and "Yours to do" (proposals waiting for your yes, stale work, cards with no owner). Each page puts its own work first. Counts only, sealed cards out of every count.
+- Sprig steps in by itself: new proposals (away from Intake), a card going late, dates it can fill, a card in progress that has not moved for a week, notes left unread on Intake, a quiet page with waiting work, and coming back after five minutes away. One nudge at a time, a 45 second gap, and "Not now" keeps a kind quiet for the day.
+- Autonomy follows the AI help level (`src/lib/sprig/autonomy.ts`, which reads the approval heat map gate in `src/lib/agentic/risk.ts`): screen moves only on a tap, desk changes alone only at Line up and only after an 8 second countdown with Stop, approvals never (Sprig walks you to the button), sealed work and judging a person never. Desk changes go through the desk's own calls, so history and Undo come with them.
+- Checks: `src/lib/sprig/sprig.test.ts`, `npm run e2e:sprig` (42 checks at 1280 and 390). Visuals kept simple on purpose: the big Sprig redesign is a separate design pass.
+
+## Sprig front and center, and the walk follows AI help (2026-12-06)
+- Sprig sits right after "Good evening, name" on Today (64 px, blinks, sways, hops now and then; still under reduced motion). Off, it reads "Wake Sprig" and one click turns Sprig daily on and reads the page; on, "Ask Sprig" opens the page read under it. Other pages get a larger Sprig in the bottom right corner. One Sprig on screen at a time.
+- The walkthrough card follows Mo's mockup: a big Sprig over the top left corner of a soft rounded card. Over a running progress bar the card fades so the bar shows through, and comes back on hover, focus or when the run ends.
+- Sprig's own hand replaces the old pointer: drawn like Sprig, larger, hovering while it waits and pressing on a tap.
+- The walk follows the AI help level through the heat map gate: where the level allows the step (reading notes or moving a card at Auto, approving a complete safe card at Auto), Sprig presses it itself after a 3.5 second countdown with Stop. Otherwise the step is the person's, said in words, with a Switch to Auto button when Auto would allow it. Sealing, and sealed or one-person cards, always wait. "Press it for me" is gone.
+- "Line up" is called "Auto" on every screen (the stored level key stays `lineup`).
+- The highlight ring is thicker (3 px) and brighter (amber with a soft glow).
+
+## Sprig daily on the top card (2026-12-06)
+- With Sprig daily on, the Sprig on the corner of Today's top card (the Sprig stops card) is the Sprig daily one: click her for the page read. With the switch off the card keeps its plain Sprig. The card and plant rail look are unchanged. Sprig copy says she and her.
+
+## A shorter Tour, and rings that stay on target (2026-12-06)
+- The Tour comes in two lengths (the RIVANI Welcome pattern): a quick tour of five stops (hello, Needs your yes, the sealed lane told as a whispered secret, the AI help dial, Sprig daily) and a full walkthrough of eight. The welcome banner offers both; the rail's Tour button and Cmd+K start the quick one, Cmd+K also has the full one, and the quick tour's last stop offers the full walkthrough.
+- The tour only moves forward: once it leaves a page it never comes back. The dial and Sprig daily stops point at the top bar on whatever page the tour is on, so it no longer hops back to Today just to point at the header.
+- The highlight ring follows its target when something above it moves without a scroll (a progress card ending, a new card arriving), in the Tour and in Sprig daily's walks. The Tour also waits for a long scroll to settle before placing its card.
+- On a phone, a tall panel near the end of a page gets its top ringed and the card docked below it, so the card never covers what is ringed.
+- The Accessibility menu opens above everything on the page: the rail now sits above page content, so the Sprig cards no longer float over the menu.
+- Checks: `src/lib/tour/steps.test.ts`, `src/lib/presenter/place.test.ts`, `npm run e2e:tour` (both lengths at 1280 and 390, quick at 2560, ring on target at every stop, Accessibility menu on top), `npm run e2e:guide` (ring on the card it marks).
+
 ## Project basics and demo titles (2026-12-06)
 - Demo team titles: every fictional demo person (Sam, Dana, Priya, Jordan, Elena, Ravi, Maya, Noor) always shows a title and areas, so owner suggestions by title or area work on any demo desk, including desks loaded before profiles existed or loaded by a member. Only those fictional names are filled, and only where the desk has no title and no areas; real people keep exactly what the desk says (`src/lib/demo/titles.ts`). Loading the demo now also fills a bare demo profile.
 - R27 project basics: a project has a status (Not started, Active, At risk, On hold, Done), a one-line status note and a lead, set by a desk owner on the project page, and shown as tags (status, due date, lead) on Today's Projects panel and the project page. Colours, rings and progress bars are unchanged. The note goes through the sensitivity net because everyone reads it.

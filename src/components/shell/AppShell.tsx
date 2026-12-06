@@ -16,6 +16,7 @@ import { DocumentStudio } from "@/components/desk/Documents";
 import ItemDrawer from "@/components/desk/ItemDrawer";
 import { TourOverlay, startTour } from "@/components/desk/Tour";
 import { GuideOverlay, GuidePicker, GuideSwitch } from "@/components/desk/Guide";
+import { SprigWatch } from "@/components/desk/SprigBuddy";
 import { AgenticDial } from "@/components/desk/AgenticDial";
 import { PopOutSprigButton, SprigPopHost } from "@/components/desk/SprigPop";
 import { guide as guideCopy } from "@/ui/copy/guide";
@@ -161,7 +162,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       </a>
       <div className="min-h-dvh lg:grid lg:grid-cols-[240px_minmax(0,1fr)]">
         {/* Side rail (desktop) */}
-        <aside className="sticky top-0 hidden h-dvh flex-col gap-6 overflow-y-auto bg-rail px-3.5 py-5 text-on-rail lg:flex">
+        <aside className="sticky top-0 z-[70] hidden h-dvh flex-col gap-6 overflow-y-auto bg-rail px-3.5 py-5 text-on-rail lg:flex">
           <div className="px-2">
             <p className="font-display text-lg font-bold leading-tight tracking-[0.01em] text-[#D9B45E]">{copy.appName}</p>
             {who ? <p className="mt-1 text-[0.8125rem] font-medium text-on-rail-muted">{who}</p> : null}
@@ -235,6 +236,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <DocumentStudio />
           <TourOverlay />
           <GuidePicker />
+          <SprigWatch />
           <GuideOverlay />
           <CommandPalette />
           <UndoToast />
