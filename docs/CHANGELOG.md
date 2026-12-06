@@ -334,3 +334,8 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 ## Judge's-eye walkthrough report (2026-12-05)
 - `docs/WALKTHROUGH_TASK2.md`: the Task 2 walkthrough of the live guest demo at 1440 and 390 px (10 findings), with a status table: 1, 2, 5 and 6 fixed (PRs 73, 76, 78, 85), 3 and 4 partly, 7 to 10 open or questions for Mo.
 - By Akbari (Group 40).
+
+## A double click moves one card (2026-12-05)
+- On Work, a card's move arrow only blocked repeat clicks on its own card. The card slides away, the next card slides up under the mouse, and the second click of a double click moved that card too. One guard shared by every card (`src/lib/cards/moveGuard.ts`) now drops a move that comes within 0.6 s of the last one. Deliberate moves a second apart still work, and Undo is unchanged.
+- Tests first (watched to fail), `npm run verify` green. Checked by hand: on the live guest demo a double click moved 2 cards (Open 9 to 7); on `npm run dev` with the fix it moves 1; two single clicks 1.5 s apart move 2. No console errors.
+- Finding 8 of the Task 2 walkthrough, by Akbari (Group 40).
