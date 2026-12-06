@@ -22,7 +22,9 @@ export const copy = {
     load: "Load the demo desk",
     loading: "Loading the demo desk",
     short: "Demo",
-    loaded: (approved: number, waiting: number) => `Demo desk ready: ${approved} cards on the board and ${waiting} proposals waiting for you. Everyone in it is fictional.`,
+    loaded: (approved: number, waiting: number) => waiting
+      ? `Demo desk ready: ${approved} cards on the board and ${waiting} proposals waiting for you in Intake. Everyone in it is fictional.`
+      : `Demo desk ready: ${approved} cards on the board. Its proposals were already decided, so Needs your yes is empty. Reset demo, then load it again to start fresh.`,
     reset: (approved: number, waiting: number) => `Demo reset: a fresh desk with ${approved} cards and ${waiting} proposals waiting, dated from today. Everyone in it is fictional.`,
     failed: "We couldn't load the demo desk. Try again.",
     emptyHint: "Nothing on the board yet. Paste notes, or load the demo desk to see a filled one.",

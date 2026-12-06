@@ -473,6 +473,11 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - On a phone, a tall panel near the end of a page gets its top ringed and the card docked below it, so the card never covers what is ringed.
 - The Accessibility menu opens above everything on the page: the rail now sits above page content, so the Sprig cards no longer float over the menu.
 - Checks: `src/lib/tour/steps.test.ts`, `src/lib/presenter/place.test.ts`, `npm run e2e:tour` (both lengths at 1280 and 390, quick at 2560, ring on target at every stop, Accessibility menu on top), `npm run e2e:guide` (ring on the card it marks).
+## Sprig desktop 0.1.1: same demo in the browser, sign in from Sprig, publisher name (2026-12-06)
+- The desktop app keeps its own demo desk, so its links (Live Room, Needs your yes, AI help, the sent-note link) now open the browser with `?demo=1`: the browser shows the same fictional demo and the same counts instead of an empty guest desk.
+- Guests on `/sprig` or in the desktop app see a demo note at the top of Sprig's menu and **Sign in for live sync** (Clerk's sign-in card). The desktop window grows to 440 by 720 to make room for it.
+- The installers name **HR Initiative Desk** as publisher and copyright (Windows installed-apps list and file details). The Windows and Mac first-open prompts still say unknown or unverified until the builds are code signed.
+- Release page and `desktop/sprig-app/README.md` now show Sprig floating over the desk, her menu, and a download table. Pictures in `docs/media/sprig-desktop/`. The site links `releases/latest`.
 
 ## Lighter demo, Reset demo, warm scrollbars (2026-12-06)
 - Demo desk is lighter: four fictional projects (Open enrollment 2027, Handbook refresh, Q1 hiring and onboarding, Candidate experience), 13 cards, 2 sealed, one proposal per project waiting (4). Year-end reviews and Benefits vendor RFP are gone from new loads; desks loaded before keep what they have.
