@@ -5,6 +5,7 @@
 // Without LiveKit (not set up, join failed, or no microphone), the room still works as a notes-only room: type notes, or dictate where
 // the browser can, then send them to the desk. Masking is a display rule (others' sensitive phrases are hidden); the raw text still
 // reaches each browser, so real enforcement for sealed content must move to a server relay before this handles anything confidential.
+import { aiHeaders } from "@/lib/ai/modelPrefs";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { copy } from "@/ui/copy";
@@ -198,7 +199,7 @@ export default function Room({ liveReady, relay = null }: { liveReady: boolean; 
     if (!mine.length) { setError(copy.room.tidyNothing); return; }
     tidyBusy.current = true; setTidying(true); setError("");
     try {
-      const res = await fetch("/api/polish", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lines: mine.map((l) => l.text) }) });
+      const res = await fetch("/api/polish", { method: "POST", headers: aiHeaders(), body: JSON.stringify({ lines: mine.map((l) => l.text) }) });
       const out = (await res.json()) as { ok?: boolean; rows?: PolishRow[]; message?: string };
       if (!res.ok || !out.ok || !Array.isArray(out.rows)) { setError(out.message ?? copy.room.tidyFailed); return; }
       if (!out.rows.some((r) => r.changed)) { setError(copy.room.tidyNothing); return; }

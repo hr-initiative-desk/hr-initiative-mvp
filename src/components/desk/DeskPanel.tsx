@@ -5,6 +5,7 @@
 // read-only tools and proposes steps for a person's yes (AgentPlan). src/lib/desk/route.ts decides which; "Plan this" escalates by hand.
 // Stop (the send button turns into it) and Esc cancel anything in flight: the agent request, the voice, and listening. Only the answer
 // is spoken (lead, three lines, or the plan's first two sentences); framing notes stay on screen.
+import { aiHeaders } from "@/lib/ai/modelPrefs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, Bot, FileText, Loader2, Mic, Send, Sparkles, Square, Volume2, VolumeX, Workflow, Zap } from "lucide-react";
 import { useListen, useVoice } from "@/components/desk/useVoice";
@@ -101,7 +102,7 @@ export default function DeskPanel({ now }: { now: Date }) {
     const t0 = Date.now();
     setTurn({ q: t, kind: "busy", started: t0 });
     try {
-      const res = await fetch("/api/agent", { method: "POST", signal: ctl.signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ goal: t, today: iso(now), board, local: desk.outage || undefined }) });
+      const res = await fetch("/api/agent", { method: "POST", signal: ctl.signal, headers: aiHeaders(), body: JSON.stringify({ goal: t, today: iso(now), board, local: desk.outage || undefined }) });
       const j = await res.json().catch(() => null);
       if (ctl.signal.aborted) return;
       const by = j?.by === "claude" || j?.by === "openai" || j?.by === "local" ? j.by : null;
