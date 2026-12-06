@@ -8,6 +8,7 @@ Deadline: Sun Dec 6, 10:00 AM ET. Team target: submit by 9:30 AM ET.
 
 | What | Link | Status |
 |---|---|---|
+| For judges (walkthrough in order, and what a sign in adds) | https://hr-initiative-mvp.vercel.app/judges | Live once merged |
 | Live demo (open, no sign in) | https://hr-initiative-mvp.vercel.app/?demo=1 | Live |
 | Code | https://github.com/hr-initiative-desk/hr-initiative-mvp | Public |
 | Loom walkthrough (2 to 3 minutes) | [Mo pastes the new Loom link here after recording] | The Dec 5 Loom is retired: it predates the AI help dial, Sprig and MCP. Script: `docs/DEMO_SCRIPT.md` |
@@ -71,6 +72,8 @@ The features, in the order we would show them:
 Next.js on Vercel, Convex for live data and the sealed rule in every query, Clerk for sign in with an open guest demo, OpenAI reading on the live demo (Anthropic Claude works too when a key is set, with a free built-in reader as the fallback), ElevenLabs for the desk voice, Granola and Tactiq over MCP, our own MCP server for Claude and ChatGPT, LiveKit for the live audio room, and Resend and Slack for the Monday brief. Safety rules were written as tests first, and every feature got a fresh code review. 1,869 unit tests pass on main, 0 accessibility violations in the latest axe sweep of every page and state (light and dark, laptop and phone), an eval runner with a CI ratchet, and end to end checks run at phone, laptop and 27 inch widths.
 
 ## How judges should test it
+
+The same walkthrough, with links and what a sign in adds, is at https://hr-initiative-mvp.vercel.app/judges.
 
 1. Open the live demo link. The demo desk loads with four fictional HR projects.
 2. On **Intake**, open Meeting sources, try the sample meetings, and read them. Look for the blank owner, the source sentence and the sealed proposal.

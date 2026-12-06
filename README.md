@@ -4,6 +4,8 @@
 
 **Live demo (no sign in, all fictional data):** https://hr-initiative-mvp.vercel.app/?demo=1
 
+**Judges, start here:** [/judges](https://hr-initiative-mvp.vercel.app/judges), a short walkthrough in order, with what a sign in adds and how to get access.
+
 **Tour the features:** [/features](https://hr-initiative-mvp.vercel.app/features) (every feature as a playable card) and [/welcome](https://hr-initiative-mvp.vercel.app/welcome) (the landing page).
 
 **Watch the 80 second intro:** [media/hr-initiative-desk-intro.mp4](https://github.com/hr-initiative-desk/hr-initiative-mvp/blob/main/media/hr-initiative-desk-intro.mp4) (plays in the browser, narrated, fictional data only).
