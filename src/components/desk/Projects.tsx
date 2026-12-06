@@ -12,6 +12,7 @@ import { Panel, Progress, ProgressRing } from "@/ui/kit";
 import type { ProjectSummary } from "@/lib/projects/summary";
 import { projectHref, projectView, type NextStep } from "@/lib/projects/view";
 import type { BriefFilter } from "@/lib/brief/filter";
+import { ProjectTags } from "@/components/desk/ProjectBasics";
 import { copy } from "@/ui/copy";
 
 export const projectLabel = (p: Pick<ProjectSummary, "name">) => p.name ?? copy.projects.none;
@@ -146,6 +147,7 @@ export function ProjectsPanel() {
                         {c.openProject}<ArrowRight size={14} aria-hidden />
                       </Link>
                     </div>
+                    <ProjectTags name={p.name} className="mt-1.5" />
                     {p.total ? (
                       <>
                         <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[13px] text-muted">

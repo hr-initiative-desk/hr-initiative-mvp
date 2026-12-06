@@ -8,6 +8,7 @@ import { DEMO_GOALS, DEMO_MEETINGS, DEMO_PEOPLE, DEMO_PROFILES, type DemoMeeting
 import { cleanProfiles } from "@/lib/people/profiles";
 import { demoGoalsFor, demoMeetingsFor } from "./dates";
 import { localDay } from "@/lib/guide/tasks";
+import { withDemoTitles } from "./titles";
 
 export type DemoResult = { approved: number; waiting: number; sealed: number };
 
@@ -58,9 +59,10 @@ async function loadGoals(repo: Repo, actor: string, workspaceId: string, today: 
  *  Only owners write profiles (R19), so a member loading the demo simply gets none. */
 async function loadProfiles(repo: Repo, actor: string, workspaceId: string) {
   const have = await repo.listProfiles(actor, workspaceId);
-  const missing = DEMO_PROFILES.filter((p) => !have.some((h) => h.name.toLowerCase() === p.name.toLowerCase()));
-  if (!missing.length) return;
-  try { await repo.setProfiles(actor, workspaceId, cleanProfiles([...have, ...missing])); }
+  // A bare profile (no title and no areas, as "This is me" makes) counts as missing, so the demo team always gets its titles.
+  const full = withDemoTitles(have, DEMO_PROFILES.map((p) => p.name));
+  if (JSON.stringify(full) === JSON.stringify(cleanProfiles(have))) return;
+  try { await repo.setProfiles(actor, workspaceId, full); }
   catch (e) { if (!(e instanceof AccessDenied)) throw e; }
 }
 

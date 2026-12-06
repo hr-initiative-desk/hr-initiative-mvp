@@ -10,6 +10,7 @@ import { useDesk } from "@/components/desk/DeskProvider";
 import { DeskEmpty } from "@/components/desk/DeskEmpty";
 import { NextStepButton, ProjectDot, projectLabel } from "@/components/desk/Projects";
 import { GoalPanel } from "@/components/desk/Deadlines";
+import { ProjectBasicsPanel } from "@/components/desk/ProjectBasics";
 import { NO_PROJECT } from "@/lib/projects/summary";
 import { useNow } from "@/components/desk/useNow";
 import { paramToKey, projectHref, projectView } from "@/lib/projects/view";
@@ -94,6 +95,7 @@ export default function ProjectPage() {
           </Panel>
         </div>
         <div className="flex flex-col gap-5">
+          <ProjectBasicsPanel project={key === NO_PROJECT ? null : summary.name} />
           <GoalPanel project={key === NO_PROJECT ? null : summary.name} />
           <Panel title={c.stuckTitle} icon={TriangleAlert} id="project-stuck" meta={v.overdue.length + v.blocked.length ? String(new Set([...v.overdue.map((i) => i.id), ...v.blocked.map((b) => b.item.id)]).size) : undefined}>
             {v.overdue.length + v.blocked.length === 0 ? <DeskEmpty>{c.stuckEmpty}</DeskEmpty> : (

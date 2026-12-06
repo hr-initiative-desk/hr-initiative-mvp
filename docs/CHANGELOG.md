@@ -479,6 +479,15 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - The installers name **HR Initiative Desk** as publisher and copyright (Windows installed-apps list and file details). The Windows and Mac first-open prompts still say unknown or unverified until the builds are code signed.
 - Release page and `desktop/sprig-app/README.md` now show Sprig floating over the desk, her menu, and a download table. Pictures in `docs/media/sprig-desktop/`. The site links `releases/latest`.
 
+
+## Project basics and demo titles (2026-12-06)
+- Demo team titles: every fictional demo person (Sam, Dana, Priya, Jordan, Elena, Ravi, Maya, Noor) always shows a title and areas, so owner suggestions by title or area work on any demo desk, including desks loaded before profiles existed or loaded by a member. Only those fictional names are filled, and only where the desk has no title and no areas; real people keep exactly what the desk says (`src/lib/demo/titles.ts`). Loading the demo now also fills a bare demo profile.
+- R27 project basics: a project has a status (Not started, Active, At risk, On hold, Done), a one-line status note and a lead, set by a desk owner on the project page, and shown as tags (status, due date, lead) on Today's Projects panel and the project page. Colours, rings and progress bars are unchanged. The note goes through the sensitivity net because everyone reads it.
+- Rename a project (owners): every card, meeting, due date and status follows, each card writes a "project" event, a taken name is refused, Undo renames it back.
+- Card drawer: move a card to another project (or a new one), set or change its owner (with the suggestion from People titles and areas and a Use button) and its due date. Project and owner: the card's creator or a desk owner; due date: anyone who can read the card. Each writes one event and has Undo.
+- The goal date is now called the project due date in the UI (same data, same rules).
+- Tests: contract R27 on both adapters, demo titles unit tests, `npm run e2e:projects` (34 checks at 1280 and 390 px).
+
 ## Lighter demo, Reset demo, warm scrollbars (2026-12-06)
 - Demo desk is lighter: four fictional projects (Open enrollment 2027, Handbook refresh, Q1 hiring and onboarding, Candidate experience), 13 cards, 2 sealed, one proposal per project waiting (4). Year-end reviews and Benefits vendor RFP are gone from new loads; desks loaded before keep what they have.
 - Demo dates follow the load day (`src/lib/demo/dates.ts`): the script is written for Dec 6 and every date moves by the same days, so a fresh demo has nothing late and two cards due within three days. The Intake sample moves the same way. SEED_MEETING (the eval fixture) is unchanged.

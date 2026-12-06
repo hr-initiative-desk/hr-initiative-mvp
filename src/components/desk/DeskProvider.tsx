@@ -13,6 +13,7 @@ import { topicOnly } from "@/lib/sensitivity/topicOnly";
 import { copy } from "@/ui/copy";
 import { toast } from "@/ui/copy/toast";
 import { profiles as profilesCopy } from "@/ui/copy/profiles";
+import { withDemoTitles } from "@/lib/demo/titles";
 import { mine as mineCopy } from "@/ui/copy/mine";
 import { myNames } from "@/lib/people/mine";
 import { createLocalRepo } from "@/lib/data/local";
@@ -21,7 +22,8 @@ import type { Repo } from "@/lib/data/repo";
 import { loadDemo } from "@/lib/demo/load";
 import { demoOffset, shiftText } from "@/lib/demo/dates";
 import { localDay } from "@/lib/guide/tasks";
-import { AccessDenied, Conflict, NotFound, type Goal, type Item, type ItemEvent, type ItemStatus, type Meeting, type Profile, type StoredProposal } from "@/lib/data/types";
+import { AccessDenied, Conflict, NotFound, type Goal, type Item, type ItemEvent, type ItemStatus, type Meeting, type Profile, type ProjectInfo, type StoredProposal } from "@/lib/data/types";
+import { infoFor, type ProjectInfoInput } from "@/lib/data/projectInfo";
 import { planDeadlines, type Plan } from "@/lib/deadlines/suggest";
 import { shortDate } from "@/ui/format";
 import { deadlines as dlCopy } from "@/ui/copy/deadlines";
@@ -40,6 +42,8 @@ import { runs } from "@/ui/copy/progress";
 import { names as namesCopy } from "@/ui/copy/names";
 import { cleanDisplayName, normName } from "@/lib/people/mine";
 import { errorCode } from "@/lib/data/convex";
+const pbCopy = copy.projects.basics;
+const cardCopy = copy.projects.card;
 
 const DATA_KEY = "hrid-data-v1";
 const META_KEY = "hrid-desk-v1";
@@ -273,6 +277,16 @@ export type DeskState = {
   setDue(i: Item, date: string | null): Promise<boolean>;
   /** Sets several cards' dates in one tap; one Undo reverses each that is still as this set it. */
   setDues(list: { item: Item; date: string }[]): Promise<boolean>;
+  /** R27 project status, note and lead (everyone reads; owners set). */
+  projectInfo: ProjectInfo[];
+  /** Sets (or clears, with null) a project's status, note and lead, with an Undo that puts back exactly what was there. Owners only. */
+  setProjectInfo(project: string, info: ProjectInfoInput | null): Promise<boolean>;
+  /** Renames a project on every card, meeting, goal and status, with an Undo that renames it back. Owners only. */
+  renameProject(from: string, to: string): Promise<boolean>;
+  /** Moves a card to another project (null: none); written to history, with Undo. The creator or an owner. */
+  setItemProject(i: Item, project: string | null): Promise<boolean>;
+  /** Sets or clears a card's owner; written to history, with Undo. The creator or an owner. */
+  setOwner(i: Item, name: string | null): Promise<boolean>;
   /** Resolves true only when the change was saved (false on a conflict, a refusal, or a click while the card is busy). */
   move(i: Item, to: ItemStatus): Promise<boolean>;
   toggleSeal(i: Item): Promise<unknown>;
@@ -336,10 +350,14 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [proposals, setProposals] = useState<StoredProposal[]>([]);
   const [areas, setAreasState] = useState<string[]>([]);
-  const [profiles, setProfilesState] = useState<Profile[]>([]);
+  const [storedProfiles, setProfilesState] = useState<Profile[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
+  const [projectInfo, setProjectInfoState] = useState<ProjectInfo[]>([]);
   const [role, setRole] = useState<"owner" | "member" | null>(null);
   const [items, setItems] = useState<Item[]>([]);
+  // The fictional demo team always has its titles and areas (lib/demo/titles), so owner suggestions work on a demo desk
+  // even when the demo was loaded before profiles existed. Real people keep exactly what the desk says.
+  const profiles = useMemo(() => withDemoTitles(storedProfiles, items.flatMap((i) => [i.ownerName, i.roles?.responsible, i.roles?.approve, ...(i.roles?.consult ?? []), ...(i.roles?.support ?? []), ...(i.roles?.inform ?? [])])), [storedProfiles, items]);
   // False until the first snapshot lands, so panels never read an empty desk as "nothing here".
   const [loaded, setLoaded] = useState(false);
   // A card that leaves the viewer's board (sealed, unshared) closes the drawer for good, so it never reopens on its own.
@@ -360,7 +378,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     return () => { alive = false; };
   }, [live, joining]);
 
-  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: Item[]; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[]; ar: string[]; role: "owner" | "member" | null; pf: Profile[]; gl: Goal[]; scope: string; seq: number };
+  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: Item[]; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[]; ar: string[]; role: "owner" | "member" | null; pf: Profile[]; gl: Goal[]; pi: ProjectInfo[]; scope: string; seq: number };
   // Snapshots are numbered when their load starts; an older one that lands late (a slow poll) is dropped, so a decided card
   // never comes back for a moment, or comes back marked New.
   const loadSeq = useRef(0);
@@ -368,7 +386,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   const load = useCallback(async (): Promise<Snap | null> => {
     if (!repo || !meta) return null;
     const seq = ++loadSeq.current;
-    const [ms, ps, is, sh, ar, role, pf, gl] = await Promise.all([
+    const [ms, ps, is, sh, ar, role, pf, gl, pi] = await Promise.all([
       repo.listMeetings(actor.id, meta.workspaceId),
       repo.listProposals(actor.id, meta.workspaceId, { status: "open" }),
       repo.listItems(actor.id, meta.workspaceId),
@@ -378,6 +396,8 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       repo.listProfiles(actor.id, meta.workspaceId).catch(() => [] as Profile[]),
       // Older backends without goal dates answer with an error: no goals, no suggestions.
       repo.listGoals(actor.id, meta.workspaceId).catch(() => [] as Goal[]),
+      // Older backends without project status answer with an error: no status shown.
+      repo.listProjectInfo(actor.id, meta.workspaceId).catch(() => [] as ProjectInfo[]),
     ]);
     const evs: Record<string, ItemEvent | undefined> = {};
     const all: Record<string, ItemEvent[]> = {};
@@ -390,7 +410,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       if (list.some((e) => e.action === "invited")) inv.add(i.id);
     });
     const [mem, pend] = live ? await Promise.all([live.listMembers(), live.myInvites()]) : [[], []];
-    return { ms, ps, is, evs, all, sh, inv, mem, pend, ar, role, pf, gl, scope: `${meta.workspaceId}:${actor.id}`, seq };
+    return { ms, ps, is, evs, all, sh, inv, mem, pend, ar, role, pf, gl, pi, scope: `${meta.workspaceId}:${actor.id}`, seq };
   }, [repo, meta, actor.id, live]);
   // New arrivals: each snapshot is compared with the last one for the same desk and viewer.
   const [fresh, setFresh] = useState<Map<string, number>>(new Map());
@@ -414,7 +434,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       added.forEach((id) => n.set(id, at));
       return n.size === m.size && [...n].every(([id, t]) => m.get(id) === t) ? m : n;
     });
-    setMeetings(s.ms); setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setHistory(s.all); setShareable(s.sh.length); setShareableItems(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend); setAreasState(s.ar); setRole(s.role); setProfilesState(s.pf); setGoals(s.gl);
+    setMeetings(s.ms); setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setHistory(s.all); setShareable(s.sh.length); setShareableItems(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend); setAreasState(s.ar); setRole(s.role); setProfilesState(s.pf); setGoals(s.gl); setProjectInfoState(s.pi);
   }, []);
   const refresh = useCallback(async () => apply(await load()), [apply, load]);
 
@@ -789,6 +809,40 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       }, dlCopy.goalRestored, "goals") } });
       return ok;
     },
+    projectInfo,
+    setProjectInfo: async (project, info) => {
+      if (!meta || !repo) return false;
+      const name = project.trim();
+      const prev = infoFor(projectInfo, name);
+      const ok = await act(async () => { setProjectInfoState(await repo.setProjectInfo(actor.id, meta.workspaceId, name, info)); }, undefined, "project-info");
+      if (ok) setNotice({ tone: "ok", text: pbCopy.saved(name), back: { id: `pinfo:${name}:${Date.now()}`, lock: "project-info", run: () => act(async () => {
+        // Like card undo (R15): put the old basics back only if they are still what this change made them.
+        const cur = infoFor(await repo.listProjectInfo(actor.id, meta.workspaceId), name);
+        if (info === null ? cur !== null : !cur || cur.status !== info.status) throw new Error(pbCopy.changedSince);
+        setProjectInfoState(await repo.setProjectInfo(actor.id, meta.workspaceId, name, prev ? { status: prev.status, note: prev.note, lead: prev.lead } : null));
+      }, pbCopy.restored(name), "project-info") } });
+      return ok;
+    },
+    renameProject: async (from, to) => {
+      if (!meta || !repo) return false;
+      let done: string | null = null;
+      const ok = await act(async () => {
+        try { done = await repo.renameProject(actor.id, meta.workspaceId, from, to); }
+        catch (e) { if (e instanceof Conflict) throw new Error(pbCopy.renameTaken); throw e; }
+      }, undefined, "project-rename");
+      const was = from.trim();
+      if (ok && done) {
+        const now = done as string;
+        if (project !== null && project.toLowerCase() === was.toLowerCase()) setProject(now);
+        setNotice({ tone: "ok", text: pbCopy.renamed(was, now), back: { id: `rename:${now}:${Date.now()}`, lock: "project-rename", run: () => act(async () => {
+          await repo.renameProject(actor.id, meta.workspaceId, now, was);
+          setProject((p) => (p !== null && p.toLowerCase() === now.toLowerCase() ? was : p));
+        }, pbCopy.renameUndone(was), "project-rename") } });
+      }
+      return ok;
+    },
+    setItemProject: (i, to) => undoable(i, () => repo!.setItemProject(actor.id, i.id, to), cardCopy.moved(to?.trim() || null), (e) => e.action === "project"),
+    setOwner: (i, name) => undoable(i, () => repo!.setOwner(actor.id, i.id, name), cardCopy.ownerSet(name?.trim() || null), (e) => e.action === "owner"),
     setDue: (i, date) => undoable(i, () => repo!.setDue(actor.id, i.id, date), dlCopy.setOne(shortDate(date) ?? ""), (e) => e.action === "due" && (e.after?.dueDate ?? null) === date),
     setDues: async (list) => {
       const wrote: ItemEvent[] = [];
