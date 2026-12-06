@@ -2,7 +2,7 @@
 //   suggest  The desk names a likely owner; the person presses "Use".
 //   fill     The desk fills a blank owner and a blank due date itself, marked "AI filled" with its reason,
 //            with a dropdown to change it and an Undo that leaves the field blank.
-//   lineup   Everything "fill" does, plus low risk cards (stated in full by the notes, nothing flagged) go to the
+//   lineup   Shown as "Auto" (renamed from "Line up"; the stored key stays "lineup"). Everything "fill" does, plus low risk cards (stated in full by the notes, nothing flagged) go to the
 //            board by themselves after a hold with Stop, and the rest that are complete wait first, marked "Ready", for one press.
 // What runs by itself is decided by risk, not a blanket rule: src/lib/agentic/risk.ts (Mo, 2026-12-06, D-006).
 // Still enforced here: sealed cards and cards about one person are never filled or lined up; every fill carries a
@@ -16,6 +16,18 @@ export const LEVELS = ["suggest", "fill", "lineup"] as const;
 export type Level = (typeof LEVELS)[number];
 export const DEFAULT_LEVEL: Level = "fill";
 export const isLevel = (v: unknown): v is Level => typeof v === "string" && (LEVELS as readonly string[]).includes(v);
+/**
+ * A saved value read back as a level. The top stop is called "Auto" on screen (renamed from "Line up", Mo, 2026-12-06)
+ * but is still stored as "lineup", so nobody's saved choice resets; "auto" (or any casing, or "line up") reads as the
+ * same stop, so a value written by a newer build or by hand never falls back to the default either.
+ */
+export function toLevel(v: unknown): Level | null {
+  if (typeof v !== "string") return null;
+  const t = v.trim().toLowerCase().replace(/[\s_-]+/g, "");
+  if (t === "auto" || t === "lineup") return "lineup";
+  if (t === "fillin") return "fill";
+  return isLevel(t) ? t : null;
+}
 /** Fills happen at "fill" and above. */
 export const fills = (l: Level) => l !== "suggest";
 

@@ -3,8 +3,9 @@
 //
 // The rule that keeps the human in charge: a step may only DO a safe screen move by itself (go to a page, show every
 // panel, open or close a card, fill a sample, switch a view, ask the desk a question). Anything that changes the desk
-// (approve, seal, read notes with AI) is a "yours" step: the hand points and waits. The person either clicks the real
-// button or taps "Press it for me" in the caption; that tap is their yes, and only then does the hand press it.
+// (approve, seal, read notes with AI) is a "yours" step: the hand points and waits for the person, unless the AI help
+// level lets the desk do it by itself (Auto, low or medium risk on the heat map): then Sprig presses it after a short
+// countdown with Stop, and the step says so in `sayAuto`. Sealing, sealed and one-person cards always wait.
 import { guide } from "@/ui/copy/guide";
 
 export type GuidePath = "/" | "/intake" | "/work" | "/people";
@@ -22,6 +23,8 @@ export type GuideStep = {
   /** Where to point when the target is CHANGED and nothing changed (or it is off screen). */
   fallback?: string;
   say: string;
+  /** The words at Auto, where Sprig presses a "yours" step itself or Auto changes what happens next. Unset: `say`. */
+  sayAuto?: string;
   /** "show": point and explain. "do": tap and run a safe action. "yours": point and wait for the person to click. */
   kind: "show" | "do" | "yours";
   act?: SafeAction;
@@ -46,14 +49,14 @@ export const GUIDE_TASKS: Record<TaskKey, GuideTask> = {
     { key: "sources", path: "/intake", target: mark("sources"), say: s.meeting.steps.sources, kind: "show" },
     { key: "notes", path: "/intake", target: mark("notes"), say: s.meeting.steps.notes, kind: "show" },
     { key: "sample", path: "/intake", target: mark("sample"), say: s.meeting.steps.sample, kind: "do", act: "sample" },
-    { key: "read", path: "/intake", target: mark("read"), say: s.meeting.steps.read, kind: "yours", offer: true, after: "proposals" },
-    { key: "yes", path: "/intake", target: CHANGED, fallback: panel("needs-yes"), say: s.meeting.steps.yes, kind: "show", mark: "found" },
+    { key: "read", path: "/intake", target: mark("read"), say: s.meeting.steps.read, sayAuto: s.meeting.steps.readAuto, kind: "yours", offer: true, after: "proposals" },
+    { key: "yes", path: "/intake", target: CHANGED, fallback: panel("needs-yes"), say: s.meeting.steps.yes, sayAuto: s.meeting.steps.yesAuto, kind: "show", mark: "found" },
   ] },
   approve: { key: "approve", steps: [
     { key: "go", path: "/intake", target: navTo("/intake"), say: s.approve.steps.go, kind: "show" },
     { key: "list", path: "/intake", target: panel("needs-yes"), say: s.approve.steps.list, kind: "show" },
     { key: "card", path: "/intake", target: mark("proposal"), say: s.approve.steps.card, kind: "show" },
-    { key: "approve", path: "/intake", target: mark("approve"), say: s.approve.steps.approve, kind: "yours", offer: true, after: "items" },
+    { key: "approve", path: "/intake", target: mark("approve"), say: s.approve.steps.approve, sayAuto: s.approve.steps.approveAuto, kind: "yours", offer: true, after: "items" },
     { key: "board", path: "/work", target: CHANGED, fallback: mark("card"), say: s.approve.steps.board, kind: "show", mark: "added" },
   ] },
   seal: { key: "seal", steps: [
