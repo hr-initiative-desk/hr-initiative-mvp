@@ -29,8 +29,14 @@ export function addSampleCall(from: string, now = Date.now()) {
   putCalls([{ id: `sample-${now}-${Math.random().toString(36).slice(2, 7)}`, from, at: now, sample: true }], "sample");
 }
 
+/** Where a real invite's Join or Later is recorded (the server), so it stops showing on the person's other devices too. */
+let answerer: ((id: string) => void) | null = null;
+export const setAnswerer = (f: ((id: string) => void) | null) => { answerer = f; };
+
 export function dismissCall(id: string) {
   dismissed.add(id);
+  const c = calls.find((x) => x.id === id);
+  if (c && !c.sample) answerer?.(id);
   const next = calls.filter((c) => c.id !== id);
   if (next.length !== calls.length) { calls = next; emit(); }
 }

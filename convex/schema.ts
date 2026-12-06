@@ -92,6 +92,9 @@ export default defineSchema({
     email: v.string(), cards: v.number(), held: v.number(), at: v.number(), actor: v.string(), error: v.union(v.string(), v.null()),
   }).index("by_ws_at", ["workspaceId", "at"]),
   // Admin audit trail: who did what to which invite, and when. Ids and actions only: no email, name or title.
+  // Live room invites ("join the room"): who asked whom, when, and when it was answered. No content, never a score.
+  roomCalls: defineTable({ workspaceId: v.id("workspaces"), from: v.string(), fromName: v.string(), to: v.string(), at: v.number(), startsAt: v.union(v.number(), v.null()), answeredAt: v.union(v.number(), v.null()) })
+    .index("by_to_at", ["to", "at"]).index("by_from_at", ["from", "at"]),
   auditLog: defineTable({ workspaceId: v.id("workspaces"), actor: v.string(), action: v.string(), ref: v.string(), at: v.number() })
     .index("by_actor_at", ["actor", "at"]).index("by_ws", ["workspaceId"]),
 });
