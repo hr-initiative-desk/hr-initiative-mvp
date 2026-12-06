@@ -75,10 +75,10 @@ export function Panel({ title, icon: Icon, meta, children, tone, className, id, 
       className,
     )}>
       {title ? (
-        <h2 id={id ? `${id}-title` : undefined} className="mb-3 flex items-center gap-2.5 text-[1.0625rem] font-bold text-ink">
+        <h2 id={id ? `${id}-title` : undefined} className="mb-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[1.0625rem] font-bold text-ink">
           {Icon ? <IconTile icon={Icon} hue={tileHue} /> : null}
-          <span className="min-w-0">{title}</span>
-          {meta ? <small className="ml-auto text-sm font-medium text-muted">{meta}</small> : null}
+          <span className="min-w-0 break-words">{title}</span>
+          {meta ? <small className="ml-auto min-w-0 text-right text-sm font-medium text-muted">{meta}</small> : null}
         </h2>
       ) : null}
       {children}
@@ -98,9 +98,9 @@ const CHIP: Record<ChipTone, string> = {
 };
 export function Chip({ tone = "neutral", icon: Icon, children, className }: { tone?: ChipTone; icon?: LucideIcon; children: ReactNode; className?: string }) {
   return (
-    <span data-chip className={cx("inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-[2px] px-2.5 text-[0.8125rem] font-semibold leading-[22px]", CHIP[tone], className)}>
-      {Icon ? <Icon size={13} aria-hidden /> : null}
-      {children}
+    <span data-chip title={typeof children === "string" ? children : undefined} className={cx("inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-[2px] px-2.5 text-[0.8125rem] font-semibold leading-[22px]", CHIP[tone], className)}>
+      {Icon ? <Icon size={13} aria-hidden className="shrink-0" /> : null}
+      <span className="min-w-0 truncate">{children}</span>
     </span>
   );
 }
@@ -136,7 +136,7 @@ export function AreaSelect({ value, custom, onChange, id, disabled }: { value: s
 
 export function FunctionChip({ fn }: { fn: string }) {
   if (!isFn(fn)) return <Chip>{fn}</Chip>;
-  return <span className={cx("inline-flex items-center whitespace-nowrap rounded-[2px] px-2.5 text-[0.8125rem] font-semibold leading-[22px]", FN[fn])}>{copy.functions[fn]}</span>;
+  return <span title={copy.functions[fn]} className={cx("inline-block max-w-full truncate align-middle rounded-[2px] px-2.5 text-[0.8125rem] font-semibold leading-[22px]", FN[fn])}>{copy.functions[fn]}</span>;
 }
 
 /* ---------- Buttons: ink primary, hairline quiet, 40 px square icon ---------- */

@@ -125,7 +125,7 @@ export default function InsightsPanel() {
               <p className="mt-2 text-sm text-muted">{c.assumptionsNote}</p>
               <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {((["approved", "meeting", "review"]) as (keyof Weights)[]).map((k) => (
-                  <label key={k} className="flex items-center justify-between gap-2 text-sm text-ink-body">
+                  <label key={k} className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-body">
                     <span>{c.weights[k]}</span>
                     <span className="flex items-center gap-1.5">
                       <input type="number" min={0} max={240} step={1} value={weights[k]} onChange={(e) => setWeight(k, e.target.value)}
