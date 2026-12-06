@@ -79,13 +79,15 @@ export const roomInvite = {
   later: "Later",
   dismissLabel: "Dismiss this invite",
   sampleIncomingFrom: "Elena Park",
-  emailOff: "Email invites are off until an email key is added. In-app and Sprig invites still go out.",
+  email: "Also email them",
+  emailHint: "Goes to people who have signed in to this desk, at most one every 15 minutes. Each can turn it off from the email.",
+  emailed: (n: number, of: number) => (n === 0 ? "No email went out: nobody picked has an email on file yet, or they got one recently." : n === of ? "Emailed them too." : `Emailed ${n} of ${of}.`),
 } as const;
 
 export const schedule = {
   button: "Schedule a room",
   title: "Schedule a live room",
-  hint: "Pick a time. You get a calendar event that opens this room, and teammates you pick get a join invite from a day before.",
+  hint: "Pick a time. You get a calendar event that opens this room. Teammates you pick get an email now and a join invite in the app from a day before.",
   when: "Starts",
   length: "Length",
   minutes: (n: number) => `${n} min`,
@@ -95,7 +97,7 @@ export const schedule = {
   download: "Download calendar file",
   downloaded: "Calendar file downloaded. Open it to add the room to Google Calendar, Outlook or Apple Calendar.",
   invite: (n: number) => (n === 1 ? "Send 1 invite" : `Send ${n} invites`),
-  invited: (names: string, when: string) => `Invites sent to ${names} for ${when}. They see a join invite from a day before.`,
+  invited: (names: string, when: string) => `Invites sent to ${names} for ${when}. They get a join invite in the app from a day before.`,
   sampleInvited: (names: string) => `Sample: ${names} would get a join invite from a day before. Download the calendar file to try the event.`,
   google: "Add to Google Calendar",
   googleAdded: "Added to your Google Calendar.",
@@ -107,4 +109,20 @@ export const schedule = {
   eventBody: (url: string) => `Join the live room on HR Initiative Desk: ${url}`,
   eventPeople: (names: string) => `Invited: ${names}`,
   close: "Close",
+} as const;
+
+export const inviteEmail = {
+  subjectNow: (name: string) => `${name} invited you to the live room`,
+  subjectLater: (name: string, when: string) => `${name} invited you to a live room on ${when}`,
+  leadNow: (name: string) => `${name} invited you to the live room on HR Initiative Desk. The room is open now.`,
+  leadLater: (name: string, when: string) => `${name} invited you to a live room on HR Initiative Desk, ${when}.`,
+  join: "Join the room",
+  why: "You get this because a teammate on your desk invited you.",
+  off: "Turn off room invite emails",
+  pageTitle: "Turn off room invite emails",
+  pageBody: "Press the button and this address stops getting live room invite emails. Invites still show in the app and in Sprig.",
+  pageGo: "Turn off the emails",
+  pageDone: "Done. Room invite emails are off for this address.",
+  pageBad: "This link is not valid any more. The emails may already be off.",
+  pageDown: "The desk could not be reached. Try the link again in a minute.",
 } as const;

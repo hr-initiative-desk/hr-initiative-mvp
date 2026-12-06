@@ -95,6 +95,9 @@ export default defineSchema({
   // Live room invites ("join the room"): who asked whom, when, and when it was answered. No content, never a score.
   roomCalls: defineTable({ workspaceId: v.id("workspaces"), from: v.string(), fromName: v.string(), to: v.string(), at: v.number(), startsAt: v.union(v.number(), v.null()), answeredAt: v.union(v.number(), v.null()) })
     .index("by_to_open_at", ["to", "answeredAt", "at"]).index("by_from_at", ["from", "at"]),
+  // Where a signed-in person gets room invite emails: their verified sign-in email, recorded by room:hello. `off` from the email's own link.
+  roomEmails: defineTable({ userId: v.string(), email: v.string(), token: v.string(), off: v.boolean(), updatedAt: v.number(), lastEmailAt: v.optional(v.number()), day: v.optional(v.string()), dayCount: v.optional(v.number()) })
+    .index("by_user", ["userId"]).index("by_token", ["token"]),
   auditLog: defineTable({ workspaceId: v.id("workspaces"), actor: v.string(), action: v.string(), ref: v.string(), at: v.number() })
     .index("by_actor_at", ["actor", "at"]).index("by_ws", ["workspaceId"]),
 });

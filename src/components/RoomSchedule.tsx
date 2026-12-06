@@ -66,8 +66,8 @@ export default function RoomSchedule({ people, sample }: { people: Invitee[]; sa
     if (!convexClient) { setSaid({ ok: false, text: ri.failed }); return; }
     setBusy(true);
     try {
-      await convexClient.mutation(makeFunctionReference<"mutation">("room:invite"), { to: chosen().map((p) => p.id), startsAt: r.slot.start.getTime() });
-      setSaid({ ok: true, text: t.invited(who, r.slot.start.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })) });
+      const res = (await convexClient.mutation(makeFunctionReference<"mutation">("room:invite"), { to: chosen().map((p) => p.id), startsAt: r.slot.start.getTime(), email: true, tz: Intl.DateTimeFormat().resolvedOptions().timeZone })) as { emailed?: number };
+      setSaid({ ok: true, text: `${t.invited(who, r.slot.start.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))} ${ri.emailed(res.emailed ?? 0, picked.size)}` });
     } catch (e) {
       setSaid({ ok: false, text: JSON.stringify((e as { data?: unknown })?.data ?? "").includes("RateLimited") ? ri.tooMany : ri.failed });
     } finally { setBusy(false); }

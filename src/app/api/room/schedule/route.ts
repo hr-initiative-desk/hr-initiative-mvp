@@ -17,6 +17,6 @@ export async function POST(req: NextRequest) {
   const r = readSlot({ start: body.start, minutes: body.minutes, title: body.title });
   if (!r.ok) return NextResponse.json({ ok: false, why: "bad" }, { status: 400 });
   const ev = roomEvent(r.slot, req.nextUrl.origin, people);
-  const made = await createCalendarEvent({ title: ev.title, start: ev.start!, end: ev.end, description: ev.description, url: ev.url });
+  const made = await createCalendarEvent({ title: ev.title, start: ev.start!, end: ev.end, description: ev.description, url: ev.url, uid: ev.uid });
   return made ? NextResponse.json({ ok: true, htmlLink: made.htmlLink }) : NextResponse.json({ ok: false, why: "off" }, { status: 409 });
 }
