@@ -7,7 +7,7 @@ export const roomGuide = {
     { title: "Join", body: "Join with your mic, join muted, or just type. Sign in to join your team live." },
     { title: "Talk or type", body: "Each thing you say or type becomes a line with your name on it, so the notes know who said what." },
     { title: "Send to the desk", body: "When the meeting ends, one person sends the notes. Usually whoever runs the call." },
-    { title: "A person approves", body: "The desk proposes tasks and quotes the line each came from. Nothing reaches the board until someone says yes." },
+    { title: "You stay in charge", body: "The desk proposes tasks and quotes the line each came from. Sensitive work always waits for a person. At Line up, routine cards land after a short hold you can stop." },
   ],
   promises: {
     approve: "Nothing is added without a yes",

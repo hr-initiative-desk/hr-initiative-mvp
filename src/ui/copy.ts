@@ -5,7 +5,7 @@ export const copy = {
   // Head tags and share cards (link previews are read without JavaScript, so these live in server metadata).
   meta: {
     homeTitle: "HR Initiative Desk: meeting notes in, approved action items out",
-    description: "AI drafts the to-dos from your HR meetings. A person approves each one before it lands, and sensitive items stay sealed. Try the demo desk, no sign-up.",
+    description: "AI drafts the to-dos from your HR meetings. You choose how much it does on its own, and sensitive items stay sealed and wait for a person. Try the demo desk, no sign-up.",
     cardDescription: "AI drafts the to-dos from your HR meetings. A person says yes. Sensitive items stay sealed.",
     cardAlt: "HR Initiative Desk: meeting notes in, approved action items out, beside a screenshot of the desk's Today page.",
     titles: { intake: "Intake", work: "Work", people: "People", projects: "Projects", room: "Live room", settings: "Settings" },
@@ -64,7 +64,7 @@ export const copy = {
     readers: "Readers on this server",
     readerNone: "Only the built-in reader (free, no AI) is on right now.",
     rules: [
-      "Nothing reaches the board until a person approves it.",
+      "How much the desk does by itself follows your AI help level and the risk. Sealed cards, cards about one person, flagged cards and anything that leaves the desk always wait for a person.",
       "Sealed items never go into an AI summary, not even for their creator.",
       "The AI never scores, ranks or rates a person.",
       "Notes and proposals stay with the person who brought them in.",
