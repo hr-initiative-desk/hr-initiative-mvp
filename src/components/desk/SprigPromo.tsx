@@ -5,7 +5,7 @@
 // Picture-in-Picture (Safari, Firefox, phones) it shrinks to a one-line hint instead of a button that cannot work.
 // Dismissing it is remembered per browser; a guest on `?demo=1` sees it again in each fresh session (src/lib/sprig/promo.ts).
 import { useEffect, useState } from "react";
-import { PictureInPicture2 } from "lucide-react";
+import { AppWindow, PictureInPicture2 } from "lucide-react";
 import { Sprig } from "@/components/desk/Sprig";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { togglePop, usePopOpen, usePopSupported } from "@/components/desk/SprigPop";
@@ -46,6 +46,7 @@ export function SprigPromo() {
         {supported ? (
           <Button variant="primary" icon={PictureInPicture2} data-testid="sprig-promo-pop" onClick={togglePop}>{open ? t.promo.open : t.promo.button}</Button>
         ) : null}
+        <a href={flags.demo ? "/sprig?demo=1" : "/sprig"} data-testid="sprig-promo-app" title={t.promo.appHint} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-line-strong bg-surface px-3.5 font-semibold text-ink no-underline transition-colors duration-150 hover:bg-stone active:bg-stone-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laurel"><AppWindow size={18} aria-hidden />{t.promo.app}</a>
         <Button data-testid="sprig-promo-dismiss" aria-label={t.promo.dismissLabel} onClick={dismiss}>{t.promo.dismiss}</Button>
       </div>
     </section>

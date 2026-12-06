@@ -138,6 +138,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
     </footer>
   );
 
+  // Sprig as her own app (/sprig, the installed app and the desktop app's window): just Sprig, no rail or bars.
+  if (path === "/sprig" || path.startsWith("/sprig/")) return <>{children}<SprigPopHost /></>;
+
   // The landing page stands on its own, without the rail.
   if (path === "/welcome" || path.startsWith("/oauth/")) {
     return (
