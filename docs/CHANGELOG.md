@@ -330,3 +330,7 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 ## Sprig sounds like a person (2026-12-06)
 - Mo: the voice was too fast and the script too dry. Voice settings: speed 0.92 to 0.86, stability 0.6 to 0.42, style 0 to 0.3 (same model, same credits per character). Browser fallback rate 0.88. A longer beat between lines in the Tour (2.2 s) and Sprig daily (2.2 s).
 - Every Tour and Sprig daily line rewritten: contractions, short sentences, warmth, small wins ("Nice!", "Ta-da!"). Sealed topics get a hushed "Shh..." that is fixed copy and never says a sealed card's words. Lines run about a third longer, so voice credits per tour rise about the same.
+
+## Judge's-eye walkthrough report (2026-12-05)
+- `docs/WALKTHROUGH_TASK2.md`: the Task 2 walkthrough of the live guest demo at 1440 and 390 px (10 findings), with a status table: 1, 2, 5 and 6 fixed (PRs 73, 76, 78, 85), 3 and 4 partly, 7 to 10 open or questions for Mo.
+- By Akbari (Group 40).
