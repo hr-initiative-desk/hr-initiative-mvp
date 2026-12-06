@@ -28,7 +28,7 @@ export function statusLabel(s: PopStatus, w: PopWords): string {
   return w.clear;
 }
 
-/** What Sprig says out loud in his speech bubble: nothing when quiet or when nothing waits. Counts only, never a title. */
+/** What Sprig says out loud in her speech bubble: nothing when quiet or when nothing waits. Counts only, never a title. */
 export function speechLine(s: PopStatus, say: { need: (n: number) => string; some: string }): string | null {
   if (s.kind === "need") return s.count === 1 ? say.some : say.need(s.count);
   if (s.kind === "sealed") return say.some;

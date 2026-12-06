@@ -411,3 +411,6 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - At Line up the desk agent's moves and links on shared cards apply by themselves when the plan arrives (heat map `agentStep`: one card, one-click undo, low). The plan says "Line up applied N steps by itself", each step shows Done, and Undo all puts every card back as new history events. Opening a card and every draft still wait for a person. Suggest and Fill in are unchanged.
 - The Claude agent loop no longer sends a forced `tool_choice`, which Claude Sonnet 5.5 rejects with a 400 (so every Claude run fell back to the built-in planner). It uses `auto`, low effort, a nudge when a turn has no tool call, and a last-turn system message to call finish.
 - New check: `npm run e2e:agent-lineup`.
+
+## Sprig is a she (2026-12-06)
+- Pronouns for Sprig are she and her everywhere: the Pop out Sprig promo ("Pop her out and she floats over your other windows."), the pop-out window copy and comments, the installed-app prototype, AGENTIC.md and the e2e checks. The Tour and Sprig daily speak as "I", so they needed no change. Earlier entries above keep their original wording (append-only).
