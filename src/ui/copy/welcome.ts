@@ -19,7 +19,7 @@ export const welcome = {
   steps: [
     { title: "Bring the notes", body: "Paste them, dictate them, or pick meetings from Granola or Tactiq. You choose which meetings come in." },
     { title: "Say yes to what is right", body: "Each proposal shows the exact line it came from. Fix the owner or date, approve it, or throw it out." },
-    { title: "Work the board", body: "Approved cards land on one board grouped by what needs doing next. Every change can be undone." },
+    { title: "Work the board", body: "Approved cards land on one board grouped by what needs doing next. Every change is kept in the card's history." },
   ],
   promisesTitle: "What the desk will never do",
   promises: [
@@ -113,5 +113,33 @@ export const welcome = {
   never: "Never",
   closingHint: "Every cleared day grows a leaf. Opens with made up meetings, no sign in.",
   plantAlt: "Sprig's plant growing from a clay pot",
+  features: "Features",
+  // Beyond the board: where the desk reaches people, with a Slack post that lands as the section comes into view.
+  more: {
+    title: "It works where your team already works",
+    lede: "The board is the middle. Around it, the desk posts the Monday brief, answers in Claude, runs the meeting room and shows what the AI cost.",
+    brief: {
+      head: "The Monday brief posts itself",
+      body: "Every Monday at 8 AM, by email or in a Slack channel a desk owner connects. Shared cards only, sealed work never read.",
+      channel: "people-team", bot: "HR Initiative Desk", app: "App", ava: "HR", time: "8:00 AM",
+      label: "Sample Slack post in people-team: The Monday Brief. 2 overdue, 5 due this week, 1 with no owner yet. Shared cards only. Sealed work is never read.",
+      post: "The Monday Brief", counts: ["2 overdue", "5 due this week", "1 with no owner yet"],
+      mail: "Also by email, to the address an owner types.",
+      sealed: "Shared cards only. Sealed work is never read.",
+      again: "Post it again", sample: "Sample post",
+    },
+    mcp: {
+      head: "Ask your desk from Claude",
+      body: "Connect the desk over MCP and ask in plain words. Apps only see shared cards, and anything they propose waits for a person.",
+      app: "Claude", sample: "Sample",
+      ask: "What is waiting on me this week?",
+      tool: "whats_waiting_on_me",
+      answer: "Needs your yes: 2 proposals. Send the updated benefits FAQ, Priya, due Fri.",
+    },
+    room: { head: "Live room", body: "Talk it through with names on every line, then send the notes to the desk in one press." },
+    roi: { head: "Cost and time saved", body: "Tokens and estimated spend per AI job, cost per approved card, and time saved with the formula shown.", value: "1 h 34 min saved this week", sample: "Sample" },
+    sources: { head: "Granola and Tactiq", body: "New meetings are listed; with auto read on, only HR meetings are read on their own." },
+    all: "See every feature play",
+  },
 
 } as const;
