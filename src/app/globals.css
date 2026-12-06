@@ -578,3 +578,28 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
   footer a { padding-inline: 4px; }
   input[type="checkbox"], input[type="radio"] { min-width: 24px; min-height: 24px; }
 }
+
+/* Sprig, the helper (src/components/desk/Sprig.tsx). Motion here tells the person what Sprig is doing: a pop when a
+   new step starts, the mouth while it talks. The idle sway and blink stay small and slow so they never pull focus.
+   All of it is off under reduced motion. */
+.sprig .sprig-mouth { opacity: 0; }
+.sprig[data-mood="talking"] .sprig-mouth { opacity: 1; }
+.sprig[data-mood="talking"] .sprig-smile { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .sprig-body { animation: sprig-pop .45s cubic-bezier(.2,.9,.3,1.3) 1; transform-origin: 50% 90%; }
+  .sprig-bob { animation: sprig-bob 3.6s ease-in-out infinite; }
+  .sprig-leaf-l { animation: sprig-sway-l 3.2s ease-in-out infinite; transform-box: view-box; transform-origin: 32px 30px; }
+  .sprig-leaf-r { animation: sprig-sway-r 3.2s ease-in-out infinite; transform-box: view-box; transform-origin: 32px 30px; }
+  .sprig-eyes { animation: sprig-blink 5s infinite; transform-box: fill-box; transform-origin: center; }
+  .sprig-badge { animation: sprig-swing 3.6s ease-in-out infinite; transform-box: view-box; transform-origin: 50px 33px; }
+  .sprig[data-mood="talking"] .sprig-mouth { animation: sprig-talk .28s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+  .sprig[data-mood="talking"] .sprig-leaf-r { animation-duration: 1.2s; }
+  .sprig[data-still] .sprig-bob, .sprig[data-still] .sprig-leaf-l, .sprig[data-still] .sprig-leaf-r, .sprig[data-still] .sprig-eyes, .sprig[data-still] .sprig-badge { animation: none; }
+}
+@keyframes sprig-pop { 0% { transform: scale(.82) translateY(3px); } 70% { transform: scale(1.04); } 100% { transform: none; } }
+@keyframes sprig-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.2px); } }
+@keyframes sprig-sway-l { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-4deg); } }
+@keyframes sprig-sway-r { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(6deg); } }
+@keyframes sprig-blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+@keyframes sprig-swing { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(3deg); } }
+@keyframes sprig-talk { from { transform: scaleY(.45); } to { transform: scaleY(1.1); } }

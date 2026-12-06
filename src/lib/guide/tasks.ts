@@ -11,7 +11,7 @@ export type GuidePath = "/" | "/intake" | "/work" | "/people";
 /** The only things the guide may do by itself. Each one is a screen move that changes no data. */
 export type SafeAction = "full" | "openCard" | "closeCard" | "sample" | "mapView" | "askSample";
 /** What a "yours" step waits to see change on the desk before it moves on, so the next step can show the result. */
-export type GuideAfter = "proposals" | "items" | "sealed";
+export type GuideAfter = "proposals" | "items" | "sealed" | "moved";
 /** The target that means "the thing that just changed": a new proposal, a new card or a card just sealed. */
 export const CHANGED = "@changed";
 export type GuideStep = {
@@ -30,7 +30,7 @@ export type GuideStep = {
   /** "yours" steps only: wait for this change on the desk before moving on. */
   after?: GuideAfter;
   /** Ring label for a step that shows a change, such as "Just added". */
-  mark?: "added" | "found" | "sealed" | "answer";
+  mark?: "added" | "found" | "sealed" | "answer" | "moved";
 };
 export type TaskKey = keyof typeof guide.task;
 export type GuideTask = { key: TaskKey; steps: GuideStep[] };
@@ -142,26 +142,32 @@ export function nextTask(c: DeskCounts): { task: TaskKey; why: string } {
 export const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 /* ---------- Seeing what a "yours" step changed, so the next step can point at it ---------- */
-export type DeskSnap = { proposals: Set<string>; items: Set<string>; sealed: Set<string> };
+export type DeskSnap = { proposals: Set<string>; items: Set<string>; sealed: Set<string>; status: Map<string, string> };
 export type Changed = { kind: "proposal" | "item"; id: string };
 type HasId = { id: string };
 
 /** Ids only: what the desk holds right before the person acts. */
-export const snapDesk = (proposals: HasId[], items: (HasId & { sealed: boolean })[]): DeskSnap => ({
+export const snapDesk = (proposals: HasId[], items: (HasId & { sealed: boolean; status?: string })[]): DeskSnap => ({
   proposals: new Set(proposals.map((p) => p.id)),
   items: new Set(items.map((i) => i.id)),
   sealed: new Set(items.filter((i) => i.sealed).map((i) => i.id)),
+  status: new Map(items.map((i) => [i.id, i.status ?? ""])),
 });
 
 /** What the person pressed: the proposal they approved or the card they sealed, so a teammate's change never counts. */
 export type ChangeHint = { proposal?: string | null; item?: string | null };
-type ItemLike2 = HasId & { sealed: boolean; proposalId?: string | null };
+type ItemLike2 = HasId & { sealed: boolean; proposalId?: string | null; status?: string };
 
 /** The first thing that changed the way the step waits for, or null while nothing has. */
 export function findChange(after: GuideAfter, snap: DeskSnap, proposals: HasId[], items: ItemLike2[], hint: ChangeHint = {}): Changed | null {
   if (after === "proposals") { const p = proposals.find((x) => !snap.proposals.has(x.id)); return p ? { kind: "proposal", id: p.id } : null; }
   if (after === "items") {
     const i = items.find((x) => !snap.items.has(x.id) && (!hint.proposal || x.proposalId === hint.proposal));
+    return i ? { kind: "item", id: i.id } : null;
+  }
+  if (after === "moved") {
+    // Only the card the person pressed counts, so a teammate moving another card never ends the wait.
+    const i = items.find((x) => x.id === hint.item && snap.status.has(x.id) && snap.status.get(x.id) !== (x.status ?? ""));
     return i ? { kind: "item", id: i.id } : null;
   }
   const i = items.find((x) => x.sealed && !snap.sealed.has(x.id) && (!hint.item || x.id === hint.item));

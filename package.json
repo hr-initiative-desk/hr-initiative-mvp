@@ -30,7 +30,8 @@
     "video:future": "bash media/future/build.sh",
     "eval": "vitest run --config evals/vitest.eval.config.mts",
     "e2e:polish": "node scripts/e2e-polish.mjs",
-    "e2e:agentic": "node scripts/e2e-agentic.mjs"
+    "e2e:agentic": "node scripts/e2e-agentic.mjs",
+    "e2e:tour": "node scripts/e2e-tour.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
