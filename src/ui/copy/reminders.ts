@@ -66,3 +66,17 @@ export const reminderText: ReminderCopy = {
   },
   projectBody: (open, soon) => `${plural(open, "open card")}, ${soon} due in the next 3 days`,
 };
+
+export const google = {
+  off: "Google Calendar sync is not switched on for this site yet. The .ics files above already work in Google Calendar.",
+  connect: "Connect Google Calendar",
+  connectNote: "Puts your open cards' due dates on your own Google Calendar and keeps them up to date. Sealed cards are never sent.",
+  connected: "Google Calendar connected",
+  syncNow: "Sync now",
+  syncing: "Syncing",
+  disconnect: "Disconnect",
+  note: "Due dates update on their own when they change. Sealed cards are never sent to Google.",
+  reconnect: "Google asked to sign in again. Connect once more to keep syncing.",
+  failed: "Could not reach Google Calendar. Try Sync now in a minute.",
+  synced: (n: number, removed: number, failed: number) => `Synced ${n} due date${n === 1 ? "" : "s"}${removed ? `, removed ${removed}` : ""}${failed ? `, ${failed} failed` : ""}.`,
+} as const;
