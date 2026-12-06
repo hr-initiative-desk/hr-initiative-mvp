@@ -678,6 +678,8 @@ export const copy = {
     approveAll: (n: number) => `Approve all ${n}`,
     approvingAll: "Approving",
     allDone: (n: number) => (n === 1 ? "1 step applied." : `${n} steps applied.`),
+    autoDone: (n: number) => (n === 1 ? "Line up applied 1 step by itself. Undo puts the card back." : `Line up applied ${n} steps by itself. Undo puts the cards back.`),
+    autoNote: "At Line up the desk applies moves and links on shared cards by itself; drafts still wait for you to send.",
     undoAll: (n: number) => (n === 1 ? "Undo it" : `Undo all ${n}`),
     undoing: "Undoing",
     undone: (n: number) => (n === 1 ? "Put back. The undo is in each card's history." : `${n} cards put back. Each undo is in the card's history.`),

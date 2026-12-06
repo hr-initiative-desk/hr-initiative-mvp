@@ -374,3 +374,8 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Profiles gain an optional `lead` mark (a "Team lead" checkbox on the profile dialog and a Lead chip on People). The proposal card shows the suggestion with Use buttons; nothing is assigned until a person approves.
 - Teams are not people elsewhere: follow-up drafts skip a card owned by a team, and "This is me" never offers a team name.
 - Not done: custom areas as teams, and a path for someone outside the desk to be named for a team.
+
+## Desk agent acts at Line up; Claude agent loop fixed (2026-12-06)
+- At Line up the desk agent's moves and links on shared cards apply by themselves when the plan arrives (heat map `agentStep`: one card, one-click undo, low). The plan says "Line up applied N steps by itself", each step shows Done, and Undo all puts every card back as new history events. Opening a card and every draft still wait for a person. Suggest and Fill in are unchanged.
+- The Claude agent loop no longer sends a forced `tool_choice`, which Claude Sonnet 5.5 rejects with a 400 (so every Claude run fell back to the built-in planner). It uses `auto`, low effort, a nudge when a turn has no tool call, and a last-turn system message to call finish.
+- New check: `npm run e2e:agent-lineup`.
