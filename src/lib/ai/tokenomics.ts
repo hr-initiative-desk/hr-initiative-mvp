@@ -30,10 +30,16 @@ const add = (t: Tally, u: Usage, cost: number) => { t.input += u.input; t.output
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 const median = (xs: number[]) => { if (!xs.length) return 0; const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
+/** Midnight UTC at the start of the window's first day. The chart and the CSV export both start here. */
+export function windowStart(now: Date, window: number): Date {
+  const start = new Date(now); start.setUTCHours(0, 0, 0, 0); start.setUTCDate(start.getUTCDate() - (window - 1));
+  return start;
+}
+
 /** Filters the log to the window, then totals it by day, by feature and by model. onBoard holds proposal ids now on the board. */
 export function computeTokenomics(log: Entry[], o: { now: Date; window: UsageWindow; onBoard?: ReadonlySet<string>; waiting?: ReadonlySet<string>; kind?: Kind | null; prices?: (u: Usage) => number | null }): Tokenomics {
   const price = o.prices ?? costOf;
-  const start = new Date(o.now); start.setUTCHours(0, 0, 0, 0); start.setUTCDate(start.getUTCDate() - (o.window - 1));
+  const start = windowStart(o.now, o.window);
   const inWindow = log.filter((e) => { const t = Date.parse(e.at); return Number.isFinite(t) && t >= start.getTime() && t <= o.now.getTime() + 60_000; });
   const rows = o.kind ? inWindow.filter((e) => e.kind === o.kind) : inWindow;
 
@@ -92,6 +98,7 @@ export function computeTokenomics(log: Entry[], o: { now: Date; window: UsageWin
 /** Dollars for the panel: cents under a dollar keep two significant places so tiny spends never read as $0.00. */
 export function money(n: number): string {
   if (n === 0) return "$0";
+  if (n < 0.000001) return "<$0.000001";
   if (n < 0.01) return `$${n.toPrecision(2).replace(/0+$/, "")}`;
   if (n < 100) return `$${n.toFixed(2)}`;
   return `$${Math.round(n).toLocaleString("en-US")}`;
@@ -100,7 +107,7 @@ export function money(n: number): string {
 /** Token counts for the panel: 1,234 / 12.3K / 1.2M. */
 export function tokens(n: number): string {
   if (n < 1000) return String(Math.round(n));
-  if (n < 1_000_000) return `${(n / 1000).toFixed(n < 10_000 ? 1 : 0)}K`;
+  if (n < 999_500) return `${(n / 1000).toFixed(n < 9_950 ? 1 : 0)}K`;
   return `${(n / 1_000_000).toFixed(1)}M`;
 }
 

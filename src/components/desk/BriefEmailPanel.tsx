@@ -23,7 +23,7 @@ export default function BriefEmailPanel({ deskName, api: given }: { deskName: st
   const [email, setEmail] = useState("");
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const [preview, setPreview] = useState(false);
+  const [preview, setPreview] = useState(Boolean(given)); // the guest preview opens it, since its toggle is disabled
   const tz = useMemo(() => browserZone(), []);
   // The saved address fills the box until the owner starts typing; a background reload never overwrites their typing.
   const typing = useRef(false);

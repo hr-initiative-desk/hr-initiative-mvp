@@ -5,12 +5,12 @@
 // computeTokenomics, which reads counts only and keys nothing by a person. With no metered call yet, it shows a labelled sample.
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
-import { BarChart3, Coins, Download, Gauge, Layers, Table2, X } from "lucide-react";
+import { BarChart3, Check, Coins, Download, Gauge, Layers, Table2, X } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { useAiLog } from "@/components/desk/aiLog";
 import type { Kind } from "@/lib/ai/activity";
-import { PRICES, PRICES_CHECKED, modelLabel } from "@/lib/ai/pricing";
-import { USAGE_WINDOWS, computeTokenomics, money, sampleLog, sampleOnBoard, tokens, usageCsv, type Day, type UsageWindow } from "@/lib/ai/tokenomics";
+import { PRICES, PRICES_CHECKED, modelLabel, priceOf } from "@/lib/ai/pricing";
+import { USAGE_WINDOWS, computeTokenomics, money, sampleLog, sampleOnBoard, tokens, usageCsv, windowStart, type Day, type UsageWindow } from "@/lib/ai/tokenomics";
 import { Button, Chip, Panel } from "@/ui/kit";
 import { settingsHub as h } from "@/ui/copy/settingsHub";
 
@@ -26,7 +26,7 @@ function Toggle<T extends string | number>({ label, value, options, onPick }: { 
       {options.map(({ v, label: l, icon: Icon }) => (
         <button key={String(v)} type="button" aria-pressed={value === v} onClick={() => onPick(v)}
           className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-sm font-semibold transition-colors duration-150 ${value === v ? "border-laurel bg-laurel-soft text-laurel-ink" : "border-transparent text-ink-body hover:bg-raised active:bg-stone-2"}`}>
-          {Icon ? <Icon size={16} aria-hidden /> : null}{l}
+          {value === v ? <Check size={14} aria-hidden /> : Icon ? <Icon size={16} aria-hidden /> : null}{l}
         </button>
       ))}
     </div>
@@ -120,9 +120,10 @@ export default function UsagePanel() {
   const [kind, setKind] = useState<Kind | null>(null);
   const [active, setActive] = useState<string | null>(null);
   const [now, setNow] = useState<Date | null>(null);
+  // The clock is read after mount (the page is prerendered) and again whenever the log changes, so a new call shows up.
+  useEffect(() => { queueMicrotask(() => setNow(new Date())); }, [log]);
   useEffect(() => {
     queueMicrotask(() => {
-      setNow(new Date());
       try { const n = Number(localStorage.getItem(WIN_KEY)); if ((USAGE_WINDOWS as readonly number[]).includes(n)) setWin(n as UsageWindow); } catch { /* private mode */ }
     });
   }, []);
@@ -137,7 +138,7 @@ export default function UsagePanel() {
   const pickWin = (w: UsageWindow) => { setWin(w); try { localStorage.setItem(WIN_KEY, String(w)); } catch { /* private mode */ } };
   const download = () => {
     if (!now) return;
-    const start = now.getTime() - win * 86_400_000;
+    const start = windowStart(now, win).getTime();
     const blob = new Blob([usageCsv(source.filter((e) => Date.parse(e.at) >= start))], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -168,7 +169,7 @@ export default function UsagePanel() {
         <Kpi icon={Coins} label={c.kpis.spend} value={money(all.total.cost)} sub={c.kpis.spendSub(all.total.calls)} />
         <Kpi icon={Gauge} label={c.kpis.runRate} value={money(all.runRate)} sub={c.kpis.runRateSub} />
         <Kpi icon={Layers} label={c.kpis.perCard} value={all.cards.costPerCard === null ? c.kpis.none : money(all.cards.costPerCard)} sub={c.kpis.perCardSub(all.cards.onBoard)} />
-        <Kpi icon={BarChart3} label={c.kpis.perCall} value={all.total.metered ? `${tokens(all.perCall.input)} / ${tokens(all.perCall.output)}` : c.kpis.none} sub={c.kpis.perCallSub(all.perCall.ms)} />
+        <Kpi icon={BarChart3} label={c.kpis.perCall} value={all.total.metered ? c.perCallValue(tokens(all.perCall.input), tokens(all.perCall.output)) : c.kpis.none} sub={c.kpis.perCallSub(all.perCall.ms)} />
       </ul>
 
       <section aria-labelledby="usage-chart" className="mt-6">
@@ -190,12 +191,12 @@ export default function UsagePanel() {
           </p>
         ) : null}
 
-        <div className="mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-1 rounded-lg border border-line bg-stone px-3 py-2 text-sm" aria-live="polite" data-testid="usage-readout">
+        <div className="mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-1 rounded-lg border border-line bg-stone px-3 py-2 text-sm" data-testid="usage-readout">
           <span className="font-semibold text-ink">{readout.label}</span>
           <span className="flex items-center gap-1.5 text-ink-body"><span className="size-2.5 rounded-[2px] bg-laurel" aria-hidden />{c.in} <b className="tabular-nums text-ink">{tokens(readout.input)}</b></span>
           <span className="flex items-center gap-1.5 text-ink-body"><span className="size-2.5 rounded-[2px] bg-ink-body" aria-hidden />{c.out} <b className="tabular-nums text-ink">{tokens(readout.output)}</b></span>
           <span className="flex items-center gap-1.5 text-ink-body"><span className="size-2.5 rounded-[2px] bg-ai-mark" aria-hidden />{c.cost} <b className="tabular-nums text-ink">{money(readout.cost)}</b></span>
-          <span className="text-muted">{readout.calls} {c.calls.toLowerCase()}</span>
+          <span className="text-muted">{c.callCount(readout.calls)}</span>
         </div>
 
         {view === "chart" ? (
@@ -250,12 +251,12 @@ export default function UsagePanel() {
                   <li key={k.key}>
                     <button type="button" aria-pressed={on} onClick={() => setKind(on ? null : (k.key as Kind))}
                       className={`grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 rounded-lg border px-3 py-2 text-left transition-colors duration-150 ${on ? "border-laurel bg-laurel-soft" : "border-transparent hover:border-line hover:bg-stone active:bg-stone-2"}`}>
-                      <span className="text-sm font-semibold text-ink">{c.kinds[k.key as Kind]}</span>
+                      <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">{on ? <Check size={14} aria-hidden /> : null}{c.kinds[k.key as Kind]}{on ? <span className="sr-only"> ({c.selected})</span> : null}</span>
                       <span className="text-sm tabular-nums text-ink">{money(k.cost)} <span className="text-muted">· {Math.round(k.share * 100)}%</span></span>
                       <span className="col-span-2 h-2 overflow-hidden rounded-[2px] bg-stone-2" aria-hidden>
                         <span className="block h-full bg-ai-mark transition-[width] duration-500 ease-out motion-reduce:transition-none" style={{ width: `${(k.cost / kindMax) * 100}%` }} />
                       </span>
-                      <span className="col-span-2 text-xs text-muted">{k.calls} {c.calls.toLowerCase()} · {tokens(k.input + k.cached)} {c.in.toLowerCase()} · {tokens(k.output)} {c.out.toLowerCase()}</span>
+                      <span className="col-span-2 text-xs text-muted">{c.kindLine(k.calls, tokens(k.input + k.cached), tokens(k.output))}</span>
                     </button>
                   </li>
                 );
@@ -276,9 +277,9 @@ export default function UsagePanel() {
                     <span className="mt-1 size-3 shrink-0 rounded-[2px]" style={{ background: m.color }} aria-hidden />
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold text-ink">{modelLabel(m.key)}</span>
-                      <span className="block text-xs text-muted">{m.calls} {c.calls.toLowerCase()} · {tokens(m.input + m.cached + m.output)} tokens</span>
+                      <span className="block text-xs text-muted">{c.modelLine(m.calls, tokens(m.input + m.cached + m.output))}</span>
                     </span>
-                    <span className="text-right tabular-nums text-ink">{m.cost || PRICES[m.key] ? money(m.cost) : c.unpriced}<span className="block text-xs text-muted">{Math.round(m.share * 100)}%</span></span>
+                    <span className="text-right tabular-nums text-ink">{m.cost || priceOf(m.key) ? money(m.cost) : c.unpriced}<span className="block text-xs text-muted">{Math.round(m.share * 100)}%</span></span>
                   </li>
                 ))}
               </ul>
@@ -291,7 +292,7 @@ export default function UsagePanel() {
         <h3 id="usage-eff" className="font-semibold text-ink">{c.efficiencyTitle}</h3>
         <ul className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-3">
           <Meter label={c.cacheShare} value={`${Math.round(all.cacheShare * 100)}%`} hint={c.cacheHint} pct={all.cacheShare} />
-          <Meter label={c.free} value={`${all.total.free} of ${all.total.calls}`} hint={c.freeHint} pct={all.total.calls ? all.total.free / all.total.calls : 0} />
+          <Meter label={c.free} value={c.outOf(all.total.free, all.total.calls)} hint={c.freeHint} pct={all.total.calls ? all.total.free / all.total.calls : 0} />
           <Meter label={c.perDollar} value={all.cards.perDollar === null ? c.kpis.none : all.cards.perDollar.toFixed(1)} hint={c.perDollarHint} pct={all.cards.perDollar === null ? 0 : Math.min(1, all.cards.perDollar / 20)} />
         </ul>
         {all.total.unpriced ? <p className="mt-3 text-sm text-muted">{c.unpricedNote(tokens(all.total.unpriced))}</p> : null}

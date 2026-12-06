@@ -34,7 +34,7 @@ export default function BriefSlackPanel({ deskName, api: given }: { deskName: st
   const [hook, setHook] = useState("");
   const [label, setLabel] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
-  const [preview, setPreview] = useState(false);
+  const [preview, setPreview] = useState(Boolean(given)); // the guest preview opens it, since its toggle is disabled
   const typing = useRef(false);
   const tz = useMemo(() => browserZone(), []);
 

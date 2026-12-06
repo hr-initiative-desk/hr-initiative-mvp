@@ -147,7 +147,7 @@ export default function SettingsPage() {
   }, []);
   // On phones the nav is a scrolling row: keep the open section's pill in view.
   useEffect(() => {
-    document.querySelector<HTMLElement>(`[data-testid="settings-nav"] [aria-current="page"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    document.querySelector<HTMLElement>(`[data-testid="settings-nav"] [aria-current="location"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [section]);
   const go = (s: Section) => {
     setSection(s);
@@ -165,7 +165,7 @@ export default function SettingsPage() {
   const sync = useSync();
   // The clock is read after mount: the page is prerendered, and a build-time date would be wrong anyway.
   const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => { queueMicrotask(() => setNow(new Date())); }, []);
+  useEffect(() => { queueMicrotask(() => setNow(new Date())); }, [log]);
   const spend = useMemo(() => {
     if (!now) return { real: false, text: "" };
     const real = log.some((e) => e.usage?.length);
@@ -200,7 +200,7 @@ export default function SettingsPage() {
               const on = section === s;
               return (
                 <li key={s} className="shrink-0">
-                  <a href={`#${s}`} aria-current={on ? "page" : undefined} onClick={(e) => { e.preventDefault(); go(s); }}
+                  <a href={`#${s}`} aria-current={on ? "location" : undefined} onClick={(e) => { e.preventDefault(); go(s); }}
                     className={`flex min-h-10 items-center gap-2.5 whitespace-nowrap rounded-lg border px-3 text-[0.9375rem] font-semibold no-underline transition-colors duration-150 ${on ? "border-laurel bg-laurel-soft text-laurel-ink" : "border-transparent text-ink-body hover:border-line hover:bg-raised active:bg-stone-2"}`}>
                     <Icon size={18} aria-hidden className={on ? "text-laurel-ink" : "text-muted"} />{h.sections[s].label}
                   </a>

@@ -70,7 +70,7 @@ describe("computeTokenomics", () => {
 describe("format and export", () => {
   it("formats money and tokens", () => {
     expect(money(0)).toBe("$0"); expect(money(0.0042)).toBe("$0.0042"); expect(money(3.5)).toBe("$3.50"); expect(money(1234)).toBe("$1,234");
-    expect(tokens(950)).toBe("950"); expect(tokens(1500)).toBe("1.5K"); expect(tokens(25_000)).toBe("25K"); expect(tokens(2_500_000)).toBe("2.5M");
+    expect(tokens(950)).toBe("950"); expect(tokens(1500)).toBe("1.5K"); expect(tokens(25_000)).toBe("25K"); expect(tokens(2_500_000)).toBe("2.5M"); expect(tokens(999_999)).toBe("1.0M"); expect(money(1e-8)).toBe("<$0.000001");
   });
   it("exports counts only", () => {
     const csv = usageCsv([e({ usage: [{ model: "claude-opus-5-5", input: 1, output: 2, cached: 0, calls: 1 }] })]);

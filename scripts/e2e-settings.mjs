@@ -26,7 +26,7 @@ async function run(browser, width) {
 
   await nav.getByRole("link", { name: "Usage and cost" }).click();
   await page.waitForTimeout(400);
-  check(`${tag}: nav marks the open section`, (await nav.getByRole("link", { name: "Usage and cost" }).getAttribute("aria-current")) === "page");
+  check(`${tag}: nav marks the open section`, (await nav.getByRole("link", { name: "Usage and cost" }).getAttribute("aria-current")) === "location");
   check(`${tag}: hash names the section`, page.url().endsWith("#usage"));
   check(`${tag}: guest sees labelled sample usage`, await page.getByTestId("usage-sample").isVisible());
   check(`${tag}: four KPI tiles`, (await page.getByTestId("usage-kpis").locator("li").count()) === 4);
