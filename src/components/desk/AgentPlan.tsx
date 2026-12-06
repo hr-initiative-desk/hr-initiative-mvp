@@ -1,11 +1,15 @@
 "use client";
 
-// The agent's plan inside the Desk box: what it looked at, the steps it proposes, and check-in drafts. Every step waits for a person's
-// yes (one by one, or "Approve all" as one explicit click); drafts are copied and sent by a person. Cards are found by the id frozen
+// The agent's plan inside the Desk box: what it looked at, the steps it proposes, and check-in drafts. At Suggest and Fill in every
+// step waits for a person's yes (one by one, or "Approve all" as one explicit click). At Line up the heat map (src/lib/agentic/risk.ts,
+// agentStep: one shared card, one-click undo, low) lets the desk apply its moves and links by itself, with Undo all right there.
+// Drafts are always copied and sent by a person. Cards are found by the id frozen
 // when the run started, so a later board change can never point an approval at a different card.
 import { useEffect, useRef, useState } from "react";
 import { Check, CheckCheck, ClipboardCopy, Mail, Undo2, X } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
+import { useAgentic } from "@/components/desk/useAgentic";
+import { ACTIONS, band, gate } from "@/lib/agentic/risk";
 import type { Action, Finish } from "@/lib/agent/tools";
 import type { Item, ItemStatus } from "@/lib/data/types";
 import { Button, Chip, Quote } from "@/ui/kit";
@@ -29,6 +33,10 @@ export default function AgentPlan({ run }: { run: Run }) {
   /** What each approved change replaced, so "Undo all" can put every card back (as new history events, never an erase). */
   const before = useRef(new Map<number, { id: string; status?: ItemStatus; waitsOn?: string | null }>());
   const statusRef = useRef<HTMLParagraphElement>(null);
+  const { level, loaded } = useAgentic();
+  /** True once Line up has applied this run's steps by itself. */
+  const [auto, setAuto] = useState(false);
+  const autoStarted = useRef(false);
   useEffect(() => { if (typeof all === "object") statusRef.current?.focus(); }, [all]);
 
   const label = (x: Action) => (x.kind === "move" ? a.moveTo(laneName(x.to)) : x.kind === "link" ? a.link(run.cards.get(x.waitsOn)?.title ?? "") : a.open);
@@ -68,6 +76,15 @@ export default function AgentPlan({ run }: { run: Run }) {
     for (const { x, k } of waiting) if (await approve(k, x)) n++;
     setAll({ n, undo: before.current.size });
   };
+  // Line up: apply the waiting moves and links once, when the run arrives and the person's level is known.
+  useEffect(() => {
+    // Decided once, at the first render with the person's level: a plan shown at Suggest or Fill in never applies later
+    // because the dial moved, and nothing the person already approved by hand is redone.
+    if (autoStarted.current || !loaded) return;
+    autoStarted.current = true;
+    if (gate(level, band(ACTIONS.agentStep)) !== "auto" || !waiting.length) return;
+    queueMicrotask(() => { setAuto(true); void approveAll(); });
+  });
   const undoAll = async () => {
     if (typeof all !== "object") return;
     setAll("undoing");
@@ -101,7 +118,7 @@ export default function AgentPlan({ run }: { run: Run }) {
             ) : all === "undoing" ? <span className="ml-auto text-sm text-muted">{copy.deskBox.undoing}</span> : null}
           </div>
           <p ref={statusRef} tabIndex={-1} role="status" className="mt-1 text-sm text-ok outline-none empty:hidden">
-            {typeof all === "object" ? (all.undone !== undefined ? copy.deskBox.undone(all.undone) : all.n > 0 ? copy.deskBox.allDone(all.n) : "") : ""}
+            {typeof all === "object" ? (all.undone !== undefined ? copy.deskBox.undone(all.undone) : all.n > 0 ? (auto ? copy.deskBox.autoDone(all.n) : copy.deskBox.allDone(all.n)) : "") : ""}
           </p>
           <ul className="mt-1.5 flex flex-col gap-2">
             {run.finish.actions.map((x, k) => {

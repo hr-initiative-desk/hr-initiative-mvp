@@ -407,3 +407,7 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - The Tour gains a stop, third of fifteen: **Pop Sprig out**. It rings the header button, says what the window does (floats over other windows, counts only, push to talk, notes become proposals you approve, Live Room in one click) and presses nothing. It is skipped where the browser cannot pop out.
 - New `src/lib/sprig/promo.ts` (`showPromo`, `attentionOn`, 9 tests) and `src/components/desk/SprigPromo.tsx`. No new endpoint, no paid AI call, no Convex change, nothing under `supabase/`.
 - Checks: `e2e:sprig-pop` 72, `e2e:tour` 33 (new check: the stop is within the first four, rings the button, presses nothing).
+## Desk agent acts at Line up; Claude agent loop fixed (2026-12-06)
+- At Line up the desk agent's moves and links on shared cards apply by themselves when the plan arrives (heat map `agentStep`: one card, one-click undo, low). The plan says "Line up applied N steps by itself", each step shows Done, and Undo all puts every card back as new history events. Opening a card and every draft still wait for a person. Suggest and Fill in are unchanged.
+- The Claude agent loop no longer sends a forced `tool_choice`, which Claude Sonnet 5.5 rejects with a 400 (so every Claude run fell back to the built-in planner). It uses `auto`, low effort, a nudge when a turn has no tool call, and a last-turn system message to call finish.
+- New check: `npm run e2e:agent-lineup`.

@@ -42,12 +42,25 @@ async function claudeLoop(goal: string, board: AgentCard[], today: string, steps
   const client = new Anthropic();
   const tools = TOOLS.map((t) => ({ name: t.name, description: t.description, input_schema: jsonSchema(t.schema) as Anthropic.Tool.InputSchema }));
   const messages: Anthropic.MessageParam[] = [{ role: "user", content: `Goal: ${goal}\nThe board has ${board.length} cards.` }];
+  let nudged = false;
   for (let turn = 0; turn < MAX_TURNS && Date.now() < deadline; turn++) {
-    const res = await client.messages.create({ model: AGENT_MODEL, max_tokens: 4000, system, tools, tool_choice: turn === MAX_TURNS - 1 ? { type: "tool", name: "finish" } : { type: "any" }, messages }, { timeout: left(deadline), maxRetries: 0 });
+    // Claude Sonnet 5.5 rejects a forced tool_choice ("any" or one named tool) with a 400, so every turn is "auto" and the
+    // prompt steers: on the last turn a system message (after the tool results, as the API requires) says to call finish.
+    const last = turn === MAX_TURNS - 1;
+    const sent: Anthropic.MessageParam[] = last ? [...messages, { role: "system", content: "This is the last step. Call finish now with what you have." } as unknown as Anthropic.MessageParam] : messages;
+    const res = await client.messages.create({ model: AGENT_MODEL, max_tokens: 8000, system, tools, tool_choice: { type: "auto" }, output_config: { effort: "low" }, messages: sent }, { timeout: left(deadline), maxRetries: 0 });
     recordAnthropic(res.model ?? AGENT_MODEL, res.usage);
     if (res.stop_reason === "refusal") return null;
     const uses = res.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
-    if (!uses.length) return null;
+    if (!uses.length) {
+      // Text with no tool call: ask once more for a tool, keeping the history append-only (thinking blocks stay as sent).
+      // A second miss, an empty turn (it cannot be replayed) or the last turn hands over to the built-in planner.
+      if (last || nudged || !res.content.length) return null;
+      nudged = true;
+      messages.push({ role: "assistant", content: res.content });
+      messages.push({ role: "user", content: "Use the tools to look at the board, then call finish. Reply only with tool calls." });
+      continue;
+    }
     const done = uses.find((u) => u.name === "finish");
     if (done) { const f = Finish.safeParse(clampFinish(done.input)); return f.success ? f.data : null; }
     messages.push({ role: "assistant", content: res.content });
