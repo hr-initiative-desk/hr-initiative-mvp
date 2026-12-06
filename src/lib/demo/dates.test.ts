@@ -41,7 +41,7 @@ describe("demo dates", () => {
       const live = items.filter((i) => i.status !== "done" && i.dueDate);
       expect(live.filter((i) => i.dueDate! < today), today).toEqual([]);
       expect(live.filter((i) => days(today, i.dueDate!) <= 3).map((i) => i.title).sort(), today)
-        .toEqual(["Post the three Q1 support roles", "Send the enrollment reminder to all managers"]);
+        .toEqual(["Write the dependent eligibility policy", "Write the interview process SOP for the Q1 support roles"]);
       const follow = pickFollowups(items, today);
       expect(follow.list.length, today).toBeLessThanOrEqual(2);
     }

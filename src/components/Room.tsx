@@ -20,6 +20,7 @@ import { useAgentic } from "@/components/desk/useAgentic";
 import { handoff as hc } from "@/ui/copy/handoff";
 import { useDesk } from "@/components/desk/DeskProvider";
 import RoomInvite, { type Invitee } from "@/components/RoomInvite";
+import RoomSchedule from "@/components/RoomSchedule";
 import { roomInvite as ri } from "@/ui/copy/roomInvite";
 import { addSampleCall } from "@/lib/room/calls";
 import { convexClient } from "@/components/ConvexClerk";
@@ -269,9 +270,9 @@ export default function Room({ liveReady, relay = null }: { liveReady: boolean; 
   }
 
   /** A real invite: the server checks each person is on the desk, then it shows in their app, Sprig pop-out and Sprig desktop app. */
-  async function sendInvite(ids: string[]): Promise<boolean | string> {
+  async function sendInvite(ids: string[], email: boolean): Promise<boolean | string | number> {
     if (!convexClient) return false;
-    try { await convexClient.mutation(makeFunctionReference<"mutation">("room:invite"), { to: ids }); return true; }
+    try { const r = (await convexClient.mutation(makeFunctionReference<"mutation">("room:invite"), { to: ids, email, tz: Intl.DateTimeFormat().resolvedOptions().timeZone })) as { emailed?: number }; return r.emailed ?? 0; }
     catch (e) { return JSON.stringify((e as { data?: unknown })?.data ?? "").includes("RateLimited") ? ri.tooMany : false; }
   }
 
@@ -331,9 +332,10 @@ export default function Room({ liveReady, relay = null }: { liveReady: boolean; 
           <span aria-hidden className={`mt-1.5 size-2.5 shrink-0 rounded-full ${status === "live" ? "bg-ok motion-safe:animate-pulse" : status === "muted" ? "bg-porphyry" : status === "solo" ? "bg-ink" : "bg-line-strong"}`} />
           <span><strong className="font-semibold">{g.stateLabel[status]}.</strong> <span className="text-ink">{statusText}</span></span>
         </div>
-        <div className="mt-3 flex flex-wrap items-start gap-2">
+        <div className="relative mt-3 flex flex-wrap items-start gap-2">
           {sample ? <RoomInvite people={invitees} sample onSend={sendSampleInvite} after={inside ? null : ri.sampleAfterConsent} />
             : desk.mode === "live" ? <RoomInvite people={invitees} sample={false} onSend={sendInvite} /> : null}
+          {sample || desk.mode === "live" ? <RoomSchedule people={invitees} sample={sample} /> : null}
           {sample ? <Button variant="ghost" icon={Bell} onClick={previewIncoming} title={ri.previewHint} data-testid="room-preview-call">{ri.previewIncoming}</Button> : null}
         </div>
         {!inside ? (

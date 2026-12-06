@@ -28,6 +28,7 @@
     "e2e:guide-auto": "node scripts/e2e-guide-auto.mjs",
     "e2e:followups": "node scripts/e2e-followups.mjs",
     "e2e:documents": "node scripts/e2e-documents.mjs",
+    "e2e:hover-seams": "node scripts/e2e-hover-seams.mjs",
     "e2e:desk": "node scripts/e2e-desk.mjs",
     "e2e:team": "node scripts/e2e-team.mjs",
     "e2e:invites": "node scripts/e2e-invites.mjs",
@@ -49,7 +50,9 @@
     "e2e:settings": "node scripts/e2e-settings.mjs",
     "e2e:agent-lineup": "node scripts/e2e-agent-lineup.mjs",
     "e2e:sprig-app": "node scripts/e2e-sprig-app.mjs",
-    "e2e:demo": "node scripts/e2e-demo.mjs"
+    "e2e:demo": "node scripts/e2e-demo.mjs",
+    "e2e:guides": "node scripts/e2e-guides.mjs",
+    "guides:shots": "node scripts/guide-shots.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

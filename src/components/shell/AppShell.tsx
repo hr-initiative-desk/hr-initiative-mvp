@@ -10,7 +10,7 @@ import { sitemap as sitemapCopy } from "@/ui/copy/sitemap";
 import { roadmap as roadmapCopy } from "@/ui/copy/roadmap";
 import { features as featuresCopy } from "@/ui/copy/features";
 import FeedbackDialog, { openFeedback } from "@/components/legal/FeedbackDialog";
-import { Compass, Inbox, KanbanSquare, LayoutGrid, LayoutList, Radio, RotateCcw, Search, Settings, Sparkles, SunMedium, Users } from "lucide-react";
+import { BookOpen, Compass, Inbox, KanbanSquare, LayoutGrid, LayoutList, Radio, RotateCcw, Search, Settings, Sparkles, SunMedium, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import AuthControls from "@/components/AuthControls";
@@ -39,6 +39,8 @@ import { useView } from "@/components/shell/useView";
 import { view as viewCopy } from "@/ui/copy/view";
 import { palette } from "@/ui/copy/palette";
 import { DrawnCheck, RunProgress } from "@/ui/kit";
+import { HelpTip } from "@/components/shell/HelpTip";
+import { guides as guidesCopy } from "@/ui/copy/guides";
 import { ReminderBell, ReminderEngine } from "@/components/desk/Reminders";
 
 type NavKey = "today" | "intake" | "work" | "people" | "room";
@@ -131,9 +133,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const railBtn = "inline-flex min-h-[38px] flex-1 items-center justify-center gap-2 rounded-lg border border-[#2E3239] text-sm text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45";
   const tools = (
     <div className="flex flex-wrap gap-2">
-      <button className={`${railBtn} basis-full`} onClick={askTour} data-tour-start title={copy.tour.buttonLabel}><Compass size={16} aria-hidden />{copy.tour.button}</button>
+      <button className={railBtn} onClick={askTour} data-tour-start title={copy.tour.buttonLabel}><Compass size={16} aria-hidden />{copy.tour.button}</button>
+      <Link href="/guides" title={guidesCopy.navHint} aria-current={path.startsWith("/guides") ? "page" : undefined} data-testid="rail-guides" className={`${railBtn} no-underline ${path.startsWith("/guides") ? "border-rail-line bg-rail-sel text-on-rail" : ""}`}><BookOpen size={16} aria-hidden />{guidesCopy.nav}</Link>
       <Link href="/settings" aria-current={path.startsWith("/settings") ? "page" : undefined} className={`${railBtn} basis-full no-underline ${path.startsWith("/settings") ? "border-rail-line bg-rail-sel text-on-rail" : ""}`}><Settings size={16} aria-hidden />{copy.settings.nav}</Link>
-      {guest ? <button className={railBtn} onClick={() => desk.reset()}><RotateCcw size={16} aria-hidden />{copy.desk.reset}</button> : null}
+      {guest ? <span className="flex flex-1 items-center gap-1.5"><button className={railBtn} onClick={() => desk.reset()}><RotateCcw size={16} aria-hidden />{copy.desk.reset}</button><HelpTip tip="resetDemo" onRail /></span> : null}
       {guest ? <button className={`${railBtn} basis-full`} disabled={desk.demoBusy} onClick={() => desk.loadDemo()}><Sparkles size={16} aria-hidden />{desk.demoBusy ? copy.demo.loading : copy.demo.load}</button> : null}
       {/* Started from the rail: its progress shows right here (Today and Settings show their own next to their button). */}
       {guest && desk.demoRun && path !== "/" && !path.startsWith("/settings") ? <RunProgress compact className="basis-full" run={desk.demoRun} /> : null}
@@ -214,6 +217,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
               <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel" onClick={openPalette} aria-label={palette.open}><Search size={16} aria-hidden /></button>
               <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel" onClick={() => setView(view === "full" ? "simple" : "full")} aria-label={viewCopy.fullToggle} aria-pressed={view === "full"}>{view === "full" ? <LayoutList size={16} aria-hidden /> : <LayoutGrid size={16} aria-hidden />}</button>
               <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45" onClick={askTour} data-tour-start aria-label={copy.tour.buttonLabel}><Compass size={16} aria-hidden /></button>
+              <Link href="/guides" aria-label={guidesCopy.nav} aria-current={path.startsWith("/guides") ? "page" : undefined} className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel"><BookOpen size={16} aria-hidden /></Link>
               <Link href="/settings" aria-label={copy.settings.nav} aria-current={path.startsWith("/settings") ? "page" : undefined} className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45"><Settings size={16} aria-hidden /></Link>
               {backendMode ? <AuthControls /> : null}
             </div>

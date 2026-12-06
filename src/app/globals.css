@@ -272,6 +272,11 @@ body {
   outline-offset: 2px;
 }
 
+/* Rows with a hover state never share a pixel. Any list of hoverable rows sets [data-row-list]: the rows stack with a 4 px gap,
+   so the cursor on a seam is over one row or over nothing, never two, and hover never changes a row's size.
+   e2e:hover-seams checks every [data-row-list] at 390, 1280 and 2560 px. */
+@layer components { [data-row-list] { display: flex; flex-direction: column; gap: 4px; } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 1ms !important;
@@ -762,6 +767,31 @@ html { scrollbar-color: var(--scroll-thumb) var(--scroll-track); scrollbar-width
   [data-rail], .bg-rail { scrollbar-color: auto; }
 }
 
+/* ---------- Guides (/guides) and helper tips: motion says what opened or landed, off under reduced motion ---------- */
+@keyframes guide-open { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes guide-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes guide-land { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--laurel) 45%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+@keyframes guide-ring { 0%, 100% { box-shadow: 0 0 0 2px var(--laurel), 0 0 0 6px color-mix(in srgb, var(--laurel) 25%, transparent); } 50% { box-shadow: 0 0 0 2px var(--laurel), 0 0 0 10px color-mix(in srgb, var(--laurel) 8%, transparent); } }
+@keyframes guide-tick { from { transform: scale(0); } 70% { transform: scale(1.25); } to { transform: none; } }
+.guide-spot-ring { box-shadow: 0 0 0 2px var(--laurel); }
+.help-tip-note[data-up] { transform-origin: bottom center; }
+@media (prefers-reduced-motion: no-preference) {
+  .guide-body[data-open] > div { animation: guide-open 240ms ease-out; }
+  .guide-body[data-open] .guide-steps > li { animation: guide-rise 320ms ease-out backwards; }
+  .guide-card[data-landed] { animation: guide-land 900ms ease-out; }
+  .guide-spot-ring { animation: guide-ring 900ms ease-out; }
+  .guide-spot-text { animation: guide-open 200ms ease-out; }
+  .guides-tick, .guide-thanks { animation: guide-tick 260ms ease-out; }
+  .guide-heat-row { animation: guide-rise 360ms ease-out backwards; }
+  .guide-shot-frame img { transition: transform 300ms ease-out; }
+  .guide-shot-frame:hover img { transform: scale(1.012); }
+  .guide-lightbox[open] { animation: radar-in 200ms ease-out; }
+  .help-tip-note { animation: fadein 160ms ease-out; }
+  .help-tip-step { animation: guide-rise 260ms ease-out backwards; }
+  .guides-path-n { transition: transform 200ms ease-out; }
+  .guides-path a:hover .guides-path-n { transform: rotate(-8deg) scale(1.06); }
+  .guides-bubble { animation: sprig-bubble-in 360ms ease-out; transform-origin: bottom left; }
+}
 /* Reminders: the bell rings once when something is due (Reminders.tsx). */
 @keyframes reminder-ring { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(14deg); } 30% { transform: rotate(-12deg); } 45% { transform: rotate(8deg); } 60% { transform: rotate(-5deg); } 75% { transform: rotate(2deg); } }
 .reminder-ring { transform-origin: 50% 10%; animation: reminder-ring 900ms ease-in-out 2; }

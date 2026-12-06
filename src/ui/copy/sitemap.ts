@@ -51,6 +51,15 @@ export const sitemap = {
       ],
     },
     {
+      id: "help", title: "Guides and help", blurb: "How the desk works, shown on the demo desk.",
+      pages: [
+        { name: "Guides", path: "/guides", body: "Guides, tips and answers with screenshots, from loading the demo to inviting your team." },
+        { name: "AI help levels", path: "/guides#ai-help-levels", body: "Suggest, Fill in and Auto, and what always waits for a person." },
+        { name: "Auto, and its warning", path: "/guides#auto", body: "What Auto does by itself, the 8 second hold, and why it says AI can make mistakes." },
+        { name: "The sealed lane", path: "/guides#sealed-lane", body: "How sensitive work stays private and away from every AI summary." },
+      ],
+    },
+    {
       id: "sprig", title: "Sprig", blurb: "The desk's helper, on the page or on its own.",
       pages: [
         { name: "Sprig on her own", path: "/sprig", body: "Sprig in a small window you can install, float on top, or run on your desktop.", badge: "own" },

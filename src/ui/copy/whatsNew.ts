@@ -3,7 +3,7 @@
 export const whatsNew = {
   open: "What's new",
   chip: "v0.1", // matches package.json 0.1.0; bump both together
-  chipLabel: "What's new in HR Initiative Desk",
+  chipLabel: "v0.1, what's new in HR Initiative Desk",
   title: "What's new",
   lede: "Built in 48 hours for the hackathon. These are the highlights, newest first.",
   close: "Close",
