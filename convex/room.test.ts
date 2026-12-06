@@ -11,7 +11,7 @@ process.env.CLERK_JWT_ISSUER_DOMAIN = "https://brazen-cat-1.clerk.accounts.dev";
 const modules = import.meta.glob("./**/*.ts");
 const newT = () => convexTest(schema, modules);
 type T = ReturnType<typeof newT>;
-type Id = { subject: string; name?: string };
+type Id = { subject: string; name?: string; email?: string; emailVerified?: boolean };
 const ANA: Id = { subject: "ana", name: "Ana Ortiz" };
 const BEN: Id = { subject: "ben", name: "Ben Okafor" };
 const CY: Id = { subject: "cy", name: "Cy Moss" };
