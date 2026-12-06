@@ -57,13 +57,13 @@ export default function SitemapPage() {
             aria-describedby="map-count" data-testid="map-search" className={`${fieldClass} pl-10 pr-10 [&::-webkit-search-cancel-button]:hidden`} />
           {query ? (
             <button type="button" onClick={() => { setQuery(""); input.current?.focus(); }} aria-label={S.clear}
-              className="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 cursor-pointer place-items-center rounded-md text-muted hover:bg-stone hover:text-ink">
+              className="absolute right-1 top-1/2 grid size-11 -translate-y-1/2 cursor-pointer place-items-center rounded-md text-muted hover:bg-stone hover:text-ink">
               <X size={16} aria-hidden />
             </button>
           ) : null}
         </div>
-        <p id="map-count" role="status" className="text-sm text-muted">
-          {S.count(total)}<span className="hidden sm:inline"> · <kbd className="rounded-[2px] border border-line-strong bg-stone px-1.5 font-mono text-xs text-ink">/</kbd> {S.searchKey}</span>
+        <p className="text-sm text-muted">
+          <span id="map-count" role="status">{S.count(total)}</span><span aria-hidden className="hidden sm:inline"> · <kbd className="rounded-[2px] border border-line-strong bg-stone px-1.5 font-mono text-xs text-ink">/</kbd> {S.searchKey}</span>
         </p>
       </div>
 
@@ -82,11 +82,11 @@ export default function SitemapPage() {
                 <ul className="stagger flex flex-col">
                   {g.pages.map((p) => (
                     <li key={p.path} className="border-t border-line first:border-t-0">
-                      <Link href={p.path} aria-label={S.open(p.name)} className="map-link group -mx-2 flex min-h-11 items-start gap-3 rounded-lg px-2 py-2.5 no-underline transition-colors duration-150 hover:bg-stone focus-visible:bg-stone">
+                      <Link href={p.path} className="map-link group -mx-2 flex min-h-11 items-start gap-3 rounded-lg px-2 py-2.5 no-underline transition-colors duration-150 hover:bg-stone focus-visible:bg-stone">
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <b className="text-[0.9375rem] text-ink">{p.name}</b>
-                            <code className="rounded-[2px] bg-stone-2 px-1.5 py-px font-mono text-xs text-muted">{p.path.replace("-title", "")}</code>
+                            <code className="rounded-[2px] bg-stone-2 px-1.5 py-px font-mono text-xs text-muted">{p.path}</code>
                             {p.badge ? <Chip tone={p.badge === "signin" ? "neutral" : "laurel"} icon={p.badge === "signin" ? Lock : undefined}>{S.badges[p.badge]}</Chip> : null}
                           </span>
                           <span className="mt-0.5 block text-sm text-ink-body">{p.body}</span>

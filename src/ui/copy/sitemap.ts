@@ -12,7 +12,6 @@ export const sitemap = {
   clear: "Clear the search",
   count: (n: number) => (n === 1 ? "1 page" : `${n} pages`),
   none: (q: string) => `No page matches "${q}". Try a word like board, sealed, brief or invite.`,
-  open: (name: string) => `Open ${name}`,
   badges: { guest: "Works as a guest", signin: "Needs sign-in", own: "Opens on its own" },
   footer: "Sitemap",
   notFound: "See every page",
@@ -34,9 +33,9 @@ export const sitemap = {
       pages: [
         { name: "Waiting for your yes", path: "/#waiting-title", body: "Proposals the AI lined up that need a person." },
         { name: "Needs a person", path: "/#needs-person-title", body: "Cards with no owner, an unclear date, or a flag." },
-        { name: "Follow ups", path: "/#followups", body: "Drafts that chase late or quiet work. Nothing is sent without you." },
-        { name: "Documents", path: "/#documents", body: "Status reports, letters and policies drafted from the board." },
-        { name: "Projects", path: "/#projects", body: "Each project's lanes, owners and what comes next." },
+        { name: "Follow ups", path: "/#followups", body: "Drafts that chase late or quiet work. Nothing is sent without you. Shows once the desk has work." },
+        { name: "Documents", path: "/#documents", body: "Status reports, letters and policies drafted from the board. Shows once the desk has work." },
+        { name: "Projects", path: "/#projects-title", body: "Each project's lanes, owners and what comes next." },
       ],
     },
     {

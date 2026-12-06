@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sitemap } from "./sitemap";
+import { sitemap, type MapPage } from "./sitemap";
 import { filterMap } from "@/components/pages/SitemapPage";
 
 describe("sitemap", () => {
@@ -18,5 +18,14 @@ describe("sitemap", () => {
     const sealed = filterMap("SEALED");
     expect(sealed.flatMap((g) => g.pages.map((p) => p.name))).toEqual(expect.arrayContaining(["People", "Privacy"]));
     expect(filterMap("zzzz")).toEqual([]);
+  });
+});
+
+describe("sitemap hashes on Today", () => {
+  // Panel puts `id` on its heading as `<id>-title`; only these Today targets exist (or are handled by their panel).
+  const KNOWN = new Set(["waiting-title", "needs-person-title", "followups", "documents", "projects-title"]);
+  it("point only at ids that exist on Today", () => {
+    const today = sitemap.groups.flatMap((g): readonly MapPage[] => g.pages).filter((p) => p.path.startsWith("/#"));
+    for (const p of today) expect(KNOWN.has(p.path.slice(2))).toBe(true);
   });
 });
