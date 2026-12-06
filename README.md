@@ -95,6 +95,8 @@ npm run dev
 
 Open http://localhost:3000. With no keys set, the app runs as a guest demo in your browser with the built-in reader. To connect Convex, Clerk, Claude or LiveKit, follow `docs/VERCEL_SETUP.md`. Never commit keys.
 
+To run everything on your computer (database, sign-in, voice and AI) or switch to a cloud database, use `npm run dev:local` or `npm run dev:cloud`: see `docs/LOCAL_DEV.md`.
+
 Before opening a pull request, run:
 
 ```
