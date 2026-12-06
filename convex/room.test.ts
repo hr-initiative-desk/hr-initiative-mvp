@@ -5,7 +5,7 @@ import { convexTest } from "convex-test";
 import { makeFunctionReference } from "convex/server";
 import { ConvexError } from "convex/values";
 import schema from "./schema";
-import { CALLS_PER_HOUR } from "./room";
+import { CALLS_PER_HOUR, OPEN_PER_PERSON } from "./room";
 
 process.env.CLERK_JWT_ISSUER_DOMAIN = "https://brazen-cat-1.clerk.accounts.dev";
 const modules = import.meta.glob("./**/*.ts");
@@ -51,10 +51,56 @@ describe("R2 the invite list is sane", () => {
   });
 });
 
+describe("R3b no stacking on one person", () => {
+  it("asking the same person again refreshes one invite", async () => {
+    const t = newT(); await desk(t);
+    await m(t, ANA, "room:invite", { to: ["ben"] });
+    await m(t, ANA, "room:invite", { to: ["ben"] });
+    expect(await q(t, BEN, "room:mine")).toHaveLength(1);
+  });
+  it("one person holds at most OPEN_PER_PERSON open invites from everyone", async () => {
+    const t = newT(); await desk(t);
+    const many = Array.from({ length: OPEN_PER_PERSON }, (_, i) => ({ subject: `p${i}`, name: `P${i}` }));
+    for (const p of many) { await m(t, p, "desk:joinDemo"); await m(t, p, "room:invite", { to: ["ben"] }); }
+    expect(await codeOf(m(t, ANA, "room:invite", { to: ["ben"] }))).toBe("RateLimited");
+  });
+  it("one sender can keep at most two invites waiting with one person", async () => {
+    const t = newT(); await desk(t);
+    await m(t, ANA, "room:invite", { to: ["ben"], startsAt: Date.now() + 3_600_000 });
+    await m(t, ANA, "room:invite", { to: ["ben"], startsAt: Date.now() + 7_200_000 });
+    expect(await codeOf(m(t, ANA, "room:invite", { to: ["ben"], startsAt: Date.now() + 10_800_000 }))).toBe("RateLimited");
+  });
+  it("invites past their window never block a person, and are closed", async () => {
+    const t = newT(); await desk(t);
+    await t.run(async (ctx) => {
+      const ws = (await ctx.db.query("workspaces").collect())[0];
+      for (let i = 0; i < 15; i++) await ctx.db.insert("roomCalls", { workspaceId: ws._id, from: `old${i}`, fromName: "Old", to: "ben", at: Date.now() - 5 * 3_600_000, startsAt: null, answeredAt: null });
+    });
+    expect(await q(t, BEN, "room:mine")).toEqual([]);
+    expect(await codeOf(m(t, ANA, "room:invite", { to: ["ben"] }))).toBeNull();
+    const open = await t.run(async (ctx) => (await ctx.db.query("roomCalls").collect()).filter((r) => r.answeredAt === null));
+    expect(open.map((r) => r.from)).toEqual(["ana"]);
+  });
+  it("a list with one outsider inserts nothing", async () => {
+    const t = newT(); await desk(t);
+    expect(await codeOf(m(t, ANA, "room:invite", { to: ["ben", "eve"] }))).toBe("Invalid");
+    expect(await t.run((ctx) => ctx.db.query("roomCalls").collect())).toEqual([]);
+  });
+  it("odd input is Invalid, and the audit row holds a count only", async () => {
+    const t = newT(); await desk(t);
+    expect(await codeOf(m(t, ANA, "room:invite", { to: ["ben"], startsAt: Number.NaN }))).toBe("Invalid");
+    expect(await codeOf(m(t, ANA, "room:invite", { to: ["x".repeat(201)] }))).toBe("Invalid");
+    await m(t, ANA, "room:invite", { to: ["ben", "cy"] });
+    const log = (await t.run((ctx) => ctx.db.query("auditLog").collect())).filter((r) => r.action === "room.invite");
+    expect(log.map((r) => [r.actor, r.ref])).toEqual([["ana", "2"]]);
+  });
+});
+
 describe("R3 rate limit", () => {
   it("stops a sender after the hourly cap", async () => {
     const t = newT(); await desk(t);
-    for (let i = 0; i < CALLS_PER_HOUR / 2; i++) await m(t, ANA, "room:invite", { to: ["ben", "cy"] });
+    // Resends refresh one row, but they still count toward the hourly limit.
+    for (let i = 0; i < CALLS_PER_HOUR; i++) await m(t, ANA, "room:invite", { to: ["ben"] });
     expect(await codeOf(m(t, ANA, "room:invite", { to: ["ben"] }))).toBe("RateLimited");
     expect(await codeOf(m(t, BEN, "room:invite", { to: ["ana"] }))).toBeNull();
   });
@@ -83,14 +129,40 @@ describe("R4 and R5 reading and answering", () => {
     expect(await q(t, BEN, "room:mine")).toEqual([]);
   });
 
-  it("a scheduled invite shows from a day before, not a week before", async () => {
+  it("returns open scheduled invites with their start (the client decides when they show)", async () => {
     const t = newT(); await desk(t);
-    await m(t, ANA, "room:invite", { to: ["ben"], startsAt: Date.now() + 7 * 86_400_000 });
-    expect(await q(t, BEN, "room:mine")).toEqual([]);
-    await m(t, ANA, "room:invite", { to: ["ben"], startsAt: Date.now() + 3_600_000 });
+    const at = Date.now() + 7 * 86_400_000;
+    await m(t, ANA, "room:invite", { to: ["ben"], startsAt: at });
     const got = await q(t, BEN, "room:mine");
     expect(got).toHaveLength(1);
-    expect(got[0].startsAt).toBeGreaterThan(Date.now());
+    expect(got[0].startsAt).toBe(at);
+  });
+
+  it("a removed sender's invites stop showing", async () => {
+    const t = newT(); await desk(t);
+    await m(t, ANA, "room:invite", { to: ["ben"] });
+    await t.run(async (ctx) => { const r = (await ctx.db.query("members").collect()).find((x) => x.userId === "ana"); if (r) await ctx.db.delete(r._id); });
+    expect(await q(t, BEN, "room:mine")).toEqual([]);
+  });
+
+  it("many answered invites never hide an open one", async () => {
+    const t = newT(); await desk(t);
+    await m(t, ANA, "room:invite", { to: ["ben"], startsAt: Date.now() + 86_400_000 });
+    await t.run(async (ctx) => {
+      const ws = (await ctx.db.query("workspaces").collect())[0];
+      for (let i = 0; i < 120; i++) await ctx.db.insert("roomCalls", { workspaceId: ws._id, from: "cy", fromName: "Cy", to: "ben", at: Date.now() + i, startsAt: null, answeredAt: Date.now() });
+    });
+    expect(await q(t, BEN, "room:mine")).toHaveLength(1);
+  });
+
+  it("answering twice changes nothing", async () => {
+    const t = newT(); await desk(t);
+    await m(t, ANA, "room:invite", { to: ["ben"] });
+    const [call] = await q(t, BEN, "room:mine");
+    await m(t, BEN, "room:answer", { id: call.id });
+    const first = await t.run(async (ctx) => (await ctx.db.query("roomCalls").collect())[0].answeredAt);
+    await m(t, BEN, "room:answer", { id: call.id });
+    expect(await t.run(async (ctx) => (await ctx.db.query("roomCalls").collect())[0].answeredAt)).toBe(first);
   });
 
   it("someone removed from the desk stops seeing invites", async () => {
