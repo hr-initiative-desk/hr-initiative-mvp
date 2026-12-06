@@ -352,6 +352,13 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - It merges docs-only pull requests (docs, root Markdown; never `docs/contracts/`, `CLAUDE.md`, `AGENTS.md`, `prompts/` or `.github/`) once `verify` is green and they have no conflicts, labels a conflicted one `needs-update` and tells its author once, and leaves code pull requests for a review. The label `hold` keeps any pull request out.
 - It rebuilds `docs/product/BOARD.md` (section 2.1 as Markdown: open to claim, claimed, open pull requests and what each waits for, merged in the last day, done), folds `[item:N]` tags into `ASSIGNMENTS.json`, refreshes the PRD snapshot, and posts the board to the issue "Progress board (live)".
 - Rules in `scripts/lib/board.mjs`, 10 tests in `scripts/lib/board.test.mjs` (now part of `npm run verify`). With the optional `BOARD_BOT_TOKEN` secret it can merge past the required review and commit the board to main; without it, it labels, posts the issue and merges wherever the default token is allowed.
+## Approval heat map and AI help levels (2026-12-06)
+- Mo's call (D-006): what waits for a person is decided by risk, not a blanket rule. New `src/lib/agentic/risk.ts` scores each action on reach, reversibility and sensitivity (plus unsure) into five bands, and maps each AI help level to what runs by itself.
+- Line up now puts complete standard cards (owner and date stated by the notes or filled by the desk, nothing flagged or ambiguous, not from another app) on the board by itself after an 8 second hold with a Stop button, then says how many. Stopped cards stay Ready for one press. Sealed, one-person, flagged and other-app cards wait for a person at every level.
+- Line up shows in danger red with "AI can make mistakes" beside the dial (Mo, Dec 6); the long form says to understand the risk. A link to guidelines comes later.
+- Meetings proposed over MCP carry `fromApp`, so another app's proposals never land by themselves.
+- Dial hints, the dial's rule, the welcome page and the privacy page say the new policy. Docs: `docs/product/approval-heat-map.md`, CLAUDE.md law, product brief v2.9, handoff red lines.
+
 
 ## Settings in sections, Usage and cost, a read-only preview for guests (2026-12-06)
 - Settings is now one section at a time with a section nav on the left (a scrolling row on phones): Overview, AI and rules, Usage and cost, Desk insights, Connections, Team and areas, Demo data. The URL hash names the section (`/settings#usage`), and an older deep link to anything inside a section (`#ai-activity-title`, `#meeting-sources-title`) opens that section and scrolls to it. Overview shows one tile per section with its live status.
