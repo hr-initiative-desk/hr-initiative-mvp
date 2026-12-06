@@ -27,6 +27,8 @@ import CommandPalette, { openPalette } from "@/components/shell/CommandPalette";
 import UndoToast from "@/components/shell/UndoToast";
 import Landing from "@/components/shell/Landing";
 import A11yMenu from "@/components/shell/A11yMenu";
+import WhatsNew, { openWhatsNew } from "@/components/shell/WhatsNew";
+import { whatsNew } from "@/ui/copy/whatsNew";
 import { useView } from "@/components/shell/useView";
 import { view as viewCopy } from "@/ui/copy/view";
 import { palette } from "@/ui/copy/palette";
@@ -136,7 +138,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
       ))}
       {/* Feedback opens a dialog over the page rather than leaving it. */}
       <button type="button" onClick={openFeedback} aria-haspopup="dialog" className="cursor-pointer font-semibold text-muted underline-offset-2 hover:text-ink hover:underline">{legal.nav.feedback}</button>
+      <button type="button" onClick={openWhatsNew} aria-haspopup="dialog" className="cursor-pointer font-semibold text-muted underline-offset-2 hover:text-ink hover:underline">{whatsNew.open}</button>
       <FeedbackDialog />
+      <WhatsNew />
     </footer>
   );
 
@@ -183,6 +187,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
               <span data-testid="mode-badge" className={`rounded-[2px] border px-1.5 py-0.5 text-xs font-semibold ${desk.mode === "live" ? "border-[#D9B45E] text-[#D9B45E]" : desk.mode === "guest" ? "border-[#F0A0A0] bg-[#5A1F1F] text-[#FFD9D9]" : "border-[#3A3D44] text-on-rail-muted"}`}>
                 {desk.mode === "live" ? copy.auth.liveBadge : desk.mode === "guest" ? copy.auth.demoBadge : copy.auth.loadingBadge}
               </span>
+              {/* The version chip opens What's new (a Builder Journal port): how much shipped, one press away. */}
+              <button type="button" onClick={openWhatsNew} aria-haspopup="dialog" aria-label={whatsNew.chipLabel} title={whatsNew.chipLabel} className="mr-auto cursor-pointer rounded-[2px] border border-[#3A3D44] px-1.5 py-0.5 font-mono text-xs text-on-rail-muted transition-colors duration-150 hover:border-[#D9B45E] hover:text-on-rail">{whatsNew.chip}</button>
               {backendMode ? <AuthControls /> : null}
             </div>
           </div>
