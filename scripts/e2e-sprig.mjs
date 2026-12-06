@@ -69,6 +69,29 @@ async function run(browser, width) {
     check(`${tag}: Show me filters the board to late cards`, /\/work/.test(page.url()) && !(await read.isVisible()));
   } else await page.keyboard.press("Escape");
 
+  // Approvals stay with the person, even at Line up: the read lists them as yours, and Sprig only walks you there.
+  await page.locator('[data-tour="nav"] a[href="/"]').locator("visible=true").first().click();
+  await page.waitForURL(/\/$/);
+  await page.locator('[data-agentic="lineup"]').locator("visible=true").first().click();
+  await buddy.click();
+  await read.waitFor({ timeout: 10_000 });
+  const approve = read.locator('[data-sprig-read="approve"]');
+  check(`${tag}: approvals show as yours, with no "does it alone" mark`, (await approve.count()) === 1 && (await approve.locator("[data-verdict]").count()) === 0);
+  const waitingBefore = Number((await approve.innerText()).match(/(\d+) proposal/)?.[1] ?? -1);
+  // The walk itself runs at Fill in: at Line up the Intake page approves its own ready cards after its hold (the
+  // approval heat map), which is the desk's rule, not Sprig acting.
+  await page.keyboard.press("Escape");
+  await page.locator('[data-agentic="fill"]').locator("visible=true").first().click();
+  await buddy.click();
+  await read.locator('[data-sprig-read="approve"]').getByRole("button", { name: "Walk me there" }).click();
+  await page.getByTestId("guide-card").waitFor({ timeout: 20_000 });
+  check(`${tag}: Walk me there starts the guided walk to Approve`, /\/intake/.test(page.url()) || /\/$/.test(page.url()));
+  await page.clock.runFor(20_000);
+  await page.waitForURL("**/intake", { timeout: 20_000 }).catch(() => {});
+  const waitingAfter = await page.locator("[data-proposal]").count();
+  check(`${tag}: Sprig approved nothing by itself`, waitingBefore > 0 && waitingAfter === waitingBefore, `${waitingBefore} then ${waitingAfter}`);
+  await page.getByTestId("guide-card").getByRole("button", { name: "Stop" }).click().catch(() => {});
+
   // Notes left unread on Intake: at Line up, Sprig starts reading after a countdown; Stop cancels it.
   await page.goto(`${BASE}/intake`, { waitUntil: "networkidle" });
   await page.locator('[data-agentic="lineup"]').locator("visible=true").first().click();
@@ -82,24 +105,8 @@ async function run(browser, width) {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/sprig-hold-${width}.png` });
   await nudge.getByRole("button", { name: "Stop" }).click();
   await page.clock.runFor(10_000);
-  check(`${tag}: Stop means nothing changed`, (await page.locator("[data-proposal]").count()) === before);
-
-  // Approvals stay with the person, even at Line up: the read lists them as yours, and Sprig only walks you there.
-  await page.locator('[data-tour="nav"] a[href="/"]').locator("visible=true").first().click();
-  await page.waitForURL(/\/$/);
-  await buddy.click();
-  await read.waitFor({ timeout: 10_000 });
-  const approve = read.locator('[data-sprig-read="approve"]');
-  check(`${tag}: approvals show as yours, with no "does it alone" mark`, (await approve.count()) === 1 && (await approve.locator("[data-verdict]").count()) === 0);
-  const waitingBefore = Number((await approve.innerText()).match(/(\d+) proposal/)?.[1] ?? -1);
-  await approve.getByRole("button", { name: "Walk me there" }).click();
-  await page.getByTestId("guide-card").waitFor({ timeout: 20_000 });
-  check(`${tag}: Walk me there starts the guided walk to Approve`, /\/intake/.test(page.url()) || /\/$/.test(page.url()));
-  await page.clock.runFor(20_000);
-  await page.waitForURL("**/intake", { timeout: 20_000 }).catch(() => {});
-  const waitingAfter = await page.locator("[data-proposal]").count();
-  check(`${tag}: Sprig approved nothing by itself`, waitingBefore > 0 && waitingAfter === waitingBefore, `${waitingBefore} then ${waitingAfter}`);
-  await page.getByTestId("guide-card").getByRole("button", { name: "Stop" }).click().catch(() => {});
+  // (At Line up the Intake page approves its own ready cards after its hold, so the count can only go down here.)
+  check(`${tag}: Stop means Sprig read nothing`, (await page.locator("[data-proposal]").count()) <= before && !(await page.getByText("I read your notes").count()));
 
   // Coming back after time away: Sprig says hello with what waits. Screen moves never start by themselves.
   await page.evaluate(() => { Object.defineProperty(document, "hidden", { value: true, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });

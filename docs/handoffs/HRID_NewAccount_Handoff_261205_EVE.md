@@ -13,7 +13,7 @@ Mohales (Mo) owns the repo and decides. Submission: Sunday Dec 6, 9:30 AM ET. Li
 - No vendor names on desk surfaces ("AI-drafted", not a model name); vendors only in Settings.
 
 ## Red lines (never without Mo)
-- A person approves every card: nothing reaches the board without a human yes. No auto-approve (Mo has not said yes to any auto-approve rule).
+- Changed by Mo on Dec 6 (D-006): approvals follow the risk heat map in `docs/product/approval-heat-map.md`, not a blanket "a person approves every card". At AI help Line up, routine low risk cards land by themselves after a short hold with Stop; sealed, one-person and outbound actions always wait for a person.
 - Sealed lane: sealed items are readable only through the sealed check, never in AI summaries, never spoken, never in emails, Slack or logs.
 - No field scores, ranks or recommends action on an individual employee. Counts, never ratings.
 - Notes go to the model only inside the `<source>` envelope; all AI output passes its Zod schema and the grounding pass.
@@ -44,7 +44,7 @@ Vercel: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `AI_PROVIDER`, `E
 `npm run verify` (typecheck, lint, dash check, tests). Against a local build (`npx next build && npx next start -p 3100`; kill old servers with `fuser -k 3100/tcp`): `e2e:live`, `e2e:guide`, `e2e:tour`, `e2e:agentic`, `e2e:voice`, `e2e:agent`, `e2e:desk`, `e2e:followups`, `a11y:live`. Walls go to `docs/build-lessons.md`; each run adds a row to `docs/BUILD_LOG.md`.
 
 ## Open decisions for Mo
-- Auto-approve rules (none allowed until he says).
+- Auto-approve: decided Dec 6, see the heat map (D-006).
 - Resend key for the Monday brief email (dry run until set) and the Slack webhook for the brief.
 - Voice: how expressive (settings above), and whether to spend on a custom voice.
 

@@ -7,32 +7,26 @@
 //   high    Puts something on the board or changes who is responsible (approve a card). Sprig never does it itself:
 //           it walks the person there and the person (or the Line up flow on Intake) presses.
 //   never   Sealed work, anything about one person. Sprig does not touch it and does not offer to.
-// Mirrors the approval heat map (docs/product/approval-heat-map.md, src/lib/agentic/risk.ts once that lands):
-// gate(level, band) there: Suggest and Fill in ask for every desk change (Fill in only fills proposals); Line up does
-// low and medium blast alone after an 8 second hold the person can stop. High always asks. Never is never.
+// The desk-change rows read the approval heat map's own gate (src/lib/agentic/risk.ts, docs/product/approval-heat-map.md),
+// so Sprig and the Intake page never disagree: "auto" there means Sprig acts alone after the same short hold with Stop;
+// "batch" and "one" mean it asks. Today that is: Suggest and Fill in ask; Line up acts alone on low and medium.
 // Screen moves change no data, so Sprig makes them at every level (that is what Sprig daily always did).
-// TODO when risk.ts is on main: read gate(level, band) instead of this table.
 import type { Level } from "@/lib/agentic/level";
+import { gate } from "@/lib/agentic/risk";
 
 export type Blast = "screen" | "low" | "medium" | "high" | "never";
-/** do: Sprig does it now (with Undo where the desk has one). hold: does it after a short countdown with Stop.
- *  ask: waits for the person's tap. no: Sprig never does it. */
+/** do: Sprig does it now. hold: does it after a short countdown with Stop. ask: waits for the person's tap.
+ *  no: Sprig never does it. */
 export type Verdict = "do" | "hold" | "ask" | "no";
 
-const TABLE: Record<Blast, Record<Level, Verdict>> = {
-  screen: { suggest: "do", fill: "do", lineup: "do" },
-  low: { suggest: "ask", fill: "ask", lineup: "hold" },
-  medium: { suggest: "ask", fill: "ask", lineup: "hold" },
-  high: { suggest: "ask", fill: "ask", lineup: "ask" },
-  never: { suggest: "no", fill: "no", lineup: "no" },
-};
-
 export function sprigMay(level: Level, blast: Blast): Verdict {
-  return TABLE[blast][level];
+  if (blast === "screen") return "do";
+  if (blast === "never") return "no";
+  return gate(level, blast) === "auto" ? "hold" : "ask";
 }
 
 /** True when Sprig may start this by itself (a proactive nudge runs it without a tap). */
 export const actsAlone = (v: Verdict) => v === "do" || v === "hold";
 
-/** How long a held action waits for a Stop, in ms. */
+/** How long a held action waits for a Stop, in ms (the same hold Line up uses on Intake). */
 export const HOLD_MS = 8000;

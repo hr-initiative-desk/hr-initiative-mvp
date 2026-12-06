@@ -2,9 +2,13 @@
 
 // Intake: bring in a meeting, read it, and approve what belongs on the board.
 import { DeskEmpty } from "@/components/desk/DeskEmpty";
-import { CheckCheck, ChevronLeft, ChevronRight, Eye, FileText, ListChecks } from "lucide-react";
-import { useEffect, useState } from "react";
-import { onLandRequest, pendingLanding } from "@/lib/land/land";
+import { ArrowUp, CheckCheck, ChevronLeft, ChevronRight, Eye, FileText, ListChecks } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { landOn, onLandRequest, pendingLanding } from "@/lib/land/land";
+import Handoff from "@/components/desk/Handoff";
+import { arrivalOrder } from "@/lib/handoff/fresh";
+import { handoff as hc } from "@/ui/copy/handoff";
+import type { Draft } from "@/components/desk/DeskProvider";
 import { stack as stackCopy } from "@/ui/copy/stack";
 import { useTrust } from "@/components/desk/useTrust";
 import { QuickYes, TrustOffer, areaName } from "@/components/desk/QuickYes";
@@ -15,6 +19,7 @@ import ProposalCard, { type Picks } from "@/components/desk/ProposalCard";
 import { useAgentic } from "@/components/desk/useAgentic";
 import { useNow } from "@/components/desk/useNow";
 import { canFill, fillFor, ready as isReady, type Fill } from "@/lib/agentic/level";
+import { approveRisk, band, gate } from "@/lib/agentic/risk";
 import { agentic as ac } from "@/ui/copy/agentic";
 import type { Edits } from "@/components/desk/DeskProvider";
 import { goalFor } from "@/lib/deadlines/suggest";
@@ -25,10 +30,17 @@ import MeetingSources from "@/components/desk/MeetingSources";
 import { ProjectPicker, projectLabel } from "@/components/desk/Projects";
 import { NO_PROJECT, proposalProject } from "@/lib/projects/summary";
 import { MAX_PROJECT } from "@/lib/data/types";
-import { Button, Field, PageHeader, Panel, Stat, fieldClass } from "@/ui/kit";
+import { Button, Field, PageHeader, Panel, RunProgress, Stat, fieldClass } from "@/ui/kit";
 import type { Reader } from "@/lib/ai/select";
 import { copy } from "@/ui/copy";
 import { mine as mineCopy } from "@/ui/copy/mine";
+
+/** How long Line up holds routine cards, with Stop, before they land. */
+const HOLD_MS = 8000;
+
+// How many Intake pages are mounted: leaving Intake marks its New cards seen, but a quick remount (React's dev double
+// mount, or a same-page navigation) must not.
+let mountedIntakes = 0;
 
 export default function IntakePage() {
   const desk = useDesk();
@@ -64,9 +76,82 @@ export default function IntakePage() {
   const forget = (id: string) => setPicks((x) => { if (!(id in x)) return x; const { [id]: _gone, ...rest } = x; void _gone; return rest; });
   // How many AI-filled owners and dates a batch approve would save: said on the button's line, since a phone shows one card at a time.
   const aiCount = (list: typeof proposals) => list.reduce((n, p) => { const f = fills.get(p.id) ?? {}, k = picks[p.id] ?? {}; return n + (f.owner && k.owner === undefined && !p.data.owner.name ? 1 : 0) + (f.due && k.due === undefined && !p.data.due.date ? 1 : 0); }, 0);
+  // The heat map (src/lib/agentic/risk.ts): at Line up, low and medium risk cards (standard, complete, nothing flagged
+  // or ambiguous, owner and date stated or AI filled) go to the board on their own after a hold the person can stop.
+  // High and critical still wait for a person one at a time: blanks, flags, other apps' notes, one-person, sealed.
+  const autoList = today && desk.loaded && !desk.viewerIsColleague ? proposals.filter((p) => {
+    const v = shown(p), k = picks[p.id];
+    if (k && Object.keys(k).length) return false; // a person is working on this card: it is theirs to approve
+    const filled = !p.data.owner.name || !p.data.due.date;
+    const m = desk.meetings.find((x) => x.id === p.meetingId);
+    const outside = !m || !!m.source || !!m.fromApp;
+    return gate(level, band(approveRisk(p.data, { owner: v.owner, due: v.due, filled, outside }))) === "auto";
+  }) : [];
+  const autoRef = useRef({ list: autoList, editsFor, desk });
+  useEffect(() => { autoRef.current = { list: autoList, editsFor, desk }; });
+  // A hold before anything lands: the cards wait HOLD_MS with a Stop button, so the person can always say no first.
+  // Stopped cards stay in the Ready list for one press. Each card is held once: never a retry loop.
+  const tried = useRef(new Set<string>());
+  const [hold, setHold] = useState<{ ids: string[]; key: number } | null>(null);
+  const autoKey = autoList.map((p) => p.id).join(",");
+  useEffect(() => {
+    const fresh = autoRef.current.list.filter((p) => !tried.current.has(p.id));
+    if (!fresh.length) return;
+    fresh.forEach((p) => tried.current.add(p.id));
+    queueMicrotask(() => setHold((h) => ({ ids: [...(h?.ids ?? []), ...fresh.map((p) => p.id)], key: Date.now() })));
+  }, [autoKey]);
+  useEffect(() => {
+    if (!hold) return;
+    const t = setTimeout(() => {
+      // Read again when the hold ends: a card that changed, or a dial moved off Line up, no longer lands.
+      const { list, editsFor: edits, desk: d } = autoRef.current;
+      const go = list.filter((p) => hold.ids.includes(p.id));
+      setHold(null);
+      if (!go.length) return;
+      void d.approveMany(go, edits).then((ok) => { if (ok) d.say({ tone: "ok", text: ac.autoAdded(go.length) }); });
+    }, HOLD_MS);
+    return () => clearTimeout(t);
+  }, [hold]);
+  // Moving the dial off Line up cancels the hold without counting it as a Stop, so the cards can be held again later.
+  useEffect(() => {
+    if (level === "lineup") return;
+    queueMicrotask(() => setHold((h) => { h?.ids.forEach((id) => tried.current.delete(id)); return null; }));
+  }, [level]);
   const readyIds = new Set(level === "lineup" ? proposals.filter((p) => { const v = shown(p); return isReady(p.data, v.owner, v.due); }).map((p) => p.id) : []);
-  // At "Line up", ready cards wait first; otherwise the order the notes gave.
-  const each = proposals.filter((p) => !quick.includes(p)).sort((a, b) => Number(readyIds.has(b.id)) - Number(readyIds.has(a.id)));
+  // New arrivals first (newest first), then Ready at "Line up", then the order the notes gave (src/lib/handoff/fresh.ts).
+  const each = arrivalOrder(proposals.filter((p) => !quick.includes(p)), desk.fresh, readyIds);
+  const freshEach = each.filter((p) => desk.fresh.has(p.id));
+  const freshCount = freshEach.length;
+  const jumpToNew = () => landOn(freshEach[0] ? { id: freshEach[0].id, kind: "item" } : { id: "needs-yes", kind: "element" });
+  // After a read, land on the first card it added, so nobody hunts for where the work went.
+  const [landFrom, setLandFrom] = useState<number | null>(null);
+  // While the Line up run reads (Handoff), its card shows the read's progress; the one under Read the notes stays hidden.
+  const [liningUp, setLiningUp] = useState(false);
+  const { readNotes } = desk;
+  const readAndLand = useCallback(async (over?: Partial<Draft>) => {
+    const t0 = Date.now();
+    const ok = await readNotes(over);
+    if (ok) { setLandFrom(t0); setTimeout(() => setLandFrom((f) => (f === t0 ? null : f)), 6000); }
+    return ok;
+  }, [readNotes]);
+  const landId = landFrom === null ? null : (each.find((p) => (desk.fresh.get(p.id) ?? -1) >= landFrom)?.id ?? null);
+  useEffect(() => {
+    if (!landId) return;
+    queueMicrotask(() => { setLandFrom(null); landOn({ id: landId, kind: "item" }); });
+  }, [landId]);
+  // Leaving Intake marks what it showed as seen: New lasts until the person steps out (or decides on the card).
+  const freshRef = useRef<string[]>([]);
+  const freshKey = [...desk.fresh.keys()].join(",");
+  useEffect(() => { freshRef.current = freshKey ? freshKey.split(",") : []; }, [freshKey]);
+  const { seeFresh } = desk;
+  useEffect(() => {
+    mountedIntakes++;
+    return () => {
+      mountedIntakes--;
+      const ids = freshRef.current;
+      setTimeout(() => { if (mountedIntakes === 0) seeFresh(ids); }, 0);
+    };
+  }, [seeFresh]);
   const readyList = each.filter((p) => readyIds.has(p.id) && canFill(p.data));
   const decided = async (p: (typeof proposals)[number], ok: Promise<boolean>, outcome: "clean" | "edited" | "rejected") => {
     const forKey = tr.key;
@@ -98,7 +183,8 @@ export default function IntakePage() {
         {/* Below xl the column dissolves into the grid so the radar can sit after "Needs your yes" on a phone. */}
         <div className="flex flex-col gap-5 max-xl:contents">
           <div data-guide="sources"><MeetingSources compact /></div>
-          <Panel title={copy.intake.sources} icon={FileText} id="sources">
+          <Panel title={copy.intake.sources} icon={FileText} id="sources" domId="sources">
+            <Handoff read={readAndLand} showNew={jumpToNew} onRunning={setLiningUp} />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,11rem)]">
               <Field label={copy.desk.meetingTitle}><input value={draft.title} onChange={(e) => desk.setDraft({ title: e.target.value })} className={fieldClass} /></Field>
               <Field label={copy.desk.meetingDate}><input type="date" value={draft.date} onChange={(e) => desk.setDraft({ date: e.target.value })} className={fieldClass} /></Field>
@@ -132,7 +218,7 @@ export default function IntakePage() {
               <ImportFile imp={imp} />
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <Button data-guide="read" variant="primary" icon={Eye} disabled={desk.busy || !draft.notes.trim() || !desk.repo} onClick={() => desk.readNotes()}>
+              <Button data-guide="read" variant="primary" icon={Eye} disabled={desk.busy || !draft.notes.trim() || !desk.repo} onClick={() => void readAndLand()}>
                 {desk.busy ? copy.desk.reading : copy.intake.readTheNotes}
               </Button>
               <Button data-guide="sample" onClick={desk.loadSample}>{copy.desk.loadSample}</Button>
@@ -143,6 +229,11 @@ export default function IntakePage() {
                 </select>
               </label>
             </div>
+            {desk.readRun && !liningUp ? (
+              <RunProgress className="mt-3" testId="read-run" run={desk.readRun}
+                onCancel={desk.readRun.step === 0 ? desk.cancelRead : undefined}
+                onRetry={desk.readRun.state === "failed" && draft.notes.trim() ? () => { void desk.readNotes(); } : undefined} />
+            ) : null}
             {!desk.live && desk.reader === "claude" ? <p className="mt-2 text-xs text-muted">{copy.desk.guestReaderNote}</p> : null}
             <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-muted">
               <input type="checkbox" checked={desk.outage} onChange={(e) => desk.setOutage(e.target.checked)} className="size-5 accent-[var(--laurel)]" />
@@ -169,11 +260,28 @@ export default function IntakePage() {
           title={copy.intake.needsYes}
           icon={CheckCheck}
           id="needs-yes"
+          domId="needs-yes"
           meta={proposals.length ? copy.intake.waiting(proposals.length) : undefined}
           className="flex flex-col sm:max-h-[max(34rem,calc(100dvh-7rem))] sm:min-h-[min(36rem,calc(100dvh-7rem))] xl:sticky xl:top-[76px] xl:self-start"
         >
-          {standard.length > 1 || readyList.length ? (
+          {proposals.length ? (
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <p data-testid="needs-yes-sort" className="min-w-0 text-xs text-muted">{hc.sorted(level === "lineup", freshCount > 0)}</p>
+              {freshCount ? (
+                <button type="button" data-testid="new-jump" onClick={jumpToNew} aria-label={hc.jumpLabel(freshCount)} className="desk-pop inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-[2px] border border-ok/45 bg-ok-soft px-2.5 text-sm font-semibold text-ok transition-colors duration-150 hover:brightness-95 active:brightness-90">
+                  <ArrowUp size={15} aria-hidden />{hc.jump(freshCount)}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          {standard.length > 1 || readyList.length || hold?.ids.length ? (
             <div className="mb-2 grid gap-2">
+              {level === "lineup" && hold && hold.ids.length ? (
+                <div data-testid="auto-hold" role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ai-mark/60 bg-ai px-3 py-2">
+                  <p className="text-sm text-ai-ink">{ac.holding(hold.ids.length, HOLD_MS / 1000)}</p>
+                  <Button size="sm" onClick={() => setHold(null)}>{ac.stop}</Button>
+                </div>
+              ) : null}
               {readyList.length ? (
                 <div data-testid="ready-bar" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ai-mark/60 bg-ai px-3 py-2">
                   <p className="text-sm text-ai-ink">{ac.readyNote(readyList.length)}</p>
@@ -218,6 +326,7 @@ export default function IntakePage() {
                   picks={picks[p.id]}
                   onPick={(field, value) => setPicks((x) => ({ ...x, [p.id]: { ...x[p.id], [field]: value } }))}
                   ready={readyIds.has(p.id)}
+                  fresh={desk.fresh.has(p.id)}
                   onApprove={(edits) => { forget(p.id); return decided(p, desk.approve(p, edits), edits ? "edited" : "clean"); }}
                   onReject={() => { forget(p.id); return decided(p, desk.reject(p), "rejected"); }}
                   onApproveShared={(edits) => desk.approveShared(p, edits)}

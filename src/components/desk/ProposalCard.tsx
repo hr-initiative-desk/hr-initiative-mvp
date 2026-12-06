@@ -18,6 +18,7 @@ import { localToday, quickDates } from "@/lib/extraction/quickDates";
 import type { Goal } from "@/lib/data/types";
 import { deadlines as dl } from "@/ui/copy/deadlines";
 import { agentic as ac } from "@/ui/copy/agentic";
+import { handoff as hc } from "@/ui/copy/handoff";
 import type { Fill } from "@/lib/agentic/level";
 
 /** What a person has set by hand on owner or date. undefined = nothing yet, so the notes (or an AI fill) show. "" = left blank on purpose. */
@@ -30,7 +31,8 @@ export type { Edits };
 const TOPIC: Record<string, string> = { individual_employee: "One person", pay: "Pay", discipline: "Discipline", medical: "Medical", leave: "Leave", investigation: "Investigation", performance: "Performance" };
 
 // On a phone the list becomes a stack: only the current proposal shows, and the stack bar on Intake steps through the rest.
-const STACK = { none: "", hidden: "max-sm:hidden", current: "max-sm:!border-t-0 max-sm:!pt-1 max-sm:motion-safe:animate-[land_.28s_cubic-bezier(.2,.8,.2,1)]" } as const;
+const STACK = { none: "", hidden: "max-sm:hidden", current: "max-sm:!border-t-0 max-sm:!pt-1 max-sm:motion-safe:animate-[land_.28s_cubic-bezier(.2,.8,.2,1)]", boxed: "max-sm:motion-safe:animate-[land_.28s_cubic-bezier(.2,.8,.2,1)]" } as const;
+// boxed: a New card keeps its full hairline on the phone stack (a card with a top edge missing reads as a one-sided bar).
 
 /** Desk people whose name the quote uses ("Ricky has the deck" offers Ricky Garrard), at most three. Never a tool or team. */
 export function namedInQuote(quote: string, people: readonly string[]): string[] {
@@ -42,7 +44,7 @@ export function namedInQuote(quote: string, people: readonly string[]): string[]
   return out.slice(0, 3);
 }
 
-export default function ProposalCard({ p, n, busy, onApprove, onReject, onApproveShared, areas = [], stack, profiles = [], fill = {}, picks = {}, onPick, ready = false, people = [], goal = null }: {
+export default function ProposalCard({ p, n, busy, onApprove, onReject, onApproveShared, areas = [], stack, profiles = [], fill = {}, picks = {}, onPick, ready = false, fresh = false, people = [], goal = null }: {
   p: StoredProposal; n?: number; stack?: "current" | "hidden"; busy: boolean; onApprove: (edits?: Edits) => void; onReject: () => void; onApproveShared?: (edits?: Edits) => void; areas?: readonly string[];
   /** R19 people profiles: when the notes name no owner, the card suggests one from these (a person still has to use it and approve). */
   profiles?: readonly Profile[];
@@ -57,6 +59,8 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
   onPick?: (field: keyof Picks, value: string) => void;
   /** Lined up at the "Line up" level: complete, safe, nothing flagged. Still waits for a person's yes. */
   ready?: boolean;
+  /** Arrived just now (any source): a sage surface inside a full hairline and a post-it "New" tag, until the person leaves Intake or decides. */
+  fresh?: boolean;
 }) {
   const d = p.data;
   const sealed = d.sensitivity.level === "sealed";
@@ -111,13 +115,14 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
   const topics = d.sensitivity.categories.map((c) => TOPIC[c] ?? c).join(", ");
 
   return (
-    <li data-testid="proposal" data-guide="proposal" data-proposal={p.id} data-land={p.id} data-land-name={d.title} className={`grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 gap-y-1 ${sealed ? "my-2 rounded-xl border border-porphyry-line bg-porphyry-soft p-4" : "border-line py-4 [&+li]:border-t first:pt-1"} ${STACK[stack ?? "none"]}`}>
+    <li data-testid="proposal" data-guide="proposal" data-proposal={p.id} data-land={p.id} data-land-name={d.title} data-fresh={fresh ? "" : undefined} className={`grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 gap-y-1 ${sealed ? "my-2 rounded-xl border border-porphyry-line bg-porphyry-soft p-4" : fresh ? "my-2 rounded-xl border border-ok/45 bg-ok-soft p-4 first:mt-0" : "border-line py-4 [&+li]:border-t first:pt-1"} ${fresh && stack === "current" ? STACK.boxed : STACK[stack ?? "none"]}`}>
       <span aria-hidden className="font-display text-lg font-bold leading-snug text-laurel">{n ?? ""}</span>
       <div className="flex min-w-0 flex-col gap-2.5">
         {editing ? (
           <Field label={copy.desk.titleLabel}><input value={title} maxLength={90} onChange={(e) => setTitle(e.target.value)} className={fieldClass} /></Field>
         ) : <h3 className="text-[1.0625rem] font-bold leading-snug text-ink">{title}</h3>}
         <div className="flex flex-wrap gap-1.5">
+          {fresh ? <span data-chip data-testid="new-tag" title={hc.newTagHint} className="desk-pop inline-flex -rotate-2 items-center rounded-[2px] border border-warn/50 bg-warn-soft px-1.5 py-0.5 text-xs font-bold text-warn shadow-1">{hc.newTag}<span className="sr-only">: {hc.newTagHint}</span></span> : null}
           <FunctionChip fn={area} />
           {sealed ? <Chip tone="seal" icon={Lock}>{topics ? copy.desk.sealedTopics(topics) : copy.desk.sealedBadge}</Chip> : null}
           {aiOwner ? null : owner ? <Chip icon={User}>{owner}</Chip> : <Chip icon={User} className="border border-dashed border-line-strong">{copy.desk.ownerBlank}</Chip>}

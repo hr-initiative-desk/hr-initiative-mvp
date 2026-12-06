@@ -8,6 +8,7 @@ import { CountUp } from "./CountUp";
 
 export { CountUp };
 export { ProgressRing } from "./ProgressRing";
+export { RunProgress, RunWhile, useRun, type RunView, type RunState } from "./RunProgress";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -27,11 +28,12 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 }
 
 /* ---------- Panel: the card every region sits in ---------- */
-export function Panel({ title, icon: Icon, meta, children, tone, className, id, as: As = "section" }: {
-  title?: ReactNode; icon?: LucideIcon; meta?: ReactNode; children: ReactNode; tone?: "sealed"; className?: string; id?: string; as?: "section" | "div";
+/** id names the heading (`<id>-title`); domId, when set, is the panel's own element id, so a landing (src/lib/land) can find it. */
+export function Panel({ title, icon: Icon, meta, children, tone, className, id, domId, as: As = "section" }: {
+  title?: ReactNode; icon?: LucideIcon; meta?: ReactNode; children: ReactNode; tone?: "sealed"; className?: string; id?: string; domId?: string; as?: "section" | "div";
 }) {
   return (
-    <As aria-labelledby={id && title ? `${id}-title` : undefined} className={cx(
+    <As id={domId} aria-labelledby={id && title ? `${id}-title` : undefined} className={cx(
       "min-w-0 rounded-xl border px-5 py-[18px] shadow-1",
       tone === "sealed" ? "border-porphyry-line bg-porphyry-soft" : "border-line bg-raised",
       className,

@@ -603,3 +603,21 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
 @keyframes sprig-blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
 @keyframes sprig-swing { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(3deg); } }
 @keyframes sprig-talk { from { transform: scaleY(.45); } to { transform: scaleY(1.1); } }
+
+/* Shared progress card (src/ui/kit/RunProgress.tsx). The fill glides to its new value; a soft light breathes at its leading
+   edge and the dot breathes, so a running step never looks frozen. Unknown length: a short segment glides across.
+   Under reduced motion all of it stands still (the words and seconds still change). */
+@keyframes run-glide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+@keyframes run-breathe { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@keyframes run-pop { from { transform: scale(.5); opacity: 0; } to { transform: none; opacity: 1; } }
+.run-fill { transition: width 700ms cubic-bezier(.2,.7,.2,1), background-color 300ms ease-out; }
+.run-edge { background: rgb(255 255 255 / .35); filter: blur(4px); }
+@media (prefers-reduced-motion: no-preference) {
+  .run-glide { animation: run-glide 1.6s cubic-bezier(.45,0,.55,1) infinite; }
+  .run-edge, .run-dot { animation: run-breathe 1.4s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .run-glide, .run-edge, .run-dot { animation: none !important; }
+  .run-glide { transform: none; }
+  .run-fill { transition: none; }
+}
