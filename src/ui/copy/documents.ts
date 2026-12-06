@@ -1,12 +1,12 @@
 // Document drafting copy. Plain, short, no dashes. Kept apart from copy.ts so parallel PRs do not collide.
-import type { DocType } from "@/lib/documents/templates";
+import type { DocType, OfferedDoc } from "@/lib/documents/templates";
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
 
 export const documents = {
   title: "Documents",
   meta: (drafts: number, approved: number) => [drafts ? `${drafts} for your yes` : null, approved ? `${approved} approved` : null].filter(Boolean).join(", ") || "None yet",
-  intro: "Pick a card and the desk offers only the documents it really needs: a policy, an SOP, an agreement, an FAQ, a checklist, an offer letter or an acknowledgment. Full documents, laid out to print and sign. Work that only needs a message gets no document. Every value shows where it came from, anything the card does not say stays blank, and nothing is final until you approve it.",
+  intro: "Only cards that need a policy, SOP, agreement, FAQ, checklist, offer letter or acknowledgment are listed, grouped by type. Each one becomes a full document to print and sign. Every value shows where it came from, and nothing is final until you approve it.",
   empty: "No documents yet. Open a card that needs a policy, an SOP or an agreement and press Draft, or draft this week's status report.",
   types: {
     policy: "Policy", sop: "Standard operating procedure", agreement: "Confidentiality agreement", faq: "FAQ", checklist: "Checklist",
@@ -26,11 +26,10 @@ export const documents = {
     work_brief: "One page on the work: owner, project, due date and background, all from the card.",
     status_report: "From the whole shareable board, in code. No AI, nothing sealed, about the work only.",
   } as Record<DocType, string>,
-  fits: "Fits this card, best first",
-  others: "Other documents",
-  noFit: "This task needs a message, not a document.",
-  noFitOption: "No document fits this card",
-  anyway: "Pick a document anyway",
+  groups: { policy: "Policies", sop: "Procedures (SOPs)", agreement: "Agreements", faq: "FAQs", checklist: "Checklists", offer_letter: "Offer letters", policy_ack: "Acknowledgments" } as Record<OfferedDoc, string>,
+  noCards: "No open card needs a document yet",
+  noType: "Nothing to draft yet",
+  noCardsHint: "A card shows up here once its work is a document, for example \"Write the remote work policy\" or \"Draft the contractor NDA\".",
   autoDraft: "Auto is on: picking a card drafts the best fit for you. It stays a draft until you approve it.",
   autoDrafting: (name: string, card: string) => `Auto picked a ${name} for ${card}.`,
   draftReport: "Draft the status report",
@@ -48,8 +47,6 @@ export const documents = {
   drawer: {
     title: "Documents",
     draft: (name: string) => `Draft ${name.toLowerCase()}`,
-    more: "Pick a document anyway",
-    noFit: "This task needs a message, not a document. Documents are for things people read, follow or sign.",
     none: "No documents from this card yet.",
     sealed: "Sealed cards are never used for documents.",
     sensitive: "This card's notes touch private matters, so it is not used for documents.",

@@ -100,7 +100,7 @@ export const helpTips = {
       title: "Documents",
       body: "Drafts a full document from a card that really needs one: a policy, an SOP, an agreement, an FAQ, a checklist or an offer letter.",
       steps: [
-        "In Documents on Today, pick a card. Work that only needs a message gets no document.",
+        "In Documents on Today, pick a card. Only cards whose work is a document are listed, grouped by type.",
         "Pick from the types that fit this card, best first.",
         "The AI fills only blanks it can quote from the card. Pay and the other party are typed by you.",
         "Fill what is left, then approve it. Nothing is final until you do.",

@@ -62,7 +62,7 @@ export function demoSuite(label: string, make: () => Promise<{ repo: Repo; ws: s
     it("writes one event per change, so undo works on demo cards", async () => {
       const { repo, ws } = await make();
       await loadDemo(repo, ME, ws);
-      const done = (await repo.listItems(ME, ws)).find((i) => i.status === "done" && i.title.startsWith("Send the payroll"))!;
+      const done = (await repo.listItems(ME, ws)).find((i) => i.status === "done" && i.title.startsWith("Update the payroll"))!;
       const evs = await repo.listEvents(ME, done.id);
       expect(evs.map((e) => e.action)).toEqual(["created", "moved", "moved"]);
       expect((await repo.undoEvent(ME, evs[2].id)).status).toBe("in_progress");
