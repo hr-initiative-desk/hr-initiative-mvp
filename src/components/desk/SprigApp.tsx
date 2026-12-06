@@ -117,7 +117,7 @@ function AppFrame() {
   };
 
   return (
-    <div data-testid="sprig-app" className="relative h-dvh overflow-hidden bg-surface">
+    <main data-testid="sprig-app" className="relative h-dvh overflow-hidden bg-surface">
       <h1 className="sr-only">{t.app.title}</h1>
       {/* The installed window's title bar area (window controls overlay) is a drag handle. */}
       <div aria-hidden className="absolute inset-x-0 top-0 [-webkit-app-region:drag] [app-region:drag]" style={{ height: "env(titlebar-area-height, 0px)" }} />
@@ -137,6 +137,6 @@ function AppFrame() {
       ) : (
         <SprigFace host="app" onClose={() => { if (standalone()) window.close(); else window.location.href = deskHref; }} onMenu={onMenu} />
       )}
-    </div>
+    </main>
   );
 }
