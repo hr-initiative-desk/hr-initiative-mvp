@@ -7,6 +7,7 @@ import { ArrowRight, Lock, ShieldCheck, Undo2, UserX } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { copy } from "@/ui/copy";
 import { welcome as w } from "@/ui/copy/welcome";
+import { judges } from "@/ui/copy/judges";
 import { ColleagueView } from "./ColleagueView";
 import { Hero } from "./Hero";
 import { Line } from "./Line";
@@ -29,6 +30,7 @@ export default function WelcomePage() {
         <p className="font-display text-lg font-bold text-laurel">{copy.appName}</p>
         <nav className="flex flex-wrap items-center gap-2">
           <Link href="/features" className="wl-btn wl-btn-ghost" style={{ minHeight: 44, padding: "0 18px" }}>{w.features}</Link>
+          <Link href="/judges" className="wl-btn wl-btn-ghost" style={{ minHeight: 44, padding: "0 18px" }}>{judges.footer}</Link>
           <Link href="/" className="wl-btn" style={{ minHeight: 44, padding: "0 18px" }}>{w.openDesk}</Link>
         </nav>
       </header>
