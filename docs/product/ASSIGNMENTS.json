@@ -1271,6 +1271,30 @@
       "prs": [
         244
       ]
+    },
+    {
+      "n": 109,
+      "id": "judges-walkthrough",
+      "title": "Judges walkthrough page at /judges (PR 246)",
+      "size": "S",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        246
+      ]
+    },
+    {
+      "n": 110,
+      "id": "gcal-retry-health",
+      "title": "Google Calendar: retry rate limits, Settings health card (PR 247)",
+      "size": "S",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        247
+      ]
     }
   ]
 }
