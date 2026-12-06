@@ -95,7 +95,9 @@ export default function DocumentsPanel() {
   const [anyway, setAnyway] = useState(false);
   const pick = cards.find((i) => i.id === cardId);
   const fit = useMemo(() => (pick ? suggestDocs(pick) : []), [pick]);
-  const offered = anyway ? [...fit, ...otherDocs(fit)] : fit;
+  const offered: CardDocType[] = anyway ? [...fit, ...otherDocs(fit)] : fit;
+  // The type shown is always one on offer for this card, whatever was picked for the last one.
+  const eff: CardDocType | null = offered.includes(type) ? type : offered[0] ?? null;
   // At Auto the desk drafts the best fit as soon as a card is picked; below Auto it preselects it for one press.
   const autoDraft = gate(level, band(ACTIONS.draftDocument)) === "auto";
   if (!desk.loaded || !desk.shareableItems.length) return null;
@@ -123,7 +125,7 @@ export default function DocumentsPanel() {
             </select>
           </label>
           <label className="grid gap-1 text-sm font-medium text-muted">{c.pickType}
-            <select className={selectClass} value={pick && offered.length ? type : ""} onChange={(e) => setType(e.target.value as CardDocType)} data-testid="doc-type" disabled={!pick || !offered.length}>
+            <select className={selectClass} value={pick && eff ? eff : ""} onChange={(e) => setType(e.target.value as CardDocType)} data-testid="doc-type" disabled={!pick || !offered.length}>
               {pick && offered.length ? (
                 <>
                   {fit.length ? <optgroup label={c.fits}>{fit.map((t) => <option key={t} value={t}>{c.types[t]}</option>)}</optgroup> : null}
@@ -140,11 +142,11 @@ export default function DocumentsPanel() {
           </p>
         ) : null}
         <div className="flex flex-wrap items-end gap-2">
-          <Button icon={FilePlus2} disabled={!pick || !offered.length} onClick={() => pick && offered.includes(type as never) && openDocument({ type, itemId: pick.id })}>{c.start}</Button>
+          <Button icon={FilePlus2} disabled={!pick || !offered.length} onClick={() => pick && eff && openDocument({ type: eff, itemId: pick.id })}>{c.start}</Button>
           <Button variant="primary" icon={FileText} onClick={() => openDocument({ type: "status_report" })}>{c.draftReport}</Button>
         </div>
         {autoDraft ? <p className="text-xs font-semibold text-ai-ink" data-testid="doc-auto">{c.autoDraft}</p> : null}
-        <p className="text-xs text-muted">{c.typeHint[pick && offered.length ? type : "status_report"]}</p>
+        <p className="text-xs text-muted">{c.typeHint[pick && eff ? eff : "status_report"]}</p>
       </div>
       {docs.length === 0 ? <p className="text-sm text-muted">{c.empty}</p> : (
         <ul className="grid grid-cols-[minmax(0,1fr)] gap-2" aria-label={c.title}>
@@ -180,7 +182,7 @@ export function DrawerDocuments({ item }: { item: Item }) {
       <h3 id="drawer-docs" className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-muted"><FileText size={16} aria-hidden />{c.drawer.title}</h3>
       {no ? <p className="text-sm text-muted"><Lock size={14} aria-hidden className="mr-1 inline align-[-2px]" />{no === "sealed" ? c.drawer.sealed : c.drawer.sensitive}</p> : (
         <>
-          <DrawerDocButtons item={item} />
+          <DrawerDocButtons key={item.id} item={item} />
           {mine.length ? (
             <ul className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-1.5">
               {mine.map((d) => (
@@ -558,7 +560,7 @@ export function DocumentStudio() {
                       className={`doc-field grid gap-1 rounded-lg border p-2.5 transition-colors duration-150 ${hot === f.key ? "border-laurel bg-laurel-soft/40" : "border-transparent"}`}
                       onMouseEnter={() => setHot(f.key)} onMouseLeave={() => setHot(null)}>
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <label htmlFor={id} className="text-sm font-semibold text-ink">{f.label}{f.required ? <span className="text-danger" aria-hidden> *</span> : null}{f.required ? <span className="sr-only"> (required)</span> : null}</label>
+                        <label htmlFor={id} className="text-sm font-semibold text-ink">{f.label}{f.required ? <span className="text-danger" aria-hidden> *</span> : null}{f.required ? <span className="sr-only"> {c.studio.required}</span> : null}</label>
                         <Chip tone={originTone(origin, f.required)}>{c.studio.origin[origin]}</Chip>
                       </div>
                       <Input id={id} ref={(el: HTMLInputElement | HTMLTextAreaElement | null) => { inputs.current[f.key] = el; }}

@@ -1,4 +1,4 @@
-version: product-v2.15 (2026-12-06)
+version: product-v2.16 (2026-12-06)
 
 The product brief for HR Initiative Desk, written as a prompt for Claude Code and for teammates. Part 1 is the current brief and changes as the product changes. Part 2 is the original kickoff prompt, trimmed to the product ask (personal framing removed). Keep both in step with `docs/PLAN.md` and `docs/DECISIONS.md`.
 
@@ -27,6 +27,7 @@ Why it wins: other entries ship a Kanban board with AI subtasks. This one shows 
 - Follow-up agent: on Today, the drawer, Cmd+K and the desk agent's `follow_ups` tool. Drafts a kind nudge for each late or soon due commitment on the shareable board, to the card's owner only, quoting its notes, about the work and never the person. Drafts wait for a person's Approve, then Copy or Open in mail; nothing sends. The overnight desk runs once a day on the first visit (built-in writer, no AI spend) and lists what changed. Cards whose notes trip the net are left out.
 - Names and titles (R24, R25): anyone signed in sets their own display name in Settings, You (never a teammate's name or a look-alike of it; their card links stay; Undo puts the old name back). Desk owners change anyone's title in place on People or Settings, Team, with Undo; titles only feed owner suggestions, and each change is audit-logged by account id only.
 - One progress card for everything that runs (`src/ui/kit/RunProgress.tsx`): step labels when the steps are known, an honest glide and the seconds when not, Cancel where nothing is half saved, done and failed states with words, still under reduced motion. Used by reading notes, the demo load, source checks and reads, document drafts, the desk agent, follow-up rewrites, brief sends, invites, the connection test and Insights.
+- Documents (Dec 6): only real documents are offered for a card (policy, SOP, confidentiality agreement, FAQ, checklist, offer letter, policy acknowledgment); a task that only needs a message gets none and says so. Each is a full one to nine page document with numbered sections, roles, revision history and signature blocks, printable and downloadable as .docx. Topic packs (travel and expenses, remote work, onboarding, recruiting contractors, open enrollment) give the body real content; the AI only fills blanks from the card. The demo includes cards that need a policy, an SOP, an agreement and an acknowledgment.
 - Judging needs: guest demo with no sign-in at `/?demo=1` with a seeded open enrollment meeting that has a sealed item, live link https://hr-initiative-mvp.vercel.app/, calm errors and a fallback reader when the AI fails.
 
 ## Not built yet

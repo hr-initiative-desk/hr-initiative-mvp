@@ -5,11 +5,13 @@
 // Defaults (30 days, 24 hours) are common practice, written as a starting point: the person changes them before approving.
 import type { Block, DocType } from "./templates";
 
-export type Topic = { key: string; name: string; docs: DocType[]; match: RegExp; vars?: Record<string, string>; slots: Record<string, Block[]> };
+/** match is read in the title; strong, a narrower word, is all the notes may use, so a passing mention never swaps the body. */
+export type Topic = { key: string; name: string; docs: DocType[]; match: RegExp; strong: RegExp; vars?: Record<string, string>; slots: Record<string, Block[]> };
 
 const TRAVEL: Topic = {
   key: "travel", name: "Travel and expenses", docs: ["policy"],
   match: /\b(travel|expenses?|per diem|reimburs\w*|corporate cards?)\b/i,
+  strong: /\b(travel (and|&) expenses?|travel polic(y|ies)|expense polic(y|ies))\b/i,
   vars: { subject: "business travel and the expenses it creates" },
   slots: {
     terms: [{ kind: "ul", items: [
@@ -47,6 +49,7 @@ const TRAVEL: Topic = {
 const REMOTE: Topic = {
   key: "remote", name: "Remote and hybrid work", docs: ["policy"],
   match: /\b(remote|hybrid|work from home|wfh|telework\w*)\b/i,
+  strong: /\b(remote work|hybrid work|work from home)\b/i,
   vars: { subject: "remote and hybrid work" },
   slots: {
     terms: [{ kind: "ul", items: [
@@ -85,6 +88,7 @@ const ONBOARDING_STEPS: string[][] = [
 const ONBOARDING: Topic = {
   key: "onboarding", name: "Onboarding new starts", docs: ["sop", "checklist"],
   match: /\b(onboard\w*|new hires?|new starts?|first (day|week)|january starts|pre[- ]?boarding|orientation)\b/i,
+  strong: /\bonboard\w*/i,
   vars: { subject: "onboarding for new starts", scope: "every new start, from a signed offer to the 30 day check-in" },
   slots: {
     roles: [{ kind: "grid", head: ["Role", "Responsible for"], rows: [
@@ -125,7 +129,8 @@ const ONBOARDING: Topic = {
 
 const RECRUITING: Topic = {
   key: "recruiting", name: "Recruiting contractors", docs: ["agreement"],
-  match: /\b(contract(or)?s?|recruit\w*|agenc(y|ies)|freelanc\w*|vendors?|sourc(er|ing))\b/i,
+  match: /\b(contract (recruiters?|sourcers?)|recruit\w*|recruiting agenc(y|ies)|sourcers?)\b/i,
+  strong: /\b(candidate files?|candidates?|recruit\w*)\b/i,
   slots: {
     examples: [{ kind: "ul", items: [
       "Candidate profiles, résumés, contact details, interview notes and scorecards.",
@@ -141,6 +146,7 @@ const RECRUITING: Topic = {
 const ENROLLMENT: Topic = {
   key: "enrollment", name: "Open enrollment", docs: ["faq"],
   match: /\b(enrol\w*|benefits?)\b/i,
+  strong: /\b(open enrol\w*|benefits enrol\w*)\b/i,
   vars: { subject: "open enrollment for next year's benefits" },
   slots: {
     faqs: [
@@ -174,5 +180,5 @@ export function pickTopic(type: DocType, card: { title: string; detail?: string 
   if (inTitle) return inTitle.key;
   // Never the project name: "Q1 hiring and onboarding" must not turn an interview SOP into the onboarding steps.
   const rest = [card.detail ?? "", card.sourceQuote ?? ""].join(" \n ");
-  return fits.find((t) => t.match.test(rest))?.key ?? null;
+  return fits.find((t) => t.strong.test(rest))?.key ?? null;
 }

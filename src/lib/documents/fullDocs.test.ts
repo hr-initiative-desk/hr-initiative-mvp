@@ -38,6 +38,11 @@ describe("full documents from the demo cards", () => {
       if (t !== "policy_ack") expect(blanks(t, d.fields, d.topic), t).toEqual([]);
     }
   });
+  it("a passing word in the notes or the project never swaps the body", () => {
+    expect(pickTopic("sop", card({ title: "Write the interview scheduling SOP", detail: "So new hires meet the panel in their first week." }))).toBeNull();
+    expect(pickTopic("agreement", card({ title: "Draft the NDA for the payroll vendor", detail: "The vendor handles sourcing too." }))).toBeNull();
+    expect(pickTopic("sop", card({ title: "Write the interview scorecard SOP" }))).toBeNull();
+  });
   it("names come from the card's own words", () => {
     const v = (t: CardDocType) => localFill(t, sourcesOf(DEMO[t as keyof typeof DEMO]));
     expect(v("sop").process.value).toBe("new hire onboarding");

@@ -24,8 +24,8 @@ export function routeOf(text: string, opts: { intent: Intent; hits: number }): R
 /** The documents the studio drafts. Kept here as a plain union so routing stays pure; it matches src/lib/documents/templates.ts. */
 export type DeskDoc = "policy" | "sop" | "agreement" | "faq" | "checklist" | "offer_letter" | "policy_ack" | "policy_update" | "announcement" | "work_brief" | "status_report";
 const DOCS: [DeskDoc, RegExp][] = [
-  ["offer_letter", /\boffer(?: letter)?s?\b/],
   ["sop", /\bsops?\b|\bstandard operating procedures?\b/],
+  ["offer_letter", /\boffer(?: letter)?s?\b/],
   ["agreement", /\b(confidentiality )?agreements?\b|\bndas?\b/],
   ["faq", /\bfaqs?\b/],
   ["checklist", /\bchecklists?\b/],
@@ -34,7 +34,7 @@ const DOCS: [DeskDoc, RegExp][] = [
   ["work_brief", /\b(one page|project|work) briefs?\b/],
   ["policy_ack", /\b(policy )?acknowledg(e?ment|e)s?\b|\bpolicy ack\b|\bsign-?off on (the )?policy\b/],
   ["status_report", /\b(status|weekly|progress) (report|update)s?\b/],
-  ["policy", /\bpolic(y|ies)\b/],
+  ["policy", /\b(draft|write|make|create|prepare|prep|start|generate|need|build|produce) (?:a |an |the |our )?(?:[\w-]+ ){0,3}polic(y|ies)\b/],
 ];
 const MAKE = /\b(draft|write|make|create|prepare|prep|start|generate|need|build|produce)\b/;
 

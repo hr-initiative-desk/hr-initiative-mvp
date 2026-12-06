@@ -176,7 +176,6 @@ export const TEMPLATES: Record<DocType, Template> = {
   policy: POLICY_FULL, sop: SOP, agreement: AGREEMENT, faq: FAQ, checklist: CHECKLIST, offer_letter: OFFER, policy_ack: ACK,
   policy_update: UPDATE, announcement: ANNOUNCE, work_brief: BRIEF, status_report: REPORT,
 };
-export const LEGAL_NOTE = "Not legal advice. A person must review this letter, and the law where the person will work, before it is sent.";
 
 /** Fields the AI is allowed to fill for a type (a field with no sources is always typed by a person). */
 export const aiFields = (t: DocType) => TEMPLATES[t].fields.filter((f) => f.from.length > 0);

@@ -86,6 +86,7 @@ export const documents = {
     pages: (n: number) => (n === 1 ? "About 1 page" : `About ${n} pages`),
     newPage: "New page",
     box: "Box to tick:",
+    required: "(required)",
     table: "Table, scrolls sideways",
     topic: (name: string) => `Written from the desk's ${name.toLowerCase()} template. The body is standard text for you to check; the blanks come from the card. Edit the .docx for anything specific to your company.`,
     generic: "Written from the desk's general template. Fill the blanks, then edit the .docx for anything specific to your company.",
