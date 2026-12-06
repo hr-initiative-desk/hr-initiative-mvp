@@ -136,9 +136,9 @@ export function renderMarkdown({ data, open = [], recent = [], repo, now = Date.
   }
   L.push("");
   if (recent.length) {
-    L.push("## Merged in the last 24 hours");
+    L.push(`## Merged in the last 24 hours${recent.length > 15 ? ` (latest 15 of ${recent.length})` : ""}`);
     L.push("");
-    for (const p of recent) L.push(`- ${link(p.number)} ${esc(p.title)} (${p.user})`);
+    for (const p of recent.slice(0, 15)) L.push(`- ${link(p.number)} ${esc(p.title)} (${p.user})`);
     L.push("");
   }
   L.push("## Done");
