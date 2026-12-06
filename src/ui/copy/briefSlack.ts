@@ -17,7 +17,7 @@ export const briefSlack = {
   ownerOnly: "Only a desk owner can connect Slack. Ask an owner if you want the brief in a channel.",
   howTitle: "Get a webhook link from Slack (about 2 minutes)",
   howSteps: [
-    "Open api.slack.com/apps, press Create New App, pick From scratch, name it HR Initiative Desk and pick your workspace.",
+    "Open api.slack.com/apps, press Create New App, pick Pick features (under From scratch), press Continue, name it HR Initiative Desk and pick your workspace.",
     "In the left menu open Incoming Webhooks and switch it on.",
     "Press Add New Webhook to Workspace, pick the channel, press Allow.",
     "Copy the Webhook URL (it starts with https://hooks.slack.com/services/) and paste it below.",
