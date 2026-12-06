@@ -415,6 +415,12 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 ## Sprig is a she (2026-12-06)
 - Pronouns for Sprig are she and her everywhere: the Pop out Sprig promo ("Pop her out and she floats over your other windows."), the pop-out window copy and comments, the installed-app prototype, AGENTIC.md and the e2e checks. The Tour and Sprig daily speak as "I", so they needed no change. Earlier entries above keep their original wording (append-only).
 
+## Warm icons, leafy Monday brief, Feedback as a dialog (2026-12-06)
+- Panel heading icons sit in warm tinted tiles, one hue per panel (built from the workstream tint pairs, so contrast holds in light and dark). Hovering a panel lifts the tile, sways the icon once and sprouts a small leaf on its corner. The "What the AI did" rows use the same tiles, one hue per kind of work, clay when a call failed.
+- The side rail's page icons each have their own warm color and sway on hover.
+- Monday brief: same layout, content and prominence. Two small leaves flank the masthead on the Today teaser and on the full paper; the teaser lifts a touch and the leaves rustle on hover.
+- Feedback opens as a dialog from the footer (focus trap, Escape, click outside to close, focus returns to the button). `/feedback` still works: it lands on Today with the dialog open (`?feedback=1`).
+- All motion is off under reduced motion; the leaves only fade in.
 ## Sprig on the desktop: her own app and a desktop app (2026-12-06)
 - `/sprig` is Sprig on her own page: no rail, just Sprig, her counts-only speech line and her menu. It has its own manifest (`public/sprig.webmanifest`, scope `/sprig`, Sprig icons), so Chrome and Edge offer **Install Sprig** as an app separate from the desk. The installed window opens small, like a desk buddy, and grows for the menu.
 - **Float on top** (and Pop out Sprig in the header) now opens a compact window, just Sprig and her bubble (300 by 270), that grows to the menu size when she is pressed and shrinks back when the menu closes.

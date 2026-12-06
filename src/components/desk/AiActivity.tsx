@@ -8,12 +8,14 @@ import type { LucideIcon } from "lucide-react";
 import { useDesk, type McpCall } from "@/components/desk/DeskProvider";
 import { useAiLog } from "@/components/desk/aiLog";
 import { outcomes, totals, type Kind } from "@/lib/ai/activity";
-import { Chip, Empty, Panel } from "@/ui/kit";
+import { Chip, Empty, IconTile, Panel, type Hue } from "@/ui/kit";
 import { clock } from "@/ui/format";
 import { aiActivity as c } from "@/ui/copy/aiActivity";
 import { connect as cc } from "@/ui/copy/connect";
 
 const ICON: Record<Kind, LucideIcon> = { read: FileText, sync: RefreshCcw, agent: Bot, followup: MailCheck, document: FileSignature };
+// Each kind of AI work wears its own warm tile; a failed call is clay, beside its "failed" chip.
+const HUE: Record<Kind, Hue> = { read: "sky", sync: "moss", agent: "leaf", followup: "sun", document: "plum" };
 
 export default function AiActivity({ limit = 8 }: { limit?: number }) {
   const desk = useDesk();
@@ -40,8 +42,8 @@ export default function AiActivity({ limit = 8 }: { limit?: number }) {
         <ol className="grid gap-2">
           {rows.map(({ local: e, app: k }) => {
             if (k) return (
-              <li key={`app-${k.id}`} className="grid grid-cols-[36px_minmax(0,1fr)] gap-3 rounded-lg border border-line bg-raised px-3 py-2.5">
-                <span className={`inline-flex size-9 items-center justify-center rounded-lg border border-line ${k.ok ? "bg-stone text-ink-body" : "bg-warn-soft text-warn"}`}>{k.ok ? <Plug size={18} aria-hidden /> : <TriangleAlert size={18} aria-hidden />}</span>
+              <li key={`app-${k.id}`} className="icon-tile-hover grid grid-cols-[36px_minmax(0,1fr)] gap-3 rounded-lg border border-line bg-raised px-3 py-2.5 transition-colors duration-150 hover:border-line-strong">
+                <IconTile size="lg" icon={k.ok ? Plug : TriangleAlert} hue={k.ok ? "iris" : "clay"} />
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-baseline gap-x-2 text-ink">
                     <span className="font-semibold">{cc.tool[k.tool] ?? k.tool}</span>
@@ -57,8 +59,8 @@ export default function AiActivity({ limit = 8 }: { limit?: number }) {
             const o = outcomes(e, waiting, onBoard);
             const said = desk.loaded ? c.outcome(o.onBoard, o.waiting, o.gone) : "";
             return (
-              <li key={e.id} className="grid grid-cols-[36px_minmax(0,1fr)] gap-3 rounded-lg border border-line bg-raised px-3 py-2.5">
-                <span className={`inline-flex size-9 items-center justify-center rounded-lg border border-line ${e.ok ? "bg-stone text-ink-body" : "bg-warn-soft text-warn"}`}><Icon size={18} aria-hidden /></span>
+              <li key={e.id} className="icon-tile-hover grid grid-cols-[36px_minmax(0,1fr)] gap-3 rounded-lg border border-line bg-raised px-3 py-2.5 transition-colors duration-150 hover:border-line-strong">
+                <IconTile size="lg" icon={Icon} hue={e.ok ? HUE[e.kind] : "clay"} />
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-baseline gap-x-2 text-ink">
                     <span className="font-semibold">{c.kind[e.kind]}</span>

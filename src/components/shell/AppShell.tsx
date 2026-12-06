@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { legal } from "@/ui/copy/legal";
+import FeedbackDialog, { openFeedback } from "@/components/legal/FeedbackDialog";
 import { Compass, Inbox, KanbanSquare, LayoutGrid, LayoutList, Radio, RotateCcw, Search, Settings, Sparkles, SunMedium, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
@@ -37,6 +38,8 @@ const NAV: { key: NavKey; href: string; icon: LucideIcon }[] = [
   { key: "people", href: "/people", icon: Users },
   { key: "room", href: "/room", icon: Radio },
 ];
+// One warm hue per page, light enough to read on the ink rail (each pairs with its label, never color alone).
+const NAV_HUE: Record<NavKey, string> = { today: "#F0C57A", intake: "#6EC3E0", work: "#7FD3A2", people: "#B993DB", room: "#F29B72" };
 const label = (k: NavKey) => (k === "room" ? copy.nav.room : copy.nav[k]);
 
 export default function AppShell({ children }: { children: ReactNode }) {
@@ -65,7 +68,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             current === key ? "border-rail-line bg-rail-sel text-on-rail" : "border-transparent text-on-rail-muted hover:bg-rail-2 hover:text-on-rail"
           }`}
         >
-          <Icon size={18} aria-hidden className={current === key ? "text-[#D9B45E]" : undefined} />
+          <Icon size={18} aria-hidden className="rail-icon shrink-0" style={{ color: NAV_HUE[key] }} />
           <span className={compact ? "max-w-full text-center leading-tight sm:text-left" : undefined}>{label(key)}</span>
           {key === "intake" && waiting ? <b className={`rounded-[2px] bg-[#D9B45E] px-1.5 text-xs leading-5 text-[#16181C] ${compact ? "absolute right-0.5 top-0.5 leading-4 sm:static sm:ml-auto sm:leading-5" : "ml-auto"}`}>{waiting}</b> : null}
         </Link>
@@ -126,9 +129,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
   const footer = (
     <footer aria-label={legal.nav.label} className="mt-12 flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-4 text-sm">
-      {([["/welcome", legal.nav.about], ["/privacy", legal.nav.privacy], ["/terms", legal.nav.terms], ["/feedback", legal.nav.feedback]] as const).map(([href, label]) => (
+      {([["/welcome", legal.nav.about], ["/privacy", legal.nav.privacy], ["/terms", legal.nav.terms]] as const).map(([href, label]) => (
         <Link key={href} href={href} aria-current={path.startsWith(href) ? "page" : undefined} className="font-semibold text-muted underline-offset-2 hover:text-ink hover:underline">{label}</Link>
       ))}
+      {/* Feedback opens a dialog over the page rather than leaving it. */}
+      <button type="button" onClick={openFeedback} aria-haspopup="dialog" className="cursor-pointer font-semibold text-muted underline-offset-2 hover:text-ink hover:underline">{legal.nav.feedback}</button>
+      <FeedbackDialog />
     </footer>
   );
 
