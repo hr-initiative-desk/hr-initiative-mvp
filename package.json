@@ -37,6 +37,7 @@
     "e2e:handoff": "node scripts/e2e-handoff.mjs",
     "test:board": "node --test scripts/lib/board.test.mjs",
     "board:sync": "node scripts/sync-board.mjs",
+    "e2e:hrgate": "node scripts/e2e-hrgate.mjs",
     "e2e:settings": "node scripts/e2e-settings.mjs",
     "e2e:agent-lineup": "node scripts/e2e-agent-lineup.mjs"
   },

@@ -5,8 +5,8 @@ export const copy = {
   // Head tags and share cards (link previews are read without JavaScript, so these live in server metadata).
   meta: {
     homeTitle: "HR Initiative Desk: meeting notes in, approved action items out",
-    description: "AI drafts the to-dos from your HR meetings. A person approves each one before it lands, and sensitive items stay sealed. Try the demo desk, no sign-up.",
-    cardDescription: "AI drafts the to-dos from your HR meetings. A person says yes. Sensitive items stay sealed.",
+    description: "AI drafts the to-dos from your HR meetings. You choose how much it does on its own, and sensitive items stay sealed and wait for a person. Try the demo desk, no sign-up.",
+    cardDescription: "AI drafts the to-dos from your HR meetings. You set how much it does on its own. Sensitive items stay sealed.",
     cardAlt: "HR Initiative Desk: meeting notes in, approved action items out, beside a screenshot of the desk's Today page.",
     titles: { intake: "Intake", work: "Work", people: "People", projects: "Projects", room: "Live room", settings: "Settings" },
   },
@@ -64,7 +64,7 @@ export const copy = {
     readers: "Readers on this server",
     readerNone: "Only the built-in reader (free, no AI) is on right now.",
     rules: [
-      "Nothing reaches the board until a person approves it.",
+      "How much the desk does by itself follows your AI help level and the risk. Sealed cards, cards about one person, flagged cards and anything that leaves the desk always wait for a person.",
       "Sealed items never go into an AI summary, not even for their creator.",
       "The AI never scores, ranks or rates a person.",
       "Notes and proposals stay with the person who brought them in.",
@@ -239,7 +239,7 @@ export const copy = {
   sources: {
     title: "Meeting sources",
     subtitle: "Connect Granola or Tactiq once. The desk lists your new meetings on its own; you pick which ones it reads into proposals.",
-    how: "The desk signs in to each source's MCP server as you, with your own permission, and lists new meetings every five minutes while it is open: titles and dates only. Nothing is read until you pick it, unless you turn on auto-read. Picked meetings go through the same reader as pasted notes. Nothing reaches the board without your yes, and sensitive items arrive sealed.",
+    how: "The desk signs in to each source's MCP server as you, with your own permission, and lists new meetings every five minutes while it is open: titles and dates only. Nothing is read until you pick it, unless you turn on auto-read, which reads only meetings whose titles name HR work. Webinars, classes and other calls always wait for you. Picked meetings go through the same reader as pasted notes. Nothing reaches the board without your yes, and sensitive items arrive sealed.",
     names: { granola: "Granola", tactiq: "Tactiq" } as Record<string, string>,
     blurbs: { granola: "AI notes from your calls. The desk reads Granola's summary, which names owners and dates.", tactiq: "Transcripts from Meet, Zoom and Teams. The desk reads the detailed summary, or the transcript." } as Record<string, string>,
     state: {
@@ -308,7 +308,11 @@ export const copy = {
     noteEmpty: "Nothing to read yet",
     noteFailed: "Could not be read last time",
     autoRead: "Read new meetings on their own",
-    autoReadNote: (n: number) => `Off: you pick. On: up to ${n} new meetings are read per check, without asking.`,
+    autoReadNote: (n: number) => `Off: you pick. On: up to ${n} new meetings that look like HR are read per check, without asking. Webinars, classes and anything unclear wait on your list.`,
+    heldForPick: (name: string, n: number) => `${name}: ${n} new meeting${n === 1 ? "" : "s"} did not look like HR, so ${n === 1 ? "it waits" : "they wait"} in Intake for you to pick.`,
+    fitHr: "Looks like HR",
+    fitNot: (word: string) => (word ? `Probably not HR (${word})` : "Probably not HR"),
+    pickHr: (n: number) => `Select the ${n} HR one${n === 1 ? "" : "s"}`,
     autoOn: "Auto-read on",
     autoOff: "Auto-read off",
     upToDate: (name: string) => `${name} is up to date.`,
@@ -611,12 +615,12 @@ export const copy = {
     tryDaily: "Turn on Sprig daily",
     // h is the card's heading; b is what Sprig says out loud, so it stays short, plain and free of card words.
     steps: {
-      hello: { h: "Hi, I'm Sprig", b: "Hi there! I'm Sprig. Give me two minutes and I'll show you around. Here's the big idea: your meetings turn into to-dos... but only the ones a real person says yes to. And private stuff? Stays private." },
+      hello: { h: "Hi, I'm Sprig", b: "Hi there! I'm Sprig. Give me two minutes and I'll show you around. Here's the big idea: your meetings turn into to-dos, and you choose how much I handle on my own. Anything sensitive always waits for a real person. And private stuff? Stays private." },
       flow: { h: "Four pages, one flow", b: "Four pages, one easy loop. Intake brings the work in. You say yes. Work keeps track of it. People shows who's carrying what. And Today? That's where it all comes together." },
       ask: { h: "The Desk", b: "This is the Desk. Ask it anything, in plain words, and you'll get an answer right away. Or hand it a job, and it'll plan the steps for your yes. Oh, and it never reads sealed work. It talks about the work, never about how someone's doing." },
       yours: { h: "Your own cards", b: "These are yours! Every card with your name on it, soonest first. This is where your day starts." },
       sources: { h: "Bring in a meeting", b: "Got a meeting? Paste your notes, drop in a file, or grab one from the tools you already record with. You choose what gets read. Always." },
-      yes: { h: "Nothing moves without your yes", b: "Here's my favorite part. Every suggested to-do shows the exact sentence it came from. Approve it, tweak it, or toss it. And every choice is logged." },
+      yes: { h: "You decide what moves", b: "Here's my favorite part. Every suggested to-do shows the exact sentence it came from. Approve it, tweak it, or toss it. Or set AI help to Line up and routine ones land by themselves after a hold you can stop. Every choice is logged." },
       radar: { h: "Due radar", b: "Think of this like a radar. The closer a dot is to the middle, the sooner it's due. A dashed dot? That one still needs an owner or a date." },
       views: { h: "Board or pressure map", b: "Same work, two ways to see it. The board shows each stage. The pressure map shows what's due soonest, and how many people it touches." },
       history: { h: "Every move can be undone", b: "Made a mistake? No problem. Every approval and every move lands here, and undo just adds a new step. Nothing gets erased." },

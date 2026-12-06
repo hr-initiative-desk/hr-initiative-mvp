@@ -10,6 +10,7 @@ import { useSync, type ReadProgress, type SourceStatus, type SourceView } from "
 import { Button, Chip, Panel, Pending, RunProgress, useRun, type ChipTone, type RunView } from "@/ui/kit";
 import { runs } from "@/ui/copy/progress";
 import { clock, shortDate } from "@/ui/format";
+import { byFit, hrFit } from "@/lib/connectors/hrFit";
 import { copy } from "@/ui/copy";
 import { loading } from "@/ui/copy/loading";
 
@@ -128,13 +129,22 @@ function ReadBar({ s, p }: { s: SourceView; p: ReadProgress }) {
   return <RunProgress className="mt-3" testId="read-progress" run={run} onCancel={() => sync.cancelRead(s.id)} />;
 }
 
+/** How the title reads: HR work, or probably not (a webinar, a class, an outside call). Unsure titles get no chip. */
+function FitChip({ title }: { title: string }) {
+  const f = hrFit(title);
+  if (f.fit === "hr") return <span className="text-laurel-ink">{c.fitHr}</span>;
+  if (f.fit === "not") return <span>{c.fitNot(f.word ?? "")}</span>;
+  return null;
+}
+
 /** The pick list: what the sources listed, waiting for the person to choose. Nothing here has been read yet. */
 function Picker() {
   const sync = useSync();
-  const rows = sync.sources.flatMap((s) => s.found.map((f) => ({ ...f, src: s })));
+  const rows = byFit(sync.sources.flatMap((s) => s.found.map((f) => ({ ...f, src: s }))));
   const [sel, setSel] = useState<Set<string>>(new Set());
   const key = (src: string, id: string) => `${src}:${id}`;
   const picked = rows.filter((r) => sel.has(key(r.src.id, r.externalId)));
+  const hrRows = rows.filter((r) => hrFit(r.title).fit === "hr");
   const reading = sync.sources.reduce((n, s) => n + s.reading, 0);
   // The list can be folded away (a read keeps going and its bar stays in view).
   const [open, setOpen] = useState(true);
@@ -174,6 +184,7 @@ function Picker() {
                         <span>{r.src.name}</span>
                         {r.date ? <span>{shortDate(r.date)}</span> : null}
                         {r.note ? <span className="text-warn">{r.note === "empty" ? c.noteEmpty : c.noteFailed}</span> : null}
+                        <FitChip title={r.title} />
                       </span>
                     </span>
                   </label>
@@ -183,6 +194,7 @@ function Picker() {
           </ul>
           <div className="mt-2.5 flex flex-wrap gap-2">
             <Button size="sm" variant="primary" icon={BookOpenCheck} disabled={!picked.length || reading > 0} onClick={() => each((id, ids) => { void sync.read(id, ids); })}>{c.readPicked(picked.length)}</Button>
+            {hrRows.length && hrRows.length < rows.length ? <Button size="sm" onClick={() => setSel(new Set(hrRows.map((r) => key(r.src.id, r.externalId))))}>{c.pickHr(hrRows.length)}</Button> : null}
             <Button size="sm" onClick={() => setSel(picked.length === rows.length ? new Set() : new Set(rows.map((r) => key(r.src.id, r.externalId))))}>{picked.length === rows.length ? c.pickNone : c.pickAll}</Button>
             <Button size="sm" variant="ghost" icon={SkipForward} disabled={!picked.length} title={c.skipHint} aria-describedby="source-skip-hint" onClick={() => { sync.skip(sync.sources.map((s) => ({ id: s.id, ids: picked.filter((r) => r.src.id === s.id).map((r) => r.externalId) }))); setSel(new Set()); }}>{c.skipPicked(picked.length)}</Button>
           </div>

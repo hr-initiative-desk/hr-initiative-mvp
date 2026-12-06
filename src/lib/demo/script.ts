@@ -1,6 +1,6 @@
 // The demo desk: a cached reading of the open enrollment kickoff (PLAN.md section 8, "seeded meeting uses a cached result").
 // Every person and fact here is fictional. The reading still goes through the real post-pass (grounding and sensitivity net)
-// and the real Repo methods, so the demo obeys the same rules as live data: nothing reaches the board without an approval,
+// and the real Repo methods, so the demo obeys the same rules as live data: cards reach the board only as the AI help level and heat map allow,
 // and the sealed item stays sealed.
 import { SEED_MEETING } from "@/lib/data/seed";
 import type { ExtractionT, ItemT } from "@/lib/extraction/schema";

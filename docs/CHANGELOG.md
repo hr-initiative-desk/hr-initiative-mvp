@@ -375,6 +375,11 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Teams are not people elsewhere: follow-up drafts skip a card owned by a team, and "This is me" never offers a team name.
 - Not done: custom areas as teams, and a path for someone outside the desk to be named for a team.
 
+## Meetings: only HR reads on its own (2026-12-06)
+- Each listed meeting's title is checked for HR work (`src/lib/connectors/hrFit.ts`): clear HR words count, weaker ones like onboarding or policy count only next to a word about staff, and customer, sales, security or incident titles never do. Auto-read now reads only meetings that look like HR; webinars, classes, sales and investor calls (even about HR) and unclear titles wait on the pick list, and a note says how many were held.
+- The pick list sorts HR first, marks "Looks like HR" or "Probably not HR (webinar)", and has "Select the N HR ones".
+- Sample Tactiq gains a fictional benefits webinar so the gate shows without an account. New check: `npm run e2e:hrgate`.
+
 ## Desk agent acts at Line up; Claude agent loop fixed (2026-12-06)
 - At Line up the desk agent's moves and links on shared cards apply by themselves when the plan arrives (heat map `agentStep`: one card, one-click undo, low). The plan says "Line up applied N steps by itself", each step shows Done, and Undo all puts every card back as new history events. Opening a card and every draft still wait for a person. Suggest and Fill in are unchanged.
 - The Claude agent loop no longer sends a forced `tool_choice`, which Claude Sonnet 5.5 rejects with a 400 (so every Claude run fell back to the built-in planner). It uses `auto`, low effort, a nudge when a turn has no tool call, and a last-turn system message to call finish.

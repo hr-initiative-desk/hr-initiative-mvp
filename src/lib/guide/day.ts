@@ -23,7 +23,7 @@ const addDays = (day: string, n: number) => {
 };
 
 /**
- * Today's list, most important first: proposals waiting for a yes (nothing reaches the board without one), then the
+ * Today's list, most important first: proposals waiting for a yes (the ones the heat map holds for a person), then the
  * person's own cards that are late, then due within three days, then their cards with no date.
  * `mine` says which cards are the person's (src/lib/people/mine.ts); it is never a guess from a first name.
  */
