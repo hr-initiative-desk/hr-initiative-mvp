@@ -597,6 +597,18 @@
       "prs": [
         148
       ]
+    },
+    {
+      "n": 56,
+      "id": "sprig-tour-daily",
+      "title": "Sprig: the Tour presenter and Sprig daily (PR 151)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        151
+      ]
     }
   ]
 }
