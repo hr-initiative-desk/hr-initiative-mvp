@@ -13,8 +13,8 @@ export const progress = {
   retry: "Try again",
   dismiss: "Dismiss",
   stepsLabel: (label: string) => `${label}: steps`,
-  valueText: (label: string, step: string | null, n: number, of: number, secs: number) =>
-    `${label}${of > 0 ? `, step ${n} of ${of}` : ""}${step ? `, ${step}` : ""}, ${secs} seconds so far`,
+  valueText: (label: string, step: string | null, n: number, of: number) =>
+    `${label}${of > 0 ? `, step ${n} of ${of}` : ""}${step ? `, ${step}` : ""}`,
   stepDone: "done",
   stepNow: "in progress",
   stepNext: "not started",

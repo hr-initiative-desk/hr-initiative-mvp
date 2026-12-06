@@ -38,9 +38,10 @@ function SourceCard({ s, compact }: { s: SourceView; compact: boolean }) {
   useEffect(() => {
     queueMicrotask(() => {
       if (checking) checkApi.start(runs.sync.label(s.name), [], 4000);
+      else if (s.status === "error" || s.status === "reconnect") checkApi.fail(c.state[s.status]);
       else checkApi.done();
     });
-  }, [checking, checkApi, s.name]);
+  }, [checking, checkApi, s.name, s.status]);
   // Disconnecting signs this browser out of the source; reconnecting means signing in again, so it asks first.
   const [unplug, setUnplug] = useState(false);
   return (

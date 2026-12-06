@@ -106,7 +106,7 @@ export function RunProgress({ run, onCancel, onRetry, onDismiss, compact = false
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={value ?? undefined}
-        aria-valuetext={running ? c.valueText(run.label, stepLabel, stepNo, total, secs) : spoken}
+        aria-valuetext={running ? c.valueText(run.label, stepLabel, stepNo, total) : spoken}
         aria-busy={running}
         className={cx("relative mt-2 overflow-hidden rounded-full bg-raised ring-1 ring-inset ring-line", compact ? "h-1.5" : "h-2")}
       >

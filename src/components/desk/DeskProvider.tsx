@@ -47,6 +47,7 @@ export type Back = { id: string; run: () => Promise<unknown> | void; lock?: stri
 export type Notice = { tone: "ok" | "warn"; text: string; undo?: ItemEvent; back?: Back } | null;
 export type Edits = { title?: string; ownerName?: string | null; dueDate?: string | null; hrFunction?: string };
 export type Member = { userId: string; name: string };
+export type MyNameResult = { name: string; previous: string | null; previousChosen: boolean; linked: string | null };
 export type Ingest = { key: string; title: string; notes: string; date: string | null; signal?: AbortSignal };
 export type IngestResult = { ok: true; found: number; sealed: number } | { ok: false; why: string };
 /** Guests read through a shorter notes cap on /api/extract (GUEST_NOTES_MAX). */
@@ -61,8 +62,10 @@ export type LiveSource = {
   workspaceId: string;
   listMembers(): Promise<Member[]>;
   myInvites(): Promise<{ itemId: string; from: string }[]>;
-  /** R24: sets the signed-in person's own display name. Returns the new name and the one before it (for Undo). */
-  setMyName?(name: string): Promise<{ name: string; previous: string | null }>;
+  /** R24: sets the signed-in person's own display name. Returns what Undo needs to put it back exactly. */
+  setMyName?(name: string): Promise<MyNameResult>;
+  /** R24 Undo: puts back the old name (and whether it was chosen) and lets go of any link the change added. */
+  undoMyName?(r: MyNameResult & { previous: string }): Promise<{ name: string }>;
   /** Settings and admin (convex/demo.ts, convex/admin.ts). The server checks the owner role on every call. */
   admin?: DeskAdmin;
   /** Connect Claude or ChatGPT (convex/mcp.ts). The server checks the caller on every call. */
@@ -506,7 +509,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
         ? { tone: "warn", text: `${copy.desk.found(out.proposals.length)} ${copy.desk.fellBack}` }
         : { tone: "ok", text: `${copy.desk.found(out.proposals.length)} ${by}` });
       await refresh();
-      readRun.done(copy.desk.found(out.proposals.length));
+      readRun.done(null);
       return true;
     } catch {
       if (ctl.signal.aborted) { readRun.cancel(runs.read.cancelled); return false; }
@@ -588,7 +591,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       });
       if (!live) setWhoState("you");
       setNotice({ tone: "ok", text: copy.demo.loaded(r.approved, r.waiting) });
-      demoApi.done(copy.demo.loaded(r.approved, r.waiting));
+      demoApi.done(null);
     } catch { setNotice({ tone: "warn", text: copy.demo.failed }); demoApi.fail(copy.demo.failed); }
     finally { setDemoBusy(false); await refresh().catch(() => { /* next poll retries */ }); }
   }, [repo, meta, live, refresh, setWhoState, demoApi]);
@@ -676,8 +679,10 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       try {
         const r = await set(clean);
         const prev = r.previous;
-        setNotice({ tone: "ok", text: namesCopy.saved(r.name), back: prev && prev !== r.name ? { id: `name:${Date.now()}`, lock: "my-name", run: async () => {
-          try { await set(prev); setNotice({ tone: "ok", text: namesCopy.undone(prev) }); } catch { setNotice({ tone: "warn", text: namesCopy.failed }); }
+        const undo = live?.undoMyName;
+        setNotice({ tone: "ok", text: namesCopy.saved(r.name), back: undo && prev && prev !== r.name ? { id: `name:${Date.now()}`, lock: "my-name", run: async () => {
+          try { const out = await undo({ ...r, previous: prev }); setNotice({ tone: "ok", text: namesCopy.undone(out.name) }); }
+          catch (e) { setNotice({ tone: "warn", text: errorCode(e) === "Conflict" || e instanceof Conflict ? copy.desk.conflict : namesCopy.failed }); }
           await refresh().catch(() => undefined);
         } } : undefined });
         return "ok";

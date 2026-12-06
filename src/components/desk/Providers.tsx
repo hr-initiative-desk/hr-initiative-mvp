@@ -9,7 +9,7 @@ import { makeFunctionReference } from "convex/server";
 import { convexClient } from "@/components/ConvexClerk";
 import { createConvexRepo, type Transport } from "@/lib/data/convex";
 import { backendMode } from "@/lib/config";
-import { DeskCore, type BriefMailSetup, type BriefSlackSetup, type DeskInfo, type DeskPerson, type LiveSource, type McpCall, type McpToken, type Notice } from "./DeskProvider";
+import { DeskCore, type MyNameResult, type BriefMailSetup, type BriefSlackSetup, type DeskInfo, type DeskPerson, type LiveSource, type McpCall, type McpToken, type Notice } from "./DeskProvider";
 import { copy } from "@/ui/copy";
 import { invites as inviteCopy } from "@/ui/copy/invites";
 import { errorCode } from "@/lib/data/convex";
@@ -93,9 +93,15 @@ function LiveDeskProvider({ children }: { children: ReactNode }) {
       repo: createConvexRepo(transport),
       me: { id: user.id, name: chosenName || name || user.id, image: user.hasImage ? user.imageUrl : null },
       setMyName: async (n) => {
-        const r = (await transport.mutation("", "desk:setMyName", { workspaceId, name: n })) as { name: string; previous: string | null };
+        const r = (await transport.mutation("", "desk:setMyName", { workspaceId, name: n })) as MyNameResult;
         setChosenName(r.name);
         return r;
+      },
+      undoMyName: async (r) => {
+        const out = (await transport.mutation("", "desk:undoMyName", { workspaceId, current: r.name, previous: r.previous, previousChosen: r.previousChosen, linked: r.linked })) as { name: string };
+        // A name that was not chosen goes back to following the sign-in provider.
+        setChosenName(r.previousChosen ? out.name : null);
+        return out;
       },
       workspaceId,
       listMembers: () => transport.query("", "desk:listMembers", { workspaceId }) as Promise<{ userId: string; name: string }[]>,

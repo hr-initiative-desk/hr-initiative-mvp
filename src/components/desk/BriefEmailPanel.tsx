@@ -23,6 +23,8 @@ export default function BriefEmailPanel({ deskName }: { deskName: string }) {
   const [email, setEmail] = useState("");
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  // Why the last send failed, so its progress card ends failed instead of done.
+  const [nowErr, setNowErr] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
   const tz = useMemo(() => browserZone(), []);
   // The saved address fills the box until the owner starts typing; a background reload never overwrites their typing.
@@ -54,11 +56,13 @@ export default function BriefEmailPanel({ deskName }: { deskName: string }) {
 
   const run = async (key: string, fn: () => Promise<string>) => {
     if (busy) return;
-    setBusy(key);
+    setBusy(key); setNowErr(null);
     try { desk.say({ tone: "ok", text: await fn() }); }
     catch (e) {
       const code = errorCode(e);
-      desk.say({ tone: "warn", text: code === "RateLimited" ? c.rateLimited : code === "Conflict" ? c.optedOut : code === "Invalid" && key === "now" ? c.needAddress : code === "Invalid" ? c.badEmail : c.failed });
+      const why = code === "RateLimited" ? c.rateLimited : code === "Conflict" ? c.optedOut : code === "Invalid" && key === "now" ? c.needAddress : code === "Invalid" ? c.badEmail : c.failed;
+      if (key === "now") setNowErr(why);
+      desk.say({ tone: "warn", text: why });
     }
     finally { setBusy(null); setTouched(false); typing.current = false; await load().catch(() => undefined); }
   };
@@ -95,7 +99,7 @@ export default function BriefEmailPanel({ deskName }: { deskName: string }) {
         <Button icon={preview ? EyeOff : Eye} aria-expanded={preview} aria-controls="brief-email-preview" onClick={() => setPreview((x) => !x)}>{preview ? c.hidePreview : c.preview}</Button>
         {on ? <Button variant="ghost" icon={BellOff} disabled={busy !== null} onClick={() => void off()}>{c.turnOff}</Button> : null}
       </div>
-      <RunWhile on={busy === "now"} label={runs.emailNow.label} expectMs={4000} className="mt-3" testId="email-run" />
+      <RunWhile on={busy === "now"} label={runs.emailNow.label} expectMs={4000} failed={nowErr} className="mt-3" testId="email-run" />
 
       {mail ? (
         <div id="brief-email-preview" className="mt-4">

@@ -96,7 +96,7 @@ export default function InvitePanel({ api, deskName, from }: { api: InviteApi; d
           <Button type="submit" variant="primary" icon={Send} disabled={busy !== null || !email.trim() || !name.trim()}>{busy === "send" ? c.sending : c.send}</Button>
           {error ? <p role="alert" className="text-sm font-semibold text-danger">{error}</p> : null}
         </div>
-        <RunWhile on={busy === "send"} label={runs.invite.label} expectMs={api.demo ? 600 : 3500} className="sm:col-span-2" testId="invite-run" />
+        <RunWhile on={busy === "send"} label={runs.invite.label} expectMs={api.demo ? 600 : 3500} failed={error} className="sm:col-span-2" testId="invite-run" />
       </form>
 
       <div className="mt-5">

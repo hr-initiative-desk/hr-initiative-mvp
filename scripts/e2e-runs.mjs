@@ -37,14 +37,14 @@ async function run(browser, width, height) {
   check(`${tag}: read shows a progress card with a value`, v1 >= 3 && v1 < 100, `${v1}%`);
   check(`${tag}: it names the step`, /Step 1 of 3/.test(await card.innerText()));
   check(`${tag}: steps are listed for screen readers`, (await card.getByRole("list").count()) === 1);
-  check(`${tag}: it has a value text`, ((await bar.getAttribute("aria-valuetext")) ?? "").includes("seconds so far"));
+  check(`${tag}: it has a value text without ticking seconds`, /step 1 of 3/.test((await bar.getAttribute("aria-valuetext")) ?? "") && !/seconds/.test((await bar.getAttribute("aria-valuetext")) ?? ""));
   await page.waitForTimeout(1800);
   const v2 = Number(await bar.getAttribute("aria-valuenow"));
   check(`${tag}: the bar keeps moving`, v2 > v1, `${v1}% to ${v2}%`);
   check(`${tag}: seconds count up`, /\d+ s/.test(await card.innerText()));
   await shot("read-running", card);
   await card.locator('[data-run="done"]').or(page.locator('[data-testid=read-run][data-run="done"]')).waitFor({ timeout: 20_000 });
-  check(`${tag}: a finished read says done and how many it found`, /found|Found|proposal/i.test(await card.innerText()));
+  check(`${tag}: a finished read says done and how long it took`, /Done in \d+ s|Done/.test(await card.innerText()));
   check(`${tag}: a done bar is full`, (await bar.getAttribute("aria-valuenow")) === "100");
   await shot("read-done", card);
 

@@ -34,6 +34,8 @@ export default function BriefSlackPanel({ deskName }: { deskName: string }) {
   const [hook, setHook] = useState("");
   const [label, setLabel] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  // Why the last send failed, so its progress card ends failed instead of done.
+  const [nowErr, setNowErr] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
   const typing = useRef(false);
   const tz = useMemo(() => browserZone(), []);
@@ -64,11 +66,13 @@ export default function BriefSlackPanel({ deskName }: { deskName: string }) {
 
   const run = async (key: string, fn: () => Promise<string>) => {
     if (busy) return;
-    setBusy(key);
+    setBusy(key); setNowErr(null);
     try { desk.say({ tone: "ok", text: await fn() }); }
     catch (e) {
       const code = errorCode(e);
-      desk.say({ tone: "warn", text: code === "RateLimited" ? c.rateLimited : code === "Invalid" && key === "now" ? c.needOn : code === "Invalid" ? (labelOk ? c.badWebhook : c.badLabel) : key === "now" ? c.postFailed : c.failed });
+      const why = code === "RateLimited" ? c.rateLimited : code === "Invalid" && key === "now" ? c.needOn : code === "Invalid" ? (labelOk ? c.badWebhook : c.badLabel) : key === "now" ? c.postFailed : c.failed;
+      if (key === "now") setNowErr(why);
+      desk.say({ tone: "warn", text: why });
     }
     finally { setBusy(null); typing.current = false; await load().catch(() => undefined); }
   };
@@ -107,7 +111,7 @@ export default function BriefSlackPanel({ deskName }: { deskName: string }) {
         <Button icon={preview ? EyeOff : Eye} aria-expanded={preview} aria-controls="brief-slack-preview" onClick={() => setPreview((x) => !x)}>{preview ? c.hidePreview : c.preview}</Button>
         {on ? <Button variant="ghost" icon={BellOff} disabled={busy !== null} onClick={() => void off()}>{c.turnOff}</Button> : null}
       </div>
-      <RunWhile on={busy === "now"} label={runs.slackNow.label} expectMs={3000} className="mt-3" testId="slack-run" />
+      <RunWhile on={busy === "now"} label={runs.slackNow.label} expectMs={3000} failed={nowErr} className="mt-3" testId="slack-run" />
 
       {post ? (
         <div id="brief-slack-preview" className="mt-4 rounded-lg border border-line bg-surface p-3 text-sm text-ink" aria-label={c.previewTitle} role="group">

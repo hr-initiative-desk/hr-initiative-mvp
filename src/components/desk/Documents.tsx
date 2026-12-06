@@ -274,7 +274,7 @@ export function DocumentStudio() {
     if (!shown && d.open) d.close();
   }, [shown]);
 
-  const close = useCallback(() => { token.current++; inFlight.current = false; setOpenId(null); setBusy(null); setNote(null); setConfirm(false); }, []);
+  const close = useCallback(() => { token.current++; inFlight.current = false; setOpenId(null); setBusy(null); setNote(null); setConfirm(false); draftApi.clear(); }, [draftApi]);
   const save = useCallback((d: DocRecord) => writeKept(scope, (k) => upsert(k, d)), [scope]);
   const canAi = desk.readers.some((r) => r !== "local") && !desk.outage;
 
@@ -282,14 +282,14 @@ export function DocumentStudio() {
     const t0 = Date.now();
     const today = iso(new Date());
     let fields: Fields | null = null; let by: DocRecord["by"] = "local"; let dropped = 0;
-    draftApi.step(1, { expectMs: canAi ? 9000 : 800 });
+    if (my === token.current) draftApi.step(1, { expectMs: canAi ? 9000 : 800 });
     try {
       const res = await fetch("/api/documents", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ type, local: desk.outage || undefined, card: { id: item.id, title: item.title, detail: item.detail, owner: item.ownerName, due: item.dueDate, quote: item.sourceQuote, project: item.project ?? null, sealed: false } }),
       });
       const j = await res.json().catch(() => null);
-      draftApi.step(2, { expectMs: 400 });
+      if (my === token.current) draftApi.step(2, { expectMs: 400 });
       if (res.ok && j?.ok && j.fields && typeof j.fields === "object") {
         fields = parseKept(JSON.stringify({ docs: [{ id: "x", type, fields: j.fields }] })).docs[0]?.fields ?? null;
         // The browser checks every value again against the card it holds, so a value the card does not say never lands on the page.
@@ -302,7 +302,7 @@ export function DocumentStudio() {
           }
         }
         by = j.by === "claude" || j.by === "openai" ? j.by : "local"; dropped = Number(j.dropped) || 0;
-      } else if (j?.code === "sealed" || j?.code === "sensitive") { if (my === token.current) setNote(c.studio.refused[j.code]); return; }
+      } else if (j?.code === "sealed" || j?.code === "sensitive") { if (my === token.current) { setNote(c.studio.refused[j.code]); draftApi.clear(); } return; }
       desk.logAi({ kind: "document", ok: Boolean(fields), ms: Date.now() - t0, by: by === "board" ? null : by, fellBack: by === "local" && canAi, found: fields ? Object.values(fields).filter((f) => f.value).length : undefined });
     } catch { /* the built-in reader below still fills what it can */ }
     if (my !== token.current) return;

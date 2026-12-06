@@ -620,7 +620,8 @@ export const setMyName = mutation({
     if (!clean) return fail("AccessDenied");
     const u = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", me)).first();
     const previous = u?.name ?? null;
-    if (previous !== null && previous === clean) return { name: clean, previous };
+    const previousChosen = u?.chosen === true;
+    if (previous !== null && previous === clean) return { name: clean, previous, previousChosen, linked: null };
     const others: string[] = [];
     for (const m of await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", ws._id)).collect()) {
       if (m.userId === me) continue;
@@ -631,15 +632,48 @@ export const setMyName = mutation({
     // Keep the old name's cards: if the old name was a real name on a card or an unlinked profile, link it to this account.
     const stored = ws.profiles ?? [];
     let list = stored;
+    let linked: string | null = null;
     if (previous && previous !== me && normName(previous) !== normName(clean) && !list.some((p) => p.userId === me && normName(p.name) === normName(previous))) {
       const cards = await ctx.db.query("items").withIndex("by_ws", (q) => q.eq("workspaceId", ws._id)).collect();
-      try { list = claimInto(list, cards, me, previous, true, (code) => { throw new Error(code); }); } catch { /* not on a card, taken, or at the cap: nothing to keep */ }
+      try { list = claimInto(list, cards, me, previous, true, (code) => { throw new Error(code); }); linked = previous; } catch { /* not on a card, taken, or at the cap: nothing to keep */ }
     }
     if (list !== stored) await ctx.db.patch(ws._id, { profiles: list });
     if (!u) await ctx.db.insert("users", { subject: me, name: clean, chosen: true });
     else await ctx.db.patch(u._id, { name: clean, chosen: true });
     await ctx.db.insert("auditLog", { workspaceId: ws._id, actor: me, action: "name.self", ref: me, at: Date.now() });
-    return { name: clean, previous };
+    return { name: clean, previous, previousChosen, linked };
+  },
+});
+// R24 Undo: puts back the name (and whether it was chosen, so the provider's name flows again) and lets go of the link
+// setMyName added. Only over its own change: if the name is no longer `current`, Conflict. The old name passes the same
+// "never someone else's" check, since a teammate may have taken it in between.
+export const undoMyName = mutation({
+  args: { workspaceId: v.string(), current: v.string(), previous: v.string(), previousChosen: v.boolean(), linked: v.union(v.string(), v.null()) },
+  handler: async (ctx, { workspaceId, current, previous, previousChosen, linked }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    if (ws.archivedAt !== undefined) return fail("Conflict");
+    const u = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", me)).first();
+    if (!u || u.name !== current || previous.length > 200) return fail("Conflict");
+    const back = previous === me ? me : cleanDisplayName(previous);
+    if (!back) return fail("AccessDenied");
+    const others: string[] = [];
+    for (const m of await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", ws._id)).collect()) {
+      if (m.userId === me) continue;
+      const o = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", m.userId)).first();
+      if (o) others.push(o.name);
+    }
+    if (back !== me && nameTaken(back, me, others, ws.profiles ?? [])) return fail("Conflict");
+    await ctx.db.patch(u._id, { name: back, chosen: previousChosen });
+    if (linked) {
+      const k = normName(linked);
+      const list = ws.profiles ?? [];
+      if (list.some((p) => normName(p.name) === k && p.userId === me)) {
+        await ctx.db.patch(ws._id, { profiles: cleanProfiles(list.map((p) => (normName(p.name) === k && p.userId === me ? { name: p.name, title: p.title, areas: p.areas, startDate: p.startDate } : p))) });
+      }
+    }
+    await ctx.db.insert("auditLog", { workspaceId: ws._id, actor: me, action: "name.undo", ref: me, at: Date.now() });
+    return { name: back };
   },
 });
 

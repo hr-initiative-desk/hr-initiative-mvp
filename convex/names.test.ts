@@ -53,7 +53,7 @@ describe("R24 your name", () => {
   it("a member sets their own name; teammates see it and a later sign-in does not put the handle back", async () => {
     const t = newT();
     const ws = await world(t);
-    expect(await setMyName(t, BEN, ws, "  Ben   Carter ")).toEqual({ name: "Ben Carter", previous: "applications.ben" });
+    expect(await setMyName(t, BEN, ws, "  Ben   Carter ")).toEqual({ name: "Ben Carter", previous: "applications.ben", previousChosen: false, linked: null });
     expect((await people(t, ANA)).find((p) => p.userId === BEN)?.name).toBe("Ben Carter");
     expect(await q(t, BEN, "desk:myName")).toEqual({ name: "Ben Carter", chosen: true });
     await m(t, BEN, "desk:joinDemo");
@@ -89,12 +89,39 @@ describe("R24 your name", () => {
     expect(list.find((p) => p.name === "Ana Ortiz")?.userId).toBe(ANA);
   });
 
-  it("undo sets the old name back", async () => {
+  it("undo puts the old name back, follows the sign-in name again, and lets go of the link it added", async () => {
     const t = newT();
     const ws = await world(t);
-    const r = await setMyName(t, BEN, ws, "Ben Carter");
-    await setMyName(t, BEN, ws, r.previous!);
-    expect((await q(t, BEN, "desk:myName")) as { name: string }).toMatchObject({ name: "applications.ben" });
+    const r = (await m(t, ANA, "desk:setMyName", { workspaceId: ws, name: "Ana O." })) as { name: string; previous: string; previousChosen: boolean; linked: string | null };
+    expect(r).toMatchObject({ previous: "Ana Ortiz", previousChosen: false, linked: "Ana Ortiz" });
+    await m(t, ANA, "desk:undoMyName", { workspaceId: ws, current: r.name, previous: r.previous, previousChosen: r.previousChosen, linked: r.linked });
+    expect(await q(t, ANA, "desk:myName")).toEqual({ name: "Ana Ortiz", chosen: false });
+    expect((await profiles(t, ANA, ws)).find((p) => p.name === "Ana Ortiz")?.userId ?? null).toBeNull();
+  });
+
+  it("undo never runs over a newer change", async () => {
+    const t = newT();
+    const ws = await world(t);
+    const r = (await m(t, BEN, "desk:setMyName", { workspaceId: ws, name: "Ben Carter" })) as { name: string; previous: string; previousChosen: boolean; linked: string | null };
+    await setMyName(t, BEN, ws, "Benjamin Carter");
+    expect(await codeOf(m(t, BEN, "desk:undoMyName", { workspaceId: ws, current: r.name, previous: r.previous, previousChosen: r.previousChosen, linked: r.linked }))).toBe("Conflict");
+  });
+
+  it("undo cannot unlink someone else's profile", async () => {
+    const t = newT();
+    const ws = await world(t);
+    await m(t, CY, "desk:claimProfile", { workspaceId: ws, name: "Ben Carter", claim: true });
+    await setMyName(t, BEN, ws, "Benny");
+    await m(t, BEN, "desk:undoMyName", { workspaceId: ws, current: "Benny", previous: "applications.ben", previousChosen: false, linked: "Ben Carter" });
+    expect((await profiles(t, ANA, ws)).find((p) => p.name === "Ben Carter")?.userId).toBe(CY);
+  });
+
+  it("refuses look-alikes and a teammate's name with something added", async () => {
+    const t = newT();
+    const ws = await world(t);
+    expect(await codeOf(setMyName(t, BEN, ws, "Cy M\u043eore"))).toBe("Conflict"); // Cyrillic o
+    expect(await codeOf(setMyName(t, BEN, ws, "Cy Moore (owner)"))).toBe("Conflict");
+    expect(await codeOf(setMyName(t, BEN, ws, "C.Y. Mo\u00f6re"))).toBe("Conflict");
   });
 
   it("refuses unusable names", async () => {

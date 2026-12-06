@@ -124,7 +124,7 @@ export default function ConnectApps() {
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Button icon={PlugZap} disabled={busy !== null} onClick={() => void runTest()}>{busy === "test" ? c.testing : c.test}</Button>
                 <Button variant="ghost" onClick={() => { setFresh(null); setTest(null); }}>{c.done}</Button>
-                <RunWhile on={busy === "test"} label={runs.mcpTest.label} expectMs={3000} className="basis-full" testId="mcp-run" />
+                <RunWhile on={busy === "test"} label={runs.mcpTest.label} expectMs={3000} failed={test && !test.ok ? c.testFail : null} className="basis-full" testId="mcp-run" />
                 {test ? <span role="status">{test.ok ? <Chip tone="ok" icon={Check}>{c.testOk(test.tools, test.cards)}</Chip> : <Chip tone="warn" icon={TriangleAlert}>{c.testFail}</Chip>}</span> : null}
               </div>
             </div>
