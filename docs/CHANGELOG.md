@@ -473,3 +473,9 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - On a phone, a tall panel near the end of a page gets its top ringed and the card docked below it, so the card never covers what is ringed.
 - The Accessibility menu opens above everything on the page: the rail now sits above page content, so the Sprig cards no longer float over the menu.
 - Checks: `src/lib/tour/steps.test.ts`, `src/lib/presenter/place.test.ts`, `npm run e2e:tour` (both lengths at 1280 and 390, quick at 2560, ring on target at every stop, Accessibility menu on top), `npm run e2e:guide` (ring on the card it marks).
+
+## Lighter demo, Reset demo, warm scrollbars (2026-12-06)
+- Demo desk is lighter: four fictional projects (Open enrollment 2027, Handbook refresh, Q1 hiring and onboarding, Candidate experience), 13 cards, 2 sealed, one proposal per project waiting (4). Year-end reviews and Benefits vendor RFP are gone from new loads; desks loaded before keep what they have.
+- Demo dates follow the load day (`src/lib/demo/dates.ts`): the script is written for Dec 6 and every date moves by the same days, so a fresh demo has nothing late and two cards due within three days. The Intake sample moves the same way. SEED_MEETING (the eval fixture) is unchanged.
+- Reset demo returns to the light demo instead of an empty desk. Guests: clears the browser desk, loads the demo, Undo brings the old desk back. Signed in: owners press Reset demo in Settings (was "Start a fresh desk"): archives the old desk (nothing deleted) and loads the demo on the fresh one. Also in the command palette.
+- Scrollbars are thin, rounded and laurel tinted in light, dark and the Accessibility tones; forced colors uses the system. Rail hovers are a warm step toward the selected tone instead of gray.

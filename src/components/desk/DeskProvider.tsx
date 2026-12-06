@@ -19,6 +19,8 @@ import { createLocalRepo } from "@/lib/data/local";
 import type { InviteApi } from "@/lib/team/client";
 import type { Repo } from "@/lib/data/repo";
 import { loadDemo } from "@/lib/demo/load";
+import { demoOffset, shiftText } from "@/lib/demo/dates";
+import { localDay } from "@/lib/guide/tasks";
 import { AccessDenied, Conflict, NotFound, type Goal, type Item, type ItemEvent, type ItemStatus, type Meeting, type Profile, type StoredProposal } from "@/lib/data/types";
 import { planDeadlines, type Plan } from "@/lib/deadlines/suggest";
 import { shortDate } from "@/ui/format";
@@ -328,6 +330,8 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   const demoRun = useRun(4000);
   const readAbort = useRef<AbortController | null>(null);
   const autoDemo = useRef(false);
+  // Reset demo (guest) keeps the old desk for one Undo; the fresh load's notice carries it.
+  const resetBack = useRef<Back | null>(null);
 
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [proposals, setProposals] = useState<StoredProposal[]>([]);
@@ -619,7 +623,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
 
   // The demo is loaded as the guest "you" (Sam) or the signed-in user, so the sealed card belongs to the loader.
   const demoApi = demoRun.api;
-  const loadDemoNow = useCallback(async () => {
+  const loadDemoNow = useCallback(async (after = false) => {
     if (!repo || !meta) return;
     const by = live ? live.me.id : DEMO_USERS.you.id;
     setDemoBusy(true);
@@ -630,16 +634,20 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
         else demoApi.step(1, { note: null, expectMs: live ? 1500 : 300 });
       });
       if (!live) setWhoState("you");
-      setNotice({ tone: "ok", text: copy.demo.loaded(r.approved, r.waiting) });
+      const back = resetBack.current; resetBack.current = null;
+      setNotice({ tone: "ok", text: after ? copy.demo.reset(r.approved, r.waiting) : copy.demo.loaded(r.approved, r.waiting), back: back ?? undefined });
       demoApi.done(null);
     } catch { setNotice({ tone: "warn", text: copy.demo.failed }); demoApi.fail(copy.demo.failed); }
     // The demo's seeded cards are not "new arrivals": the next snapshot is a fresh baseline.
     finally { setDemoBusy(false); seen.current = null; await refresh().catch(() => { /* next poll retries */ }); }
   }, [repo, meta, live, refresh, setWhoState, demoApi]);
 
-  // Guests can open /?demo=1 to land on a filled desk (showcase links and recordings).
+  // Reset demo (guest or owner) leaves a one-shot mark, so the fresh desk loads the light demo as soon as it is ready.
+  // Guests can also open /?demo=1 to land on a filled desk (showcase links and recordings).
   useEffect(() => {
-    if (live || !repo || !meta || autoDemo.current || !wantsDemo()) return;
+    if (!repo || !meta) return;
+    if (takeDemoNext()) { queueMicrotask(() => { void loadDemoNow(true); }); return; }
+    if (live || autoDemo.current || !wantsDemo()) return;
     autoDemo.current = true;
     queueMicrotask(() => { void loadDemoNow(); });
   }, [live, repo, meta, loadDemoNow]);
@@ -657,7 +665,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     draft, setDraft: (d) => setDraftState((s) => ({ ...s, ...d })),
     projects, project: picked, setProject, workFilter, setWorkFilter,
     openId: openId && items.some((i) => i.id === openId) ? openId : null, openItem: setOpenId,
-    loadSample: () => setDraftState({ notes: SEED_MEETING.notes, title: SEED_MEETING.title, date: SEED_MEETING.meetingDate, project: copy.projects.sampleProject }),
+    loadSample: () => { const n = demoOffset(localDay()); setDraftState({ notes: shiftText(SEED_MEETING.notes, n), title: SEED_MEETING.title, date: shiftText(SEED_MEETING.meetingDate, n), project: copy.projects.sampleProject }); },
     readers, reader, setReader, outage, setOutage, handOpen, setHandOpen,
     busy, pending, notice, say: setNotice,
     readNotes, ingest, addHand, aiScope, logAi, loaded, fresh, seeFresh, handoff, clearHandoff,
@@ -826,12 +834,15 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
         setNotice(text ? { tone: "ok", text, back } : null);
       };
       const had = kept && kept.data !== null ? kept : null;
-      await fresh(had ? copy.desk.resetDone : null, had ? { id: `reset:${Date.now()}`, run: async () => {
+      // The fresh desk loads the light demo (Mo, Dec 6: reset returns to a clean, light starting point, not an empty one).
+      resetBack.current = had ? { id: `reset:${Date.now()}`, run: async () => {
         try { localStorage.setItem(DATA_KEY, had.data!); if (had.meta !== null) localStorage.setItem(META_KEY, had.meta); else localStorage.removeItem(META_KEY); } catch { /* demo only */ }
         await fresh(copy.desk.resetUndone);
-      } } : undefined);
+      } } : null;
+      markDemoNext();
+      await fresh(had ? copy.desk.resetDone : null);
     },
-    loadDemo: loadDemoNow, demoBusy,
+    loadDemo: () => loadDemoNow(), demoBusy,
     refresh,
   };
 
@@ -850,6 +861,13 @@ function readMeta(out: { proposals: { sensitivity: { level: string }; flags: unk
     proposalIds: saved.map((p) => p.id),
     usage: usageOf(out),
   };
+}
+
+const DEMO_NEXT = "hrid-demo-next";
+/** Asks the next desk that is ready (this tab only) to load the light demo: set by Reset demo. */
+export function markDemoNext() { try { sessionStorage.setItem(DEMO_NEXT, "1"); } catch { /* the person can press Load */ } }
+function takeDemoNext(): boolean {
+  try { const v = sessionStorage.getItem(DEMO_NEXT) === "1"; if (v) sessionStorage.removeItem(DEMO_NEXT); return v; } catch { return false; }
 }
 
 /** True when the page was opened with ?demo=1. */

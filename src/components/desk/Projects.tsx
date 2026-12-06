@@ -40,7 +40,7 @@ export function RailProjects() {
                 onClick={() => desk.setProject(on ? null : p.key)}
                 title={on ? copy.projects.showAll : copy.projects.focus(projectLabel(p))}
                 className={`grid min-h-10 w-full grid-cols-[10px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-left text-sm transition-colors ${
-                  on ? "border-[#3A3D44] bg-rail-2 text-on-rail" : "border-transparent text-on-rail-muted hover:bg-rail-2 hover:text-on-rail"
+                  on ? "border-[#3A3D44] bg-rail-2 text-on-rail" : "border-transparent text-on-rail-muted hover:bg-rail-hover hover:text-on-rail"
                 }`}
               >
                 <ProjectDot p={p} />

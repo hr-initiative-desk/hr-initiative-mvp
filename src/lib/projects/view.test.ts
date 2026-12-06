@@ -1,18 +1,19 @@
 import { describe, it, expect } from "vitest";
 import { createLocalRepo } from "@/lib/data/local";
 import { loadDemo } from "@/lib/demo/load";
+import { DEMO_ANCHOR } from "@/lib/demo/dates";
 import { ME } from "@/lib/demo/suite";
 import { applyFilter, type BriefFilter } from "@/lib/brief/filter";
 import type { Item } from "@/lib/data/types";
 import { NO_PROJECT, inProject, summarize } from "./summary";
 import { paramToKey, projectHref, projectView } from "./view";
 
-const now = new Date(2026, 11, 5, 9);
+const now = new Date(2026, 11, 6, 9);
 
 async function demoDesk() {
   const repo = createLocalRepo();
   const w = await repo.createWorkspace(ME, "Demo");
-  await loadDemo(repo, ME, w.id);
+  await loadDemo(repo, ME, w.id, undefined, DEMO_ANCHOR);
   return { items: await repo.listItems(ME, w.id), proposals: await repo.listProposals(ME, w.id, { status: "open" }), meetings: await repo.listMeetings(ME, w.id) };
 }
 
@@ -21,7 +22,7 @@ describe("Today's project numbers match the cards they open", () => {
     const { items, proposals, meetings } = await demoDesk();
     const keys: [keyof ReturnType<typeof summarize>[number], BriefFilter][] = [["open", "open"], ["inProgress", "inProgress"], ["done", "done"], ["overdue", "overdue"], ["noOwner", "noOwner"]];
     const all = summarize(items, proposals, meetings, now);
-    expect(all.length).toBe(5);
+    expect(all.length).toBe(4);
     for (const p of all) {
       const onWork = inProject(items, p.key);
       for (const [field, f] of keys) expect(p[field], `${p.name} ${f}`).toBe(applyFilter(onWork, f, now).length);
@@ -34,10 +35,10 @@ describe("Today's project numbers match the cards they open", () => {
     }
   });
 
-  it("Open enrollment 2027 reads as Mo saw it, now explained: 3 shareable cards, 1 sealed, 2 proposals that are not cards", async () => {
+  it("Open enrollment 2027 reads plainly: 4 shareable cards, 1 sealed, 1 proposal that is not a card, nothing late", async () => {
     const { items, proposals, meetings } = await demoDesk();
     const oe = summarize(items, proposals, meetings, now).find((p) => p.name === "Open enrollment 2027")!;
-    expect(oe).toMatchObject({ total: 3, done: 1, inProgress: 1, open: 1, noOwner: 1, overdue: 0, waiting: 2, sealed: 1 });
+    expect(oe).toMatchObject({ total: 4, done: 1, inProgress: 1, open: 2, noOwner: 1, overdue: 0, waiting: 1, sealed: 1 });
   });
 
   it("the project page shows the same cards as the panel, and never a sealed one", async () => {

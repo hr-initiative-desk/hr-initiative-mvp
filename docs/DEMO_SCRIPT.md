@@ -10,14 +10,14 @@ Pick the path that matches the window you will show.
 
 **Guest window (recommended for recording).** Your real Granola and Tactiq meetings cannot appear here.
 1. Open a private window at 1440 x 900, light mode.
-2. Go to `/?demo=1`. The demo desk loads: 5 projects, 16 cards on the board, 6 proposals waiting, 2 sealed.
+2. Go to `/?demo=1`. The demo desk loads: 4 projects, 13 cards on the board, 4 proposals waiting, 2 sealed. Dates are set from today: two cards due within three days, nothing late.
 3. If the desk looks used from an earlier take: Settings, Demo desk, Reset demo, then Load the demo desk.
 4. If sample meetings were read in an earlier take: Intake, Meeting sources, Clear N from sources, Yes, reject them. Then Disconnect on Granola.
 5. Leave the welcome banner showing on Today. It is the opening shot.
 
 **Signed in (only if you must show the shared team desk).** Your real meetings are connected here, so clear old proposals first. New meeting titles can still appear in the pick list.
 1. Intake, Meeting sources: press Clear N from sources, then Yes, reject them. Leave Granola and Tactiq live with Auto-read off: new meetings only appear under New from your sources, and nothing is read until you pick it.
-2. Settings, Demo desk: Start a fresh desk, then Archive and start fresh. Nothing is deleted; the old desk is archived.
+2. Settings, Demo desk: Reset demo, then Archive and reset. Nothing is deleted; the old desk is archived and the fresh one loads the light demo.
 3. Settings, Demo desk: Load the demo desk.
 4. Check the rail says Viewing as: You.
 
