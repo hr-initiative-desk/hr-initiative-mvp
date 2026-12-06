@@ -19,6 +19,7 @@ import { projectOf } from "@/lib/projects/summary";
 import { projectHref } from "@/lib/projects/view";
 import { isMine } from "@/lib/people/mine";
 import type { Item } from "@/lib/data/types";
+import { GoogleAutoSync, GoogleCalendarPanel } from "@/components/desk/GoogleCalendar";
 
 const xBtn = "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-transparent text-muted transition-colors duration-150 hover:border-line hover:bg-stone hover:text-ink active:bg-stone-2";
 
@@ -99,7 +100,7 @@ export function ReminderEngine() {
     }
     // tick re-runs this every few seconds; list, items and goals re-run it when they change.
   }, [tick, list, items, goals, desk.loaded, save, say, scope]);
-  return null;
+  return <GoogleAutoSync />;
 }
 
 /* ---------- Bell and inbox ---------- */
@@ -233,6 +234,7 @@ export function CalendarDownloads({ className }: { className?: string }) {
         <Button size="sm" disabled={!dated.length} onClick={() => dl(c.calName.all, "hr-desk-due-dates.ics", dated)}>{c.calendarAll}</Button>
       </div>
       <p className="mt-1.5 text-xs text-muted">{c.calendarNote}</p>
+      <GoogleCalendarPanel />
     </div>
   );
 }
