@@ -923,6 +923,54 @@
       "prs": [
         200
       ]
+    },
+    {
+      "n": 80,
+      "id": "whats-new-offline",
+      "title": "Whats new chip, loading ghost rows, Offline pill (PR 202)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        202
+      ]
+    },
+    {
+      "n": 81,
+      "id": "sweep-1-axe",
+      "title": "Sweep 1: plant tag and Sprig app pass axe (PR 205)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        205
+      ]
+    },
+    {
+      "n": 82,
+      "id": "sitemap-page",
+      "title": "Sitemap page at /map with search (PR 203)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        203
+      ]
+    },
+    {
+      "n": 83,
+      "id": "room-walkthrough-demo-invites",
+      "title": "Live room walkthrough, demo invites, join toast (PR 206)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        206
+      ]
     }
   ]
 }
