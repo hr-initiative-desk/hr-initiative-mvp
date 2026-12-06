@@ -16,6 +16,7 @@
     "e2e:live": "node scripts/e2e-live.mjs",
     "e2e:undo": "node scripts/e2e-undo.mjs",
     "e2e:deadlines": "node scripts/e2e-deadlines.mjs",
+    "e2e:projects": "node scripts/e2e-projects.mjs",
     "e2e:progress": "node scripts/e2e-progress.mjs",
     "e2e:room": "node scripts/e2e-room.mjs",
     "e2e:room-multi": "node scripts/e2e-room-multi.mjs",
