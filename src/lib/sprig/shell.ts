@@ -11,6 +11,8 @@ export type Point = { x: number; y: number };
 export const COMPACT: Size = { width: 300, height: 270 };
 /** With the menu open (the same as the original pop-out size). */
 export const MENU: Size = { width: 340, height: 600 };
+/** Room for the sign-in card (Clerk's modal) in the desktop app. */
+export const SIGN_IN: Size = { width: 440, height: 720 };
 /** The installed app's own window, on launch: Sprig, the bubble and the toolbar. */
 export const APP_WINDOW: Size = { width: 380, height: 440 };
 
@@ -30,4 +32,4 @@ export function keepOnScreen(pos: Point, size: Size, area: Point & Size): Point 
 }
 
 /** Download page for the desktop app, built by .github/workflows/sprig-desktop.yml. */
-export const DESKTOP_RELEASE = "https://github.com/hr-initiative-desk/hr-initiative-mvp/releases/tag/sprig-v0.1.0";
+export const DESKTOP_RELEASE = "https://github.com/hr-initiative-desk/hr-initiative-mvp/releases/latest";
