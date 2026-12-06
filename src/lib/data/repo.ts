@@ -69,6 +69,12 @@ export interface Repo {
   listProfiles(actor: UserId, workspaceId: string): Promise<Profile[]>;
   setProfiles(actor: UserId, workspaceId: string, profiles: Profile[]): Promise<Profile[]>;
   upsertProfile(actor: UserId, workspaceId: string, profile: Profile): Promise<Profile[]>;
+  /** R23 "This is me" (Dec 5): a member ties a name on the cards to their own account (claim) or lets go of it (claim false).
+   *  The name must be an unlinked profile or an owner on an unsealed card of this desk (else AccessDenied), so a claim never
+   *  reveals a sealed card. A profile linked to someone else: Conflict (an owner moves it with upsertProfile). Letting go of a
+   *  name that is not yours: AccessDenied. Creates a bare profile (no title, areas or date) when none exists. Gives no extra
+   *  read access: it only says which cards are "yours". Returns the desk's profiles. */
+  claimProfile(actor: UserId, workspaceId: string, name: string, claim: boolean): Promise<Profile[]>;
   /** R20 Insights (PRD 13.1): owners only (members and non-members: AccessDenied). One row per meeting that has at least one
    *  approved card that is standard now, every creator's, with only { at: createdAt, firstApprovedAt }. A meeting whose cards are
    *  all sealed or unapproved gets no row, so neither its existence nor its time reaches the owner. No title, notes, creator or id. */

@@ -3,6 +3,7 @@
 // The team on People: one card per person with an avatar chip, title, the areas they own and time with the team.
 // Profiles (R19) are what the desk reads to suggest an owner; they describe a role, never how well anyone works.
 // Everyone sees them; only desk owners edit (the server checks). The count is of open cards a person is named on, never a score.
+import { mine as mineCopy } from "@/ui/copy/mine";
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays, Pencil, Plus, UserRound, Users, X } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
@@ -104,6 +105,7 @@ function ProfileDialog({ start, onClose }: { start: Profile | null; onClose: () 
   const [title, setTitle] = useState(start?.title ?? "");
   const [areas, setAreas] = useState<string[]>(start?.areas ?? []);
   const [date, setDate] = useState(start?.startDate ?? "");
+  const [linkTo, setLinkTo] = useState(start?.userId ?? "");
   const [bad, setBad] = useState(false);
   const busy = desk.pending.has("profiles");
   const fixedName = !!start;
@@ -111,7 +113,10 @@ function ProfileDialog({ start, onClose }: { start: Profile | null; onClose: () 
   useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
   const toggle = (a: string) => setAreas((xs) => (xs.includes(a) ? xs.filter((x) => x !== a) : [...xs, a]));
   const save = async () => {
-    const p = cleanProfile({ ...start, name, title: title || null, areas, startDate: date || null });
+    // The link is sent only when the owner changed it (null unlinks); left out, the server keeps whatever link is stored now.
+    const base = cleanProfile({ ...start, name, title: title || null, areas, startDate: date || null, userId: null });
+    const changed = linkTo !== (start?.userId ?? "");
+    const p = base ? (changed ? { ...base, userId: linkTo || null } : { name: base.name, title: base.title, areas: base.areas, startDate: base.startDate }) : null;
     if (!p) { setBad(true); return; }
     if (await desk.saveProfile(p)) onClose();
   };
@@ -146,6 +151,15 @@ function ProfileDialog({ start, onClose }: { start: Profile | null; onClose: () 
           </div>
         </fieldset>
         <Field label={c.start} hint={c.startHint}><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={fieldClass} /></Field>
+        {desk.live ? (
+          <Field label={mineCopy.linked} hint={mineCopy.linkedHint}>
+            <select data-testid="profile-link" value={linkTo} onChange={(e) => setLinkTo(e.target.value)} className={fieldClass}>
+              <option value="">{mineCopy.linkedNone}</option>
+              {desk.members.map((x) => <option key={x.userId} value={x.userId}>{x.name}</option>)}
+              {linkTo && !desk.members.some((x) => x.userId === linkTo) ? <option value={linkTo}>{mineCopy.formerMember}</option> : null}
+            </select>
+          </Field>
+        ) : null}
         <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={onClose}>{c.cancel}</Button>
           <Button type="submit" variant="primary" disabled={busy}>{c.save}</Button>

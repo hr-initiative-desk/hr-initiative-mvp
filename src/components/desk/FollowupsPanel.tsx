@@ -10,6 +10,8 @@ import {
   touchesSensitive, changesSince, decisionKey, draftNudge, mailtoHref, nudgeable, pickFollowups, shouldPrep, snapshot, toFollow,
   CHANNELS, TONES, type Change, type Channel, type Decision, type Draft, type FollowCard, type Snap, type Tone,
 } from "@/lib/followups/rules";
+import { isMine } from "@/lib/people/mine";
+import { mine as mineCopy } from "@/ui/copy/mine";
 import type { Item } from "@/lib/data/types";
 import { Button, Chip, Panel } from "@/ui/kit";
 import { followups as c } from "@/ui/copy/followups";
@@ -95,7 +97,10 @@ export default function FollowupsPanel({ now }: { now: Date }) {
 
   // Shareable cards only. A card's notes quote stays in this browser unless the person asks the AI to reword the drafts.
   const cards = useMemo(() => desk.shareableItems.filter((i) => i.sealed === false), [desk.shareableItems]);
-  const { list, held } = useMemo(() => pickFollowups(cards, today), [cards, today]);
+  // R23: the viewer's own cards are never a check-in to themselves; they show under Yours on Today instead.
+  const others = useMemo(() => cards.filter((i) => !isMine(i.ownerName, desk.myNames)), [cards, desk.myNames]);
+  const { list, held } = useMemo(() => pickFollowups(others, today), [others, today]);
+  const ownSoon = useMemo(() => pickFollowups(cards.filter((i) => isMine(i.ownerName, desk.myNames)), today).list.length, [cards, desk.myNames, today]);
   const owners = useMemo(() => [...new Set(cards.map((i) => i.ownerName).filter((n): n is string => !!n))], [cards]);
 
   const update = useCallback((f: (k: Kept) => Kept) => setKept((k) => { const n = f(k); save(scope, n); return n; }), [scope]);
@@ -249,6 +254,7 @@ export default function FollowupsPanel({ now }: { now: Date }) {
           </>
         ) : <p className="rounded-lg border border-dashed border-line-strong bg-stone p-4 text-sm text-muted">{c.empty}</p>}
         {held ? <p className="mt-3 text-xs text-muted">{c.held(held)}</p> : null}
+        {ownSoon ? <p className="mt-3 text-xs text-muted" data-testid="followups-own">{mineCopy.ownSkipped(ownSoon)}</p> : null}
       </div>
     </Panel>
   );
@@ -310,7 +316,9 @@ function FollowRow({ f, d, decision, decide, setText, open }: { f: FollowCard; d
 export function DrawerFollowup({ item, now }: { item: Item; now: Date | null }) {
   const [tone, setTone] = useState<Tone>("warm");
   const [channel, setChannel] = useState<Channel>("email");
-  if (!now) return null;
+  const desk = useDesk();
+  // R23: no check-in to yourself about your own card.
+  if (!now || isMine(item.ownerName, desk.myNames)) return null;
   const ok = nudgeable(item);
   const d = ok ? draftNudge(toFollow(item, iso(now)), tone, channel) : null;
   return (

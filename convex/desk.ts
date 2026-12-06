@@ -21,6 +21,7 @@ import { projectName, rolesOf, sourceIdOf, sourceOf } from "../src/lib/data/proj
 import { cleanAreas, isArea } from "../src/lib/data/areas";
 import { isDay, withGoal } from "../src/lib/data/goals";
 import { cleanProfile, cleanProfiles, upsertProfile as upsertInto } from "../src/lib/people/profiles";
+import { claimInto } from "../src/lib/people/mine";
 import { MAX_PROJECT } from "../src/lib/data/types";
 import { applyInvite, inviteForEmail, nameFromInvite } from "./team";
 import { canRead, fail, isMember, load, loadMaybe, memberWorkspace, readableItem, who, whoMaybe } from "./lib/access";
@@ -566,10 +567,27 @@ export const upsertProfile = mutation({
     const ws = await memberWorkspace(ctx, me, workspaceId);
     if ((await roleIn(ctx, me, ws._id)) !== "owner") return fail("AccessDenied");
     if (ws.archivedAt !== undefined) return fail("Conflict");
-    const p = tooBig(profile) ? null : cleanProfile(profile);
-    if (!p) return fail("AccessDenied");
+    const raw = tooBig(profile) ? null : cleanProfile(profile);
+    if (!raw) return fail("AccessDenied");
+    // R23: no userId field means "leave the link as it is", so an owner's edit never wipes a teammate's "This is me".
+    const kept = (ws.profiles ?? []).find((x) => x.name.toLowerCase() === raw.name.toLowerCase())?.userId;
+    const p = profile.userId === undefined && kept ? { ...raw, userId: kept } : raw;
     // Read and write in one transaction: an edit to one person never drops another owner's edit to someone else.
     const list = upsertInto(ws.profiles ?? [], p);
+    await ctx.db.patch(ws._id, { profiles: list });
+    return list;
+  },
+});
+
+// R23 "This is me": a member ties a name on the cards to their own account, or lets go of it (src/lib/people/mine.ts claimInto).
+export const claimProfile = mutation({
+  args: { workspaceId: v.string(), name: v.string(), claim: v.boolean() },
+  handler: async (ctx, { workspaceId, name, claim }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    if (ws.archivedAt !== undefined) return fail("Conflict");
+    const cards = await ctx.db.query("items").withIndex("by_ws", (q) => q.eq("workspaceId", ws._id)).collect();
+    const list = claimInto(ws.profiles ?? [], cards, me, name, claim, (code) => fail(code));
     await ctx.db.patch(ws._id, { profiles: list });
     return list;
   },

@@ -57,6 +57,7 @@ export function createConvexRepo(t: Transport): Repo {
     setProfiles: (a, workspaceId, profiles) => m<Profile[]>(a, "setProfiles", { workspaceId, profiles }),
     meetingStats: (a, workspaceId) => q<{ at: string; firstApprovedAt: string | null }[]>(a, "meetingStats", { workspaceId }),
     upsertProfile: (a, workspaceId, profile) => m<Profile[]>(a, "upsertProfile", { workspaceId, profile }),
+    claimProfile: (a, workspaceId, name, claim) => m<Profile[]>(a, "claimProfile", { workspaceId, name, claim }),
     setDue: (a, itemId, dueDate) => m<Item>(a, "setDue", { itemId, dueDate }),
     listGoals: (a, workspaceId) => q<Goal[]>(a, "listGoals", { workspaceId }),
     setGoal: (a, workspaceId, project, date) => m<Goal[]>(a, "setGoal", { workspaceId, project, date }),

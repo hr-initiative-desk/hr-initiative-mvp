@@ -1337,6 +1337,46 @@ export function repoContract(label: string, make: () => Repo): void {
     });
   });
 
+  describe(`${label}: R23 this is me`, () => {
+    it("one account links at most MAX_CLAIMS names", async () => {
+      const w = await world(make());
+      await w.repo.setProfiles(OWNER, w.ws.id, ["A One", "B Two", "C Three", "D Four"].map((name) => ({ name, title: null, areas: [], startDate: null })));
+      for (const n of ["A One", "B Two", "C Three"]) await w.repo.claimProfile(COLLEAGUE, w.ws.id, n, true);
+      await rejects(w.repo.claimProfile(COLLEAGUE, w.ws.id, "D Four", true), Conflict);
+      await rejects(w.repo.claimProfile(COLLEAGUE, w.ws.id, "Priya", true), Conflict);
+      await w.repo.claimProfile(COLLEAGUE, w.ws.id, "A One", false);
+      expect((await w.repo.claimProfile(COLLEAGUE, w.ws.id, "D Four", true)).filter((p) => p.userId === COLLEAGUE)).toHaveLength(3);
+    });
+    it("a member links a name on a shareable card to their own account, once; never a sealed-only name or someone else's", async () => {
+      const w = await world(make());
+      await rejects(w.repo.claimProfile(STRANGER, w.ws.id, "Priya", true), NotFound, AccessDenied);
+      await rejects(w.repo.claimProfile(COLLEAGUE, w.ws.id, "Nobody Here", true), AccessDenied);
+      // Lee is named only on the sealed card: claiming it would tell the desk that a sealed card exists.
+      await rejects(w.repo.claimProfile(INVITEE, w.ws.id, "Lee", true), AccessDenied);
+      const out = await w.repo.claimProfile(COLLEAGUE, w.ws.id, " priya ", true);
+      expect(out).toEqual([{ name: "Priya", title: null, areas: [], startDate: null, userId: COLLEAGUE }]);
+      expect(await w.repo.claimProfile(COLLEAGUE, w.ws.id, "Priya", true)).toEqual(out);
+      await rejects(w.repo.claimProfile(INVITEE, w.ws.id, "Priya", true), Conflict);
+      await rejects(w.repo.claimProfile(INVITEE, w.ws.id, "Priya", false), AccessDenied);
+      const off = await w.repo.claimProfile(COLLEAGUE, w.ws.id, "Priya", false);
+      expect(off).toEqual([{ name: "Priya", title: null, areas: [], startDate: null }]);
+    });
+    it("claiming an owner's profile keeps what the owner wrote", async () => {
+      const w = await world(make());
+      await w.repo.setProfiles(OWNER, w.ws.id, [{ name: "Ann Lee", title: "Payroll lead", areas: ["TR"], startDate: "2024-01-02" }]);
+      const out = await w.repo.claimProfile(INVITEE, w.ws.id, "ann lee", true);
+      expect(out).toEqual([{ name: "Ann Lee", title: "Payroll lead", areas: ["TR"], startDate: "2024-01-02", userId: INVITEE }]);
+      // An owner can still move the link (People, edit).
+      const moved = await w.repo.upsertProfile(OWNER, w.ws.id, { ...out[0], userId: COLLEAGUE });
+      expect(moved[0].userId).toBe(COLLEAGUE);
+      // An owner's edit that leaves userId out keeps the link (a teammate's claim is never wiped by a title change).
+      const edited = await w.repo.upsertProfile(OWNER, w.ws.id, { name: "Ann Lee", title: "Payroll manager", areas: ["TR"], startDate: null });
+      expect(edited[0]).toMatchObject({ title: "Payroll manager", userId: COLLEAGUE });
+      const cleared = await w.repo.upsertProfile(OWNER, w.ws.id, { name: "Ann Lee", title: "Payroll manager", areas: ["TR"], startDate: null, userId: null });
+      expect(cleared[0].userId).toBeUndefined();
+    });
+  });
+
   describe(`${label}: R21 due dates`, () => {
     it("a reader sets and clears a date with one undoable event; others cannot", async () => {
       const w = await world(make());

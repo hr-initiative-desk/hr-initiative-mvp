@@ -12,6 +12,8 @@ import { topicOnly } from "@/lib/sensitivity/topicOnly";
 import { copy } from "@/ui/copy";
 import { toast } from "@/ui/copy/toast";
 import { profiles as profilesCopy } from "@/ui/copy/profiles";
+import { mine as mineCopy } from "@/ui/copy/mine";
+import { myNames } from "@/lib/people/mine";
 import { createLocalRepo } from "@/lib/data/local";
 import type { InviteApi } from "@/lib/team/client";
 import type { Repo } from "@/lib/data/repo";
@@ -204,6 +206,11 @@ export type DeskState = {
   saveProfile(p: Profile): Promise<boolean>;
   /** The viewer's own sign-in picture, when signed in. */
   meImage: string | null;
+  /** R23: the names (normalized) that mean the viewer on cards: profiles linked to their account, or their exact display name.
+   *  Never a first name or short form (src/lib/people/mine.ts). Drives "Yours" on Today and keeps follow-ups off their own cards. */
+  myNames: string[];
+  /** R23: says a name on the cards is the viewer's (claim) or lets go of it. Gives no extra access. */
+  claimName(name: string, claim: boolean): Promise<boolean>;
   /** Moves a card to another area; written to history and undoable. */
   setArea(i: Item, area: string): Promise<boolean>;
   /** R22 goal dates per project (everyone reads; owners set). */
@@ -535,6 +542,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     queueMicrotask(() => { void loadDemoNow(); });
   }, [live, repo, meta, loadDemoNow]);
 
+  const mineNames = useMemo(() => myNames({ id: actor.id, name: actor.name }, profiles), [actor.id, actor.name, profiles]);
 
   const value: DeskState = {
     mode: live ? "live" : joining ? "joining" : repo ? "guest" : "loading",
@@ -597,6 +605,8 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       }, toast.reopenedMany(done.length), "clear-sourced") } });
     },
     areas, role, profiles, meImage: live?.me.image ?? null,
+    myNames: mineNames,
+    claimName: (name, claim) => act(async () => { if (meta) setProfilesState(await repo!.claimProfile(actor.id, meta.workspaceId, name, claim)); }, claim ? mineCopy.claimed(name) : mineCopy.released(name), "claim"),
     saveProfile: (pr) => act(async () => { if (meta) setProfilesState(await repo!.upsertProfile(actor.id, meta.workspaceId, pr)); }, profilesCopy.saved, "profiles"),
     setAreas: (list) => act(async () => { if (meta) setAreasState(await repo!.setAreas(actor.id, meta.workspaceId, list)); }, copy.areas.saved, "areas"),
     removeArea: async (area) => {
