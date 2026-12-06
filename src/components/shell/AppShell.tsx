@@ -31,6 +31,7 @@ import { useView } from "@/components/shell/useView";
 import { view as viewCopy } from "@/ui/copy/view";
 import { palette } from "@/ui/copy/palette";
 import { RunProgress } from "@/ui/kit";
+import { ReminderBell, ReminderEngine } from "@/components/desk/Reminders";
 
 type NavKey = "today" | "intake" | "work" | "people" | "room";
 const NAV: { key: NavKey; href: string; icon: LucideIcon }[] = [
@@ -195,6 +196,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <p className="font-display text-base font-bold text-[#D9B45E]">{copy.appName}</p>
             <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
               <A11yMenu compact />
+              <ReminderBell compact />
               <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel" onClick={openPalette} aria-label={palette.open}><Search size={16} aria-hidden /></button>
               <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel" onClick={() => setView(view === "full" ? "simple" : "full")} aria-label={viewCopy.fullToggle} aria-pressed={view === "full"}>{view === "full" ? <LayoutList size={16} aria-hidden /> : <LayoutGrid size={16} aria-hidden />}</button>
               <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45" onClick={askTour} data-tour-start aria-label={copy.tour.buttonLabel}><Compass size={16} aria-hidden /></button>
@@ -217,7 +219,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
         <div className="min-w-0">
           {/* Top bar (desktop): the AI help dial and the Guide switch live here, always in reach. */}
-          <section aria-label={guideCopy.barLabel} className="sticky top-0 z-[60] hidden items-center justify-end border-b border-line bg-surface px-[max(3vw,16px)] py-2.5 lg:flex lg:gap-5"><AgenticDial /><GuideSwitch /><PopOutSprigButton /></section>
+          <section aria-label={guideCopy.barLabel} className="sticky top-0 z-[60] hidden items-center justify-end border-b border-line bg-surface px-[max(3vw,16px)] py-2.5 lg:flex lg:gap-5"><AgenticDial /><GuideSwitch /><PopOutSprigButton /><ReminderBell /></section>
           <main id="main" className="mx-auto w-full max-w-[1800px] px-[max(3vw,16px)] pb-16 pt-[clamp(20px,3vw,40px)]">
             <p role="status" aria-live="polite" className="empty:hidden">
               {desk.notice && !desk.notice.undo && !desk.notice.back ? (
@@ -242,6 +244,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <GuideOverlay />
           <CommandPalette />
           <UndoToast />
+          <ReminderEngine />
           <SprigPopHost />
           <Landing />
         </div>
