@@ -601,13 +601,14 @@
     {
       "n": 56,
       "id": "sprig-tour-daily",
-      "title": "Sprig: the Tour presenter and Sprig daily (PR 151)",
+      "title": "Sprig: the Tour presenter, Sprig daily and the folder buddy (PRs 151, 153)",
       "size": "M",
       "status": "done",
       "owners": [],
       "moscow": "Could",
       "prs": [
-        151
+        151,
+        153
       ]
     }
   ]
