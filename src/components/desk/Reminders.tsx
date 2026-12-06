@@ -4,7 +4,7 @@
 // them, and the calendar (.ics) downloads. Rules live in src/lib/reminders and src/lib/calendar; this file holds storage
 // (this browser, per desk and person), timers and the views. A reminder's text is read at fire time from the viewer's
 // readable cards, and a browser notification never names a sealed card.
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Bell, BellRing, CalendarPlus, Lock, X } from "lucide-react";
 import { useDesk, newKey } from "@/components/desk/DeskProvider";
@@ -82,8 +82,11 @@ export function ReminderEngine() {
   useEffect(() => {
     if (!desk.loaded) return;
     const now = new Date();
-    const due = dueNow(list, items, goals, now);
-    if (!due.length) return;
+    if (!dueNow(list, items, goals, now).length) return;
+    // Claim against what is stored now, so a second open tab that already fired these does not fire them again.
+    cache.delete(scope);
+    const due = dueNow(read(scope), items, goals, now);
+    if (!due.length) { listeners.forEach((l) => l()); return; }
     const at = now.toISOString();
     save((l) => l.map((r) => (due.some((d) => d.id === r.id) ? { ...r, firedAt: at } : r)));
     const first = inAppText(due[0], items, reminderText, now);
@@ -95,7 +98,7 @@ export function ReminderEngine() {
       }
     }
     // tick re-runs this every few seconds; list, items and goals re-run it when they change.
-  }, [tick, list, items, goals, desk.loaded, save, say]);
+  }, [tick, list, items, goals, desk.loaded, save, say, scope]);
   return null;
 }
 
@@ -108,13 +111,14 @@ export function ReminderBell({ compact = false }: { compact?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const unread = list.filter((r) => r.firedAt && !r.readAt && inAppText(r, desk.items, reminderText, now ?? new Date())).length;
 
+  const bellBtn = useRef<HTMLButtonElement>(null);
+  const close = useCallback((refocus: boolean) => { setOpen(false); if (refocus) bellBtn.current?.focus(); }, []);
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    box.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
     const onDown = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
-    window.addEventListener("keydown", onKey);
     window.addEventListener("mousedown", onDown);
-    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("mousedown", onDown); };
+    return () => window.removeEventListener("mousedown", onDown);
   }, [open]);
 
   const btn = compact
@@ -122,12 +126,12 @@ export function ReminderBell({ compact = false }: { compact?: boolean }) {
     : "relative inline-flex size-10 cursor-pointer items-center justify-center rounded-lg border border-line-strong bg-raised text-ink transition-colors duration-150 hover:border-muted hover:bg-stone active:bg-stone-2";
   const Icon = unread ? BellRing : Bell;
   return (
-    <div ref={box} className="relative">
-      <button type="button" data-testid="reminder-bell" className={btn} aria-label={c.bellCount(unread)} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((o) => !o)}>
+    <div ref={box} className="relative" onKeyDown={(e) => { if (open && e.key === "Escape") { e.stopPropagation(); e.preventDefault(); close(true); } }}>
+      <button ref={bellBtn} type="button" data-testid="reminder-bell" className={btn} aria-label={c.bellCount(unread)} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((o) => !o)}>
         <Icon size={compact ? 16 : 18} aria-hidden className={unread ? "reminder-ring" : undefined} />
         {unread ? <b aria-hidden className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-[#D9B45E] px-1 text-center text-xs leading-5 text-[#16181C]">{unread}</b> : null}
       </button>
-      {open ? <Inbox list={list} save={save} compact={compact} onClose={() => setOpen(false)} /> : null}
+      {open ? <Inbox list={list} save={save} compact={compact} onClose={() => close(false)} /> : null}
     </div>
   );
 }
@@ -178,7 +182,7 @@ function Inbox({ list, save, onClose, compact }: { list: Reminder[]; save: Retur
       className={`${compact ? "fixed inset-x-3 top-16" : "absolute right-0 top-full mt-2 w-[min(380px,calc(100vw-24px))]"} z-[90] flex max-h-[min(70dvh,560px)] flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-raised p-4 text-left text-ink shadow-2`}>
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-base font-bold">{c.inboxTitle}</h2>
-        <Button variant="icon" size="sm" icon={X} aria-label={c.remove(c.inboxTitle)} onClick={onClose} />
+        <Button variant="icon" size="sm" icon={X} aria-label={c.close} onClick={onClose} data-autofocus />
       </div>
       {anySample ? <p className="rounded-lg bg-stone px-3 py-2 text-sm text-ink-body">{c.sampleNote}</p> : null}
       {!fired.length && !upcoming.length ? <p className="text-sm text-muted">{c.empty}</p> : null}
@@ -228,6 +232,7 @@ export function CalendarDownloads({ className }: { className?: string }) {
         {mine.length ? <Button size="sm" onClick={() => dl(c.calName.mine, "my-hr-due-dates.ics", mine)}>{c.calendarMine}</Button> : null}
         <Button size="sm" disabled={!dated.length} onClick={() => dl(c.calName.all, "hr-desk-due-dates.ics", dated)}>{c.calendarAll}</Button>
       </div>
+      <p className="mt-1.5 text-xs text-muted">{c.calendarNote}</p>
     </div>
   );
 }
@@ -239,7 +244,10 @@ export function RemindPicker({ target, label, dueDate, file, heading = true }: {
   const dl = useDownload();
   const now = useNow();
   const [custom, setCustom] = useState("");
-  const mine = useMemo(() => forTarget(list, target).filter((r) => !r.firedAt), [list, target]);
+  const uid = useId();
+  const tKind = target.kind;
+  const tRef = target.kind === "card" ? target.id : target.key;
+  const mine = useMemo(() => forTarget(list, tKind === "card" ? { kind: "card", id: tRef } : { kind: "project", key: tRef }).filter((r) => !r.firedAt), [list, tKind, tRef]);
 
   const add = (when: When, at: string | null) => {
     const r: Reminder = { id: newKey(), target, when, at, createdAt: new Date().toISOString(), firedAt: null, readAt: null };
@@ -256,15 +264,15 @@ export function RemindPicker({ target, label, dueDate, file, heading = true }: {
   const min = now ? new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : undefined;
 
   return (
-    <section aria-label={heading ? undefined : c.set} aria-labelledby={heading ? `remind-${label}` : undefined} data-testid="remind-picker">
-      {heading ? <h3 id={`remind-${label}`} className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-muted"><Bell size={16} aria-hidden />{c.set}</h3> : <p className="mb-2 text-sm text-muted">{c.setCardNote}</p>}
+    <section aria-label={heading ? undefined : c.set} aria-labelledby={heading ? `${uid}-h` : undefined} data-testid="remind-picker">
+      {heading ? <h3 id={`${uid}-h`} className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-muted"><Bell size={16} aria-hidden />{c.set}</h3> : <p className="mb-2 text-sm text-muted">{c.setCardNote}</p>}
       <div className="flex flex-wrap gap-2">
         <Button size="sm" disabled={!dueDate || passed("day_before")} onClick={() => add("day_before", null)}>{c.dayBefore}</Button>
         <Button size="sm" disabled={!dueDate || passed("morning_of")} onClick={() => add("morning_of", null)}>{c.morningOf}</Button>
       </div>
       <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (custom) { add("custom", new Date(custom).toISOString()); setCustom(""); } }}>
-        <label className="sr-only" htmlFor={`remind-at-${label}`}>{c.customLabel}</label>
-        <input id={`remind-at-${label}`} type="datetime-local" min={min} value={custom} onChange={(e) => setCustom(e.target.value)} className={`${fieldClass} min-h-9 flex-1 text-sm`} />
+        <label className="sr-only" htmlFor={`${uid}-at`}>{c.customLabel}</label>
+        <input id={`${uid}-at`} type="datetime-local" min={min} value={custom} onChange={(e) => setCustom(e.target.value)} className={`${fieldClass} min-h-9 flex-1 text-sm`} />
         <Button size="sm" type="submit" disabled={!custom}>{c.customSet}</Button>
       </form>
       {!dueDate ? <p className="mt-1.5 text-xs text-muted">{c.needsDate}</p> : null}

@@ -90,7 +90,9 @@ export function inAppText(r: Reminder, items: readonly Item[], c: ReminderCopy, 
 export function outsideText(r: Reminder, items: readonly Item[], c: ReminderCopy, now: Date): ReminderText | null {
   const t = inAppText(r, items, c, now);
   if (!t) return null;
-  return t.sealed ? { title: c.sealedTitle, body: c.sealedBody, sealed: true } : t;
+  // A project's name can itself be sensitive ("Case: J. Smith"): name it outside the app only when it holds a standard card.
+  const hidden = t.sealed || (r.target.kind === "project" && !items.some((i) => projectOf(i) === (r.target as { key: string }).key && !i.sealed));
+  return hidden ? { title: c.sealedTitle, body: c.sealedBody, sealed: true } : t;
 }
 
 export type ReminderCopy = {

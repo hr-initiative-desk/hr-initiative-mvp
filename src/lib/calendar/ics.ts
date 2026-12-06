@@ -24,7 +24,7 @@ const CRLF = "\r\n";
 const encoder = new TextEncoder();
 
 export const escapeText = (s: string) =>
-  s.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r\n|\r|\n/g, "\\n");
+  s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r\n|\r|\n/g, "\\n");
 
 /** Folds at 75 octets, on whole characters. Continuation lines start with one space, which counts. */
 export function fold(line: string): string {

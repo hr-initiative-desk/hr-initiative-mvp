@@ -29,8 +29,8 @@ describe("buildIcs", () => {
       { uid: "bad", title: "No date" },
       { uid: "bad2", title: "Bad date", start: "nope" },
     ], now);
-    expect(t).toContain("X-WR-CALNAME:A\\, B\; C");
-    expect(t).toContain("SUMMARY:Line one\\nLine\\, two\; three");
+    expect(t).toContain("X-WR-CALNAME:A\\, B\\; C");
+    expect(t).toContain("SUMMARY:Line one\\nLine\\, two\\; three");
     expect(t).not.toContain("javascript");
     expect(t.match(/BEGIN:VEVENT/g)).toHaveLength(1);
   });

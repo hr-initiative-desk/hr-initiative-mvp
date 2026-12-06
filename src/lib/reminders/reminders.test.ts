@@ -57,6 +57,12 @@ describe("text", () => {
     expect(t).toEqual({ title: "P", body: "2 open, 2 soon", sealed: false });
     expect(JSON.stringify(t)).not.toContain("Secret");
   });
+  it("a project with only sealed cards is never named outside the app", () => {
+    const only = [item({ id: "z", title: "Hidden", project: "Case J", sealed: true, dueDate: "2026-12-08" })];
+    const out = outsideText(r({ target: { kind: "project", key: "Case J" } }), only, c, now)!;
+    expect(JSON.stringify(out)).not.toContain("Case J");
+    expect(outsideText(r({ target: { kind: "project", key: "P" } }), items, c, now)!.title).toBe("P");
+  });
   it("is null when the card is no longer readable", () => {
     expect(inAppText(r({ target: { kind: "card", id: "gone" } }), items, c, now)).toBeNull();
   });
