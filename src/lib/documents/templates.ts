@@ -1,11 +1,11 @@
-// The three document types the desk can draft, as data. Generic and fictional: no client names, brands or clauses tied to anyone.
+// The document types the desk can draft, as data. Generic and fictional: no client names, brands or clauses tied to anyone.
 // A template is a list of blocks; each block's text holds {{field}} slots. The preview, the print sheet and the .docx all render
 // the same blocks, so what a person approves is exactly what downloads.
 
-export type DocType = "offer_letter" | "policy_ack" | "status_report";
-export const DOC_TYPES: DocType[] = ["offer_letter", "policy_ack", "status_report"];
-/** Types drafted from one card. The status report is drafted from the whole shareable board. */
-export const CARD_TYPES = ["offer_letter", "policy_ack"] as const;
+export type DocType = "offer_letter" | "policy_ack" | "policy_update" | "announcement" | "work_brief" | "status_report";
+export const DOC_TYPES: DocType[] = ["offer_letter", "policy_ack", "policy_update", "announcement", "work_brief", "status_report"];
+/** Types drafted from one card. The status report is drafted from the whole shareable board. Which ones fit a card: ./suggest.ts. */
+export const CARD_TYPES = ["offer_letter", "policy_ack", "policy_update", "announcement", "work_brief"] as const;
 export type CardDocType = (typeof CARD_TYPES)[number];
 
 /** Where a value may come from. "you" is typed by a person; the rest are the card's own fields. */
@@ -102,6 +102,88 @@ const POLICY: Template = {
   ],
 };
 
+// The three below copy one phrase of the card's own detail or notes into "what changes" / "the details" / "background", word for
+// word (the grounding check holds it to that, like every other value). The desk never summarizes or rewrites the work.
+const COPIED = "Copied word for word from the card's detail or notes. Edit it into your own words before you approve.";
+const AUDIENCE: FieldDef = { key: "audience", label: "Who it is for", required: false, from: ["quote", "detail", "title"], hint: "For example all managers." };
+
+const UPDATE: Template = {
+  type: "policy_update",
+  name: "Policy update memo",
+  legal: false,
+  fields: [
+    { key: "section", label: "Section or policy", required: true, from: ["title", "quote", "detail", "project"] },
+    { key: "change", label: "What changes", required: true, from: ["detail", "quote"], kind: "long", hint: COPIED },
+    AUDIENCE,
+    { key: "effective_date", label: "Effective date", required: false, from: ["quote", "detail"], kind: "date", cue: /\b(effective|takes effect|starts? applying|in force)/i },
+    { key: "target", label: "Update finished by", required: false, from: ["due"], kind: "date", hint: "The card's due date." },
+    { key: "owner", label: "From", required: true, from: ["owner"] },
+    { key: "company", label: "Company name", required: true, from: [], remember: true, hint: "Typed once, then remembered in this browser." },
+  ],
+  blocks: [
+    { kind: "meta", text: "{{company}}  |  {{today}}" },
+    { kind: "title", text: "Update: {{section}}" },
+    { kind: "p", text: "To: {{audience}}", when: "audience" },
+    { kind: "p", text: "From: {{owner}}" },
+    { kind: "h", text: "What changes" },
+    { kind: "p", text: "{{change}}" },
+    { kind: "p", text: "Effective date: {{effective_date}}.", when: "effective_date" },
+    { kind: "p", text: "The updated section will be ready by {{target}}.", when: "target" },
+    { kind: "h", text: "What to do" },
+    { kind: "p", text: "Read the updated {{section}} when it is shared. If anything is unclear, ask {{owner}}." },
+  ],
+};
+
+const ANNOUNCE: Template = {
+  type: "announcement",
+  name: "Team announcement",
+  legal: false,
+  fields: [
+    { key: "headline", label: "Headline", required: true, from: ["title"] },
+    { key: "what", label: "The details", required: true, from: ["detail", "quote"], kind: "long", hint: COPIED },
+    AUDIENCE,
+    { key: "act_by", label: "Act by", required: false, from: ["quote", "detail"], kind: "date", cue: /\b(by|before|deadline|until|closes?)\s*$/i },
+    { key: "contact", label: "Questions go to", required: true, from: ["owner"] },
+    { key: "company", label: "Company name", required: true, from: [], remember: true, hint: "Typed once, then remembered in this browser." },
+  ],
+  blocks: [
+    { kind: "meta", text: "{{company}}  |  {{today}}" },
+    { kind: "title", text: "{{headline}}" },
+    { kind: "p", text: "To: {{audience}}", when: "audience" },
+    { kind: "h", text: "What you need to know" },
+    { kind: "p", text: "{{what}}" },
+    { kind: "p", text: "Please act by {{act_by}}.", when: "act_by" },
+    { kind: "p", text: "Questions go to {{contact}}." },
+  ],
+};
+
+const BRIEF: Template = {
+  type: "work_brief",
+  name: "One page brief",
+  legal: false,
+  fields: [
+    { key: "work", label: "The work", required: true, from: ["title"] },
+    { key: "project", label: "Project", required: false, from: ["project"] },
+    { key: "owner", label: "Owner", required: true, from: ["owner"] },
+    { key: "due", label: "Due date", required: false, from: ["due"], kind: "date" },
+    { key: "context", label: "Background", required: true, from: ["detail", "quote"], kind: "long", hint: COPIED },
+    { key: "next", label: "Next step", required: false, from: [], kind: "long", hint: "Typed by you." },
+  ],
+  blocks: [
+    { kind: "meta", text: "{{today}}" },
+    { kind: "title", text: "Brief: {{work}}" },
+    { kind: "p", text: "Project: {{project}}.", when: "project" },
+    { kind: "p", text: "Owner: {{owner}}." },
+    { kind: "p", text: "Due: {{due}}.", when: "due" },
+    { kind: "h", text: "Background" },
+    { kind: "p", text: "{{context}}" },
+    { kind: "h", text: "Next step" },
+    { kind: "p", text: "{{next}}", when: "next" },
+    { kind: "p", text: "To be agreed with {{owner}}.", unless: "next" },
+    { kind: "note", text: "Drafted from one card on the shared board. It is about the work, not about any person." },
+  ],
+};
+
 const REPORT: Template = {
   type: "status_report",
   name: "Weekly status report",
@@ -117,7 +199,9 @@ const REPORT: Template = {
   ],
 };
 
-export const TEMPLATES: Record<DocType, Template> = { offer_letter: OFFER, policy_ack: POLICY, status_report: REPORT };
+export const TEMPLATES: Record<DocType, Template> = {
+  offer_letter: OFFER, policy_ack: POLICY, policy_update: UPDATE, announcement: ANNOUNCE, work_brief: BRIEF, status_report: REPORT,
+};
 export const LEGAL_NOTE = "Not legal advice. A person must review this letter, and the law where the person will work, before it is sent.";
 
 /** Fields the AI is allowed to fill for a type (a field with no sources is always typed by a person). */

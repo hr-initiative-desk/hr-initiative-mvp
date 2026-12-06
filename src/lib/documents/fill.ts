@@ -19,6 +19,8 @@ export type Fields = Record<string, Filled>;
 export type Proposed = { key: string; value: string; source: string };
 
 const MAX_VALUE = 160;
+/** A "long" slot (what changes, the details, background) may hold one copied passage. */
+const MAX_LONG = 400;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Trips the net anywhere in the card's words. Fails closed. */
@@ -66,7 +68,7 @@ export function grounded(type: DocType, key: string, value: string, source: stri
   if (!def || !def.from.length) return null;
   if (!(def.from as string[]).includes(source)) return null;
   const v = tidy(value ?? "");
-  if (!v || v.length > MAX_VALUE) return null;
+  if (!v || v.length > (def.kind === "long" ? MAX_LONG : MAX_VALUE)) return null;
   const s = src[source as SourceKey];
   if (!s) return null;
   let out: string;
@@ -98,7 +100,8 @@ const MONTH = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|Jul
 const DATE = `(${MONTH} \\d{1,2}(?:st|nd|rd|th)?(?:,? \\d{4})?)`;
 const NAME = "([A-Z][a-z'’]+(?: [A-Z][a-z'’]+){1,2})";
 const ROLE_WORDS = "([A-Za-z][A-Za-z ]{1,50}?)";
-const LEAD = /^(?:the|a|an|of|to|for|on|our|new|updated|refreshed|read|legal|draft|final|finish|send|share|publish|roll|out)\s+/i;
+const LEAD = /^(?:the|a|an|of|to|for|on|our|new|updated|refreshed|read|legal|draft|final|finish|send|share|publish|roll|out|update|revise|rewrite|refresh|review|fix)\s+/i;
+const AUDIENCE_RE = /\b((?:all|every) (?:[a-z]+ ){0,2}(?:managers|employees|staff|team members|people|recruiters|new hires|travelers|leads|interviewers|team))\b/i;
 
 type Rule = { key: string; re: RegExp; srcs: SourceKey[] };
 const RULES: Record<CardDocType, Rule[]> = {
@@ -117,7 +120,27 @@ const RULES: Record<CardDocType, Rule[]> = {
     { key: "ack_by", re: new RegExp(`\\b(?:acknowledg\\w*|sign\\w*|sign off) by ${DATE}`, "i"), srcs: ["quote", "detail"] },
     { key: "contact", re: new RegExp(`\\bquestions (?:go )?to ${NAME}`), srcs: ["quote", "detail"] },
   ],
+  policy_update: [
+    { key: "section", re: /\b((?:[A-Za-z&]+ ){0,4}(?:section|policy|policies|handbook|guidelines?|procedure|process|code of conduct))\b/i, srcs: ["title", "quote", "detail", "project"] },
+    { key: "audience", re: AUDIENCE_RE, srcs: ["quote", "detail", "title"] },
+    { key: "effective_date", re: new RegExp(`\\beffective (?:on |from |as of )?${DATE}`, "i"), srcs: ["quote", "detail"] },
+  ],
+  announcement: [
+    { key: "audience", re: AUDIENCE_RE, srcs: ["quote", "detail", "title"] },
+    { key: "act_by", re: new RegExp(`\\b(?:by|before|deadline|until|closes?) ${DATE}`, "i"), srcs: ["quote", "detail"] },
+  ],
+  work_brief: [],
 };
+
+/** The first sentence of a text, cut at a word under the long slot's limit: still the card's own words, so it passes `grounded`. */
+export function firstPassage(text: string): string {
+  const t = text.replace(/\s+/g, " ").trim();
+  if (!t) return "";
+  const end = t.search(/[.!?](\s|$)/);
+  let v = end >= 0 ? t.slice(0, end) : t;
+  if (v.length > MAX_LONG) v = v.slice(0, MAX_LONG).replace(/\s+\S*$/, "");
+  return v.trim();
+}
 
 const trimLead = (s: string) => { let v = s.trim(); for (let i = 0; i < 6 && LEAD.test(v); i++) v = v.replace(LEAD, ""); return v; };
 
@@ -129,12 +152,32 @@ export function localProposals(type: CardDocType, src: Sources): Proposed[] {
       const m = src[s]?.match(r.re);
       if (!m) continue;
       let v = m[1];
-      if (r.key === "policy" || r.key === "role") v = trimLead(v);
+      if (r.key === "policy" || r.key === "role" || r.key === "section") v = trimLead(v);
       if (v) { out.push({ key: r.key, value: v, source: s }); break; }
     }
   }
   // The person sending an offer is the card's owner, when the card names one.
   if (type === "offer_letter" && src.owner && /\boffer\b/i.test(`${src.title} ${src.quote}`)) out.push({ key: "sender", value: src.owner, source: "owner" });
+  // Memos, announcements and briefs are about the card itself: its owner, title, project and date are the card's own fields, and the
+  // passage is the first sentence of the detail (or the notes) as written.
+  const passage = (key: string) => { for (const s of ["detail", "quote"] as const) { const v = firstPassage(src[s]); if (v) { out.push({ key, value: v, source: s }); return; } } };
+  if (type === "policy_update") {
+    passage("change");
+    if (src.due) out.push({ key: "target", value: src.due, source: "due" });
+    if (src.owner) out.push({ key: "owner", value: src.owner, source: "owner" });
+  }
+  if (type === "announcement") {
+    if (src.title) out.push({ key: "headline", value: src.title, source: "title" });
+    passage("what");
+    if (src.owner) out.push({ key: "contact", value: src.owner, source: "owner" });
+  }
+  if (type === "work_brief") {
+    if (src.title) out.push({ key: "work", value: src.title, source: "title" });
+    if (src.project) out.push({ key: "project", value: src.project, source: "project" });
+    if (src.owner) out.push({ key: "owner", value: src.owner, source: "owner" });
+    if (src.due) out.push({ key: "due", value: src.due, source: "due" });
+    passage("context");
+  }
   return out;
 }
 

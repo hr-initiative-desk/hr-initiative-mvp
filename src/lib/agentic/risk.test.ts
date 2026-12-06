@@ -14,8 +14,8 @@ describe("the approval heat map", () => {
   it("bands each known action as the docs say", () => {
     const want: Record<Action, Band> = {
       fillField: "minimal", draftFollowUp: "minimal",
-      approveStatedCard: "low", agentStep: "low",
-      approveFilledCard: "medium", approveMany: "medium",
+      approveStatedCard: "low", agentStep: "low", approveFollowUp: "low",
+      approveFilledCard: "medium", approveMany: "medium", approveEditedFollowUp: "medium", draftDocument: "medium",
       approvePersonCard: "high", approveDoubtfulCard: "high", connectApp: "high",
       approveSealedCard: "critical", shareSealed: "critical", sendMessage: "critical", scheduleBrief: "critical",
     };
@@ -35,6 +35,15 @@ describe("the approval heat map", () => {
     expect(gate("lineup", b)).toBe("auto");
     expect(gate("fill", b)).toBe("batch");
     expect(gate("suggest", b)).toBe("batch");
+  });
+
+  it("approves follow-up drafts by itself only at Line up, and never sends one", () => {
+    for (const a of ["approveFollowUp", "approveEditedFollowUp", "draftDocument"] as const) {
+      expect(gate("lineup", band(ACTIONS[a])), a).toBe("auto");
+      expect(gate("fill", band(ACTIONS[a])), a).toBe("batch");
+      expect(gate("suggest", band(ACTIONS[a])), a).toBe("batch");
+    }
+    expect(gate("lineup", band(ACTIONS.sendMessage))).toBe("one");
   });
 
   it("runs nothing by itself at Suggest", () => {

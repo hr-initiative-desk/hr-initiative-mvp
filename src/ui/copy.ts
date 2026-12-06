@@ -696,7 +696,7 @@ export const copy = {
     escape: "Esc stops me any time.",
     rightNow: "Right now:",
     docChip: "Document studio",
-    docNames: { offer_letter: "offer letter", policy_ack: "policy acknowledgment", status_report: "status report" },
+    docNames: { offer_letter: "offer letter", policy_ack: "policy acknowledgment", policy_update: "policy update memo", announcement: "team announcement", work_brief: "one page brief", status_report: "status report" },
     docPick: (n: string) => `Which card is this ${n} for?`,
     docNoCards: "There is no open shareable card to draft from yet. Approve some work first.",
     docOpened: (n: string, card: string | null) => (card ? `Drafting the ${n} for "${card}".` : `Drafting the ${n}.`),
