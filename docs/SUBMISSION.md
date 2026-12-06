@@ -11,7 +11,7 @@ Deadline: Sun Dec 6, 10:00 AM ET. Team target: submit by 9:30 AM ET.
 | Live demo (open, no sign in) | https://hr-initiative-mvp.vercel.app/?demo=1 | Live |
 | Code | https://github.com/hr-initiative-desk/hr-initiative-mvp | Public |
 | Loom walkthrough, 2 min 3 s | https://www.loom.com/share/a5f90f8d7ad84fafa8c90112b0fed9c1 | Recorded Sat Dec 5 on the live demo, AI narration |
-| Deck, 8 slides | [Deck link] | Final Sat night |
+| Deck, 8 slides | https://docs.google.com/presentation/d/1SQxb4uNz1HPSFjCTtLstcqkKGM50Qs7L2axXxb0A8j0/edit?usp=sharing | PDF copy in `docs/deck/`, exported Sat Dec 5 |
 
 Track: Task Management App.
 
@@ -56,7 +56,7 @@ Around that flow:
 
 ## How we built it
 
-Next.js on Vercel, Convex for live data and the sealed rule in every query, Clerk for sign in with an open guest demo, OpenAI reading on the live demo (Anthropic Claude works too when a key is set, with a free built-in reader as the fallback), ElevenLabs for the desk voice, Granola and Tactiq over MCP, and LiveKit for the live audio room (live for signed-in users). Safety rules were written as tests first. Every feature got a fresh code review. 803 tests passing on Dec 5 [update at freeze], 0 accessibility violations across 52 axe scans, an eval runner with a CI ratchet, and the 60 check demo flow runs end to end at laptop and phone width.
+Next.js on Vercel, Convex for live data and the sealed rule in every query, Clerk for sign in with an open guest demo, OpenAI reading on the live demo (Anthropic Claude works too when a key is set, with a free built-in reader as the fallback), ElevenLabs for the desk voice, Granola and Tactiq over MCP, and LiveKit for the live audio room (live for signed-in users). Safety rules were written as tests first. Every feature got a fresh code review. 1631 tests passing on Sat Dec 5 (CI on PR 186), 0 accessibility violations across 108 axe scans of every page and state, light and dark, laptop and phone, an eval runner with a CI ratchet, and the 60 check demo flow runs end to end at laptop and phone width.
 
 ## How judges should test it
 
