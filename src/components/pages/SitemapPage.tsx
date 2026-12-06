@@ -79,9 +79,9 @@ export default function SitemapPage() {
                   <IconTile icon={look.icon} hue={look.hue} />{g.title}
                 </h2>
                 <p className="mb-2 mt-1 text-sm text-muted">{g.blurb}</p>
-                <ul className="stagger flex flex-col">
+                <ul data-row-list className="stagger">
                   {g.pages.map((p) => (
-                    <li key={p.path} className="border-t border-line first:border-t-0">
+                    <li key={p.path} className="border-t border-line pt-1 first:border-t-0 first:pt-0">
                       <Link href={p.path} className="map-link group -mx-2 flex min-h-11 items-start gap-3 rounded-lg px-2 py-2.5 no-underline transition-colors duration-150 hover:bg-stone focus-visible:bg-stone">
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
