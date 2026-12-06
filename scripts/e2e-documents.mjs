@@ -24,6 +24,10 @@ async function run(browser, width) {
   await page.goto(`${BASE}/?demo=1`, { waitUntil: "networkidle" });
   await page.locator("#docs-title").waitFor({ timeout: 30_000 });
   await page.evaluate(() => localStorage.setItem("hrid-tour-seen", "1"));
+  // The offer waits as a proposal in the light demo: say yes to it first, so its card is on the board.
+  await page.goto(`${BASE}/intake`, { waitUntil: "networkidle" });
+  const offerProp = page.getByTestId("proposal").filter({ hasText: "Nina Alvarez" });
+  if (await offerProp.count()) { await offerProp.first().locator('[data-guide="approve"]').first().dispatchEvent("click"); await page.waitForTimeout(1500); }
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.locator("#docs-title").waitFor({ timeout: 30_000 });
   const panel = page.locator("#documents");
@@ -59,6 +63,7 @@ async function run(browser, width) {
   await paper.locator("[data-slot=pay]").first().click();
   check(`${tag}: clicking a blank on the page focuses its field`, await dlg.locator("#docf-pay").evaluate((e) => e === document.activeElement));
   await dlg.locator("#docf-pay").fill("$28 an hour");
+  check(`${tag}: the demo company fills the letter, so it is never blank`, (await dlg.locator("#docf-company").inputValue()) === "Outskill International", await dlg.locator("#docf-company").inputValue());
   await dlg.locator("#docf-company").fill("Northwind Outfitters");
   check(`${tag}: typed values are marked as yours`, (await dlg.locator("[data-field=pay]").innerText()).includes("Typed by you"));
   check(`${tag}: approve turns on once required fields are filled`, await approve.isEnabled());
@@ -75,7 +80,7 @@ async function run(browser, width) {
   const text = xml.replace(/<[^>]+>/g, "");
   check(`${tag}: the .docx holds the approved values`, /Nina Alvarez/.test(text) && /\$28 an hour/.test(text) && /Northwind Outfitters/.test(text), dl.suggestedFilename());
   check(`${tag}: the approved .docx has no DRAFT mark in its name`, !/DRAFT/.test(dl.suggestedFilename()));
-  check(`${tag}: the approved .docx prints no placeholder for a blank optional field`, !/\[Work location\]|\[Reply by\]/.test(text) && /return this letter\. We look forward/.test(text));
+  check(`${tag}: the approved .docx prints no placeholder for a blank optional field`, !/\[Work location\]|\[Reply by\]/.test(text) && /return this letter\. If you have any questions/.test(text));
   await dlg.getByRole("button", { name: "Close document" }).click();
   const row = panel.getByRole("button", { name: /Open Offer letter: Nina Alvarez/ });
   check(`${tag}: the approved letter is listed on Today`, (await row.count()) === 1 && /Approved/.test(await row.innerText()));
@@ -85,7 +90,7 @@ async function run(browser, width) {
   await paper.waitFor({ timeout: 10_000 });
   await page.waitForTimeout(900);
   const rep = await paper.innerText();
-  check(`${tag}: the status report remembers the company name`, rep.includes("Northwind Outfitters"));
+  check(`${tag}: the status report prints the desk's company name`, rep.includes("Outskill International"));
   check(`${tag}: the status report names no sealed card`, !SEALED.test(rep));
   const people = ["Sam Okafor", "Dana Reyes", "Jordan Kim", "Maya Chen", "Priya Shah", "Ravi Patel", "Elena Park"];
   check(`${tag}: the status report names no person`, !people.some((p) => rep.includes(p)));
@@ -101,13 +106,70 @@ async function run(browser, width) {
   await page.waitForTimeout(300);
   await page.keyboard.press("Enter");
   const drawer = page.locator("dialog.drawer");
-  await drawer.getByRole("button", { name: "Draft policy acknowledgment" }).click();
+  await drawer.getByRole("button", { name: "Draft policy" }).click();
   await paper.waitFor({ timeout: 40_000 });
   await page.waitForTimeout(900);
-  check(`${tag}: a policy card fills the policy name`, /remote work policy/i.test(await val("policy")), await val("policy"));
-  check(`${tag}: the policy summary is left for a person`, (await val("summary")) === "");
+  check(`${tag}: a policy card fills the policy name`, /remote work/i.test(await val("policy")), await val("policy"));
+  check(`${tag}: a remote work policy uses the remote work template, so no rule is asked for`, /remote and hybrid work template/i.test(await dlg.locator("[data-testid=doc-topic]").innerText()) && (await dlg.locator("#docf-rule").count()) === 0);
+  const policyText = await paper.innerText();
+  check(`${tag}: the policy is a full document: numbered sections, its rules, a revision history and a signature block`,
+    /1\.\s*Purpose/.test(policyText) && /Core hours/i.test(policyText) && /Revision history/i.test(policyText) && /Acknowledgment/i.test(policyText), policyText.length + " chars");
+  check(`${tag}: it says it runs to several pages`, /About [3-9] pages/.test(await dlg.locator("[data-testid=doc-pages]").innerText()), await dlg.locator("[data-testid=doc-pages]").innerText());
   await shot(page, "doc-policy", width);
   await dlg.getByRole("button", { name: "Close document" }).click();
+
+  // Only real documents are offered (Mo, Dec 6): a policy section card gets a policy, never an offer letter.
+  const travel = "Update the travel and expense section";
+  await page.keyboard.press("Escape");
+  await drawer.waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  const cardsNow = await page.locator("[data-testid=doc-card] option").allInnerTexts();
+  // Only cards that make a document are listed, grouped by what they need; no fallback, no message work (Mo, Dec 6).
+  const groups = await page.locator("[data-testid=doc-card] optgroup").evaluateAll((gs) => gs.map((g) => g.getAttribute("label")));
+  check(`${tag}: the card list is grouped by document type`, groups.length >= 4 && groups.includes("Policies") && groups.includes("Procedures (SOPs)") && groups.includes("Checklists"), groups.join(", "));
+  const listed = cardsNow.filter((t) => t !== "Pick a card");
+  check(`${tag}: no listed card is a message, a booking or a chore`, listed.length >= 12 && !listed.filter((t) => !/^Send the offer to /.test(t)).some((t) => /^(Send|Book|Post|Order|Set up|Find|Make sure|Email|Remind|Schedule)\b/.test(t)), listed.join(" | "));
+  const under = async (label) => page.locator(`[data-testid=doc-card] optgroup[label="${label}"] option`).allInnerTexts();
+  check(`${tag}: each card sits under the document it needs`, (await under("Policies")).includes("Write the dependent eligibility policy") && (await under("Procedures (SOPs)")).includes("Write the IT access request SOP") && (await under("Checklists")).includes("Write the equipment checklist for the four January starts") && (await under("FAQs")).includes("Write the candidate experience FAQ"), groups.join(", "));
+  const access = "Write the IT access request SOP";
+  if (cardsNow.includes(access)) {
+    await page.locator("[data-testid=doc-card]").selectOption({ label: access });
+    check(`${tag}: an SOP card is offered an SOP first`, (await page.locator("[data-testid=doc-type] option").first().innerText()) === "Standard operating procedure");
+    await panel.getByRole("button", { name: "Draft it" }).click();
+    await paper.waitFor({ timeout: 40_000 });
+    await page.waitForTimeout(900);
+    check(`${tag}: the access SOP uses the system access template`, /system access template/i.test(await dlg.locator("[data-testid=doc-topic]").innerText()), await dlg.locator("[data-testid=doc-topic]").innerText());
+    await shot(page, "doc-access-sop", width);
+    await dlg.getByRole("button", { name: "Close document" }).click();
+  } else check(`${tag}: the access SOP card is on the demo board`, false);
+  if (cardsNow.includes(travel)) {
+    await page.locator("[data-testid=doc-card]").selectOption({ label: travel });
+    const types = await page.locator("[data-testid=doc-type] option").allInnerTexts();
+    check(`${tag}: a policy section card is offered a policy and nothing irrelevant`, types[0] === "Policy" && !types.some((t) => /Offer letter|announcement|brief|memo/i.test(t)), types.join(", "));
+    await panel.getByRole("button", { name: "Draft it" }).click();
+    await paper.waitFor({ timeout: 40_000 });
+    await page.waitForTimeout(900);
+    check(`${tag}: the policy names the subject and its owner from the card`, /travel and expense/i.test(await val("policy")) && (await val("owner")) === "Priya Shah", `${await val("policy")} | ${await val("owner")}`);
+    check(`${tag}: the travel policy carries real travel rules`, /Approval before travel/.test(await paper.innerText()));
+    await shot(page, "doc-travel-policy", width);
+    await dlg.getByRole("button", { name: "Close document" }).click();
+  } else check(`${tag}: the travel card is on the demo board`, false);
+
+  // A confidentiality agreement: the other party and the governing law are always typed by a person.
+  const nda = "Draft the confidentiality agreement for the contract recruiters";
+  if (cardsNow.includes(nda)) {
+    await page.locator("[data-testid=doc-card]").selectOption({ label: nda });
+    check(`${tag}: the agreement card is offered a confidentiality agreement first`, (await page.locator("[data-testid=doc-type] option").first().innerText()) === "Confidentiality agreement");
+    await panel.getByRole("button", { name: "Draft it" }).click();
+    await paper.waitFor({ timeout: 40_000 });
+    await page.waitForTimeout(900);
+    const t = await paper.innerText();
+    check(`${tag}: the agreement names the work from the card and leaves the party and the law blank`, (await val("work")) === "contract recruiters" && (await val("party")) === "" && (await val("law")) === "", `${await val("work")}`);
+    check(`${tag}: the agreement has numbered clauses, recruiting examples and two signature blocks`, /1\.1/.test(t) && /Candidate profiles/i.test(t) && /For the Company/i.test(t) && /Recipient/i.test(t));
+    await shot(page, "doc-agreement", width);
+    const v3 = await axe(page);
+    check(`${tag}: axe finds no violations in the agreement`, v3.length === 0, v3.join(" | "));
+    await dlg.getByRole("button", { name: "Close document" }).click();
+  } else check(`${tag}: the agreement card is on the demo board`, false);
 
   check(`${tag}: no page errors`, errors.length === 0, errors.join(" | "));
   await ctx.close();

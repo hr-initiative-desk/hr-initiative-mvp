@@ -1,5 +1,6 @@
 // R-Tier 1 contract for every data adapter (docs/contracts/sealed-lane.md, enforced in code for adapters without row level security).
-import type { Item, ItemEvent, ItemStatus, Meeting, Profile, StoredProposal, UserId, Workspace } from "./types";
+import type { ProjectInfoInput } from "./projectInfo";
+import type { Goal, Item, ItemEvent, ItemStatus, Meeting, Profile, ProjectInfo, StoredProposal, UserId, Workspace } from "./types";
 import type { Proposal } from "@/lib/extraction/postpass";
 
 /**
@@ -69,8 +70,52 @@ export interface Repo {
   listProfiles(actor: UserId, workspaceId: string): Promise<Profile[]>;
   setProfiles(actor: UserId, workspaceId: string, profiles: Profile[]): Promise<Profile[]>;
   upsertProfile(actor: UserId, workspaceId: string, profile: Profile): Promise<Profile[]>;
+  /** R23 "This is me" (Dec 5): a member ties a name on the cards to their own account (claim) or lets go of it (claim false).
+   *  The name must be an unlinked profile or an owner on an unsealed card of this desk (else AccessDenied), so a claim never
+   *  reveals a sealed card. A profile linked to someone else: Conflict (an owner moves it with upsertProfile). Letting go of a
+   *  name that is not yours: AccessDenied. Creates a bare profile (no title, areas or date) when none exists. Gives no extra
+   *  read access: it only says which cards are "yours". Returns the desk's profiles. */
+  claimProfile(actor: UserId, workspaceId: string, name: string, claim: boolean): Promise<Profile[]>;
   /** R20 Insights (PRD 13.1): owners only (members and non-members: AccessDenied). One row per meeting that has at least one
    *  approved card that is standard now, every creator's, with only { at: createdAt, firstApprovedAt }. A meeting whose cards are
    *  all sealed or unapproved gets no row, so neither its existence nor its time reaches the owner. No title, notes, creator or id. */
   meetingStats(actor: UserId, workspaceId: string): Promise<{ at: string; firstApprovedAt: string | null }[]>;
+  /** R21 Due dates (Mo, Dec 5: a suggested deadline is applied only by a person's tap, and can be undone).
+   *  setDue: anyone who can read a card may set or clear its due date (same reach as move, R10); others get NotFound.
+   *  The date must be a real calendar day as YYYY-MM-DD, or null to clear; anything else: AccessDenied. Setting the current
+   *  value returns the item and writes no event; otherwise exactly one "due" event with before {dueDate} and after {dueDate},
+   *  which undoEvent reverses (R9, R15). */
+  setDue(actor: UserId, itemId: string, dueDate: string | null): Promise<Item>;
+  /** R22 Goal dates: one critical date per named project, set by a desk owner (the project manager).
+   *  listGoals: members get the desk's goals sorted by project name ([] for non-members). setGoal: owners only (members:
+   *  AccessDenied; non-members: AccessDenied or NotFound). The project name is cleaned by projectName (R16); a blank or
+   *  flagged name: AccessDenied. A date must be a real YYYY-MM-DD day; null removes the goal. At most MAX_GOALS per desk
+   *  (one more: AccessDenied). An archived Convex desk throws Conflict. Returns the new list. A goal is about a project,
+   *  never a person: it has no owner, score or note. */
+  listGoals(actor: UserId, workspaceId: string): Promise<Goal[]>;
+  /** The company the desk works for (Mo, Dec 6), printed on every document. getCompany: members get it ("" when none is set,
+   *  or for non-members). setCompany: owners only (members: AccessDenied); the name is cleaned by companyName, and a blank or
+   *  over-long name is AccessDenied. Returns the saved name. */
+  getCompany(actor: UserId, workspaceId: string): Promise<string>;
+  setCompany(actor: UserId, workspaceId: string, name: string): Promise<string>;
+  setGoal(actor: UserId, workspaceId: string, project: string, date: string | null): Promise<Goal[]>;
+  /** R27 Project basics (Mo, Dec 6). Everything here writes history or can be put back, and respects roles:
+   *  setItemProject: the card's creator or a desk owner moves a readable card to another project (or none, with null); anyone
+   *  else: AccessDenied; a card they cannot read: NotFound. The name is cleaned like R16 (blank: none; flagged or longer than
+   *  80 characters: AccessDenied). One "project" event with before {project} and after {project}, which undoEvent reverses;
+   *  the same project writes nothing.
+   *  setOwner: the card's creator or a desk owner sets or clears the card's owner name (at most 80 characters, with a letter,
+   *  else AccessDenied). One "owner" event with before {ownerName} and after {ownerName}, undoable; the same name writes nothing.
+   *  listProjectInfo: members get the desk's project status, note and lead ([] for non-members).
+   *  setProjectInfo: owners only (members AccessDenied, non-members AccessDenied or NotFound). Status is one of
+   *  PROJECT_STATUSES; the note (at most 160 characters) is refused when the sensitivity net flags it, since everyone reads it.
+   *  null removes the info. An archived Convex desk throws Conflict. Returns the new list.
+   *  renameProject: owners only. Renames the project on every card and meeting of the desk that carries it (sealed ones
+   *  too: only the label changes, nothing is revealed), and on its goal date and info. A new name that is another project
+   *  already: Conflict, changing nothing. Returns the new name. Undo is a rename back. */
+  setItemProject(actor: UserId, itemId: string, project: string | null): Promise<Item>;
+  setOwner(actor: UserId, itemId: string, ownerName: string | null): Promise<Item>;
+  listProjectInfo(actor: UserId, workspaceId: string): Promise<ProjectInfo[]>;
+  setProjectInfo(actor: UserId, workspaceId: string, project: string, info: ProjectInfoInput | null): Promise<ProjectInfo[]>;
+  renameProject(actor: UserId, workspaceId: string, from: string, to: string): Promise<string>;
 }

@@ -1,5 +1,8 @@
 // Server only. Tidies dictated lines with the reader the server picked. Same keys as extraction; same rule that the output is a proposal.
 import "server-only";
+import { recordAnthropic, recordOpenAi } from "./meter";
+import { effortFor } from "./models";
+import { pickModel } from "@/lib/ai/modelScope";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
@@ -7,7 +10,8 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { Polished, buildPolishMessage, checkPolished, type PolishRow } from "@/lib/room/polish";
 
-export const POLISH_MODEL = "claude-sonnet-5-5";
+/** Haiku by default; AI_MODEL_POLISH overrides it (see @/lib/ai/models). */
+export const POLISH_MODEL = () => pickModel("polish");
 type Paid = "claude" | "openai";
 export type PolishOutcome = { ok: true; rows: PolishRow[] } | { ok: false; code: "refused" | "invalid" | "no_answer" };
 
@@ -15,14 +19,15 @@ async function ask(reader: Paid, system: string, user: string, env: Record<strin
   if (reader === "claude") {
     const msg = await new Anthropic().beta.messages.parse(
       {
-        model: POLISH_MODEL,
+        model: POLISH_MODEL(),
         max_tokens: 8000,
-        output_config: { format: betaZodOutputFormat(Polished) },
+        output_config: { effort: effortFor("polish"), format: betaZodOutputFormat(Polished) },
         system,
         messages: [{ role: "user", content: user }],
       },
       { timeout: 30_000, maxRetries: 0 },
     );
+    recordAnthropic(msg.model ?? POLISH_MODEL(), msg.usage);
     return msg.stop_reason === "refusal" ? { stop: "refusal", output: null } : { stop: "ok", output: msg.parsed_output };
   }
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -36,7 +41,8 @@ async function ask(reader: Paid, system: string, user: string, env: Record<strin
     }),
   });
   if (!res.ok) throw new Error(`OpenAI ${res.status}`);
-  const body = (await res.json()) as { choices?: { message?: { content?: string | null; refusal?: string | null } }[] };
+  const body = (await res.json()) as { choices?: { message?: { content?: string | null; refusal?: string | null } }[]; usage?: Parameters<typeof recordOpenAi>[1] };
+  recordOpenAi(env.OPENAI_MODEL, body.usage);
   const msg = body.choices?.[0]?.message;
   if (msg?.refusal) return { stop: "refusal", output: null };
   let output: unknown = null;

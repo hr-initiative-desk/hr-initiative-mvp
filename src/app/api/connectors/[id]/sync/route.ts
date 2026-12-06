@@ -2,7 +2,7 @@
 // what gets read:
 //   { since, skip }  -> lists new meetings (titles and dates only, nothing is read)
 //   { refs }         -> reads the meetings the person picked (at most 5 per call)
-// The desk then reads each picked meeting into proposals the usual way: nothing reaches the board without a yes.
+// The desk then reads each picked meeting into proposals the usual way. Notes from another app count as doubt on the heat map, so they always wait for a person.
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { CONNECTORS, isConnectorId, type SyncedMeeting } from "@/lib/connectors/registry";

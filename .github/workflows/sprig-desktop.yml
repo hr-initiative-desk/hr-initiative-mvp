@@ -1,0 +1,79 @@
+# Builds the Sprig desktop app (desktop/sprig-app, Tauri 2) for Windows, Mac (Apple silicon and Intel) and Linux, and
+# attaches the installers to the public release "sprig-v<version>". The /sprig page links that release.
+# Unsigned on purpose (code signing costs money; Mo's call): Mac asks the person to allow it once in
+# System Settings, Privacy and Security; Windows SmartScreen shows More info, Run anyway.
+name: Sprig desktop app
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "desktop/sprig-app/**"
+      - ".github/workflows/sprig-desktop.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sprig-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.r.outputs.id }}
+      tag: ${{ steps.r.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: r
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(node -p "require('./desktop/sprig-app/src-tauri/tauri.conf.json').version")
+          tag="sprig-v$v"
+          if ! gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" >/dev/null 2>&1; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$tag" -f target_commitish="$GITHUB_SHA" \
+              -f name="Sprig desktop app $v" -F prerelease=false -F draft=false \
+              -f body="$(cat desktop/sprig-app/RELEASE.md)" >/dev/null
+          fi
+          echo "id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq .id)" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            args: --target universal-apple-darwin
+          - os: windows-latest
+            args: ""
+          - os: ubuntu-22.04
+            args: ""
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/sprig-app/src-tauri -> target
+      - run: npm ci
+        working-directory: desktop/sprig-app
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: desktop/sprig-app
+          releaseId: ${{ needs.release.outputs.id }}
+          args: ${{ matrix.args }}

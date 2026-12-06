@@ -5,10 +5,15 @@
 // Only shareable cards are listed; a sealed card is only counted in one line for a viewer who can already read it.
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Clock, KanbanSquare, ListChecks, Lock, TriangleAlert, User, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bell, Clock, KanbanSquare, ListChecks, Lock, TriangleAlert, User, Users } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { DeskEmpty } from "@/components/desk/DeskEmpty";
 import { NextStepButton, ProjectDot, projectLabel } from "@/components/desk/Projects";
+import { GoalPanel } from "@/components/desk/Deadlines";
+import { ProjectBasicsPanel } from "@/components/desk/ProjectBasics";
+import { ProjectReminders } from "@/components/desk/Reminders";
+import { reminders as remindCopy } from "@/ui/copy/reminders";
+import { NO_PROJECT } from "@/lib/projects/summary";
 import { useNow } from "@/components/desk/useNow";
 import { paramToKey, projectHref, projectView } from "@/lib/projects/view";
 import type { Item } from "@/lib/data/types";
@@ -92,6 +97,11 @@ export default function ProjectPage() {
           </Panel>
         </div>
         <div className="flex flex-col gap-5">
+          <ProjectBasicsPanel project={key === NO_PROJECT ? null : summary.name} />
+          <GoalPanel project={key === NO_PROJECT ? null : summary.name} />
+          <Panel title={remindCopy.set} icon={Bell} id="project-remind">
+            <ProjectReminders projectKey={key} name={name} />
+          </Panel>
           <Panel title={c.stuckTitle} icon={TriangleAlert} id="project-stuck" meta={v.overdue.length + v.blocked.length ? String(new Set([...v.overdue.map((i) => i.id), ...v.blocked.map((b) => b.item.id)]).size) : undefined}>
             {v.overdue.length + v.blocked.length === 0 ? <DeskEmpty>{c.stuckEmpty}</DeskEmpty> : (
               <ul className="flex flex-col gap-2">

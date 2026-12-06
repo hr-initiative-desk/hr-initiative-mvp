@@ -5,6 +5,8 @@
 // here and again in the browser. Text alone, from anyone, can only ever fill blanks with words it already contains.
 // It writes nothing and sends nothing: the draft lives in the person's browser until they approve it.
 import { NextResponse } from "next/server";
+import { enterModels } from "@/lib/ai/modelScope";
+import { metered } from "@/lib/ai/meter";
 import { z } from "zod";
 import { allow } from "@/lib/rateLimit";
 import { pickReader } from "@/lib/ai/select";
@@ -38,6 +40,7 @@ export async function POST(req: Request) {
 
   let user: string | null = null;
   if (clerkOn) { const { auth } = await import("@clerk/nextjs/server"); user = (await auth()).userId ?? null; }
+  enterModels(req, Boolean(user));
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
   let reader = body.data.local ? "local" as const : pickReader({ signedIn: Boolean(user), env: process.env });
   if (reader !== "local") {
@@ -45,6 +48,6 @@ export async function POST(req: Request) {
     const ok = user ? allow(`documents:${user}`, 8, 60_000) && allow(`documents:day:${user}`, 150, 86_400_000) : allow(`documents:guest:${ip}`, 8, 3_600_000) && allow("documents:guest:all", 120, 86_400_000);
     if (!ok) reader = "local";
   }
-  const out = await fillDocument(type, sourcesOf(card), reader);
-  return NextResponse.json({ ok: true, by: out.by, fields: out.fields, dropped: out.dropped });
+  const { value: out, usage } = await metered(() => fillDocument(type, sourcesOf(card), reader));
+  return NextResponse.json({ ok: true, by: out.by, fields: out.fields, dropped: out.dropped, usage });
 }

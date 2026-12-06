@@ -1,4 +1,4 @@
-// Guide mode check against a running site (default: live). Fakes the speaker and the microphone so it runs headless.
+// Sprig daily (was Guide mode) check against a running site (default: live). Fakes the speaker and the microphone so it runs headless.
 // Turns the guide on, runs tasks end to end, proves the hand never presses Approve or Seal for you, proves nothing
 // spoken carries a sealed category word, and checks the switch remembers its state.
 // Usage: node scripts/e2e-guide.mjs [url] [shotDir]
@@ -17,7 +17,7 @@ const FAKES = () => {
   // Each line "talks" for a realistic time. A line cut off and replaced at once by another (not by a click) is an overlap.
   window.__overlap = 0; let cur = null, tm = 0, cutAt = -1;
   const synth = { speaking: false, getVoices: () => [],
-    cancel() { if (cur) { const u = cur; cur = null; cutAt = performance.now(); clearTimeout(tm); u.onerror && u.onerror({ error: "interrupted" }); } },
+    cancel() { if (cur) { window.__cut = (window.__cut ?? 0) + 1; const u = cur; cur = null; cutAt = performance.now(); clearTimeout(tm); u.onerror && u.onerror({ error: "interrupted" }); } },
     speak(u) {
       if (performance.now() - cutAt < 60 && !/All done/.test(u.text)) window.__overlap += 1;
       cur = u; window.__spoken.push(u.text);
@@ -40,13 +40,14 @@ async function run(browser, width) {
   await page.route("**/api/speak", (r) => (r.request().method() === "GET" ? r.fulfill({ json: { voice: "browser" } }) : r.fulfill({ status: 503, body: "" })));
   await page.goto(`${BASE}/?demo=1`, { waitUntil: "networkidle" });
   // Close the welcome tour banner if it is there, so it does not cover anything.
-  const sw = page.getByRole("switch", { name: /Guide/ }).locator("visible=true");
+  const sw = page.getByRole("switch", { name: /Sprig daily/ }).locator("visible=true");
   await sw.waitFor({ timeout: 30_000 });
   check(`${tag}: switch starts Off, in words`, (await sw.getAttribute("aria-checked")) === "false" && /Off/.test(await sw.innerText()));
   await sw.click();
-  check(`${tag}: switch shows On, in words`, (await sw.getAttribute("aria-checked")) === "true" && /On|Talking/.test(await sw.innerText()));
+  check(`${tag}: switch shows On, in words`, (await sw.getAttribute("aria-checked")) === "true" && /Watching|Talking/.test(await sw.innerText()));
   const picker = page.getByTestId("guide-picker");
-  check(`${tag}: picker opens with what-next and the tasks`, await picker.isVisible() && await picker.getByText("What should I do next?").isVisible());
+  check(`${tag}: picker opens with today's list and the tasks`, await picker.isVisible() && await picker.getByTestId("sprig-day").isVisible() && (await picker.locator("[data-day-pick]").count()) > 0);
+  check(`${tag}: today's list names kinds and counts, never a card's words`, !SEALED.test(await picker.getByTestId("sprig-day").innerText()));
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/guide-picker-${width}.png` });
 
   // Task 1: look inside a card. The guide walks to Work and opens a card by itself (a safe screen move).
@@ -80,15 +81,16 @@ async function run(browser, width) {
   await page.waitForTimeout(6000);
   check(`${tag}: the guide did not approve anything`, (await page.getByTestId("proposal").count()) === before, `${before}`);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/guide-approve-${width}.png` });
-  check(`${tag}: approve step offers Press it for me`, await card.getByRole("button", { name: "Press it for me" }).isVisible());
-  // At 1280 the person taps "Press it for me" (their yes) and the hand presses Approve; at 390 they press Approve themselves.
-  if (width >= 861) await card.getByRole("button", { name: "Press it for me" }).click();
-  else await page.locator('[data-guide="approve"]').locator("visible=true").first().click();
+  check(`${tag}: at Fill in the approve step is yours, said in words, with no countdown`, await card.locator("[data-guide-yours]").isVisible() && (await card.locator("[data-guide-auto]").count()) === 0);
+  await page.locator('[data-guide="approve"]').locator("visible=true").first().click();
   await page.waitForURL("**/work", { timeout: 20_000 }).catch(() => {});
   await page.locator('[data-testid="guide-step"]', { hasText: "Step 5 of 5" }).waitFor({ timeout: 30_000 });
   check(`${tag}: after the yes the guide goes to the Work board`, page.url().endsWith("/work"), page.url());
   await page.locator('[data-testid="guide-ring"][data-marked="added"]').waitFor({ timeout: 10_000 }).catch(() => {});
   check(`${tag}: the new card is ringed and labelled Just added`, (await page.locator('[data-testid="guide-ring"][data-marked="added"]').count()) === 1);
+  await page.waitForTimeout(1500);
+  const sits = await page.evaluate(() => { const r = document.querySelector('[data-testid="guide-ring"]')?.getBoundingClientRect(); if (!r) return 999; return Math.min(...[...document.querySelectorAll("[data-item],[data-proposal],[data-guide]")].filter((e) => e.getClientRects().length).map((e) => { const b = e.getBoundingClientRect(); return Math.abs(b.top - 6 - r.top) + Math.abs(b.left - 6 - r.left); })); });
+  check(`${tag}: the ring sits on the card it marks (no drift)`, sits <= 8, `${Math.round(sits)}`);
   if (SHOTS) { await page.waitForTimeout(900); await page.screenshot({ path: `${SHOTS}/guide-added-${width}.png` }); }
   await page.goto(`${BASE}/intake`, { waitUntil: "networkidle" }).catch(() => {});
   await page.getByTestId("proposal").first().waitFor({ timeout: 10_000 }).catch(() => {});
@@ -99,14 +101,14 @@ async function run(browser, width) {
   await page.getByTestId("guide-picker").getByRole("button", { name: /^Ask the desk a question/ }).click();
   await page.locator('[data-testid="guide-ring"][data-marked="answer"]').waitFor({ timeout: 40_000 }).catch(() => {});
   check(`${tag}: the guide asked a question and rings the answer`, (await page.locator('[data-guide="answer"]').count()) === 1 && (await page.locator('[data-testid="guide-ring"][data-marked="answer"]').count()) === 1);
-  await page.getByRole("button", { name: "End guide" }).click();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
 
   // Task 4: who owes what. The guide opens the pressure map by itself.
   await page.getByRole("button", { name: /Tasks|Pick a task/ }).locator("visible=true").first().click();
   await page.getByTestId("guide-picker").getByRole("button", { name: /^Find who owes what/ }).click();
   await page.locator('[data-guide="map"]').waitFor({ timeout: 60_000 }).catch(() => {});
   check(`${tag}: the guide opened the pressure map for you`, (await page.locator('[data-guide="map"]').count()) === 1);
-  await page.getByRole("button", { name: "End guide" }).click();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
 
   // Ask by voice: "how do I keep a card private" starts the seal task.
   await page.getByRole("button", { name: /Tasks|Pick a task/ }).locator("visible=true").first().click();
@@ -120,18 +122,56 @@ async function run(browser, width) {
   await page.waitForTimeout(5000);
   check(`${tag}: the guide did not seal anything`, (await page.getByRole("button", { name: "Unseal" }).count()) === sealedBefore);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/guide-seal-${width}.png` });
+  check(`${tag}: sealing always waits for the person, at every level`, /always waits for you/.test(await card.innerText()) && (await card.locator("[data-guide-auto-switch]").count()) === 0);
   if (width >= 861) {
-    await card.getByRole("button", { name: "Press it for me" }).click();
+    await page.locator('[data-guide="seal"]').locator("visible=true").first().click();
     await page.locator('[data-testid="guide-ring"][data-marked="sealed"]').waitFor({ timeout: 15_000 }).catch(() => {});
-    check(`${tag}: after your yes, the hand seals and rings the sealed card`, (await page.locator('[data-testid="guide-ring"][data-marked="sealed"]').count()) === 1 && (await page.getByRole("button", { name: "Unseal" }).count()) === sealedBefore + 1);
+    check(`${tag}: after your click, Sprig rings the sealed card`, (await page.locator('[data-testid="guide-ring"][data-marked="sealed"]').count()) === 1 && (await page.getByRole("button", { name: "Unseal" }).count()) === sealedBefore + 1);
   }
-  await page.getByRole("button", { name: "End guide" }).click();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
 
-  // What should I do next? runs a task picked from the desk's own counts.
+  // Sprig daily: one of your own cards. Sprig takes you to it, points at its move arrow and waits; your tap moves it.
   await page.getByRole("button", { name: /Tasks|Pick a task/ }).locator("visible=true").first().click();
-  await page.getByRole("button", { name: /What should I do next/ }).click();
+  const mineLate = page.getByTestId("guide-picker").locator('[data-day-pick="late"], [data-day-pick="soon"]').first();
+  check(`${tag}: today's list has one of your own cards`, (await mineLate.count()) === 1);
+  if (await mineLate.count()) {
+    await mineLate.click();
+    await page.waitForURL("**/work", { timeout: 15_000 }).catch(() => {});
+    await page.getByText("Your turn").first().waitFor({ timeout: 45_000 }).catch(() => {});
+    const target = await page.evaluate(() => { const r = document.querySelector('[data-testid="guide-ring"]'); const c = document.querySelector('[data-testid="guide-card"]'); if (!r || !c) return null; const a = r.getBoundingClientRect(), b = c.getBoundingClientRect(); return { overlap: Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) }; });
+    check(`${tag}: Sprig's card does not cover the arrow it points at`, !!target && target.overlap === 0, JSON.stringify(target));
+    const lanesBefore = await page.evaluate(() => [...document.querySelectorAll("[data-item]")].map((e) => e.closest("section,ul")?.getAttribute("aria-label") ?? "").join("|"));
+    await page.waitForTimeout(5000);
+    const lanesWait = await page.evaluate(() => [...document.querySelectorAll("[data-item]")].map((e) => e.closest("section,ul")?.getAttribute("aria-label") ?? "").join("|"));
+    check(`${tag}: Sprig did not move the card by itself`, lanesBefore === lanesWait);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/daily-move-${width}.png` });
+    // Switching to Auto from the card: Sprig counts down and moves it itself (a low risk, undoable change).
+    await page.evaluate(() => {
+      window.__cut = 0; window.__autoStates = [];
+      const note = () => { const v = document.querySelector("[data-guide-auto-state]")?.getAttribute("data-guide-auto-state"); if (v && window.__autoStates.at(-1) !== v) window.__autoStates.push(v); };
+      new MutationObserver(note).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-guide-auto-state"] });
+    });
+    await card.locator("[data-guide-auto-switch]").click();
+    await card.locator("[data-guide-auto]").waitFor({ timeout: 5000 }).catch(() => {});
+    check(`${tag}: at Auto Sprig says it will press, with a countdown and Stop`, (await card.locator("[data-guide-auto]").count()) === 1);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/daily-auto-${width}.png` });
+    await page.locator('[data-testid="guide-ring"][data-marked="moved"]').waitFor({ timeout: 20_000 }).catch(() => {});
+    check(`${tag}: at Auto Sprig moves it and rings it Just moved`, (await page.locator('[data-testid="guide-ring"][data-marked="moved"]').count()) === 1);
+    const states = await page.evaluate(() => window.__autoStates);
+    check(`${tag}: the countdown starts only after Sprig finishes talking`, states[0] === "talk" && states.includes("count"), states.join(","));
+    check(`${tag}: the press never cuts Sprig off mid line`, (await page.evaluate(() => window.__cut)) === 0, String(await page.evaluate(() => window.__cut)));
+    await page.locator('[data-agentic="fill"]').locator("visible=true").first().click().catch(() => {});
+    if (SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: `${SHOTS}/daily-moved-${width}.png` }); }
+    await page.getByRole("button", { name: "Stop", exact: true }).click();
+  }
+
+  // Walk me through it: the whole day, from the top.
+  await page.getByRole("button", { name: /Tasks|Pick a task/ }).locator("visible=true").first().click();
+  await page.getByTestId("guide-picker").getByRole("button", { name: "Walk me through it" }).click();
   await card.waitFor({ state: "visible", timeout: 15_000 }).catch(() => {});
-  check(`${tag}: what-next starts a task`, await card.isVisible());
+  check(`${tag}: walk me through it starts today's walk`, await card.isVisible() && /Today/.test(await card.innerText()));
+  check(`${tag}: Sprig is on the card`, (await card.locator(".sprig").count()) === 1);
+  if (SHOTS) { await page.waitForTimeout(900); await page.screenshot({ path: `${SHOTS}/daily-hello-${width}.png` }); }
 
   const spoken = await page.evaluate(() => window.__spoken.slice());
   // The switch turns it all off, and remembers.
@@ -139,7 +179,7 @@ async function run(browser, width) {
   check(`${tag}: switch off hides the hand and caption`, (await page.getByTestId("guide-card").count()) === 0 && (await sw.getAttribute("aria-checked")) === "false");
   await sw.click();
   await page.reload({ waitUntil: "networkidle" });
-  const sw2 = page.getByRole("switch", { name: /Guide/ }).locator("visible=true");
+  const sw2 = page.getByRole("switch", { name: /Sprig daily/ }).locator("visible=true");
   await sw2.waitFor();
   await page.waitForTimeout(300);
   check(`${tag}: switch remembers On after a reload`, (await sw2.getAttribute("aria-checked")) === "true");

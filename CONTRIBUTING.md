@@ -1,5 +1,7 @@
 # Contributing to HR Initiative Desk
 
+HR Initiative Desk was originated by Mohales Deis (CrackedHR). Contributions are welcome under the MIT License; keep the copyright notice and credit when you reuse it.
+
 Thanks for helping. Two minutes of reading here saves a review round.
 
 ## How work flows

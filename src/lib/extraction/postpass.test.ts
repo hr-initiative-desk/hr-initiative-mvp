@@ -267,13 +267,25 @@ describe("postPass rule 3b: review meetings", () => {
 describe("postPass: owners are people on the desk", () => {
   const notes = "- Claude Code to pull the repo.\n- Mo will review PRs and merge.\n- Payroll will send the codes.";
   const roster = ["Mohales Deis", "Ricky Garrard"];
-  it("removes a tool or a team as owner, from any reader", () => {
-    for (const name of ["Claude", "Code", "Payroll"]) {
+  it("removes a tool as owner, from any reader", () => {
+    for (const name of ["Claude", "Code"]) {
       const out = one(item({ owner: { name, status: "stated", evidence: name }, rasci: { responsible: name, approve: null, consult: [], support: [], inform: [], basis: "stated" } }), { notes, knownPeople: roster });
       expect(out.owner.name).toBeNull();
       expect(out.flags).toContain("owner_not_person");
       expect(out.rasci.responsible).toBeNull();
     }
+  });
+  it("keeps a team the notes name as the owner, flagged, and never as a RASCI person", () => {
+    const out = one(item({ owner: { name: "payroll", status: "stated", evidence: "Payroll" }, rasci: { responsible: "Payroll", approve: null, consult: [], support: [], inform: [], basis: "stated" } }), { notes, knownPeople: roster });
+    expect(out.owner).toEqual({ name: "Payroll", status: "stated", evidence: "Payroll" });
+    expect(out.flags).toContain("owner_is_team");
+    expect(out.flags).not.toContain("owner_not_person");
+    expect(out.rasci.responsible).toBeNull();
+  });
+  it("drops a team the notes never name", () => {
+    const out = one(item({ owner: { name: "Legal", status: "stated", evidence: null } }), { notes, knownPeople: roster });
+    expect(out.owner.name).toBeNull();
+    expect(out.flags).toContain("owner_not_person");
   });
   it("turns a short form into the desk person's full name, keeping the words as evidence", () => {
     const out = one(item({ owner: { name: "Mo", status: "stated", evidence: null }, rasci: { responsible: "Mo", approve: null, consult: [], support: [], inform: [], basis: "stated" } }), { notes, knownPeople: roster });

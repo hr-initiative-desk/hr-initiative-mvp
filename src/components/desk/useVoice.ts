@@ -75,7 +75,7 @@ export function useVoice() {
     if (!synth || typeof SpeechSynthesisUtterance === "undefined") { setState("idle"); setNote(copy.voice.noVoice); return; }
     const u = new SpeechSynthesisUtterance(text);
     const v = pickVoice(); if (v) u.voice = v;
-    u.rate = 0.92; u.pitch = 1; // a touch slower than normal, so each line is easy to follow
+    u.rate = 0.88; u.pitch = 1.05; // a touch slower than normal, so each line is easy to follow
     // A halt that already finished is released, so it can never cancel speech that started after it.
     const halt = () => { const live = mine.current === halt || stopCurrent === halt; release(halt); if (live) synth.cancel(); if (run.current === id) setState("idle"); };
     u.onend = u.onerror = () => { release(halt); if (run.current === id) setState("idle"); };
@@ -132,6 +132,9 @@ const recCtor = (): (new () => Rec) | null => {
   const w = window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec };
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 };
+
+/** True where the browser has speech recognition (the same check useListen makes before it starts). */
+export const canListen = (): boolean => recCtor() !== null;
 
 export function useListen(onFinal: (text: string) => void) {
   const [listening, setListening] = useState(false);

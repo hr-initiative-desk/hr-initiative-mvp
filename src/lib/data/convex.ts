@@ -1,7 +1,7 @@
 // Convex adapter for the Repo interface. The acting user is whoever the transport is signed in as; the actor argument only picks the transport.
 // In the browser one transport is used (the signed-in Clerk user). In tests each actor gets its own identity (convex-test withIdentity).
 import type { Repo } from "./repo";
-import { AccessDenied, Conflict, NotFound, type Item, type ItemEvent, type Meeting, type Profile, type StoredProposal, type UserId, type Workspace } from "./types";
+import { AccessDenied, Conflict, NotFound, type Item, type ItemEvent, type Meeting, type Goal, type Profile, type ProjectInfo, type StoredProposal, type UserId, type Workspace } from "./types";
 
 /** Calls a Convex function by name ("desk:listItems") as `actor`. Errors are thrown as received. */
 export type Transport = {
@@ -57,5 +57,16 @@ export function createConvexRepo(t: Transport): Repo {
     setProfiles: (a, workspaceId, profiles) => m<Profile[]>(a, "setProfiles", { workspaceId, profiles }),
     meetingStats: (a, workspaceId) => q<{ at: string; firstApprovedAt: string | null }[]>(a, "meetingStats", { workspaceId }),
     upsertProfile: (a, workspaceId, profile) => m<Profile[]>(a, "upsertProfile", { workspaceId, profile }),
+    claimProfile: (a, workspaceId, name, claim) => m<Profile[]>(a, "claimProfile", { workspaceId, name, claim }),
+    setDue: (a, itemId, dueDate) => m<Item>(a, "setDue", { itemId, dueDate }),
+    getCompany: (a, workspaceId) => q<string>(a, "getCompany", { workspaceId }),
+    setCompany: (a, workspaceId, name) => m<string>(a, "setCompany", { workspaceId, name }),
+    listGoals: (a, workspaceId) => q<Goal[]>(a, "listGoals", { workspaceId }),
+    setGoal: (a, workspaceId, project, date) => m<Goal[]>(a, "setGoal", { workspaceId, project, date }),
+    setItemProject: (a, itemId, project) => m<Item>(a, "setItemProject", { itemId, project }),
+    setOwner: (a, itemId, ownerName) => m<Item>(a, "setOwner", { itemId, ownerName }),
+    listProjectInfo: (a, workspaceId) => q<ProjectInfo[]>(a, "listProjectInfo", { workspaceId }),
+    setProjectInfo: (a, workspaceId, project, info) => m<ProjectInfo[]>(a, "setProjectInfo", { workspaceId, project, info: info ? { status: info.status, note: info.note ?? null, lead: info.lead ?? null } : null }),
+    renameProject: (a, workspaceId, from, to) => m<string>(a, "renameProject", { workspaceId, from, to }),
   };
 }

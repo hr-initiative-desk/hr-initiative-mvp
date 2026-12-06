@@ -46,19 +46,19 @@ export default function A11yMenu({ compact = false }: { compact?: boolean }) {
   return (
     <div ref={box} className={compact ? "relative" : "relative w-full"}>
       <button ref={btn} type="button" aria-expanded={open} aria-controls={id} onClick={() => {
-          if (!open && !compact && btn.current) { const r = btn.current.getBoundingClientRect(); setAt({ left: r.left, top: r.bottom + 8 }); }
+          if (!open && btn.current) { const r = btn.current.getBoundingClientRect(); const w = Math.min(19 * parseFloat(getComputedStyle(document.documentElement).fontSize), window.innerWidth - 16); /* the menu is 19rem, and rem grows with the text size */ setAt({ left: compact ? Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) - r.left : r.left, top: r.bottom + 8 }); }
           setOpen(!open);
         }}
         aria-label={compact ? a11y.buttonLabel(size, modeName ?? "", tone === "standard" ? "" : a11y.tone[tone]) : undefined} title={a11y.button}
         className={compact
-          ? "inline-flex size-9 cursor-pointer items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted transition-colors duration-150 hover:bg-rail-2 hover:text-on-rail active:bg-rail-sel aria-expanded:border-rail-line aria-expanded:bg-rail-sel aria-expanded:text-on-rail"
-          : "flex min-h-[38px] w-full cursor-pointer items-center gap-2.5 rounded-lg border border-[#2E3239] px-2.5 text-sm text-on-rail-muted transition-colors duration-150 hover:bg-rail-2 hover:text-on-rail active:bg-rail-sel aria-expanded:border-rail-line aria-expanded:bg-rail-sel aria-expanded:text-on-rail"}>
+          ? "inline-flex size-9 cursor-pointer items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted transition-colors duration-150 hover:bg-rail-hover hover:text-on-rail active:bg-rail-sel aria-expanded:border-rail-line aria-expanded:bg-rail-sel aria-expanded:text-on-rail"
+          : "flex min-h-[38px] w-full cursor-pointer items-center gap-2.5 rounded-lg border border-[#2E3239] px-2.5 text-sm text-on-rail-muted transition-colors duration-150 hover:bg-rail-hover hover:text-on-rail active:bg-rail-sel aria-expanded:border-rail-line aria-expanded:bg-rail-sel aria-expanded:text-on-rail"}>
         <Accessibility size={16} aria-hidden />
         {compact ? null : <><span>{a11y.button}</span> <span className="ml-auto rounded border border-[#3A3D44] px-1.5 text-xs tabular-nums">{size}%</span></>}
       </button>
       {open ? (
-        <div id={id} role="dialog" aria-label={a11y.title} style={!compact && at ? { left: at.left, top: at.top } : undefined}
-          className={`${compact ? "absolute mt-2" : "fixed"} z-50 w-[19rem] max-w-[calc(100vw-16px)] rounded-xl border border-line-strong bg-raised p-4 text-ink shadow-2 motion-safe:animate-[fadein_.12s_ease-out_both] ${compact ? "right-0" : ""}`}>
+        <div id={id} role="dialog" aria-label={a11y.title} style={at ? (compact ? { left: at.left } : { left: at.left, top: at.top }) : undefined}
+          className={`${compact ? "absolute mt-2" : "fixed"} z-50 w-[19rem] max-w-[calc(100vw-16px)] rounded-xl border border-line-strong bg-raised p-4 text-ink shadow-2 motion-safe:animate-[fadein_.12s_ease-out_both]`}>
           <div className="flex items-center gap-2">
             <Accessibility size={18} aria-hidden className="text-muted" />
             <h2 className="font-bold">{a11y.title}</h2>

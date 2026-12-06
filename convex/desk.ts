@@ -17,9 +17,13 @@ import { z } from "zod";
 import type { Doc, Id } from "./_generated/dataModel";
 import { Item as ItemSchema } from "../src/lib/extraction/schema";
 import { scanSensitivity } from "../src/lib/sensitivity";
-import { projectName, rolesOf, sourceIdOf, sourceOf } from "../src/lib/data/projects";
+import { isDemoKey, projectName, rolesOf, sourceIdOf, sourceOf } from "../src/lib/data/projects";
 import { cleanAreas, isArea } from "../src/lib/data/areas";
+import { isDay, withGoal } from "../src/lib/data/goals";
+import { TEAM_COMPANY, companyName } from "../src/lib/data/company";
+import { PROJECT_STATUSES, checkedProject, ownerName as cleanOwner, renameIn, takenBy, withInfo } from "../src/lib/data/projectInfo";
 import { cleanProfile, cleanProfiles, upsertProfile as upsertInto } from "../src/lib/people/profiles";
+import { claimInto, cleanDisplayName, nameTaken, normName } from "../src/lib/people/mine";
 import { MAX_PROJECT } from "../src/lib/data/types";
 import { applyInvite, inviteForEmail, nameFromInvite } from "./team";
 import { canRead, deskMemberRows, fail, isMember, load, loadMaybe, memberRow, memberWorkspace, readableItem, who, whoMaybe } from "./lib/access";
@@ -29,7 +33,7 @@ const proposalStatus = v.union(v.literal("open"), v.literal("approved"), v.liter
 const FLAGS = ["owner_not_in_text", "due_not_in_text", "quote_not_found", "date_unresolved", "sealed_by_net", "rasci_dropped", "review_meeting"] as const;
 const ProposalSchema = ItemSchema.extend({ flags: z.array(z.enum(FLAGS)) }).strict();
 const ITEM_FIELDS = ["title", "status", "ownerName", "dueDate", "sealed"] as const;
-const UNDO_FIELDS = [...ITEM_FIELDS, "waitsOn", "hrFunction"] as const;
+const UNDO_FIELDS = [...ITEM_FIELDS, "waitsOn", "hrFunction", "project"] as const;
 type ItemField = (typeof UNDO_FIELDS)[number];
 const now = () => new Date().toISOString();
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -39,7 +43,7 @@ const tooLong = (s: string | null | undefined, n: number) => typeof s === "strin
 
 // Domain shapes (id, not _id), matching src/lib/data/types.ts.
 const wsOut = (w: Doc<"workspaces">) => ({ id: w._id as string, name: w.name, ownerId: w.ownerId });
-const meetingOut = (m: Doc<"meetings">) => ({ id: m._id as string, workspaceId: m.workspaceId as string, createdBy: m.createdBy, title: m.title, notes: m.notes, meetingDate: m.meetingDate, createdAt: m.createdAt, project: m.project ?? null, source: sourceOf(m.clientKey), sourceId: sourceIdOf(m.clientKey) });
+const meetingOut = (m: Doc<"meetings">) => ({ id: m._id as string, workspaceId: m.workspaceId as string, createdBy: m.createdBy, title: m.title, notes: m.notes, meetingDate: m.meetingDate, createdAt: m.createdAt, project: m.project ?? null, source: sourceOf(m.clientKey), sourceId: sourceIdOf(m.clientKey), ...(m.clientKey?.startsWith("mcp:") ? { fromApp: true } : {}), ...(isDemoKey(m.clientKey) ? { demo: true } : {}) });
 const proposalOut = (p: Doc<"proposals">) => ({ id: p._id as string, meetingId: p.meetingId as string, workspaceId: p.workspaceId as string, createdBy: p.createdBy, status: p.status, data: p.data });
 const itemOut = (i: Doc<"items">) => ({
   id: i._id as string, workspaceId: i.workspaceId as string, createdBy: i.createdBy, proposalId: i.proposalId as string | null,
@@ -105,8 +109,9 @@ async function ownProposal(ctx: MutationCtx, me: string, raw: string) {
 async function upsertUser(ctx: MutationCtx, subject: string, name: string) {
   const u = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", subject)).first();
   if (!u) await ctx.db.insert("users", { subject, name });
-  // A bare subject (no name claim) never replaces a real name, such as the one an invite gave.
-  else if (u.name !== name && name !== subject) await ctx.db.patch(u._id, { name });
+  // A bare subject (no name claim) never replaces a real name, such as the one an invite gave,
+  // and the sign-in provider's name never replaces one the person chose themself (R24).
+  else if (u.name !== name && name !== subject && !u.chosen) await ctx.db.patch(u._id, { name });
 }
 
 export const joinDemo = mutation({
@@ -121,10 +126,12 @@ export const joinDemo = mutation({
     await upsertUser(ctx, me, display);
     let ws = await ctx.db.query("workspaces").withIndex("by_demo", (q) => q.eq("demo", true)).first();
     if (!ws) {
-      const id = await ctx.db.insert("workspaces", { name: "People team (demo)", ownerId: me, demo: true });
+      const id = await ctx.db.insert("workspaces", { name: "People team (demo)", ownerId: me, demo: true, company: TEAM_COMPANY });
       await ctx.db.insert("members", { workspaceId: id, userId: me, role: "owner" });
       ws = (await ctx.db.get(id))!;
     } else {
+      // Backfill (Mo, Dec 6): the shared team desk is Mo's team, so it gets his company once if nobody set one. An owner can change it.
+      if (ws.company === undefined) { await ctx.db.patch(ws._id, { company: TEAM_COMPANY }); ws = (await ctx.db.get(ws._id))!; }
       // T4 (convex/team.ts): an open invite for this verified sign-in email sets the role the owner chose, even when the link was lost.
       const inv = await inviteForEmail(ctx, ident.email, ident.emailVerified, ws);
       if (inv) {
@@ -499,6 +506,8 @@ export const undoEvent = mutation({
     const restore = e.before as Record<string, unknown>;
     const fields = Object.keys(restore).filter((f): f is ItemField => (UNDO_FIELDS as readonly string[]).includes(f));
     if (fields.includes("sealed") && i.createdBy !== me) return fail("AccessDenied");
+    // R27: a card's project and owner are changed (and so put back) only by its creator or a desk owner.
+    if ((fields.includes("project") || fields.includes("ownerName")) && i.createdBy !== me && (await roleIn(ctx, me, i.workspaceId)) !== "owner") return fail("AccessDenied");
     // R15: never undo twice, and never undo over a newer change.
     if (await ctx.db.query("events").withIndex("by_undoes", (q) => q.eq("undoes", e._id)).first()) return fail("Conflict");
     const changed = (e.after ?? {}) as Record<string, unknown>;
@@ -538,7 +547,7 @@ export const roomAccess = query({
 });
 
 // R19 profiles. Members read; owners write the whole list (cleaned on the server, so a client cannot store a field the schema lacks).
-const profileArg = v.object({ name: v.string(), title: v.union(v.string(), v.null()), areas: v.array(v.string()), startDate: v.union(v.string(), v.null()), userId: v.optional(v.union(v.string(), v.null())) });
+const profileArg = v.object({ name: v.string(), title: v.union(v.string(), v.null()), areas: v.array(v.string()), startDate: v.union(v.string(), v.null()), userId: v.optional(v.union(v.string(), v.null())), lead: v.optional(v.boolean()) });
 const tooBig = (p: { name: string; title: string | null; areas: string[]; startDate: string | null; userId?: string | null }) =>
   p.name.length > 200 || (p.title?.length ?? 0) > 200 || p.areas.length > 20 || p.areas.some((a) => a.length > 200) || (p.startDate?.length ?? 0) > 20 || (p.userId?.length ?? 0) > 200;
 export const listProfiles = query({
@@ -570,12 +579,268 @@ export const upsertProfile = mutation({
     const ws = await memberWorkspace(ctx, me, workspaceId);
     if ((await roleIn(ctx, me, ws._id)) !== "owner") return fail("AccessDenied");
     if (ws.archivedAt !== undefined) return fail("Conflict");
-    const p = tooBig(profile) ? null : cleanProfile(profile);
-    if (!p) return fail("AccessDenied");
+    const raw = tooBig(profile) ? null : cleanProfile(profile);
+    if (!raw) return fail("AccessDenied");
+    // R23: no userId field means "leave the link as it is", so an owner's edit never wipes a teammate's "This is me".
+    const kept = (ws.profiles ?? []).find((x) => x.name.toLowerCase() === raw.name.toLowerCase())?.userId;
+    const p = profile.userId === undefined && kept ? { ...raw, userId: kept } : raw;
     // Read and write in one transaction: an edit to one person never drops another owner's edit to someone else.
     const list = upsertInto(ws.profiles ?? [], p);
     await ctx.db.patch(ws._id, { profiles: list });
+    // R25: a title change is audit-logged by id only (the linked account, else "unlinked"): never the name or the title.
+    const before = (ws.profiles ?? []).find((x) => x.name.toLowerCase() === p.name.toLowerCase());
+    if ((before?.title ?? null) !== p.title) await ctx.db.insert("auditLog", { workspaceId: ws._id, actor: me, action: "profile.title", ref: p.userId ?? before?.userId ?? "unlinked", at: Date.now() });
     return list;
+  },
+});
+
+// R23 "This is me": a member ties a name on the cards to their own account, or lets go of it (src/lib/people/mine.ts claimInto).
+export const claimProfile = mutation({
+  args: { workspaceId: v.string(), name: v.string(), claim: v.boolean() },
+  handler: async (ctx, { workspaceId, name, claim }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    if (ws.archivedAt !== undefined) return fail("Conflict");
+    const cards = await ctx.db.query("items").withIndex("by_ws", (q) => q.eq("workspaceId", ws._id)).collect();
+    const list = claimInto(ws.profiles ?? [], cards, me, name, claim, (code) => fail(code));
+    await ctx.db.patch(ws._id, { profiles: list });
+    return list;
+  },
+});
+
+// R24 Your name (Settings): any signed-in member sets the name the desk shows for them. It never takes a name that is another
+// member's display name or a profile linked to someone else (Conflict). Profiles linked to this account stay linked; a real old
+// name that matched a card exactly is linked too (claimInto), so changing your name never drops your cards. Undo sets the old
+// name back. Audit-logged by id only.
+export const myName = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await whoMaybe(ctx);
+    if (!me) return null;
+    const u = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", me)).first();
+    return u ? { name: u.name, chosen: u.chosen === true } : null;
+  },
+});
+export const setMyName = mutation({
+  args: { workspaceId: v.string(), name: v.string() },
+  handler: async (ctx, { workspaceId, name }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    if (ws.archivedAt !== undefined) return fail("Conflict");
+    const clean = cleanDisplayName(name);
+    if (!clean) return fail("AccessDenied");
+    const u = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", me)).first();
+    const previous = u?.name ?? null;
+    const previousChosen = u?.chosen === true;
+    if (previous !== null && previous === clean) return { name: clean, previous, previousChosen, linked: null };
+    const others: string[] = [];
+    for (const m of await deskMemberRows(ctx, ws._id)) {
+      if (m.userId === me) continue;
+      const o = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", m.userId)).first();
+      if (o) others.push(o.name);
+    }
+    if (nameTaken(clean, me, others, ws.profiles ?? [])) return fail("Conflict");
+    // Keep the old name's cards: if the old name was a real name on a card or an unlinked profile, link it to this account.
+    const stored = ws.profiles ?? [];
+    let list = stored;
+    let linked: string | null = null;
+    if (previous && previous !== me && normName(previous) !== normName(clean) && !list.some((p) => p.userId === me && normName(p.name) === normName(previous))) {
+      const cards = await ctx.db.query("items").withIndex("by_ws", (q) => q.eq("workspaceId", ws._id)).collect();
+      try { list = claimInto(list, cards, me, previous, true, (code) => { throw new Error(code); }); linked = previous; } catch { /* not on a card, taken, or at the cap: nothing to keep */ }
+    }
+    if (list !== stored) await ctx.db.patch(ws._id, { profiles: list });
+    if (!u) await ctx.db.insert("users", { subject: me, name: clean, chosen: true });
+    else await ctx.db.patch(u._id, { name: clean, chosen: true });
+    await ctx.db.insert("auditLog", { workspaceId: ws._id, actor: me, action: "name.self", ref: me, at: Date.now() });
+    return { name: clean, previous, previousChosen, linked };
+  },
+});
+// R24 Undo: puts back the name (and whether it was chosen, so the provider's name flows again) and lets go of the link
+// setMyName added. Only over its own change: if the name is no longer `current`, Conflict. The old name passes the same
+// "never someone else's" check, since a teammate may have taken it in between.
+export const undoMyName = mutation({
+  args: { workspaceId: v.string(), current: v.string(), previous: v.string(), previousChosen: v.boolean(), linked: v.union(v.string(), v.null()) },
+  handler: async (ctx, { workspaceId, current, previous, previousChosen, linked }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    if (ws.archivedAt !== undefined) return fail("Conflict");
+    const u = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", me)).first();
+    if (!u || u.name !== current || previous.length > 200) return fail("Conflict");
+    const back = previous === me ? me : cleanDisplayName(previous);
+    if (!back) return fail("AccessDenied");
+    const others: string[] = [];
+    for (const m of await deskMemberRows(ctx, ws._id)) {
+      if (m.userId === me) continue;
+      const o = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", m.userId)).first();
+      if (o) others.push(o.name);
+    }
+    if (back !== me && nameTaken(back, me, others, ws.profiles ?? [])) return fail("Conflict");
+    await ctx.db.patch(u._id, { name: back, chosen: previousChosen });
+    if (linked) {
+      const k = normName(linked);
+      const list = ws.profiles ?? [];
+      if (list.some((p) => normName(p.name) === k && p.userId === me)) {
+        await ctx.db.patch(ws._id, { profiles: cleanProfiles(list.map((p) => (normName(p.name) === k && p.userId === me ? { name: p.name, title: p.title, areas: p.areas, startDate: p.startDate } : p))) });
+      }
+    }
+    await ctx.db.insert("auditLog", { workspaceId: ws._id, actor: me, action: "name.undo", ref: me, at: Date.now() });
+    return { name: back };
+  },
+});
+
+// R21 due dates: anyone who can read the card (same reach as move); one "due" event, undoable.
+export const setDue = mutation({
+  args: { itemId: v.string(), dueDate: v.union(v.string(), v.null()) },
+  handler: async (ctx, { itemId, dueDate }) => {
+    const me = await who(ctx);
+    const i = await readableItem(ctx, me, itemId);
+    if (dueDate !== null && !isDay(dueDate)) return fail("AccessDenied");
+    if (i.dueDate === dueDate) return itemFor(ctx, me, i);
+    const before = pick(i, ["dueDate"]);
+    await ctx.db.patch(i._id, { dueDate });
+    const after = (await ctx.db.get(i._id))!;
+    await log(ctx, { itemId: i._id, actor: me, action: "due", before, after: pick(after, ["dueDate"]) });
+    return itemFor(ctx, me, after);
+  },
+});
+
+// R22 goal dates: members read, owners set. Read and written in one transaction, so two owners never drop each other's goal.
+// The company the desk works for (Mo, Dec 6). "" until an owner sets it; the app then asks the owner once.
+export const getCompany = query({
+  args: { workspaceId: v.string() },
+  handler: async (ctx, { workspaceId }) => {
+    const me = await whoMaybe(ctx);
+    const ws = me ? await loadMaybe(ctx, "workspaces", workspaceId) : null;
+    if (!me || !ws || !(await isMember(ctx, me, ws._id))) return "";
+    return ws.company ?? "";
+  },
+});
+export const setCompany = mutation({
+  args: { workspaceId: v.string(), name: v.string() },
+  handler: async (ctx, { workspaceId, name }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    if ((await roleIn(ctx, me, ws._id)) !== "owner") return fail("AccessDenied");
+    if (ws.archivedAt !== undefined) return fail("Conflict");
+    const v = companyName(name);
+    if (!v) return fail("AccessDenied");
+    await ctx.db.patch(ws._id, { company: v });
+    return v;
+  },
+});
+export const listGoals = query({
+  args: { workspaceId: v.string() },
+  handler: async (ctx, { workspaceId }) => {
+    const me = await whoMaybe(ctx);
+    const ws = me ? await loadMaybe(ctx, "workspaces", workspaceId) : null;
+    if (!me || !ws || !(await isMember(ctx, me, ws._id))) return [];
+    return ws.goals ?? [];
+  },
+});
+export const setGoal = mutation({
+  args: { workspaceId: v.string(), project: v.string(), date: v.union(v.string(), v.null()) },
+  handler: async (ctx, { workspaceId, project, date }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    if ((await roleIn(ctx, me, ws._id)) !== "owner") return fail("AccessDenied");
+    if (ws.archivedAt !== undefined) return fail("Conflict");
+    if (project.length > 200) return fail("AccessDenied");
+    let goals;
+    try { goals = withGoal(ws.goals ?? [], project, date); } catch { return fail("AccessDenied"); }
+    await ctx.db.patch(ws._id, { goals });
+    return goals;
+  },
+});
+
+// R27 project basics (see src/lib/data/repo.ts). Card changes: the creator or an owner, one undoable event each.
+// Project changes: owners only, read and written in one transaction.
+export const setItemProject = mutation({
+  args: { itemId: v.string(), project: v.union(v.string(), v.null()) },
+  handler: async (ctx, { itemId, project }) => {
+    const me = await who(ctx);
+    const i = await readableItem(ctx, me, itemId);
+    if (i.createdBy !== me && (await roleIn(ctx, me, i.workspaceId)) !== "owner") return fail("AccessDenied");
+    if (project !== null && project.length > 200) return fail("AccessDenied");
+    let next: string | null = null;
+    if (project !== null && project.trim()) { try { next = checkedProject(project); } catch { return fail("AccessDenied"); } }
+    if ((i.project ?? null) === next) return itemFor(ctx, me, i);
+    const before = { project: i.project ?? null };
+    await ctx.db.patch(i._id, { project: next });
+    await log(ctx, { itemId: i._id, actor: me, action: "project", before, after: { project: next } });
+    return itemFor(ctx, me, (await ctx.db.get(i._id))!);
+  },
+});
+export const setOwner = mutation({
+  args: { itemId: v.string(), ownerName: v.union(v.string(), v.null()) },
+  handler: async (ctx, { itemId, ownerName }) => {
+    const me = await who(ctx);
+    const i = await readableItem(ctx, me, itemId);
+    if (i.createdBy !== me && (await roleIn(ctx, me, i.workspaceId)) !== "owner") return fail("AccessDenied");
+    if (ownerName !== null && ownerName.length > 200) return fail("AccessDenied");
+    let next: string | null;
+    try { next = cleanOwner(ownerName); } catch { return fail("AccessDenied"); }
+    if (i.ownerName === next) return itemFor(ctx, me, i);
+    const before = pick(i, ["ownerName"]);
+    await ctx.db.patch(i._id, { ownerName: next });
+    const after = (await ctx.db.get(i._id))!;
+    await log(ctx, { itemId: i._id, actor: me, action: "owner", before, after: pick(after, ["ownerName"]) });
+    return itemFor(ctx, me, after);
+  },
+});
+export const listProjectInfo = query({
+  args: { workspaceId: v.string() },
+  handler: async (ctx, { workspaceId }) => {
+    const me = await whoMaybe(ctx);
+    const ws = me ? await loadMaybe(ctx, "workspaces", workspaceId) : null;
+    if (!me || !ws || !(await isMember(ctx, me, ws._id))) return [];
+    return ws.projectInfo ?? [];
+  },
+});
+const infoArg = v.union(v.null(), v.object({ status: v.string(), note: v.union(v.string(), v.null()), lead: v.union(v.string(), v.null()) }));
+export const setProjectInfo = mutation({
+  args: { workspaceId: v.string(), project: v.string(), info: infoArg },
+  handler: async (ctx, { workspaceId, project, info }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    if ((await roleIn(ctx, me, ws._id)) !== "owner") return fail("AccessDenied");
+    if (ws.archivedAt !== undefined) return fail("Conflict");
+    if (project.length > 200 || (info && ((info.note?.length ?? 0) > 1000 || (info.lead?.length ?? 0) > 200))) return fail("AccessDenied");
+    if (info && !(PROJECT_STATUSES as readonly string[]).includes(info.status)) return fail("AccessDenied");
+    let list;
+    try { list = withInfo(ws.projectInfo ?? [], project, info as Parameters<typeof withInfo>[2]); } catch { return fail("AccessDenied"); }
+    await ctx.db.patch(ws._id, { projectInfo: list });
+    return list;
+  },
+});
+export const renameProject = mutation({
+  args: { workspaceId: v.string(), from: v.string(), to: v.string() },
+  handler: async (ctx, { workspaceId, from, to }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    if ((await roleIn(ctx, me, ws._id)) !== "owner") return fail("AccessDenied");
+    if (ws.archivedAt !== undefined) return fail("Conflict");
+    if (from.length > 200 || to.length > 200) return fail("AccessDenied");
+    let a: string, b: string;
+    try { a = checkedProject(from); b = checkedProject(to); } catch { return fail("AccessDenied"); }
+    const cards = await ctx.db.query("items").withIndex("by_ws", (q) => q.eq("workspaceId", ws._id)).collect();
+    const meets = await ctx.db.query("meetings").withIndex("by_ws_creator", (q) => q.eq("workspaceId", ws._id)).collect();
+    // The taken-name check counts only names this owner can see (readable cards, own meetings), so a Conflict never reveals
+    // a sealed card or someone else's meeting. Hidden rows with the old name are still renamed below.
+    const seen: (string | null | undefined)[] = [];
+    for (const i of cards) if (await canRead(ctx, me, i)) seen.push(i.project);
+    const names = [...seen, ...meets.filter((m) => m.createdBy === me).map((m) => m.project), ...(ws.goals ?? []).map((g) => g.project), ...(ws.projectInfo ?? []).map((x) => x.project)];
+    if (takenBy(names, a, b)) return fail("Conflict");
+    const hit = (p: string | null | undefined) => !!p && p.toLowerCase() === a.toLowerCase();
+    // Every card that changes writes its own "project" event (the law: every change to a card is in its history).
+    for (const i of cards) {
+      if (!hit(i.project) || i.project === b) continue;
+      const before = { project: i.project ?? null };
+      await ctx.db.patch(i._id, { project: b });
+      await log(ctx, { itemId: i._id, actor: me, action: "project", before, after: { project: b } });
+    }
+    for (const m of meets) if (hit(m.project)) await ctx.db.patch(m._id, { project: b });
+    await ctx.db.patch(ws._id, { goals: renameIn(ws.goals ?? [], a, b), projectInfo: renameIn(ws.projectInfo ?? [], a, b) });
+    return b;
   },
 });
 

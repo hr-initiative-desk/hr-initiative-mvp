@@ -10,14 +10,25 @@ import { AlertTriangle, ArrowRight, Sparkles, Check, Clock, Inbox, User } from "
 import { useDesk } from "@/components/desk/DeskProvider";
 import BriefPanel from "@/components/desk/BriefPanel";
 import { WelcomeBanner } from "@/components/desk/Tour";
+import { SprigPromo } from "@/components/desk/SprigPromo";
+import { SprigStops, type Stop } from "@/components/desk/SprigStops";
+import { startStop, startStops, useSprigDo } from "@/components/desk/SprigDo";
+import { PlantRail } from "@/components/desk/PlantRail";
+import { useAgentic } from "@/components/desk/useAgentic";
+import { useWide } from "@/components/desk/useWide";
+import { sprigTop } from "@/ui/copy/sprigTop";
 import DeskPanel from "@/components/desk/DeskPanel";
 import FollowupsPanel from "@/components/desk/FollowupsPanel";
+import YoursPanel from "@/components/desk/YoursPanel";
+import { mine as mineCopy } from "@/ui/copy/mine";
 import DocumentsPanel from "@/components/desk/Documents";
 import { useNow } from "@/components/desk/useNow";
 import { ProjectPicker, ProjectsPanel } from "@/components/desk/Projects";
 import { NO_PROJECT, inProject, proposalProject } from "@/lib/projects/summary";
-import { Button, Chip, FunctionChip, PageHeader, Panel, Row, Rows } from "@/ui/kit";
+import { Button, Chip, FunctionChip, Panel, Row, Rows, RunProgress } from "@/ui/kit";
 import { greeting, todayLabel } from "@/lib/greeting/greeting";
+import { GreetingSprig } from "@/components/desk/SprigBuddy";
+import { useGuide } from "@/components/desk/Guide";
 import { daysUntil, shortDate } from "@/ui/format";
 import { copy } from "@/ui/copy";
 import { landOn } from "@/lib/land/land";
@@ -28,6 +39,8 @@ export default function TodayPage() {
   const desk = useDesk();
   const router = useRouter();
   const now = useNow();
+  const guide = useGuide();
+  const doing = useSprigDo();
   // The picked project focuses the lists; the Projects panel always shows every project.
   const items = inProject(desk.items, desk.project);
   const proposals = desk.project === null ? desk.proposals : desk.proposals.filter((p) => proposalProject(p, desk.meetings) === desk.project);
@@ -42,10 +55,21 @@ export default function TodayPage() {
   const summary = desk.loaded ? ` ${copy.today.summary(desk.projects.length, desk.proposals.length, counts.open + counts.prog, sealed)}` : "";
   const subtitle = now ? `${todayLabel(now)}.${summary}` : null;
   const empty = desk.meetings.length === 0 && desk.items.length === 0 && desk.proposals.length === 0;
+  const { level } = useAgentic();
+  const wide = useWide();
+  // Today's stops are work Sprig does (SprigDo.tsx): at Auto she does it while you watch. A stop is done only when the work is.
+  const t = sprigTop.stops;
+  const stops: Stop[] = !desk.loaded || empty ? [] : [
+    { key: "waiting" as const, title: t.waiting.title(proposals.length), why: t.waiting.why[level], target: "waiting-title", done: proposals.length === 0 },
+    ...(gaps.length ? [{ key: "gaps" as const, title: t.gaps.title(gaps.length), why: t.gaps.why, target: "needs-person-title", done: gaps.length === 0 }] : []),
+    { key: "followups" as const, title: t.followups.title, why: t.followups.why, target: "followups-title", done: false },
+    { key: "brief" as const, title: t.brief.title, why: t.brief.why, target: "brief-title", done: false },
+  ].slice(0, 3);
 
   return (
     <>
-      <PageHeader title={title} subtitle={subtitle} actions={<ProjectPicker />} />
+      <SprigStops title={title} subtitle={subtitle} actions={<ProjectPicker />} stops={stops} sealed={desk.loaded ? sealed : 0} sprig={now && guide.on ? <GreetingSprig /> : undefined} run={{ mark: doing.marks, active: doing.phase === "working" || doing.phase === "confirm" ? doing.stop : null, onRun: startStop, onRunAll: startStops }} />
+      <SprigPromo />
       <WelcomeBanner />
       {empty && desk.mode !== "loading" && desk.mode !== "joining" ? (
         <Panel title={copy.today.startTitle} icon={Inbox} className="mb-5">
@@ -55,15 +79,17 @@ export default function TodayPage() {
             <Link href="/intake" className="inline-flex min-h-10 items-center rounded-lg border border-line-strong bg-raised px-3.5 text-[0.9375rem] font-semibold text-ink hover:bg-stone">{copy.today.startCta}</Link>
             <Button icon={Sparkles} disabled={desk.demoBusy} onClick={() => desk.loadDemo()}>{desk.demoBusy ? copy.demo.loading : copy.demo.load}</Button>
           </div>
+          {desk.demoRun ? <RunProgress className="mt-3 max-w-xl" testId="demo-run" run={desk.demoRun} /> : null}
         </Panel>
       ) : null}
-      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] 2xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)_200px]">
         <div className="flex flex-col gap-5">
           {now && !empty ? <DeskPanel now={now} /> : null}
+          {now && !empty ? <YoursPanel now={now} /> : null}
           {now && !empty ? <FollowupsPanel now={now} /> : null}
           {now && !empty ? <DocumentsPanel /> : null}
           <Panel title={copy.today.waiting} icon={Check} meta={desk.loaded ? copy.today.waitingCount(proposals.length) : undefined} id="waiting">
-            {proposals.length === 0 ? <DeskEmpty>{copy.today.waitingEmpty}</DeskEmpty> : (
+            {proposals.length === 0 ? <DeskEmpty>{copy.today.waitingEmpty}{desk.live ? <span className="mt-1 block text-xs">{mineCopy.intakeNote}</span> : null}</DeskEmpty> : (
               <Rows label={copy.today.waiting}>
                 {proposals.slice(0, 8).map((p) => {
                   const d = p.data;
@@ -110,7 +136,9 @@ export default function TodayPage() {
         <div className="flex flex-col gap-5">
           {now ? <BriefPanel now={now} /> : null}
           <ProjectsPanel />
+          {wide ? null : <PlantRail />}
         </div>
+        {wide ? <div className="sticky top-4"><PlantRail /></div> : null}
       </div>
     </>
   );

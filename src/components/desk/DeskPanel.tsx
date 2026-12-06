@@ -5,13 +5,14 @@
 // read-only tools and proposes steps for a person's yes (AgentPlan). src/lib/desk/route.ts decides which; "Plan this" escalates by hand.
 // Stop (the send button turns into it) and Esc cancel anything in flight: the agent request, the voice, and listening. Only the answer
 // is spoken (lead, three lines, or the plan's first two sentences); framing notes stay on screen.
+import { aiHeaders } from "@/lib/ai/modelPrefs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, Bot, FileText, Loader2, Mic, Send, Sparkles, Square, Volume2, VolumeX, Workflow, Zap } from "lucide-react";
 import { useListen, useVoice } from "@/components/desk/useVoice";
 import { answerSpeech, summarySpeech } from "@/lib/voice/script";
 import { useDesk } from "@/components/desk/DeskProvider";
 import AgentPlan, { type Run } from "@/components/desk/AgentPlan";
-import { Button, Chip, CountUp, Panel, fieldClass } from "@/ui/kit";
+import { Button, Chip, CountUp, Panel, RunProgress, fieldClass } from "@/ui/kit";
 import { answer, people, type Answer } from "@/lib/ask/answer";
 import { docOf, routeOf, type DeskDoc } from "@/lib/desk/route";
 import { openDocument } from "@/components/desk/Documents";
@@ -20,6 +21,7 @@ import type { Item } from "@/lib/data/types";
 import { touchesSensitive } from "@/lib/followups/rules";
 import { proposalProject, NO_PROJECT } from "@/lib/projects/summary";
 import { copy } from "@/ui/copy";
+import { usageOf } from "@/lib/ai/usage";
 
 const LIVE = "border-ok! bg-ok-soft! text-ok! hover:brightness-95";
 const SPEAK_KEY = "hrid-speak-answers";
@@ -49,12 +51,6 @@ function TalkBars() {
   );
 }
 
-/** Seconds since the agent started, so a long plan visibly moves. */
-function Elapsed({ since }: { since: number }) {
-  const [s, setS] = useState(0);
-  useEffect(() => { const id = setInterval(() => setS(Math.floor((Date.now() - since) / 1000)), 500); return () => clearInterval(id); }, [since]);
-  return <span className="tabular-nums text-muted">{copy.deskBox.elapsed(s)}</span>;
-}
 
 export default function DeskPanel({ now }: { now: Date }) {
   const desk = useDesk();
@@ -106,11 +102,11 @@ export default function DeskPanel({ now }: { now: Date }) {
     const t0 = Date.now();
     setTurn({ q: t, kind: "busy", started: t0 });
     try {
-      const res = await fetch("/api/agent", { method: "POST", signal: ctl.signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ goal: t, today: iso(now), board, local: desk.outage || undefined }) });
+      const res = await fetch("/api/agent", { method: "POST", signal: ctl.signal, headers: aiHeaders(), body: JSON.stringify({ goal: t, today: iso(now), board, local: desk.outage || undefined }) });
       const j = await res.json().catch(() => null);
       if (ctl.signal.aborted) return;
       const by = j?.by === "claude" || j?.by === "openai" || j?.by === "local" ? j.by : null;
-      desk.logAi({ kind: "agent", ok: res.ok && j?.ok === true, ms: Date.now() - t0, by, fellBack: by === "local" && !desk.outage && desk.reader !== "local", steps: Array.isArray(j?.steps) ? j.steps.length : undefined });
+      desk.logAi({ kind: "agent", ok: res.ok && j?.ok === true, ms: Date.now() - t0, by, fellBack: by === "local" && !desk.outage && desk.reader !== "local", steps: Array.isArray(j?.steps) ? j.steps.length : undefined, usage: usageOf(j) });
       if (res.status === 422) { setTurn({ q: t, kind: "error", msg: copy.agent.sensitive }); return; }
       if (!res.ok || !j?.ok) { setTurn({ q: t, kind: "error", msg: copy.agent.failed }); return; }
       const r: Run = { goal: t, by: j.by, steps: j.steps, finish: j.finish, dropped: j.dropped, cards };
@@ -265,12 +261,11 @@ export default function DeskPanel({ now }: { now: Date }) {
             </div>
 
             {turn.kind === "busy" ? (
-              <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-ink-body" data-testid="agent-working">
-                <Loader2 size={16} aria-hidden className="animate-spin text-laurel motion-reduce:animate-none" />
-                <span className="font-semibold text-ink">{d.thinking}</span>
-                <span>{d.reading(board.length)}</span>
-                <Elapsed since={turn.started} />
-                <Button size="sm" variant="ghost" icon={Square} className="ml-auto" onClick={stopAll} title={d.stopHint}>{d.stop}</Button>
+              <div className="mt-3" data-testid="agent-working">
+                <RunProgress
+                  run={{ label: d.thinking, steps: [], step: 0, within: null, state: "running", startedAt: turn.started, stepStartedAt: turn.started, endedAt: null, expectMs: desk.outage || desk.reader === "local" ? 1500 : 14_000, note: d.reading(board.length), cancelling: false }}
+                  onCancel={stopAll}
+                />
               </div>
             ) : null}
 

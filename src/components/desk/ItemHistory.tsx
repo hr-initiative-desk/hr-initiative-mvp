@@ -4,6 +4,7 @@
 import { copy } from "@/ui/copy";
 import type { ItemEvent, ItemStatus } from "@/lib/data/types";
 import { areaName } from "@/ui/kit";
+import { shortDate } from "@/ui/format";
 
 const lane = (s: ItemStatus | undefined) => (s === "in_progress" ? copy.lanes.inProgress : s === "done" ? copy.lanes.done : copy.lanes.open);
 
@@ -17,6 +18,9 @@ export function eventText(e: ItemEvent): string {
     case "invited": return copy.events.invited;
     case "linked": return copy.events.linked(Boolean(e.after?.waitsOn));
     case "area": return copy.events.area(areaName(e.after?.hrFunction ?? ""));
+    case "due": return copy.events.due(shortDate(e.after?.dueDate ?? null));
+    case "project": return copy.events.project(e.after?.project ?? null);
+    case "owner": return copy.events.owner(e.after?.ownerName ?? null);
   }
 }
 

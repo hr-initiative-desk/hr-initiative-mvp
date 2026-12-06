@@ -61,7 +61,7 @@ try {
 
   // Arrival: purpose, steps and promises are on screen before anyone joins.
   check("arrival: 4 numbered steps explain the room", (await ana.page.locator("details ol > li").count()) === 4);
-  check("arrival: promises are visible (approve, sealed, no scoring, Google)", (await ana.page.getByText("Nothing is added without a yes").count()) === 1 && (await ana.page.getByText("Sealed stays sealed").count()) === 1 && (await ana.page.getByText("No one is scored").count()) === 1 && (await ana.page.getByText("Chrome sends voice to Google").count()) === 1);
+  check("arrival: promises are visible (approve, sealed, no scoring, Google)", (await ana.page.getByText("Sensitive work always waits for a yes").count()) === 1 && (await ana.page.getByText("Sealed stays sealed").count()) === 1 && (await ana.page.getByText("No one is scored").count()) === 1 && (await ana.page.getByText("Chrome sends voice to Google").count()) === 1);
   check("arrival: state says Not joined", (await ana.state()) === "out" && (await ana.page.getByText("Not joined.").count()) === 1);
   check("arrival: empty notes explain what will appear", (await ana.page.getByText("No lines yet").count()) === 1);
   await ana.page.screenshot({ path: `${OUT}/room-arrival-1280.png`, fullPage: true });

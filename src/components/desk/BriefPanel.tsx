@@ -1,7 +1,8 @@
 "use client";
 
-// The Monday brief: built from the shareable list only, held here for a person to copy, print or hear. Never sent by the app.
+// The Monday brief: built from the shareable list only, held here for a person to copy, print or hear. The app emails it only when a desk owner turns that on in Settings (BriefEmailPanel).
 // On Today it is a front-page teaser (masthead, lead headline, three numbers); "Open the full brief" unfolds the broadsheet.
+// Two small leaves flank the masthead (the Sprig theme) and rustle when the front page is hovered.
 import { DeskEmpty } from "@/components/desk/DeskEmpty";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -15,7 +16,7 @@ import { buildEdition } from "@/lib/brief/edition";
 import { todayLabel } from "@/lib/greeting/greeting";
 import BriefStats from "@/components/desk/BriefStats";
 import type { BriefFilter } from "@/lib/brief/filter";
-import { Button, Chip, Panel } from "@/ui/kit";
+import { Button, Chip, Leaf, Panel } from "@/ui/kit";
 import { copy } from "@/ui/copy";
 import { landOn } from "@/lib/land/land";
 
@@ -58,9 +59,11 @@ export default function BriefPanel({ now }: { now: Date }) {
     <Panel title={copy.brief.title} icon={Newspaper} id="brief" meta={any ? copy.brief.textCounts(brief.counts.open, brief.counts.inProgress, brief.counts.done) : undefined}>
       {!any ? <DeskEmpty>{copy.brief.empty}</DeskEmpty> : (
         <>
-          <div className="rounded-xl border border-line bg-surface px-4 pt-3 pb-4">
+          <div className="brief-front rounded-xl border border-line bg-surface px-4 pt-3 pb-4">
             <div aria-hidden className="h-[3px] border-y border-ink" />
-            <p className="py-2 text-center font-display text-[1.6rem] leading-none font-bold text-ink">{p.masthead}</p>
+            <p className="flex items-center justify-center gap-2 py-2 text-center font-display text-[1.6rem] leading-none font-bold text-ink">
+              <Leaf className="brief-leaf" data-side="l" /><span>{p.masthead}</span><Leaf className="brief-leaf" data-side="r" />
+            </p>
             <div aria-hidden className="h-px bg-ink" />
             <p className="pt-1.5 text-center text-xs font-semibold tracking-[.08em] text-muted uppercase">{p.edition(date)}</p>
             {edition.lead ? (

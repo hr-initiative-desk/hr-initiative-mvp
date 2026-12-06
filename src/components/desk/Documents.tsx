@@ -1,23 +1,33 @@
 "use client";
 
-// Document drafting: an offer letter or a policy acknowledgment from one card, and a weekly status report from the board.
+import { HelpTip } from "@/components/shell/HelpTip";
+// Document drafting: only cards whose work is a document are listed, each with the documents that fit it (src/lib/documents/suggest.ts:
+// policy, SOP, agreement, FAQ, checklist, offer letter, acknowledgment), and a weekly status report from the board.
 // The AI (or the built-in reader) only finds values for a fixed template's blanks; every value is checked word for word against
 // the card field it cites, and anything the card does not say stays blank and visible. A person fills the rest and approves.
 // Nothing is sent from here: the person downloads the .docx or prints it. Rules: src/lib/documents/fill.ts.
 // Any surface (the Desk, the palette, an agent step) opens the studio with: window.dispatchEvent(new CustomEvent(DOCUMENTS_EVENT, { detail }))
-// where detail is { type: "offer_letter" | "policy_ack", itemId } or { type: "status_report" } or { docId }.
+// where detail is { type: <a card type>, itemId } or { type: "status_report" } or { docId }.
+// At Auto (the AI help dial's top level) picking a card drafts its best fit straight away: a draft only, per the heat map's draftDocument.
+import { aiHeaders } from "@/lib/ai/modelPrefs";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { Check, Download, FileSignature, FilePlus2, FileText, Loader2, Lock, Printer, RotateCcw, Stamp, Trash2, X } from "lucide-react";
+import { Check, Download, FileSignature, FilePlus2, FileText, Lock, Printer, RotateCcw, Stamp, Trash2, X } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
-import { blanks, grounded, refusal, sourcesOf, typed, type Fields } from "@/lib/documents/fill";
+import { blanks, fieldsFor, grounded, refusal, sourcesOf, typed, type Fields } from "@/lib/documents/fill";
 import { buildReport } from "@/lib/documents/report";
-import { fileName, plain, render, type RBlock, type Run } from "@/lib/documents/render";
+import { fileName, pageCount, plain, render, type RBlock, type Run } from "@/lib/documents/render";
+import { pickTopic, topicOf } from "@/lib/documents/topics";
 import { EMPTY, parseKept, scrubReport, storeKey, upsert, visible, type DocRecord, type Kept } from "@/lib/documents/store";
-import { CARD_TYPES, TEMPLATES, type CardDocType, type DocType } from "@/lib/documents/templates";
+import { CARD_TYPES, OFFERED, TEMPLATES, type CardDocType, type DocType } from "@/lib/documents/templates";
+import { suggestDocs } from "@/lib/documents/suggest";
+import { ACTIONS, band, gate } from "@/lib/agentic/risk";
+import { useAgentic } from "@/components/desk/useAgentic";
 import type { Item } from "@/lib/data/types";
-import { Button, Chip, Panel, fieldClass, selectClass } from "@/ui/kit";
+import { Button, Chip, Panel, RunProgress, fieldClass, selectClass, useRun } from "@/ui/kit";
+import { runs } from "@/ui/copy/progress";
 import { documents as c } from "@/ui/copy/documents";
+import { usageOf } from "@/lib/ai/usage";
 
 export const DOCUMENTS_EVENT = "hrid:documents";
 export type OpenDetail = { type: DocType; itemId?: string } | { docId: string };
@@ -62,7 +72,8 @@ function useDocs() {
 
 /* ---------- Small pieces ---------- */
 const docTitle = (d: DocRecord) => {
-  const who = d.fields.candidate?.value || d.fields.policy?.value;
+  const f = d.fields;
+  const who = f.candidate?.value || f.policy?.value || f.process?.value || f.faq?.value || f.list?.value || (d.type === "agreement" ? f.party?.value || f.work?.value : f.work?.value) || f.section?.value || f.headline?.value;
   return who ? `${c.types[d.type]}: ${who}` : c.types[d.type];
 };
 export function StatusChip({ d }: { d: Pick<DocRecord, "status"> }) {
@@ -77,51 +88,77 @@ const originTone = (origin: string, required: boolean) => (origin === "you" ? "o
 export default function DocumentsPanel() {
   const desk = useDesk();
   const { docs } = useDocs();
-  const cards = useMemo(() => desk.shareableItems.filter((i) => i.sealed === false && i.status !== "done" && !refusal(i)), [desk.shareableItems]);
+  const { level } = useAgentic();
+  // Only cards whose work is a document make the list: each with the documents that fit it, best first, grouped by its best fit.
+  const cards = useMemo(() => desk.shareableItems
+    .filter((i) => i.sealed === false && i.status !== "done" && !refusal(i))
+    .map((item) => ({ item, fit: suggestDocs(item) }))
+    .filter((x) => x.fit.length > 0), [desk.shareableItems]);
+  const groups = useMemo(() => OFFERED.map((t) => ({ t, cards: cards.filter((x) => x.fit[0] === t) })).filter((g) => g.cards.length), [cards]);
   const [cardId, setCardId] = useState("");
-  const [type, setType] = useState<CardDocType>("offer_letter");
+  const [type, setType] = useState<CardDocType>("policy");
+  const chosen = cards.find((x) => x.item.id === cardId);
+  const pick = chosen?.item;
+  const fit: CardDocType[] = chosen?.fit ?? [];
+  // The type shown is always one that fits this card, whatever was picked for the last one.
+  const eff: CardDocType | null = fit.includes(type) ? type : fit[0] ?? null;
+  // At Auto the desk drafts the best fit as soon as a card is picked; below Auto it preselects it for one press.
+  const autoDraft = gate(level, band(ACTIONS.draftDocument)) === "auto";
   if (!desk.loaded || !desk.shareableItems.length) return null;
   const drafts = docs.filter((d) => d.status === "draft").length;
   const approved = docs.length - drafts;
-  const pick = cards.find((i) => i.id === cardId);
+  const choose = (id: string) => {
+    setCardId(id);
+    const x = cards.find((c2) => c2.item.id === id);
+    if (!x) return;
+    const card = x.item, best = x.fit[0];
+    setType(best);
+    if (autoDraft) { desk.say({ tone: "ok", text: c.autoDrafting(c.types[best].toLowerCase(), card.title) }); openDocument({ type: best, itemId: card.id }); }
+  };
   return (
     <div id="documents" className="scroll-mt-6">
-    <Panel title={c.title} icon={FileText} meta={c.meta(drafts, approved)} id="docs">
+    <Panel title={c.title} icon={FileText} meta={c.meta(drafts, approved)} id="docs" tip={<HelpTip tip="documents" />}>
       <p className="mb-3 max-w-[68ch] text-sm text-muted">{c.intro}</p>
-      <div className="mb-4 grid gap-3 rounded-lg border border-line bg-stone p-3.5 sm:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="mb-4 grid gap-3 rounded-lg border border-line bg-stone p-3.5">
         <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <label className="grid gap-1 text-sm font-medium text-muted">{c.pickCard}
-            <select className={selectClass} value={cardId} onChange={(e) => setCardId(e.target.value)} data-testid="doc-card">
-              <option value="">{c.pickCardNone}</option>
-              {cards.map((i) => <option key={i.id} value={i.id}>{i.title}</option>)}
+            <select className={selectClass} value={pick ? cardId : ""} onChange={(e) => choose(e.target.value)} data-testid="doc-card" disabled={!cards.length}>
+              <option value="">{cards.length ? c.pickCardNone : c.noCards}</option>
+              {groups.map((g) => (
+                <optgroup key={g.t} label={c.groups[g.t]}>
+                  {g.cards.map((x) => <option key={x.item.id} value={x.item.id}>{x.item.title}</option>)}
+                </optgroup>
+              ))}
             </select>
           </label>
           <label className="grid gap-1 text-sm font-medium text-muted">{c.pickType}
-            <select className={selectClass} value={type} onChange={(e) => setType(e.target.value as CardDocType)} data-testid="doc-type">
-              {CARD_TYPES.map((t) => <option key={t} value={t}>{c.types[t]}</option>)}
+            <select className={selectClass} value={pick && eff ? eff : ""} onChange={(e) => setType(e.target.value as CardDocType)} data-testid="doc-type" disabled={!pick}>
+              {pick ? fit.map((t) => <option key={t} value={t}>{c.types[t]}</option>) : <option value="">{cards.length ? c.pickCardFirst : c.noType}</option>}
             </select>
           </label>
         </div>
+        {!cards.length ? <p className="text-sm text-muted" data-testid="doc-nocards">{c.noCardsHint}</p> : null}
         <div className="flex flex-wrap items-end gap-2">
-          <Button icon={FilePlus2} disabled={!pick} onClick={() => pick && openDocument({ type, itemId: pick.id })}>{c.start}</Button>
+          <Button icon={FilePlus2} disabled={!pick || !eff} onClick={() => pick && eff && openDocument({ type: eff, itemId: pick.id })}>{c.start}</Button>
           <Button variant="primary" icon={FileText} onClick={() => openDocument({ type: "status_report" })}>{c.draftReport}</Button>
         </div>
-        <p className="text-xs text-muted sm:col-span-2">{c.typeHint[pick ? type : "status_report"]}</p>
+        {autoDraft ? <p className="text-xs font-semibold text-ai-ink" data-testid="doc-auto">{c.autoDraft}</p> : null}
+        <p className="text-xs text-muted">{c.typeHint[pick && eff ? eff : "status_report"]}</p>
       </div>
       {docs.length === 0 ? <p className="text-sm text-muted">{c.empty}</p> : (
-        <ul className="grid gap-2" aria-label={c.title}>
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-2" aria-label={c.title}>
           {docs.slice(0, 6).map((d, i) => (
-            <li key={d.id} style={{ "--i": i } as CSSProperties} className="doc-row">
+            <li key={d.id} style={{ "--i": i } as CSSProperties} className="doc-row min-w-0">
               <button type="button" onClick={() => openDocument({ docId: d.id })} aria-label={c.open(docTitle(d))}
-                className="group flex w-full cursor-pointer items-center gap-3 rounded-lg border border-line bg-raised px-3 py-2.5 text-left transition-colors duration-150 hover:border-muted hover:bg-stone active:bg-stone-2">
+                className="group flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-lg border border-line bg-raised px-3 py-2.5 text-left transition-colors duration-150 hover:border-muted hover:bg-stone active:bg-stone-2">
                 <span aria-hidden className="doc-thumb grid size-10 shrink-0 place-items-center rounded-md border border-line-strong bg-surface text-laurel-ink">
                   {d.status === "approved" ? <Stamp size={18} /> : <FileSignature size={18} />}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold text-ink">{docTitle(d)}</span>
-                  <span className="block truncate text-sm text-muted">{d.cardTitle ? c.forCard(d.cardTitle) : c.fromBoard}{d.status === "draft" && blanks(d.type, d.fields).length ? `, ${c.blanksLeft(blanks(d.type, d.fields).length)}` : ""}</span>
+                  <span className="block truncate text-sm text-muted">{d.cardTitle ? c.forCard(d.cardTitle) : c.fromBoard}{d.status === "draft" && blanks(d.type, d.fields, d.topic).length ? `, ${c.blanksLeft(blanks(d.type, d.fields, d.topic).length)}` : ""}</span>
                 </span>
-                <StatusChip d={d} />
+                <span className="shrink-0"><StatusChip d={d} /></span>
               </button>
             </li>
           ))}
@@ -137,21 +174,21 @@ export function DrawerDocuments({ item }: { item: Item }) {
   const { docs } = useDocs();
   const no = refusal(item);
   const mine = docs.filter((d) => d.cardId === item.id);
+  const fit = suggestDocs(item);
+  // A card whose work is not a document has no Documents section at all, unless it already made one.
+  if (!no && !fit.length && !mine.length) return null;
   return (
     <section aria-labelledby="drawer-docs">
       <h3 id="drawer-docs" className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-muted"><FileText size={16} aria-hidden />{c.drawer.title}</h3>
       {no ? <p className="text-sm text-muted"><Lock size={14} aria-hidden className="mr-1 inline align-[-2px]" />{no === "sealed" ? c.drawer.sealed : c.drawer.sensitive}</p> : (
         <>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" icon={FilePlus2} onClick={() => openDocument({ type: "offer_letter", itemId: item.id })}>{c.drawer.offer}</Button>
-            <Button size="sm" icon={FilePlus2} onClick={() => openDocument({ type: "policy_ack", itemId: item.id })}>{c.drawer.policy}</Button>
-          </div>
+          {fit.length ? <DrawerDocButtons fit={fit} item={item} /> : null}
           {mine.length ? (
-            <ul className="mt-2 grid gap-1.5">
+            <ul className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-1.5">
               {mine.map((d) => (
-                <li key={d.id}>
+                <li key={d.id} className="min-w-0">
                   <button type="button" onClick={() => openDocument({ docId: d.id })} className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-line px-2.5 py-1.5 text-left text-sm hover:border-muted hover:bg-stone">
-                    <span className="truncate font-semibold text-ink">{docTitle(d)}</span><StatusChip d={d} />
+                    <span className="min-w-0 truncate font-semibold text-ink">{docTitle(d)}</span><span className="shrink-0"><StatusChip d={d} /></span>
                   </button>
                 </li>
               ))}
@@ -160,6 +197,17 @@ export function DrawerDocuments({ item }: { item: Item }) {
         </>
       )}
     </section>
+  );
+}
+
+/** Only the documents that fit this card, the best fit as the main button. */
+function DrawerDocButtons({ fit, item }: { fit: CardDocType[]; item: Item }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-testid="drawer-doc-fits">
+      {fit.map((t, i) => (
+        <Button key={t} size="sm" variant={i === 0 ? "primary" : "quiet"} icon={FilePlus2} data-doc={t} onClick={() => openDocument({ type: t, itemId: item.id })}>{c.drawer.draft(c.types[t])}</Button>
+      ))}
+    </div>
   );
 }
 
@@ -207,38 +255,100 @@ function Paper({ blocks, approved, approvedAt, ...p }: { blocks: RBlock[]; appro
   );
 
   function block(b: RBlock, i: number, st: CSSProperties) {
-          if (b.kind === "title") return <h2 key={i} style={st} data-part className="font-display text-[clamp(22px,3vw,30px)] font-bold leading-tight text-[#16181c]"><Runs runs={b.runs} approved={approved} {...p} /></h2>;
-          if (b.kind === "meta") return <p key={i} style={st} data-part className="text-sm text-[#5a5d64]"><Runs runs={b.runs} approved={approved} {...p} /></p>;
-          if (b.kind === "h") return <h3 key={i} style={st} data-part className="mt-2 font-display text-sm font-bold tracking-[.12em] text-[#5e450a] uppercase">{plain(b.runs)}</h3>;
-          if (b.kind === "legal") return <p key={i} style={st} data-part role="note" className="rounded-md border border-[#7a5106]/50 bg-[#fbefd5] px-3 py-2 text-sm font-semibold text-[#7a5106]">{plain(b.runs)}</p>;
-          if (b.kind === "note") return <p key={i} style={st} data-part className="text-[13px] text-[#5a5d64] italic">{plain(b.runs)}</p>;
-          if (b.kind === "p") return <p key={i} style={st} data-part><Runs runs={b.runs} approved={approved} {...p} /></p>;
-          if (b.kind === "list") return <ul key={i} style={st} data-part className="list-disc space-y-1 pl-5">{b.items.map((t, j) => <li key={j}>{t}</li>)}</ul>;
-          // One row of counts reads better as tiles on screen (the .docx keeps the table).
-          if (b.kind === "table" && b.rows.length === 1) return (
-            <dl key={i} style={st} data-part className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {b.head.map((h, j) => (
-                <div key={j} className="flex flex-col-reverse rounded-md border border-[#e2dcd0] bg-[#f7f4ee] px-3 py-2">
-                  <dt className="text-xs text-[#5a5d64]">{h}</dt>
-                  <dd className="font-display text-2xl font-bold tabular-nums text-[#16181c]">{b.rows[0][j]}</dd>
-                </div>
-              ))}
-            </dl>
-          );
-          if (b.kind === "table") return (
-            <div key={i} style={st} data-part className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
-                <thead><tr>{b.head.map((h, j) => <th key={j} scope="col" className="border border-[#cbc3b3] bg-[#f1e6cc] px-2 py-1.5 text-left font-semibold">{h}</th>)}</tr></thead>
-                <tbody>{b.rows.map((r, j) => <tr key={j}>{r.map((x, k) => <td key={k} className="border border-[#cbc3b3] px-2 py-1.5 tabular-nums">{x}</td>)}</tr>)}</tbody>
-              </table>
+    const R = (rs: Run[]) => <Runs runs={rs} approved={approved} {...p} />;
+    switch (b.kind) {
+      case "title": return <h2 key={i} style={st} data-part className="mt-1 text-center font-display text-[clamp(20px,2.8vw,28px)] font-bold leading-tight tracking-[.06em] text-[#1d3b2a] uppercase">{R(b.runs)}</h2>;
+      case "subtitle": return <p key={i} style={st} data-part className="-mt-2 border-b border-[#b9975b]/60 pb-3 text-center text-[12.5px] font-semibold tracking-[.22em] text-[#5e450a] uppercase">{R(b.runs)}</p>;
+      case "meta": return <p key={i} style={st} data-part className="text-sm text-[#5a5d64]">{R(b.runs)}</p>;
+      case "h": return b.num
+        ? <h3 key={i} style={st} data-part className="mt-3 flex items-baseline gap-2 font-display text-[17px] font-bold text-[#1d3b2a] [break-after:avoid]"><span className="tabular-nums text-[#8a6a2f]">{b.num}</span>{plain(b.runs)}</h3>
+        : <h3 key={i} style={st} data-part className="mt-3 font-display text-sm font-bold tracking-[.12em] text-[#5e450a] uppercase [break-after:avoid]">{plain(b.runs)}</h3>;
+      case "legal": return <p key={i} style={st} data-part role="note" className="rounded-md border border-[#7a5106]/50 bg-[#fbefd5] px-3 py-2 text-sm font-semibold text-[#7a5106]">{plain(b.runs)}</p>;
+      case "note": return <p key={i} style={st} data-part className="text-[13px] text-[#5a5d64] italic">{plain(b.runs)}</p>;
+      case "p": return <p key={i} style={st} data-part>{b.num ? <span className="mr-1.5 font-semibold tabular-nums text-[#8a6a2f]">{b.num}</span> : null}{b.lead ? <strong className="font-semibold text-[#1d3b2a]">{b.lead}. </strong> : null}{R(b.runs)}</p>;
+      case "facts": return (
+        <table key={i} style={st} data-part className="doc-facts w-full border-collapse border border-[#2a2a2a]/70 text-[14px]">
+          <tbody>{b.rows.map((r, j) => (
+            <tr key={j} className="border-t border-[#ded1ba] first:border-t-0">
+              <th scope="row" className="w-[34%] bg-[#f5f0e8] px-3 py-1.5 text-left text-[11.5px] font-bold tracking-[.06em] text-[#1d3b2a] uppercase">{r.label}</th>
+              <td className="px-3 py-1.5">{R(r.runs)}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      );
+      case "grid": return (
+        <div key={i} style={st} data-part tabIndex={0} role="region" aria-label={c.studio.table} className="overflow-x-auto">
+          <table className="w-full border-collapse text-[13.5px]">
+            <thead><tr>{b.head.map((h, j) => <th key={j} scope="col" className="border border-[#cbc3b3] bg-[#f5f0e8] px-2 py-1.5 text-left text-[11.5px] font-bold tracking-[.05em] text-[#1d3b2a] uppercase">{h}</th>)}</tr></thead>
+            <tbody>{b.rows.map((r, j) => <tr key={j} className="[break-inside:avoid]">{r.map((x, k) => <td key={k} className="border border-[#cbc3b3] px-2 py-1.5 align-top">{R(x)}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      );
+      case "items": {
+        if (b.check) return (
+          <ul key={i} style={st} data-part className="grid gap-1.5">
+            {b.items.map((x, j) => <li key={j} className="flex items-start gap-2.5"><span aria-hidden className="mt-[5px] size-3.5 shrink-0 rounded-[3px] border-[1.5px] border-[#5e450a]/70" /><span className="sr-only">{c.studio.box} </span><span className="min-w-0">{R(x)}</span></li>)}
+          </ul>
+        );
+        const L = b.ordered ? "ol" : "ul";
+        return <L key={i} style={st} data-part className={`${b.ordered ? "list-decimal" : "list-disc"} space-y-1 pl-6 marker:text-[#8a6a2f]`}>{b.items.map((x, j) => <li key={j}>{R(x)}</li>)}</L>;
+      }
+      case "notice": return (
+        <aside key={i} style={st} data-part className="rounded-[4px] border border-[#2a2a2a]/70 bg-[#f5f0e8] px-4 py-3 text-[14px]">
+          <p className="mb-1 text-[11.5px] font-bold tracking-[.12em] text-[#1d3b2a] uppercase">{b.title}</p>
+          <p>{R(b.runs)}</p>
+        </aside>
+      );
+      case "qa": return (
+        <div key={i} style={st} data-part className="[break-inside:avoid]">
+          <p className="font-semibold text-[#1d3b2a]">{R(b.q)}</p>
+          <p className="mt-0.5">{R(b.a)}</p>
+        </div>
+      );
+      case "break": return (
+        <div key={i} data-part data-break role="separator" aria-label={c.studio.newPage} className="doc-break relative my-4 -mx-[clamp(20px,6vw,64px)] border-t-2 border-dashed border-[#d9d1c1]">
+          <span data-noprint className="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-white px-2 text-[11px] font-semibold tracking-[.12em] text-[#8a8170] uppercase">{c.studio.newPage}</span>
+        </div>
+      );
+      case "rule": return <div key={i} style={st} data-part className="grid gap-6 pt-2">{Array.from({ length: b.count }, (_, j) => <span key={j} aria-hidden className="h-px bg-[#c9c1b1]" />)}</div>;
+      case "list": return <ul key={i} style={st} data-part className="list-disc space-y-1 pl-5">{b.items.map((t, j) => <li key={j}>{t}</li>)}</ul>;
+      case "table": {
+        // One row of counts reads better as tiles on screen (the .docx keeps the table).
+        if (b.rows.length === 1) return (
+          <dl key={i} style={st} data-part className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {b.head.map((h, j) => (
+              <div key={j} className="flex flex-col-reverse rounded-md border border-[#e2dcd0] bg-[#f7f4ee] px-3 py-2">
+                <dt className="text-xs text-[#5a5d64]">{h}</dt>
+                <dd className="font-display text-2xl font-bold tabular-nums text-[#16181c]">{b.rows[0][j]}</dd>
+              </div>
+            ))}
+          </dl>
+        );
+        return (
+          <div key={i} style={st} data-part tabIndex={0} role="region" aria-label={c.studio.table} className="overflow-x-auto">
+            <table className="w-full border-collapse text-sm">
+              <thead><tr>{b.head.map((h, j) => <th key={j} scope="col" className="border border-[#cbc3b3] bg-[#f1e6cc] px-2 py-1.5 text-left font-semibold">{h}</th>)}</tr></thead>
+              <tbody>{b.rows.map((r, j) => <tr key={j}>{r.map((x, k) => <td key={k} className="border border-[#cbc3b3] px-2 py-1.5 tabular-nums">{x}</td>)}</tr>)}</tbody>
+            </table>
+          </div>
+        );
+      }
+      case "sign2": return (
+        <div key={i} style={st} data-part className="mt-4 grid gap-8 sm:grid-cols-2 [break-inside:avoid]">
+          {b.cols.map((col) => (
+            <div key={col.head} className="grid content-start gap-6">
+              <p className="text-[11.5px] font-bold tracking-[.12em] text-[#1d3b2a] uppercase">{col.head}</p>
+              {col.lines.map((l) => <p key={l} className="flex items-end gap-2 text-sm text-[#5a5d64]"><span className="shrink-0">{l}</span><span aria-hidden className="mb-1 h-px flex-1 bg-[#9c9484]" /></p>)}
             </div>
-          );
-          if (b.kind !== "sign") return null;
-          return (
-            <div key={i} style={st} data-part className="mt-6 grid gap-6">
-              {b.lines.map((l) => <p key={l} className="flex items-end gap-2 text-sm text-[#5a5d64]"><span className="shrink-0">{l}</span><span aria-hidden className="mb-1 h-px flex-1 bg-[#9c9484]" /></p>)}
-            </div>
-          );
+          ))}
+        </div>
+      );
+      case "sign": return (
+        <div key={i} style={st} data-part className="mt-6 grid gap-6 [break-inside:avoid]">
+          {b.lines.map((l) => <p key={l} className="flex items-end gap-2 text-sm text-[#5a5d64]"><span className="shrink-0">{l}</span><span aria-hidden className="mb-1 h-px flex-1 bg-[#9c9484]" /></p>)}
+        </div>
+      );
+    }
   }
 }
 
@@ -252,6 +362,8 @@ export function DocumentStudio() {
   const ref = useRef<HTMLDialogElement>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
+  const drafting = useRun(1200);
+  const draftApi = drafting.api;
   const [note, setNote] = useState<string | null>(null);
   const [hot, setHot] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
@@ -271,7 +383,7 @@ export function DocumentStudio() {
     if (!shown && d.open) d.close();
   }, [shown]);
 
-  const close = useCallback(() => { token.current++; inFlight.current = false; setOpenId(null); setBusy(null); setNote(null); setConfirm(false); }, []);
+  const close = useCallback(() => { token.current++; inFlight.current = false; setOpenId(null); setBusy(null); setNote(null); setConfirm(false); draftApi.clear(); }, [draftApi]);
   const save = useCallback((d: DocRecord) => writeKept(scope, (k) => upsert(k, d)), [scope]);
   const canAi = desk.readers.some((r) => r !== "local") && !desk.outage;
 
@@ -279,12 +391,14 @@ export function DocumentStudio() {
     const t0 = Date.now();
     const today = iso(new Date());
     let fields: Fields | null = null; let by: DocRecord["by"] = "local"; let dropped = 0;
+    if (my === token.current) draftApi.step(1, { expectMs: canAi ? 9000 : 800 });
     try {
       const res = await fetch("/api/documents", {
-        method: "POST", headers: { "content-type": "application/json" },
+        method: "POST", headers: aiHeaders(),
         body: JSON.stringify({ type, local: desk.outage || undefined, card: { id: item.id, title: item.title, detail: item.detail, owner: item.ownerName, due: item.dueDate, quote: item.sourceQuote, project: item.project ?? null, sealed: false } }),
       });
       const j = await res.json().catch(() => null);
+      if (my === token.current) draftApi.step(2, { expectMs: 400 });
       if (res.ok && j?.ok && j.fields && typeof j.fields === "object") {
         fields = parseKept(JSON.stringify({ docs: [{ id: "x", type, fields: j.fields }] })).docs[0]?.fields ?? null;
         // The browser checks every value again against the card it holds, so a value the card does not say never lands on the page.
@@ -297,8 +411,8 @@ export function DocumentStudio() {
           }
         }
         by = j.by === "claude" || j.by === "openai" ? j.by : "local"; dropped = Number(j.dropped) || 0;
-      } else if (j?.code === "sealed" || j?.code === "sensitive") { if (my === token.current) setNote(c.studio.refused[j.code]); return; }
-      desk.logAi({ kind: "document", ok: Boolean(fields), ms: Date.now() - t0, by: by === "board" ? null : by, fellBack: by === "local" && canAi, found: fields ? Object.values(fields).filter((f) => f.value).length : undefined });
+      } else if (j?.code === "sealed" || j?.code === "sensitive") { if (my === token.current) { setNote(c.studio.refused[j.code]); draftApi.clear(); } return; }
+      desk.logAi({ kind: "document", ok: Boolean(fields), ms: Date.now() - t0, by: by === "board" ? null : by, fellBack: by === "local" && canAi, found: fields ? Object.values(fields).filter((f) => f.value).length : undefined, usage: usageOf(j) });
     } catch { /* the built-in reader below still fills what it can */ }
     if (my !== token.current) return;
     if (!fields) {
@@ -306,14 +420,16 @@ export function DocumentStudio() {
       fields = localFill(type, sourcesOf(item)); by = "local";
       setNote(c.studio.failed);
     }
-    // The company name a person typed once comes back on every new document, marked as theirs.
-    if (kept.company && "company" in fields && !fields.company.value) fields = typed(fields, "company", kept.company);
+    // The desk's company (Settings) fills every new document; a name typed once in this browser is the fallback.
+    const co = desk.company || kept.company;
+    if (co && "company" in fields && !fields.company.value) fields = typed(fields, "company", co);
     // Reading the card again keeps everything the person typed.
     if (keep) for (const [k, f] of Object.entries(keep.fields)) if (f.from === "you" && f.value && k in fields) fields = typed(fields, k, f.value);
     if (keep) writeKept(scope, (k) => ({ ...k, docs: k.docs.filter((x) => x.id !== keep.id) }));
-    const rec: DocRecord = { id: newId(), type, cardId: item.id, cardTitle: item.title, fields, status: "draft", createdAt: new Date().toISOString(), approvedAt: null, by, dropped, today };
+    const rec: DocRecord = { id: newId(), type, cardId: item.id, cardTitle: item.title, fields, status: "draft", createdAt: new Date().toISOString(), approvedAt: null, by, dropped, today, topic: pickTopic(type, item) };
     save(rec);
     setOpenId(rec.id);
+    draftApi.done();
   };
 
 
@@ -325,6 +441,7 @@ export function DocumentStudio() {
     if (no) { setOpenId(null); setNote(c.studio.refused[no]); return; }
     const my = ++token.current;
     inFlight.current = true; setBusy({ type, itemId }); setNote(null); setOpenId(null);
+    draftApi.start(runs.draftDoc.label(TEMPLATES[type].name.toLowerCase()), runs.draftDoc.steps, 500);
     try { await fill(type, item, my, keep); } finally { if (my === token.current) { inFlight.current = false; setBusy(null); } }
   };
 
@@ -337,7 +454,7 @@ export function DocumentStudio() {
     const report = buildReport(desk.shareableItems.filter((i) => i.sealed === false), today);
     let fields: Fields = Object.fromEntries(TEMPLATES.status_report.fields.map((f) => [f.key, { value: "", from: null }]));
     if (desk.personName) fields = typed(fields, "prepared_by", desk.personName);
-    if (kept.company) fields = typed(fields, "company", kept.company);
+    if (desk.company || kept.company) fields = typed(fields, "company", desk.company || kept.company);
     const rec: DocRecord = { id: newId(), type: "status_report", cardId: null, cardTitle: null, fields, status: "draft", createdAt: new Date().toISOString(), approvedAt: null, by: "board", dropped: 0, today, report };
     save(rec); setNote(null); setOpenId(rec.id);
   };
@@ -359,8 +476,10 @@ export function DocumentStudio() {
   }, []);
 
   const t = doc ? TEMPLATES[doc.type] : busy ? TEMPLATES[busy.type] : null;
-  const blocks = useMemo(() => (doc ? render({ type: doc.type, fields: doc.fields, today: doc.today, report: doc.report }) : []), [doc]);
-  const missing = doc ? blanks(doc.type, doc.fields) : [];
+  const blocks = useMemo(() => (doc ? render({ type: doc.type, fields: doc.fields, today: doc.today, report: doc.report, topic: doc.topic }) : []), [doc]);
+  const pages = useMemo(() => pageCount(blocks), [blocks]);
+  const topic = doc ? topicOf(doc.topic) : null;
+  const missing = doc ? blanks(doc.type, doc.fields, doc.topic) : [];
   const approved = doc?.status === "approved";
 
   const edit = (key: string, value: string) => {
@@ -373,7 +492,7 @@ export function DocumentStudio() {
   const download = async () => {
     if (!doc) return;
     const { toDocx } = await import("@/lib/documents/docx");
-    const blob = await toDocx(blocks, { draft: !approved, title: docTitle(doc) });
+    const blob = await toDocx(blocks, { draft: !approved, title: docTitle(doc), company: doc.fields.company?.value ?? "" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob); a.download = fileName({ type: doc.type, fields: doc.fields, today: doc.today }, approved);
     document.body.appendChild(a); a.click(); a.remove();
@@ -395,6 +514,7 @@ export function DocumentStudio() {
           <FileText size={20} aria-hidden className="text-laurel-ink" />
           <h2 id="doc-title" className="mr-1 font-display text-lg font-bold">{t ? (doc ? docTitle(doc) : c.types[t.type]) : c.title}</h2>
           {doc ? <StatusChip d={doc} /> : null}
+          {doc ? <Chip tone="neutral" icon={FileText}><span data-testid="doc-pages">{c.studio.pages(pages)}</span></Chip> : null}
           <span className="flex-1" />
           {doc ? (
             <>
@@ -409,19 +529,20 @@ export function DocumentStudio() {
           <Button variant="icon" size="sm" icon={X} aria-label={c.studio.close} onClick={close} />
         </header>
         <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:grid-cols-[minmax(280px,360px)_minmax(0,1fr)] md:overflow-hidden">
-          <aside data-noprint aria-label={c.studio.fields} className="min-h-0 border-b border-line bg-raised p-4 md:overflow-y-auto md:border-r md:border-b-0 sm:p-5">
+          <aside data-noprint aria-label={c.studio.fields} className="border-b border-line bg-raised p-4 md:min-h-0 md:overflow-y-auto md:border-r md:border-b-0 sm:p-5">
             {busy && !doc ? (
-              <div className="grid gap-3" role="status" aria-live="polite">
-                <p className="flex items-center gap-2 font-semibold"><Loader2 size={18} aria-hidden className="animate-spin text-laurel" />{c.studio.writing}</p>
+              <div className="grid gap-3">
+                {drafting.run ? <RunProgress testId="doc-run" run={drafting.run} onCancel={close} /> : <p className="font-semibold">{c.studio.writing}</p>}
                 {TEMPLATES[busy.type].fields.map((f, i) => <div key={f.key} style={{ "--i": i } as CSSProperties} className="doc-skel h-14 rounded-lg bg-stone" />)}
               </div>
             ) : doc ? (
               <div className="grid gap-3">
                 <p className="text-sm text-muted">{c.studio.fieldsNote}</p>
                 {doc.by !== "board" ? <p className="text-xs font-semibold text-laurel-ink">{c.studio.by[doc.by]}</p> : null}
+                {doc.type !== "status_report" ? <p className="rounded-md border border-line bg-stone px-2.5 py-1.5 text-xs text-ink-body" data-testid="doc-topic">{topic && topic.docs.includes(doc.type) ? c.studio.topic(topic.name) : c.studio.generic}</p> : null}
                 {doc.dropped ? <p className="rounded-md border border-line bg-stone px-2.5 py-1.5 text-xs text-ink-body">{c.studio.dropped(doc.dropped)}</p> : null}
                 {note ? <p className="rounded-md border border-porphyry-line bg-porphyry-soft px-2.5 py-1.5 text-xs text-ink">{note}</p> : null}
-                {TEMPLATES[doc.type].fields.map((f, i) => {
+                {fieldsFor(doc.type, doc.topic).map((f, i) => {
                   const v = doc.fields[f.key] ?? { value: "", from: null };
                   const origin = v.value ? (v.from ?? "you") : "blank";
                   const id = `docf-${f.key}`;
@@ -431,7 +552,7 @@ export function DocumentStudio() {
                       className={`doc-field grid gap-1 rounded-lg border p-2.5 transition-colors duration-150 ${hot === f.key ? "border-laurel bg-laurel-soft/40" : "border-transparent"}`}
                       onMouseEnter={() => setHot(f.key)} onMouseLeave={() => setHot(null)}>
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <label htmlFor={id} className="text-sm font-semibold text-ink">{f.label}{f.required ? <span className="text-danger" aria-hidden> *</span> : null}{f.required ? <span className="sr-only"> (required)</span> : null}</label>
+                        <label htmlFor={id} className="text-sm font-semibold text-ink">{f.label}{f.required ? <span className="text-danger" aria-hidden> *</span> : null}{f.required ? <span className="sr-only"> {c.studio.required}</span> : null}</label>
                         <Chip tone={originTone(origin, f.required)}>{c.studio.origin[origin]}</Chip>
                       </div>
                       <Input id={id} ref={(el: HTMLInputElement | HTMLTextAreaElement | null) => { inputs.current[f.key] = el; }}
@@ -453,7 +574,7 @@ export function DocumentStudio() {
               </div>
             ) : note ? <p role="alert" className="rounded-md border border-porphyry-line bg-porphyry-soft px-3 py-2 text-sm text-ink">{note}</p> : null}
           </aside>
-          <div className="doc-desk min-h-0 bg-stone p-3 sm:p-6 md:overflow-y-auto" tabIndex={0} role="region" aria-label={c.studio.preview}>
+          <div className="doc-desk bg-stone p-3 sm:p-6 md:min-h-0 md:overflow-y-auto" tabIndex={0} role="region" aria-label={c.studio.preview}>
             {doc ? <Paper key={`${doc.id}-${doc.status}`} blocks={blocks} approved={approved} approvedAt={doc.approvedAt} hot={hot} setHot={setHot} onPick={pick} /> : busy ? (
               <div aria-hidden className="doc-paper mx-auto grid w-full max-w-[720px] gap-4 rounded-md border border-line bg-white px-[clamp(20px,6vw,64px)] py-14 shadow-2">
                 {[40, 70, 95, 88, 92, 60, 80].map((w, i) => <div key={i} style={{ width: `${w}%`, "--i": i } as CSSProperties} className="doc-skel h-4 rounded bg-[#efe9dd]" />)}

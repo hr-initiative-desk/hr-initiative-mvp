@@ -1,24 +1,29 @@
 // The shared component kit. Every screen (and every teammate PR) builds from these, so the app stays one design.
 // Rules (docs/DESIGN.md): no one-sided colored edges; emphasis is a tinted surface inside a full 1 px hairline;
 // 12 px cards, 8 px controls, 2 px chips; Lucide icons at 18 px; category color always sits next to a text label.
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { copy } from "@/ui/copy";
 import { CountUp } from "./CountUp";
 
 export { CountUp };
 export { ProgressRing } from "./ProgressRing";
+export { DrawnCheck } from "./DrawnCheck";
+export { RunProgress, RunWhile, useRun, type RunView, type RunState } from "./RunProgress";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
 /* ---------- Page header: Cinzel title with the laurel full stop ---------- */
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({ title, subtitle, actions, afterTitle }: { title: string; subtitle?: ReactNode; actions?: ReactNode; afterTitle?: ReactNode }) {
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
-        <h1 className="font-display text-[clamp(30px,3.2vw,42px)] font-bold leading-[1.05] tracking-[-0.01em] text-ink">
-          {title}<span className="text-laurel">.</span>
-        </h1>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h1 className="font-display text-[clamp(30px,3.2vw,42px)] font-bold leading-[1.05] tracking-[-0.01em] text-ink">
+            {title}<span className="text-laurel">.</span>
+          </h1>
+          {afterTitle}
+        </div>
         {subtitle ? <p className="mt-2 max-w-[68ch] text-muted">{subtitle}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -26,23 +31,61 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   );
 }
 
-/* ---------- Panel: the card every region sits in ---------- */
-export function Panel({ title, icon: Icon, meta, children, tone, className, id, as: As = "section" }: {
-  title?: ReactNode; icon?: LucideIcon; meta?: ReactNode; children: ReactNode; tone?: "sealed"; className?: string; id?: string; as?: "section" | "div";
-}) {
+/* ---------- Icon tiles: a warm tinted tile per panel, with a leaf that sprouts on hover (Sprig theme) ---------- */
+/** Hues reuse the workstream tint pairs, so every tile has a tested light and dark ink on its fill. */
+export type Hue = "leaf" | "sun" | "sky" | "plum" | "clay" | "iris" | "moss" | "rose";
+/** Which hue each panel wears, by its id. Panels not listed are leaf green; sealed panels are rose. */
+export const PANEL_HUE: Record<string, Hue> = {
+  ask: "leaf", brief: "sun", "brief-email": "sun", "brief-slack": "sun", projects: "moss", "project-goal": "moss",
+  followups: "clay", docs: "sky", waiting: "leaf", "needs-person": "clay", yours: "iris", "ai-activity": "sky",
+  insights: "plum", web: "plum", "meeting-sources": "sky", sources: "sky", connect: "iris", consent: "iris",
+  usage: "sun", team: "plum", invite: "plum", join: "plum", "ai-rules": "leaf", "ai-levels": "leaf", areas: "moss",
+  history: "iris", "project-next": "leaf", "project-lanes": "moss", "project-stuck": "clay", "project-people": "plum",
+  load: "plum", "top-three": "sun", demo: "sun", session: "iris",
+};
+
+/** A small leaf, Sprig's mark. Decorative only. */
+export function Leaf({ className, style, ...data }: { className?: string; style?: CSSProperties; [k: `data-${string}`]: string }) {
   return (
-    <As aria-labelledby={id && title ? `${id}-title` : undefined} className={cx(
-      "min-w-0 rounded-xl border px-5 py-[18px] shadow-1",
+    <svg viewBox="0 0 16 16" aria-hidden focusable="false" className={className} style={style} {...data}>
+      <path d="M2 14C2 7 6.5 2.5 14 2c-.5 7.5-5 12-12 12Z" fill="currentColor" />
+      <path d="M2.6 13.4 9.5 6.5" fill="none" stroke="#fff" strokeOpacity=".55" strokeWidth="1.1" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function IconTile({ icon: Icon, hue = "leaf", size = "md", className }: { icon: LucideIcon; hue?: Hue; size?: "md" | "lg"; className?: string }) {
+  return (
+    <span data-hue={hue} data-size={size} className={cx("icon-tile", className)} aria-hidden>
+      <Icon size={size === "lg" ? 18 : 16} className="icon-tile-glyph" strokeWidth={2.1} />
+      <Leaf className="icon-tile-leaf" />
+    </span>
+  );
+}
+
+/* ---------- Panel: the card every region sits in ---------- */
+/** id names the heading (`<id>-title`); domId, when set, is the panel's own element id, so a landing (src/lib/land) can find it. */
+/** tip, when set, sits after the heading (outside it, so the heading's name stays the title): a HelpTip. */
+export function Panel({ title, icon: Icon, meta, children, tone, className, id, domId, hue, tip, as: As = "section" }: {
+  title?: ReactNode; icon?: LucideIcon; meta?: ReactNode; children: ReactNode; tone?: "sealed"; className?: string; id?: string; domId?: string; hue?: Hue; tip?: ReactNode; as?: "section" | "div";
+}) {
+  const tileHue: Hue = hue ?? (tone === "sealed" ? "rose" : (id && PANEL_HUE[id]) || "leaf");
+  return (
+    <As id={domId} aria-labelledby={id && title ? `${id}-title` : undefined} className={cx(
+      "panel-host min-w-0 rounded-xl border px-5 py-[18px] shadow-1",
       tone === "sealed" ? "border-porphyry-line bg-porphyry-soft" : "border-line bg-raised",
       className,
     )}>
-      {title ? (
-        <h2 id={id ? `${id}-title` : undefined} className="mb-3 flex items-center gap-2.5 text-[1.0625rem] font-bold text-ink">
-          {Icon ? <Icon size={18} aria-hidden className="shrink-0 text-muted" /> : null}
-          <span className="min-w-0">{title}</span>
-          {meta ? <small className="ml-auto text-sm font-medium text-muted">{meta}</small> : null}
-        </h2>
-      ) : null}
+      {title ? (() => {
+        const h = (
+          <h2 id={id ? `${id}-title` : undefined} className={cx("flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[1.0625rem] font-bold text-ink", tip ? "min-w-0 flex-1" : "mb-3")}>
+            {Icon ? <IconTile icon={Icon} hue={tileHue} /> : null}
+            <span className="min-w-0 break-words">{title}</span>
+            {meta ? <small className="ml-auto min-w-0 text-right text-sm font-medium text-muted">{meta}</small> : null}
+          </h2>
+        );
+        return tip ? <div className="mb-3 flex items-center gap-2">{h}{tip}</div> : h;
+      })() : null}
       {children}
     </As>
   );
@@ -61,8 +104,9 @@ const CHIP: Record<ChipTone, string> = {
 export function Chip({ tone = "neutral", icon: Icon, children, className }: { tone?: ChipTone; icon?: LucideIcon; children: ReactNode; className?: string }) {
   return (
     <span data-chip className={cx("inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-[2px] px-2.5 text-[0.8125rem] font-semibold leading-[22px]", CHIP[tone], className)}>
-      {Icon ? <Icon size={13} aria-hidden /> : null}
-      {children}
+      {Icon ? <Icon size={13} aria-hidden className="shrink-0" /> : null}
+      {/* Plain text truncates with an ellipsis inside a narrow card; mixed content (a status dot and words) keeps its own gap. */}
+      {typeof children === "string" || typeof children === "number" ? <span className="min-w-0 truncate">{children}</span> : children}
     </span>
   );
 }
@@ -98,7 +142,7 @@ export function AreaSelect({ value, custom, onChange, id, disabled }: { value: s
 
 export function FunctionChip({ fn }: { fn: string }) {
   if (!isFn(fn)) return <Chip>{fn}</Chip>;
-  return <span className={cx("inline-flex items-center whitespace-nowrap rounded-[2px] px-2.5 text-[0.8125rem] font-semibold leading-[22px]", FN[fn])}>{copy.functions[fn]}</span>;
+  return <span title={copy.functions[fn]} className={cx("inline-block max-w-full truncate align-middle rounded-[2px] px-2.5 text-[0.8125rem] font-semibold leading-[22px]", FN[fn])}>{copy.functions[fn]}</span>;
 }
 
 /* ---------- Buttons: ink primary, hairline quiet, 40 px square icon ---------- */
@@ -142,13 +186,13 @@ export function Rows({ children, label }: { children: ReactNode; label?: string 
 }
 export function Row({ title, meta, actions, children }: { title: ReactNode; meta?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 py-3 first:pt-1">
-      <div className="min-w-0">
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-1.5 py-3 first:pt-1">
+      <div className="min-w-[min(100%,12rem)] flex-1">
         <p className="font-semibold leading-snug text-ink">{title}</p>
         {meta ? <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm text-muted">{meta}</div> : null}
         {children}
       </div>
-      {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="ml-auto flex shrink-0 items-center gap-2">{actions}</div> : null}
     </li>
   );
 }
@@ -179,8 +223,27 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 /* ---------- Pending: data on its way. Same footprint as Empty, solid border, a soft pulse (still under reduced motion) ---------- */
-export function Pending({ children }: { children: ReactNode }) {
-  return <p role="status" className="rounded-lg border border-line bg-stone p-4 text-sm text-muted"><span aria-hidden className="mr-2 inline-block size-2 rounded-full bg-line-strong motion-safe:animate-pulse" />{children}</p>;
+/** While data is on its way: the words, then ghost rows shaped like the cards that are coming (a Builder Journal port),
+ *  so the panel keeps its size and the page does not jump when the cards land. rows={0} keeps just the line. */
+export function Pending({ children, rows = 2 }: { children: ReactNode; rows?: number }) {
+  return (
+    <div role="status" className="rounded-lg border border-line bg-stone p-4 text-sm text-muted">
+      <p><span aria-hidden className="mr-2 inline-block size-2 rounded-full bg-line-strong motion-safe:animate-pulse" />{children}</p>
+      {rows > 0 ? (
+        <div aria-hidden data-testid="pending-ghosts" className="mt-3 grid gap-2">
+          {Array.from({ length: rows }, (_, i) => (
+            <div key={i} className="flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2.5">
+              <span className="size-7 shrink-0 rounded-full bg-stone-2 motion-safe:animate-pulse" />
+              <span className="grid flex-1 gap-1.5">
+                <span className="h-3 rounded-[2px] bg-stone-2 motion-safe:animate-pulse" style={{ width: `${Math.max(30, 72 - i * 14)}%` }} />
+                <span className="h-2.5 rounded-[2px] bg-stone-2 motion-safe:animate-pulse" style={{ width: `${Math.max(20, 44 - i * 8)}%` }} />
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 /* ---------- Progress bar: segments by share ---------- */

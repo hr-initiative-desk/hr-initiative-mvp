@@ -4,17 +4,19 @@
 // colleague can never find a sealed card here: `desk.items` holds only cards the viewer may read.
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowRight, CheckCheck, Compass, Keyboard, Lock, MailCheck, Moon, NotebookPen, Sparkles, Search, Sun, UserRound, Bot, FileText } from "lucide-react";
+import { ArrowRight, CheckCheck, Compass, Keyboard, Lock, MailCheck, Moon, NotebookPen, Sparkles, Search, Sun, UserRound, Bot, FileText, RotateCcw, Map as MapIcon, BookOpen } from "lucide-react";
 import { FOLLOWUPS_EVENT } from "@/components/desk/FollowupsPanel";
 import { followups as fu } from "@/ui/copy/followups";
 import { openDocument } from "@/components/desk/Documents";
 import { documents as dc } from "@/ui/copy/documents";
 import type { LucideIcon } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
-import { startTour } from "@/components/desk/Tour";
+import { askTour } from "@/components/desk/Tour";
 import { useMode } from "@/components/shell/useMode";
 import { chordTarget, CHORDS, isEditable, isPaletteKey, rankCommands, type Command } from "@/lib/palette/rank";
 import { palette as c } from "@/ui/copy/palette";
+import { guides as gc } from "@/ui/copy/guides";
+import { sitemap as sm } from "@/ui/copy/sitemap";
 import { landOn } from "@/lib/land/land";
 
 type Runnable = Command & { icon: LucideIcon; run: () => void };
@@ -44,10 +46,12 @@ export default function CommandPalette() {
     const out: Runnable[] = [];
     const waiting = desk.proposals.length;
     // Safe, reversible commands first: Enter on an empty search must never approve anything.
-    out.push({ id: "do-tour", group: "do", label: c.actions.tour, keywords: ["help", "walkthrough"], icon: Compass, run: () => { if (path !== "/") router.push("/"); setTimeout(startTour, path === "/" ? 0 : 400); } });
+    out.push({ id: "do-tour", group: "do", label: c.actions.tour, keywords: ["help", "walkthrough"], icon: Compass, run: () => { if (path !== "/") router.push("/"); setTimeout(askTour, path === "/" ? 0 : 400); } });
     out.push({ id: "do-keys", group: "do", label: c.actions.shortcuts, keywords: ["keyboard", "help", "keys"], icon: Keyboard, run: () => setSheet(true) });
     if (!desk.draft.notes.trim()) out.push({ id: "do-sample", group: "do", label: c.actions.sample, hint: c.actions.sampleHint, keywords: ["notes", "meeting", "read"], icon: NotebookPen, run: () => { desk.loadSample(); router.push("/intake"); } });
     if (desk.mode === "guest") out.push({ id: "do-demo", group: "do", label: c.actions.demo, keywords: ["sample", "fill"], icon: Sparkles, run: () => { void desk.loadDemo(); } });
+    // Guests reset in place (with Undo); signed-in desks reset from Settings, where an owner confirms it for everyone.
+    if (desk.mode === "guest" || desk.mode === "live") out.push({ id: "do-reset-demo", group: "do", label: c.actions.resetDemo, hint: c.actions.resetDemoHint, keywords: ["start over", "fresh", "clean", "clear", "demo"], icon: RotateCcw, run: desk.mode === "guest" ? () => { void desk.reset(); } : go("/settings#demo") });
     out.push({ id: "do-mode", group: "do", label: mode === "dark" ? c.actions.light : c.actions.dark, keywords: ["theme", "dark", "light"], icon: mode === "dark" ? Sun : Moon, run: toggleMode });
     if (waiting) out.push({ id: "do-review", group: "do", label: c.actions.review(waiting), hint: c.actions.reviewHint, keywords: ["approve", "accept", "proposals", "yes"], icon: CheckCheck, run: () => { landOn({ id: "needs-yes", kind: "element" }); router.push("/intake"); } });
     // Lands on the Today follow-up queue. It only lines drafts up; nothing is approved or sent from the palette.
@@ -59,6 +63,8 @@ export default function CommandPalette() {
     }
     out.push({ id: "do-ai", group: "do", label: c.actions.aiLog, hint: c.actions.aiLogHint, keywords: ["ai", "activity", "audit", "log", "model"], icon: Bot, run: go("/settings#ai-activity-title") });
     for (const href of Object.values(CHORDS)) out.push({ id: `go-${href}`, group: "go", label: c.pages[href], hint: c.pageHint, icon: ArrowRight, run: go(href) });
+    out.push({ id: "go-guides", group: "go", label: gc.palette, hint: gc.navHint, keywords: ["help", "guide", "guides", "faq", "how", "tips", "question"], icon: BookOpen, run: go("/guides") });
+    out.push({ id: "go-map", group: "go", label: sm.palette, hint: sm.paletteHint, keywords: ["sitemap", "pages", "map", "everything", "where"], icon: MapIcon, run: go("/map") });
     for (const i of desk.items) {
       out.push({
         id: `item-${i.id}`, group: "item", label: i.title,

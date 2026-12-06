@@ -37,7 +37,7 @@ describe("demo script", () => {
       const r = p.rasci;
       for (const n of [p.owner.name, r.responsible, r.approve, ...r.consult, ...r.support, ...r.inform]) if (n) expect(names.has(n)).toBe(true);
     }
-    expect(all().filter((p) => p.owner.name === null).map((p) => p.temp_id)).toEqual(["laptops", "cutover", "training", "publish"]);
+    expect(all().filter((p) => p.owner.name === null).map((p) => p.temp_id)).toEqual(["laptops", "cutover", "publish", "training"]);
   });
 
   it("only the medical leave and accommodation cards are sealed", () => {
@@ -77,5 +77,18 @@ describe("demo script", () => {
     expect(got.laptops).toBe("Jordan Kim");
     expect(got.training).toBe("Noor Haddad");
     expect(got.publish).toBe("Noor Haddad");
+  });
+});
+
+describe("demo company", () => {
+  it("names the demo company on a desk with none, and never replaces one an owner set", async () => {
+    const repo = createLocalRepo();
+    const a = await repo.createWorkspace(ME, "Demo");
+    await loadDemo(repo, ME, a.id);
+    expect(await repo.getCompany(ME, a.id)).toBe("Outskill International");
+    const b = await repo.createWorkspace(ME, "Mine");
+    await repo.setCompany(ME, b.id, "Acme Corp");
+    await loadDemo(repo, ME, b.id);
+    expect(await repo.getCompany(ME, b.id)).toBe("Acme Corp");
   });
 });

@@ -3,6 +3,7 @@
 // The team on People: one card per person with an avatar chip, title, the areas they own and time with the team.
 // Profiles (R19) are what the desk reads to suggest an owner; they describe a role, never how well anyone works.
 // Everyone sees them; only desk owners edit (the server checks). The count is of open cards a person is named on, never a score.
+import { mine as mineCopy } from "@/ui/copy/mine";
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays, Pencil, Plus, UserRound, Users, X } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
@@ -11,21 +12,12 @@ import Avatar from "@/components/desk/Avatar";
 import { useNow } from "@/components/desk/useNow";
 import { Button, Field, FunctionChip, Panel, areaName, fieldClass } from "@/ui/kit";
 import { BUILT_IN_AREAS } from "@/lib/data/areas";
-import { cleanProfile, profileFor, tenure, type Profile } from "@/lib/people/profiles";
-import { buildWeb } from "@/lib/people/web";
+import { cleanProfile, tenure, type Profile } from "@/lib/people/profiles";
+import { teamRows } from "@/lib/people/team";
 import type { Item } from "@/lib/data/types";
 import { profiles as c } from "@/ui/copy/profiles";
-
-type Row = { name: string; profile: Profile | null; cards: number };
-
-/** Profiles first, then anyone named on a readable open card who has no profile yet. */
-export function teamRows(profiles: readonly Profile[], items: Item[]): Row[] {
-  const web = buildWeb(items);
-  const count = (n: string) => web.people.find((p) => p.name.toLowerCase() === n.toLowerCase())?.cards ?? 0;
-  const rows: Row[] = profiles.map((p) => ({ name: p.name, profile: p, cards: count(p.name) }));
-  for (const p of web.people) if (!profileFor(profiles, p.name)) rows.push({ name: p.name, profile: null, cards: p.cards });
-  return rows.sort((a, b) => a.name.localeCompare(b.name));
-}
+import TitleEdit from "@/components/desk/TitleEdit";
+import { names as nc } from "@/ui/copy/names";
 
 export function useAvatarImage() {
   const desk = useDesk();
@@ -69,8 +61,8 @@ export default function TeamPanel({ items }: { items: Item[] }) {
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate font-semibold leading-snug text-ink">{name}</p>
-                      <p className={`truncate text-sm ${p?.title ? "text-ink-body" : "text-muted"}`}>{p ? p.title ?? c.noTitle : c.noProfile}</p>
+                      <p className="truncate font-semibold leading-snug text-ink">{name}{p?.lead ? <span data-chip className="ml-2 rounded-[2px] border border-laurel bg-laurel-soft px-1.5 py-0.5 align-middle text-xs font-bold text-laurel-ink">{c.leadChip}</span> : null}</p>
+                      {p || owner ? <TitleEdit name={name} title={p?.title ?? null} /> : <p className="truncate text-sm text-muted">{c.noProfile}</p>}
                     </div>
                     {owner ? (
                       <Button variant="icon" size="sm" icon={p ? Pencil : Plus} aria-label={c.edit(name)} title={c.edit(name)}
@@ -104,6 +96,8 @@ function ProfileDialog({ start, onClose }: { start: Profile | null; onClose: () 
   const [title, setTitle] = useState(start?.title ?? "");
   const [areas, setAreas] = useState<string[]>(start?.areas ?? []);
   const [date, setDate] = useState(start?.startDate ?? "");
+  const [lead, setLead] = useState(start?.lead === true);
+  const [linkTo, setLinkTo] = useState(start?.userId ?? "");
   const [bad, setBad] = useState(false);
   const busy = desk.pending.has("profiles");
   const fixedName = !!start;
@@ -111,7 +105,10 @@ function ProfileDialog({ start, onClose }: { start: Profile | null; onClose: () 
   useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
   const toggle = (a: string) => setAreas((xs) => (xs.includes(a) ? xs.filter((x) => x !== a) : [...xs, a]));
   const save = async () => {
-    const p = cleanProfile({ ...start, name, title: title || null, areas, startDate: date || null });
+    // The link is sent only when the owner changed it (null unlinks); left out, the server keeps whatever link is stored now.
+    const base = cleanProfile({ ...start, name, title: title || null, areas, startDate: date || null, userId: null, lead });
+    const changed = linkTo !== (start?.userId ?? "");
+    const p = base ? (changed ? { ...base, userId: linkTo || null } : { name: base.name, title: base.title, areas: base.areas, startDate: base.startDate, ...(base.lead ? { lead: true } : {}) }) : null;
     if (!p) { setBad(true); return; }
     if (await desk.saveProfile(p)) onClose();
   };
@@ -129,7 +126,7 @@ function ProfileDialog({ start, onClose }: { start: Profile | null; onClose: () 
         <Field label={c.name} hint={bad ? <span className="text-danger">{c.badName}</span> : undefined}>
           <input value={name} readOnly={fixedName} maxLength={80} onChange={(e) => { setName(e.target.value); setBad(false); }} className={`${fieldClass} read-only:bg-stone`} autoFocus={!fixedName} />
         </Field>
-        <Field label={c.title}><input value={title} maxLength={80} placeholder={c.titlePlaceholder} onChange={(e) => setTitle(e.target.value)} className={fieldClass} autoFocus={fixedName} /></Field>
+        <Field label={c.title} hint={nc.titleHint}><input value={title} maxLength={80} placeholder={c.titlePlaceholder} onChange={(e) => setTitle(e.target.value)} className={fieldClass} autoFocus={fixedName} /></Field>
         <fieldset className="grid gap-1.5">
           <legend className="text-sm font-medium text-muted">{c.areas}</legend>
           <p className="text-xs text-muted">{c.areasHint}</p>
@@ -145,7 +142,20 @@ function ProfileDialog({ start, onClose }: { start: Profile | null; onClose: () 
             })}
           </div>
         </fieldset>
+        <label className="flex items-start gap-2 text-sm text-ink-body">
+          <input type="checkbox" data-testid="profile-lead" checked={lead} onChange={(e) => setLead(e.target.checked)} className="mt-0.5 size-4 cursor-pointer accent-laurel" />
+          <span><b className="text-ink">{c.lead}</b><span className="block text-xs text-muted">{c.leadHint}</span></span>
+        </label>
         <Field label={c.start} hint={c.startHint}><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={fieldClass} /></Field>
+        {desk.live ? (
+          <Field label={mineCopy.linked} hint={mineCopy.linkedHint}>
+            <select data-testid="profile-link" value={linkTo} onChange={(e) => setLinkTo(e.target.value)} className={fieldClass}>
+              <option value="">{mineCopy.linkedNone}</option>
+              {desk.members.map((x) => <option key={x.userId} value={x.userId}>{x.name}</option>)}
+              {linkTo && !desk.members.some((x) => x.userId === linkTo) ? <option value={linkTo}>{mineCopy.formerMember}</option> : null}
+            </select>
+          </Field>
+        ) : null}
         <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={onClose}>{c.cancel}</Button>
           <Button type="submit" variant="primary" disabled={busy}>{c.save}</Button>

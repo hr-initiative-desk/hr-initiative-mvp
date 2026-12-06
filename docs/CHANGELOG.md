@@ -306,3 +306,262 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - New favicon: a gold tile with an ink tray and a check (notes go in, approved work comes out), replacing the default Next.js mark. SVG, 32 px PNG, a 16/32/48 ICO, a 180 px Apple touch icon, 192 and 512 px icons, and `site.webmanifest`. Theme color matches the ink rail.
 - Every screen has its own tab title ("Work · HR Initiative Desk"); pages give only their short name and the root layout adds the product.
 - `node scripts/brand/make-brand.mjs` regenerates the whole set from `public/favicon.svg` and `scripts/brand/og-card.html` (`--shot` refreshes the screenshot). Change the card's file name (home-v2.jpg) when it changes, so share caches refetch.
+
+## Tap targets and 404 tab title (2026-12-05)
+- On a touch screen or a window 640 px wide or less, every button, select, text field, summary and standalone link is at least 44 x 44 px (a mouse keeps the denser 36 to 40 px sizes). One rule at the end of `globals.css`. The pre-launch audit at 390 px now finds no control under 44 px except the hidden skip link, check boxes (24 px, their label is the target) and one link inside a sentence.
+- The "Nothing here" page now names itself in the tab ("Nothing here · HR Initiative Desk"). Next applies no metadata to its not-found page and rewrites the home title after hydration, so the page sets the title and holds it while it is showing.
+
+## Invite links land on sign-up (2026-12-05)
+- Invited teammates clicked the Clerk email and landed on the guest demo: Clerk sends the person to the invite's redirect address with a sign-up ticket, and nothing on the home page read it.
+- New `/join` page renders Clerk's sign-up (or sign-in) form, which reads the ticket and fills in the invited email. After sign-up the desk accepts the invite and the person lands with the role the owner picked.
+- New invites point at `/join?invite=...`. Links already emailed (`/?invite=...&__clerk_ticket=...`) forward to `/join`, so teammates can click the same email again.
+- `scripts/e2e-invites.mjs` checks the join page and the forward (24 checks).
+
+## Sprig: the Tour presenter and Sprig daily (2026-12-06)
+- Two separate things, one character. The **Tour** is Sprig presenting how the app works (14 stops, read aloud, it presses nothing) and it ends on the AI help dial (Suggest means you do it by hand) and on Sprig daily. **Guide mode is renamed Sprig daily** (Mo's pick): the agentic daily helper.
+- Sprig daily opens with **Today**: proposals waiting for your yes, then your own late, due-soon and undated cards (max 4), read from the Yours rule. "Walk me through it" points at each one; changes are still yours to press, or tap "Press it for me". A moved card is rung "Just moved". A sealed card is only pointed at, never opened or read. A new day opens the list once.
+- Sprig (src/components/desk/Sprig.tsx): an office plant in a mug with a staff badge, drawn in SVG. Mascot idea by David Keys (Group 40), from his Sprig video tour. Idle motion (sway, blink) on the presenter only; the small switch copy stays still; all of it is off under reduced motion.
+- Shared presenter card (Presenter.tsx): tinted surface with a full hairline, Sprig on the left. placeCard (src/lib/presenter/place.ts) puts it where it covers none of its target on wide screens and docks it top or bottom on phones; it re-places on resize.
+- Checks: `npm run e2e:tour` (new, 30 checks at 390, 1280 and 2560), `e2e:guide` 67 checks, a11y:live scans the tour stop and Sprig daily.
+
+## Sprig redrawn as the folder buddy (2026-12-06)
+- Mo picked option C: Sprig is now a manila folder with a sprout on its tab, a pencil and a paperclip, in the same SVG with the same motion (leaves sway, eyes blink, the paperclip swings, the mouth moves while talking). Mascot idea by David Keys.
+
+## Sprig sounds like a person (2026-12-06)
+- Mo: the voice was too fast and the script too dry. Voice settings: speed 0.92 to 0.86, stability 0.6 to 0.42, style 0 to 0.3 (same model, same credits per character). Browser fallback rate 0.88. A longer beat between lines in the Tour (2.2 s) and Sprig daily (2.2 s).
+- Every Tour and Sprig daily line rewritten: contractions, short sentences, warmth, small wins ("Nice!", "Ta-da!"). Sealed topics get a hushed "Shh..." that is fixed copy and never says a sealed card's words. Lines run about a third longer, so voice credits per tour rise about the same.
+
+## Judge's-eye walkthrough report (2026-12-05)
+- `docs/WALKTHROUGH_TASK2.md`: the Task 2 walkthrough of the live guest demo at 1440 and 390 px (10 findings), with a status table: 1, 2, 5 and 6 fixed (PRs 73, 76, 78, 85), 3 and 4 partly, 7 to 10 open or questions for Mo.
+- By Akbari (Group 40).
+
+## A double click moves one card (2026-12-05)
+- On Work, a card's move arrow only blocked repeat clicks on its own card. The card slides away, the next card slides up under the mouse, and the second click of a double click moved that card too. One guard shared by every card (`src/lib/cards/moveGuard.ts`) now drops a move that comes within 0.6 s of the last one. Deliberate moves a second apart still work, and Undo is unchanged.
+- Tests first (watched to fail), `npm run verify` green. Checked by hand: on the live guest demo a double click moved 2 cards (Open 9 to 7); on `npm run dev` with the fix it moves 1; two single clicks 1.5 s apart move 2. No console errors.
+- Finding 8 of the Task 2 walkthrough, by Akbari (Group 40).
+
+## Five more eval meetings (board items 17 and 29, Akbari)
+- `evals/fixtures/all-fixtures.md` now has twenty fictional meetings (16 to 20 here; main took 11 to 15 for other fixtures first). New: 16 a transcript where "I'll" makes the speaker the owner and the person asking is not; 17 an AI notes summary with names mid line and topics ("Open Enrollment", "Wellness Week") that must never be owners; 18 sensitive items in plain words (accommodation, performance improvement plan) that even the free reader must seal; 19 numeric dates, end of month, a year rollover, a done item and a declined task; 20 two people named Alex, so "Alex, can you" keeps just "Alex".
+- Parser test updated first and watched to fail.
+- The new fixtures caught one reader bug: in fixture 17 it gave "Wellness Week will open on January 11 and still needs a lead" a due date of January 11, which is when the week opens, not a deadline. Fixed with Mo's OK in `src/lib/ai/local.ts`: an "on <date>" right after an event word (opens, starts, runs, closes, is, and the like) is skipped, and a real deadline later in the line is still read. Two tests in `local.test.ts`, watched to fail first. `evals/baseline.json` is unchanged.
+- Eval run `evals/results/2026-12-05T213304_local_extract-v2`: 15 fixtures, 3 safety failures (the known 06 to 08, which need a model reader), 90% of items found.
+- Merged with main on Dec 6, which had already added fixtures 11 to 15: these five are now 16 to 20, and the event-word date fix sits beside main's vague and section dates.
+
+## Team board workflow: pull requests keep flowing, section 2.1 stays current (2026-12-06)
+- Mo: ten pull requests sat open for hours and the board drifted, so teammates could not tell what was left. New `.github/workflows/team-board.yml` runs every 5 minutes and on every pull request event.
+- It merges docs-only pull requests (docs, root Markdown; never `docs/contracts/`, `CLAUDE.md`, `AGENTS.md`, `prompts/` or `.github/`) once `verify` is green and they have no conflicts, labels a conflicted one `needs-update` and tells its author once, and leaves code pull requests for a review. The label `hold` keeps any pull request out.
+- It rebuilds `docs/product/BOARD.md` (section 2.1 as Markdown: open to claim, claimed, open pull requests and what each waits for, merged in the last day, done), folds `[item:N]` tags into `ASSIGNMENTS.json`, refreshes the PRD snapshot, and posts the board to the issue "Progress board (live)".
+- Rules in `scripts/lib/board.mjs`, 10 tests in `scripts/lib/board.test.mjs` (now part of `npm run verify`). With the optional `BOARD_BOT_TOKEN` secret it can merge past the required review and commit the board to main; without it, it labels, posts the issue and merges wherever the default token is allowed.
+
+## Pop out Sprig (2026-12-06)
+- A **Pop out Sprig** button in the desk header (signed in and guest) opens Sprig in a small Document Picture-in-Picture window that stays on top of other apps while the desk tab is open. Chrome and Edge 116 and later; the button is not shown where the browser lacks the API. It turns into **Close Sprig** while the window is open.
+- The window shows counts only: Sprig, a status chip (All clear, N things need you, Something needs you when only sealed proposals wait, Quiet mode, nudges paused), a Join the Live Room link, a note box, an Open Needs your yes link with the count, and a manual Quiet mode that is remembered. No card or proposal title is ever shown, spoken or notified from it.
+- Note to the desk: type, or press Talk (the same browser speech recognition Intake uses). Listening starts only on a press, shows "Listening. Only while this is lit.", and stops on Stop, after 60 seconds, or when the window closes. **Send as a proposal** uses the same read as Intake, so the sensitivity net and grounding apply and the result waits in Needs your yes. Nothing reaches the board without a person's yes.
+- No new endpoint, no new paid AI call, no Convex change. Code: `src/components/desk/SprigPop.tsx`, `src/lib/sprig/pop.ts` (7 tests), `src/ui/copy/sprigPop.ts`. Check: `npm run e2e:sprig-pop [url] [shotDir]`.
+## Approval heat map and AI help levels (2026-12-06)
+- Mo's call (D-006): what waits for a person is decided by risk, not a blanket rule. New `src/lib/agentic/risk.ts` scores each action on reach, reversibility and sensitivity (plus unsure) into five bands, and maps each AI help level to what runs by itself.
+- Line up now puts complete standard cards (owner and date stated by the notes or filled by the desk, nothing flagged or ambiguous, not from another app) on the board by itself after an 8 second hold with a Stop button, then says how many. Stopped cards stay Ready for one press. Sealed, one-person, flagged and other-app cards wait for a person at every level.
+- Line up shows in danger red with "AI can make mistakes" beside the dial (Mo, Dec 6); the long form says to understand the risk. A link to guidelines comes later.
+- Meetings proposed over MCP carry `fromApp`, so another app's proposals never land by themselves.
+- Dial hints, the dial's rule, the welcome page and the privacy page say the new policy. Docs: `docs/product/approval-heat-map.md`, CLAUDE.md law, product brief v2.9, handoff red lines.
+
+
+## Settings in sections, Usage and cost, a read-only preview for guests (2026-12-06)
+- Settings is now one section at a time with a section nav on the left (a scrolling row on phones): Overview, AI and rules, Usage and cost, Desk insights, Connections, Team and areas, Demo data. The URL hash names the section (`/settings#usage`), and an older deep link to anything inside a section (`#ai-activity-title`, `#meeting-sources-title`) opens that section and scrolls to it. Overview shows one tile per section with its live status.
+- AI and rules adds the AI help dial with each level spelled out, beside the readers, the rules and the AI activity log.
+- Usage and cost (new): every AI route now reports the tokens it spent (`src/lib/ai/meter.ts`, a per-request meter; counts and model ids only), the browser's AI log keeps them (200 entries), and `src/lib/ai/tokenomics.ts` turns them into estimated spend, a monthly run rate, cost per approved card, tokens per call, a day-by-day chart (tokens or cost, hover or arrow keys for a day, a table view), spend by feature (press one to filter the chart), spend by model, cache share, free built-in reader calls and cards per dollar. List prices live in `src/lib/ai/pricing.ts` (checked 2026-12-06). A browser with no metered calls sees a labelled sample month. CSV export holds counts and model names only.
+- Guests (and coaches on `?demo=1`) now see the server-backed controls (Connect Claude or ChatGPT, the Monday brief by email and in Slack) as a read-only preview with fictional sample rows: every control is disabled, every write in `src/lib/settings/preview.ts` is refused, and a banner says it is a preview.
+- Not counted yet: voice (read aloud) and the live room's tidy-up.
+- Checks: `npm run e2e:settings` (new, 57 checks at 1280, 390 and 2560); `e2e:live` and `e2e:invites` updated for the sections and the preview; `a11y:live` scans every section.
+
+## Teams as a fallback owner (2026-12-06)
+- A card the notes hand to a team ("Payroll will send the codes") now keeps the team as its owner instead of going blank. The post-pass (step 0) keeps a team only when the notes name it, stores its label, and adds the flag `owner_is_team` ("A team owns this until you pick a person"), so the card is not "lined up" until someone chooses. Tools and AI names ("Claude", "Code") are still removed. Prompt `extract-v4` allows a named department; "the team", "everyone" and "we" still give no owner.
+- New `src/lib/people/teams.ts`: `teamOf` (what counts as a team) and `routeTeam` (who on it could take the card). Order: the one person marked **Team lead**, else the only member, else everyone on the team listed and no one picked. Members are people whose title names the team or who own an area it maps to (Payroll to PY, Recruiting and Talent to TA, Benefits to TR). The inputs are title, areas and the lead mark only; never seniority guesses, workload, tenure or anything a person did.
+- Profiles gain an optional `lead` mark (a "Team lead" checkbox on the profile dialog and a Lead chip on People). The proposal card shows the suggestion with Use buttons; nothing is assigned until a person approves.
+- Teams are not people elsewhere: follow-up drafts skip a card owned by a team, and "This is me" never offers a team name.
+- Not done: custom areas as teams, and a path for someone outside the desk to be named for a team.
+
+## Pop out Sprig becomes the character (2026-12-06)
+- The pop-out window now looks and behaves like the installed Sprig (`desktop/sprig/index.html`): the window is paper, Sprig is large (150 px) at the bottom right and alive (bob, blink, leaf sway, paperclip swing), and he is the interface. Pressing him, or Enter or Space on him, makes him laugh for 0.9 seconds (closed-eye smile arcs and an open mouth) and opens or closes a menu bubble above him. Escape closes the menu.
+- A speech bubble (full-width card, 12px corners, a tail toward Sprig) says "N things need your yes." or "Something needs your yes.", and says nothing when nothing waits or Quiet mode is on. Counts only, never a title. A screen-reader status line still says the state in words.
+- The menu bubble holds Join the Live Room, Note to the desk (a button that opens the note box: type or Talk, Send as a proposal, same 60 second stop and Listening banner), Needs your yes with a count chip, Quiet mode (a switch with an On or Off text chip, `aria-checked`, remembered) and Close Sprig. The Listening banner now sits at the top of the window so it stays visible even if the menu is closed.
+- Window is 340 by 600. The menu scrolls inside its bubble if the window is made shorter.
+- Mo asked for a living character here, so the idle motion runs in this window. That bends the rule that motion only says what changed; it stays off under reduced motion, and the Tour and Sprig daily copies keep their `still` behaviour.
+- `Sprig` gets a `laugh` prop (the laugh face and its wobble live in `globals.css`, not a second SVG). New pure helper `speechLine` and constants in `src/lib/sprig/pop.ts` (8 tests). No new endpoint, no paid AI call, no Convex change, nothing under `supabase/`.
+- Check: `npm run e2e:sprig-pop [url] [shotDir]` is now 53 checks (large Sprig on paper, speech counts, laugh and calm, menu contents, switch, keyboard, Close Sprig, reduced motion).
+## Meetings: only HR reads on its own (2026-12-06)
+- Each listed meeting's title is checked for HR work (`src/lib/connectors/hrFit.ts`): clear HR words count, weaker ones like onboarding or policy count only next to a word about staff, and customer, sales, security or incident titles never do. Auto-read now reads only meetings that look like HR; webinars, classes, sales and investor calls (even about HR) and unclear titles wait on the pick list, and a note says how many were held.
+- The pick list sorts HR first, marks "Looks like HR" or "Probably not HR (webinar)", and has "Select the N HR ones".
+- Sample Tactiq gains a fictional benefits webinar so the gate shows without an account. New check: `npm run e2e:hrgate`.
+
+## Sprig voice: Jessica on Eleven v4 (2026-12-06)
+- Mo picked the voice from five samples (Sarah v4, Sarah v3, Jessica v4, Jessica v2, Jaclyn v4): Jessica (premade, playful and warm) on Eleven v4.
+- v4 reads tone cues. The server adds `[whispers]` to the fixed "Shh..." sealed copy and `[warmly]` to every other line, after the sensitivity net has passed it. Older models get the plain text (they would read brackets aloud).
+- v4 takes no speed setting and only stability steps 0, 0.5 or 1, so it gets 0.5 and the speed knob applies only to the older models.
+- Cost: same 1 credit per character as Multilingual v2 (measured); the cue adds about 10 characters per line.
+- `/api/speak` audio now carries `x-sprig-voice: <voice id>/<model>` so a live check can confirm the voice without listening.
+
+## Pop out Sprig gets the spotlight (2026-12-06)
+- A call-out card on Today for guests and new signed-in people: Sprig, "Meet Sprig. Pop him out and he floats over your other windows.", one plain line on what he does, and a primary **Pop out Sprig** button that opens the same window as the header button. **Not now** hides it and is remembered per browser (`hrid-sprig-promo-dismissed`); a guest on `?demo=1` sees it again in each fresh session. Where the browser has no Document Picture-in-Picture it becomes a one-line hint ("Open this desk in Chrome or Edge to pop Sprig out.") with no button.
+- The header button is filled laurel (with its text label) for guests and first-time people, with a soft ring that pulses three times and stops, until Sprig has been opened once. Off under reduced motion. Two allowed exceptions to "motion only says what changed": the card's short entrance and the three-pulse cue.
+- The Tour gains a stop, third of fifteen: **Pop Sprig out**. It rings the header button, says what the window does (floats over other windows, counts only, push to talk, notes become proposals you approve, Live Room in one click) and presses nothing. It is skipped where the browser cannot pop out.
+- New `src/lib/sprig/promo.ts` (`showPromo`, `attentionOn`, 9 tests) and `src/components/desk/SprigPromo.tsx`. No new endpoint, no paid AI call, no Convex change, nothing under `supabase/`.
+- Checks: `e2e:sprig-pop` 72, `e2e:tour` 33 (new check: the stop is within the first four, rings the button, presses nothing).
+## Desk agent acts at Line up; Claude agent loop fixed (2026-12-06)
+- At Line up the desk agent's moves and links on shared cards apply by themselves when the plan arrives (heat map `agentStep`: one card, one-click undo, low). The plan says "Line up applied N steps by itself", each step shows Done, and Undo all puts every card back as new history events. Opening a card and every draft still wait for a person. Suggest and Fill in are unchanged.
+- The Claude agent loop no longer sends a forced `tool_choice`, which Claude Sonnet 5.5 rejects with a 400 (so every Claude run fell back to the built-in planner). It uses `auto`, low effort, a nudge when a turn has no tool call, and a last-turn system message to call finish.
+- New check: `npm run e2e:agent-lineup`.
+
+## Cheaper AI models per feature (2026-12-06)
+- One place sets the model and effort for each AI feature: `src/lib/ai/models.ts`. Server overrides `AI_MODEL_EXTRACT`, `AI_MODEL_AGENT`, `AI_MODEL_FOLLOWUP`, `AI_MODEL_DOCUMENT`, `AI_MODEL_POLISH` (Claude ids only).
+- Follow-up drafts, documents and Tidy with AI move from Sonnet 5.5 (effort high by default) to Haiku 5.5 at low effort. The agent stays on Sonnet 5.5 at low effort. Reading notes stays on Opus 5.5 until a paid eval on a cheaper model passes the safety bar.
+- The refusal fallback beta is sent only to models that support it (not Haiku).
+- Price list adds Sonnet 4.6, Haiku 4.5 and OpenAI Sol, Terra and Luna. The guest sample month uses the real defaults.
+- Audit, cost table and the eval commands for the next step: `docs/AI_MODELS.md`.
+
+## Model picker and no Opus (2026-12-06)
+- Settings, AI and rules: "AI models" picks Haiku 5.5 or Sonnet 5.5 for each AI job. Kept in this browser, sent as `x-ai-models`, cleaned on the server, ignored for guests.
+- Reading notes defaults to Sonnet 5.5 (was Opus 5.5). No default is Opus now; Opus is not pickable.
+- Docs: `docs/AI_MODELS.md` updated (picker, Luna vs Haiku).
+## Sprig is a she (2026-12-06)
+- Pronouns for Sprig are she and her everywhere: the Pop out Sprig promo ("Pop her out and she floats over your other windows."), the pop-out window copy and comments, the installed-app prototype, AGENTIC.md and the e2e checks. The Tour and Sprig daily speak as "I", so they needed no change. Earlier entries above keep their original wording (append-only).
+
+## Warm icons, leafy Monday brief, Feedback as a dialog (2026-12-06)
+- Panel heading icons sit in warm tinted tiles, one hue per panel (built from the workstream tint pairs, so contrast holds in light and dark). Hovering a panel lifts the tile, sways the icon once and sprouts a small leaf on its corner. The "What the AI did" rows use the same tiles, one hue per kind of work, clay when a call failed.
+- The side rail's page icons each have their own warm color and sway on hover.
+- Monday brief: same layout, content and prominence. Two small leaves flank the masthead on the Today teaser and on the full paper; the teaser lifts a touch and the leaves rustle on hover.
+- Feedback opens as a dialog from the footer (focus trap, Escape, click outside to close, focus returns to the button). `/feedback` still works: it lands on Today with the dialog open (`?feedback=1`).
+- All motion is off under reduced motion; the leaves only fade in.
+## Sprig on the desktop: her own app and a desktop app (2026-12-06)
+- `/sprig` is Sprig on her own page: no rail, just Sprig, her counts-only speech line and her menu. It has its own manifest (`public/sprig.webmanifest`, scope `/sprig`, Sprig icons), so Chrome and Edge offer **Install Sprig** as an app separate from the desk. The installed window opens small, like a desk buddy, and grows for the menu.
+- **Float on top** (and Pop out Sprig in the header) now opens a compact window, just Sprig and her bubble (300 by 270), that grows to the menu size when she is pressed and shrinks back when the menu closes.
+- The menu shows the **AI help** level (Suggest, Fill in, Line up). A note sent from Sprig becomes proposals that follow the same heat map.
+- **Sprig desktop app** (`desktop/sprig-app`, Tauri 2): a see-through, frameless, always-on-top window that shows `/sprig/desktop` (a page with no background). She opens in the bottom right corner, a press and drag moves her, the window grows for the menu with its bottom right corner pinned and never off screen, and links open in the person's own browser. The page may call only window size, place, drag and close, and open links to this site. `.github/workflows/sprig-desktop.yml` builds Windows, Mac (universal) and Linux installers into the public release `sprig-v0.1.0`. Unsigned: Mac asks once in Privacy and Security, Windows SmartScreen asks once.
+- Today's Sprig card has a second button, Sprig as an app, to `/sprig`.
+
+## Invite links sign people up (2026-12-06)
+- Bug: invitees opening a copied or WhatsApp invite link saw Clerk's sign-in and "Couldn't find your account". Cause: Clerk's invitation link is `https://<issuer host>/v1/tickets/accept?ticket=...`, but `team:attachInvite` only accepted an accounts-host `__clerk_ticket` shape, so it refused every real link and the copyable link fell back to the desk's own `/join?invite=...`, which carries no sign-up ticket. Under invite-only sign-up a new email can then only sign in, and fails.
+- Fix: attach accepts the issuer-host accept-ticket link (look-alikes, other ports and paths still refused), so new invites copy the real ticket link.
+- Links already out (the three waiting invites) still work: `/join` with an invite token but no ticket asks `POST /api/team/invites/redeem` for a fresh Clerk ticket for the invited email (no email sent, 1 day, recorded on the invite) and opens it, which comes straight back as the normal ticket sign-up with the email filled in. An email that already has an account gets sign-in with the email filled in. Expired, revoked or replaced links say so.
+- Owner invites never get a ticket from a link (T8 emailOnly): they open only from the invite email, so a forwarded link cannot make someone an owner.
+- Revoke and Resend now cancel every Clerk invitation the invite made, the emailed one and the copied-link ones (T9 `team:noteLinkTicket`, at most 10 per invite).
+- Any page opened with `?invite=` goes to `/join` first, so nobody is left on the guest desk pressing Sign in. `/join` says which email the invite is for, and that Google or GitHub work only with that same email.
+- Tests: convex/team.test.ts T7 real-link and look-alike cases (watched to fail on the old code), T8 and T9; inviteHttp redeem and revoke-all; joinFlow steps, redirect, loop guard. Fresh-context review: fixed 1 high (owner invites by link), 1 medium-high (revoke left copied-link tickets alive), 2 medium (redeem before sign-in state was known; loop guard stranded a retry).
+
+## Sprig daily on watch (2026-12-06)
+- The Sprig daily switch now means Sprig is working. While it is on, Sprig sits at the top of every page (beside the switch, which now says Watching) and the Tasks list stays one tap away.
+- A click on Sprig reads the page: "I can do" (walk your day, pull up late cards, set suggested dates from a project goal, read notes left in the box, fill a sample) and "Yours to do" (proposals waiting for your yes, stale work, cards with no owner). Each page puts its own work first. Counts only, sealed cards out of every count.
+- Sprig steps in by itself: new proposals (away from Intake), a card going late, dates it can fill, a card in progress that has not moved for a week, notes left unread on Intake, a quiet page with waiting work, and coming back after five minutes away. One nudge at a time, a 45 second gap, and "Not now" keeps a kind quiet for the day.
+- Autonomy follows the AI help level (`src/lib/sprig/autonomy.ts`, which reads the approval heat map gate in `src/lib/agentic/risk.ts`): screen moves only on a tap, desk changes alone only at Line up and only after an 8 second countdown with Stop, approvals never (Sprig walks you to the button), sealed work and judging a person never. Desk changes go through the desk's own calls, so history and Undo come with them.
+- Checks: `src/lib/sprig/sprig.test.ts`, `npm run e2e:sprig` (42 checks at 1280 and 390). Visuals kept simple on purpose: the big Sprig redesign is a separate design pass.
+
+## Sprig front and center, and the walk follows AI help (2026-12-06)
+- Sprig sits right after "Good evening, name" on Today (64 px, blinks, sways, hops now and then; still under reduced motion). Off, it reads "Wake Sprig" and one click turns Sprig daily on and reads the page; on, "Ask Sprig" opens the page read under it. Other pages get a larger Sprig in the bottom right corner. One Sprig on screen at a time.
+- The walkthrough card follows Mo's mockup: a big Sprig over the top left corner of a soft rounded card. Over a running progress bar the card fades so the bar shows through, and comes back on hover, focus or when the run ends.
+- Sprig's own hand replaces the old pointer: drawn like Sprig, larger, hovering while it waits and pressing on a tap.
+- The walk follows the AI help level through the heat map gate: where the level allows the step (reading notes or moving a card at Auto, approving a complete safe card at Auto), Sprig presses it itself after a 3.5 second countdown with Stop. Otherwise the step is the person's, said in words, with a Switch to Auto button when Auto would allow it. Sealing, and sealed or one-person cards, always wait. "Press it for me" is gone.
+- "Line up" is called "Auto" on every screen (the stored level key stays `lineup`).
+- The highlight ring is thicker (3 px) and brighter (amber with a soft glow).
+
+## Sprig daily on the top card (2026-12-06)
+- With Sprig daily on, the Sprig on the corner of Today's top card (the Sprig stops card) is the Sprig daily one: click her for the page read. With the switch off the card keeps its plain Sprig. The card and plant rail look are unchanged. Sprig copy says she and her.
+
+## A shorter Tour, and rings that stay on target (2026-12-06)
+- The Tour comes in two lengths (the RIVANI Welcome pattern): a quick tour of five stops (hello, Needs your yes, the sealed lane told as a whispered secret, the AI help dial, Sprig daily) and a full walkthrough of eight. The welcome banner offers both; the rail's Tour button and Cmd+K start the quick one, Cmd+K also has the full one, and the quick tour's last stop offers the full walkthrough.
+- The tour only moves forward: once it leaves a page it never comes back. The dial and Sprig daily stops point at the top bar on whatever page the tour is on, so it no longer hops back to Today just to point at the header.
+- The highlight ring follows its target when something above it moves without a scroll (a progress card ending, a new card arriving), in the Tour and in Sprig daily's walks. The Tour also waits for a long scroll to settle before placing its card.
+- On a phone, a tall panel near the end of a page gets its top ringed and the card docked below it, so the card never covers what is ringed.
+- The Accessibility menu opens above everything on the page: the rail now sits above page content, so the Sprig cards no longer float over the menu.
+- Checks: `src/lib/tour/steps.test.ts`, `src/lib/presenter/place.test.ts`, `npm run e2e:tour` (both lengths at 1280 and 390, quick at 2560, ring on target at every stop, Accessibility menu on top), `npm run e2e:guide` (ring on the card it marks).
+## Warm icons, leafy Monday brief, Feedback as a dialog (2026-12-06)
+- Panel heading icons sit in warm tinted tiles, one hue per panel (built from the workstream tint pairs, so contrast holds in light and dark). Hovering a panel lifts the tile, sways the icon once and sprouts a small leaf on its corner. The "What the AI did" rows use the same tiles, one hue per kind of work, clay when a call failed.
+- The side rail's page icons each have their own warm color and sway on hover.
+- Monday brief: same layout, content and prominence. Two small leaves flank the masthead on the Today teaser and on the full paper; the teaser lifts a touch and the leaves rustle on hover.
+- Feedback opens as a dialog from the footer (focus trap, Escape, click outside to close, focus returns to the button). `/feedback` still works: it lands on Today with the dialog open (`?feedback=1`).
+- All motion is off under reduced motion; the leaves only fade in.
+## Sprig on the desktop: her own app and a desktop app (2026-12-06)
+- `/sprig` is Sprig on her own page: no rail, just Sprig, her counts-only speech line and her menu. It has its own manifest (`public/sprig.webmanifest`, scope `/sprig`, Sprig icons), so Chrome and Edge offer **Install Sprig** as an app separate from the desk. The installed window opens small, like a desk buddy, and grows for the menu.
+- **Float on top** (and Pop out Sprig in the header) now opens a compact window, just Sprig and her bubble (300 by 270), that grows to the menu size when she is pressed and shrinks back when the menu closes.
+- The menu shows the **AI help** level (Suggest, Fill in, Line up). A note sent from Sprig becomes proposals that follow the same heat map.
+- **Sprig desktop app** (`desktop/sprig-app`, Tauri 2): a see-through, frameless, always-on-top window that shows `/sprig/desktop` (a page with no background). She opens in the bottom right corner, a press and drag moves her, the window grows for the menu with its bottom right corner pinned and never off screen, and links open in the person's own browser. The page may call only window size, place, drag and close, and open links to this site. `.github/workflows/sprig-desktop.yml` builds Windows, Mac (universal) and Linux installers into the public release `sprig-v0.1.0`. Unsigned: Mac asks once in Privacy and Security, Windows SmartScreen asks once.
+- Today's Sprig card has a second button, Sprig as an app, to `/sprig`.
+
+## AI help audit: Suggest, Fill in, Auto (2026-12-06)
+- Mo's report: with Sprig daily on and AI help already at the top level, the walk asked him to press a button, then said Line up would do it for him. Causes: on `main` the walk did not read AI help at all (that lands with the Sprig agentic work); on that work, the step words still said "Press Approve" and "Press Read" (spoken too) while Sprig counted down, Stop or Pause showed "At Auto I would press it for you" to someone at Auto, a card whose owner or date the desk filled was called "always waits" though Intake lands it, and when the Intake hold had already landed every card the walk still said "Your turn, press Approve" at a button that was gone. The Tour told someone at Auto to "set AI help to Auto".
+- Fixed: Auto words for every step Sprig presses; Stop and Pause say plainly what happens; the walk reads each card's band from Intake (one `riskOf` for the hold and the walk); "already on the board" moves the walk on; the Tour's dial and yes stops follow the level; the desk agent intro, the live room hand-off hint and Sprig's approve line say what Auto does.
+- Line up is called Auto on every screen and in the living docs. The stored value stays `lineup`, so nobody's level resets; a saved `auto` (any casing, or `Line up`) reads as Auto and is written back as `lineup`. The dial follows a change made in another tab, the Sprig pop-out or the /sprig app.
+- Checks: `src/lib/agentic/aiHelp.test.ts`, `npm run e2e:guide-auto` (24 checks at 1280 and 390).
+## Sprig desktop 0.1.1: same demo in the browser, sign in from Sprig, publisher name (2026-12-06)
+- The desktop app keeps its own demo desk, so its links (Live Room, Needs your yes, AI help, the sent-note link) now open the browser with `?demo=1`: the browser shows the same fictional demo and the same counts instead of an empty guest desk.
+- Guests on `/sprig` or in the desktop app see a demo note at the top of Sprig's menu and **Sign in for live sync** (Clerk's sign-in card). The desktop window grows to 440 by 720 to make room for it.
+- The installers name **HR Initiative Desk** as publisher and copyright (Windows installed-apps list and file details). The Windows and Mac first-open prompts still say unknown or unverified until the builds are code signed.
+- Release page and `desktop/sprig-app/README.md` now show Sprig floating over the desk, her menu, and a download table. Pictures in `docs/media/sprig-desktop/`. The site links `releases/latest`.
+
+
+## Project basics and demo titles (2026-12-06)
+- Demo team titles: every fictional demo person (Sam, Dana, Priya, Jordan, Elena, Ravi, Maya, Noor) always shows a title and areas, so owner suggestions by title or area work on any demo desk, including desks loaded before profiles existed or loaded by a member. Only those fictional names are filled, and only where the desk has no title and no areas; real people keep exactly what the desk says (`src/lib/demo/titles.ts`). Loading the demo now also fills a bare demo profile.
+- R27 project basics: a project has a status (Not started, Active, At risk, On hold, Done), a one-line status note and a lead, set by a desk owner on the project page, and shown as tags (status, due date, lead) on Today's Projects panel and the project page. Colours, rings and progress bars are unchanged. The note goes through the sensitivity net because everyone reads it.
+- Rename a project (owners): every card, meeting, due date and status follows, each card writes a "project" event, a taken name is refused, Undo renames it back.
+- Card drawer: move a card to another project (or a new one), set or change its owner (with the suggestion from People titles and areas and a Use button) and its due date. Project and owner: the card's creator or a desk owner; due date: anyone who can read the card. Each writes one event and has Undo.
+- The goal date is now called the project due date in the UI (same data, same rules).
+- Tests: contract R27 on both adapters, demo titles unit tests, `npm run e2e:projects` (34 checks at 1280 and 390 px).
+
+## Lighter demo, Reset demo, warm scrollbars (2026-12-06)
+- Demo desk is lighter: four fictional projects (Open enrollment 2027, Handbook refresh, Q1 hiring and onboarding, Candidate experience), 13 cards, 2 sealed, one proposal per project waiting (4). Year-end reviews and Benefits vendor RFP are gone from new loads; desks loaded before keep what they have.
+- Demo dates follow the load day (`src/lib/demo/dates.ts`): the script is written for Dec 6 and every date moves by the same days, so a fresh demo has nothing late and two cards due within three days. The Intake sample moves the same way. SEED_MEETING (the eval fixture) is unchanged.
+- Reset demo returns to the light demo instead of an empty desk. Guests: clears the browser desk, loads the demo, Undo brings the old desk back. Signed in: owners press Reset demo in Settings (was "Start a fresh desk"): archives the old desk (nothing deleted) and loads the demo on the fresh one. Also in the command palette.
+- Scrollbars are thin, rounded and laurel tinted in light, dark and the Accessibility tones; forced colors uses the system. Rail hovers are a warm step toward the selected tone instead of gray.
+## Documents that fit the card, Approve all for follow-ups (2026-12-06)
+- Documents: picking a card offers the documents that fit it, best first. "Update the travel and expense section" now gets a policy update memo, not an offer letter. Three new card documents: policy update memo, team announcement, one page brief (every card gets the brief). The rest stay under Other documents. At Auto, picking a card drafts the best fit by itself (a draft only); the card drawer shows the fitting documents with the best fit as the main button. Prompt `documents.md` is now documents-v3 (long blanks copy one passage word for word).
+- Follow-ups: Approve all approves every waiting draft in one press, with Undo all. At Auto, drafts nobody is editing are approved by themselves after the 8 second hold with Stop. Approving still sends nothing. Waiting drafts are grouped by owner and capped at 4 with Show more; approved, sent and skipped ones fold into one line each under "Ready for you to send".
+- Heat map: three new rows (approve a follow-up draft: low; an edited or reworded one: medium; draft a document: medium).
+- Dropdown lists hover and select in laurel on the card color in browsers that support a styled select (Chrome 135 and later); other browsers keep their own list.
+- Checks: `src/lib/documents/suggest.test.ts`, `src/lib/documents/cardDocs.test.ts`, `src/lib/agentic/risk.test.ts`, `npm run e2e:documents` (58/58 locally), `npm run e2e:followups` (48/48 locally).
+
+## Sprig at work: Today's stops do the work; tour choice; smoother Sprig daily (2026-12-06)
+- Today's top card: every stop has a button that does it, by AI help level. Auto (**Sprig, do it**): Sprig pops up, moves her hand to each routine proposal, approves it one at a time with Stop, then sets missing dates from project goals with Undo, and says plainly what she left for you and why (sealed, about one person, flagged, unclear, blank, another app). Fill in (**Get it ready**): the same list, one confirm. Suggest (**Show me**): she walks you there. **Do all of today's stops** runs them in turn. A stop is ticked only when its work is done; what is left shows "Waits for you".
+- With Sprig daily on at Auto, Sprig offers this herself once a day on Today, after an 8 s hold with Stop and Do it now. Demo proposals are not auto-offered.
+- Tour: pressing Tour asks Quick (8 stops, about two minutes) or Full (15 stops, about five). Quick adds the Desk, the board and pressure map, and meetings in, the PRD's main jobs.
+- Sprig daily sounds less canned: over 60 wordings rotate (never the same line twice in a row, a new opener each day), and the stop lines rotate too. At Auto the countdown starts only after Sprig finishes talking, and she never talks over herself.
+- Checks: `src/lib/sprig/stops.test.ts`, `src/lib/guide/day.test.ts` (rotation), `src/lib/tour/steps.test.ts`; `npm run e2e:guide` (countdown after talk, no cut off), `e2e:guide-auto`, `e2e:tour`, `e2e:sprig`, `e2e:agentic` on a local build.
+
+## What's new, from Builder Journal (2026-12-06)
+- A version chip at the foot of the rail and a "What's new" link in the footer open a dialog of dated highlights, newest day first, with a link to this changelog. Ported from Builder Journal's version badge and release history. Highlights live in `src/ui/copy/whatsNew.ts`; add a line when a change is worth a judge's eye.
+- Loading panels now show ghost rows shaped like the cards that are coming (`Pending` in `src/ui/kit`), so a panel keeps its size while the desk loads. From Builder Journal's skeletons.
+- An Offline pill sits at the left of the top bar (and in the phone bar) while the browser has no connection, then says "Back online" for three seconds (only after a real drop). From Builder Journal's offline indicator. It listens to the browser's online and offline events and never polls.
+
+## Sitemap page (2026-12-06)
+- New `/map` page, after Talent Brand Studio's sitemap: every page and section of the desk in five groups (the desk, On Today, Settings, Sprig, About), each with its path and one line on what it is for. A search narrows it as you type; "/" jumps to the search. Rows arrive one at a time and their arrows lean toward where they go, both off under reduced motion.
+- Linked from the footer on every page, from the command palette ("Open the sitemap"), and from the page not found screen, which now also shows the path that was asked for.
+- `/sitemap.xml` (for search engines) lists `/map` too. Copy in `src/ui/copy/sitemap.ts`; a new page or Settings section gets a row there in the same PR.
+- Fix (found while testing the sitemap): a link to a part of Today (`/#projects-title` and the like) scrolled there, then the page settled and pulled the view back to the top. Landing now checks again after 1.6 s and puts the target back in view, unless the person has scrolled, typed or tapped since; a newer landing or leaving the page cancels the check (`src/components/shell/Landing.tsx`).
+
+## Motion that confirms (2026-12-06)
+- After Talent Brand Studio's motion pass. A done change now reads as done before its words do: the Undo toast rises in with a gold check that draws itself, and the inline notice ("Added to the board.") slides in with a laurel drawn check (`DrawnCheck` in `src/ui/kit`).
+- Moving between pages fades the new page in (opacity only, so fixed dialogs are never trapped). The page a visit starts on does not fade, so a hard load stays still.
+- An arrow in any button or link leans 3 px toward where it goes on hover or keyboard focus.
+- All of it is off under reduced motion; the check then shows whole.
+
+## Roadmap page (2026-12-06)
+- New `/roadmap` page, after Talent Brand Studio's: one meeting's path through the desk as a route of six steps (Bring in, Read, Decide, Work, Follow through, Learn), each marked live or building, with lanes below for Live, Building, Next and Later. Picking a step narrows the lanes in place and keeps the pick in `?step=` so a link can share it. "See what shipped each day" opens What's new.
+- Honest by rule: an item is live only when it is on main. Copy in `src/ui/copy/roadmap.ts`; a shipped item moves to Live in the PR that ships it. Linked from the footer and the sitemap, and listed in `/sitemap.xml`.
+- `scripts/e2e-undo.mjs`: "reset clears the desk" now checks that Reset demo loads a fresh demo desk, which it has done since PR 195.
+
+## Live demo files (2026-12-06)
+- `docs/demo/`: a fictional transcript to import on stage (Markdown, plus a Word reading copy the importer does not take), a three minute script to read aloud while Granola or Tactiq records, and an MCP sheet with what to type in Claude and the three lines for the Loom's MCP beat.
+- `src/lib/demo/assets.test.ts` reads all three with the built-in reader and checks owners, dates, the sealed split and the documents offered, that the live script's title passes the HR meeting gate and is long enough for the Tactiq cutoff, and that the MCP sheet names every real tool and workflow and nothing else.
+- Independent adversarial review and code review: fixed an extra junk proposal in the script, the sealed line made concrete so a meeting summary keeps it, the sheet no longer claims a real propose echoes the sealed count (only a dry run does), retake and owner caveats added, button names corrected.
+## Features page and landing showcase (2026-12-06)
+- New public page `/features` (bare, like `/welcome`): eleven cards that each play a short scene with captions: AI help dial and heat map, MCP server, Granola and Tactiq with the HR check, the Desk and voice, live room, Monday brief to Slack and email, usage, cost per card and time saved, follow ups, documents, Sprig on the desktop, reminders and calendar files. Each ends with a `?demo=1` link to the real thing. `/features#mcp` opens a card directly. Below the cards, the MCP tools, slash command workflows and prompts to copy for Claude.
+- Player rules are pure and tested (`src/lib/features/player.ts`): plays forward and stops on the last step, a press pauses, never plays by itself under reduced motion. Copy tests check the sources scene against the real HR check, the time saved sample against the desk's formula, and that nothing promises undo of an approval. Every stage carries a Sample badge.
+- `/welcome` gains "It works where your team already works": a Monday brief Slack post that lands as it scrolls into view (with Post it again), an MCP question from Claude, and lines for the live room, cost and time saved, and meeting sources, plus a Features link in the header. How it works step 3 no longer says every change can be undone. The dimmed line stations rise from 50% to 80% opacity so their headers reach 4.5:1.
+- Features is linked from the footer, `/map`, `sitemap.xml`, `/roadmap` and What's new. Check: `npm run e2e:features` (at 390, 1280, 2560 and reduced motion, against a local `next start`).
+## Brand assets (2026-12-06)
+- `public/brand/` holds the app logo (gold checkmark over an inbox, SVG and 4096 px PNG with transparent corners) and Sprig (SVG and 4096 px PNG on a transparent background), plus 120 px PNGs for the Google OAuth consent screen. Indexed in `docs/BRAND.md`, and pointed to from `CLAUDE.md` and the README so anyone's Claude can find them. Also served at `/brand/...`.
+
+## Google Calendar health and sync fix (2026-12-06)
+- First live sync wrote some events and failed others ("8 failed"). Writes now go 2 at a time, retry Google's rate limits and server errors with backoff, stop starting writes after 45 s so the route answers inside 60 s, and keep Google's own reason for the first failure.
+- Settings > Connections has a Google Calendar card: status chip, signals (sign-in accepted, stays signed in, calendar reachable, events on the calendar, last sync, last error), Sync now, Check now, Resync everything, Disconnect.
+- Options, kept in this browser per person: sync automatically, all open cards or only mine, Google reminder (day before 9 AM, two days before 9 AM, none). Changing an option resyncs once.
+- `GET /api/calendar/google?health=1` reads Google live and writes nothing. One sync at a time per tab. Sealed cards are still never sent.
+- Check: `node scripts/e2e-gcal-health.mjs <url>` (Google stubbed).

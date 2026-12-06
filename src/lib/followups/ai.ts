@@ -2,6 +2,9 @@
 // rules in ./rules (quote kept, no judging or ranking, no other names, nothing sensitive). Anything that fails, or no AI at all, gets the
 // deterministic draft, so the queue is never empty because a model was down.
 import "server-only";
+import { recordAnthropic, recordOpenAi } from "@/lib/ai/meter";
+import { effortFor } from "@/lib/ai/models";
+import { pickModel } from "@/lib/ai/modelScope";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
@@ -11,7 +14,8 @@ import { wrapSource } from "@/lib/envelope";
 import type { Reader } from "@/lib/ai/select";
 import { acceptDraft, draftNudge, type Channel, type Draft, type FollowCard, type Tone } from "./rules";
 
-export const FOLLOWUP_MODEL = "claude-sonnet-5-5";
+/** Haiku by default; AI_MODEL_FOLLOWUP overrides it (see @/lib/ai/models). */
+export const FOLLOWUP_MODEL = () => pickModel("followup");
 const TIMEOUT_MS = 30_000;
 export const Written = z.object({ drafts: z.array(z.object({ id: z.string().max(40), subject: z.string().max(200), text: z.string().max(2000) })).max(20) });
 type Env = Record<string, string | undefined>;
@@ -33,9 +37,10 @@ export function buildMessage(cards: FollowCard[], tone: Tone, channel: Channel):
 async function ask(reader: Exclude<Reader, "local">, system: string, user: string, env: Env): Promise<unknown> {
   if (reader === "claude") {
     const msg = await new Anthropic().beta.messages.parse(
-      { model: FOLLOWUP_MODEL, max_tokens: 6000, output_config: { format: betaZodOutputFormat(Written) }, system, messages: [{ role: "user", content: user }] },
+      { model: FOLLOWUP_MODEL(), max_tokens: 6000, output_config: { effort: effortFor("followup"), format: betaZodOutputFormat(Written) }, system, messages: [{ role: "user", content: user }] },
       { timeout: TIMEOUT_MS, maxRetries: 0 },
     );
+    recordAnthropic(msg.model ?? FOLLOWUP_MODEL(), msg.usage);
     return msg.stop_reason === "refusal" ? null : msg.parsed_output;
   }
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -49,7 +54,8 @@ async function ask(reader: Exclude<Reader, "local">, system: string, user: strin
     }),
   });
   if (!res.ok) throw new Error(`OpenAI ${res.status}`);
-  const body = (await res.json()) as { choices?: { message?: { content?: string | null; refusal?: string | null } }[] };
+  const body = (await res.json()) as { choices?: { message?: { content?: string | null; refusal?: string | null } }[]; usage?: Parameters<typeof recordOpenAi>[1] };
+  recordOpenAi(env.OPENAI_MODEL, body.usage);
   const m = body.choices?.[0]?.message;
   if (!m || m.refusal) return null;
   try { return JSON.parse(m.content ?? "null"); } catch { return null; }

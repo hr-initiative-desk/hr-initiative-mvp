@@ -13,7 +13,7 @@ import type { BriefLine } from "@/lib/brief/brief";
 import { shortDate } from "@/ui/format";
 import BriefStats from "@/components/desk/BriefStats";
 import type { BriefFilter } from "@/lib/brief/filter";
-import { areaName, Button, Chip, FunctionChip, type ChipTone } from "@/ui/kit";
+import { areaName, Button, Chip, FunctionChip, Leaf, type ChipTone } from "@/ui/kit";
 import { copy } from "@/ui/copy";
 
 const p = copy.brief.paper;
@@ -95,7 +95,11 @@ export default function Broadsheet({ open, onClose, edition, dateLabel, actions,
 
           <header {...step()} className="text-center">
             <div aria-hidden className="h-[3px] border-y border-ink" />
-            <h2 id="paper-title" className="py-3 font-display text-[clamp(2.4rem,8vw,5.5rem)] leading-none font-bold tracking-[.02em] text-ink sm:py-5">{p.masthead}</h2>
+            <div className="flex items-center justify-center gap-3 py-3 sm:gap-5 sm:py-5">
+              <Leaf className="brief-leaf size-[clamp(18px,3vw,34px)]! shrink-0" data-side="l" />
+              <h2 id="paper-title" className="font-display text-[clamp(2.4rem,8vw,5.5rem)] leading-none font-bold tracking-[.02em] text-ink">{p.masthead}</h2>
+              <Leaf className="brief-leaf size-[clamp(18px,3vw,34px)]! shrink-0" data-side="r" />
+            </div>
             <div aria-hidden className="h-px bg-ink" />
             <p className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 py-2 text-[0.8125rem] font-semibold tracking-[.08em] text-muted uppercase">
               <span>{p.desk}</span><span aria-hidden>&middot;</span><span>{p.edition(dateLabel)}</span><span aria-hidden className="hidden sm:inline">&middot;</span><span className="normal-case tracking-normal">{p.built(edition.total)}</span>

@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { BarChart3, Clock, Gauge, Table2 } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
-import { Button, Chip, Empty, Panel, Pending, areaName } from "@/ui/kit";
+import { areaName, Button, Chip, Empty, Panel, RunWhile } from "@/ui/kit";
 import { computeInsights, cleanWeights, DEFAULT_WEIGHTS, WINDOWS, type MeetingStat, type Tile, type Weights, type Window } from "@/lib/insights/metrics";
 import { insights as c } from "@/ui/copy/insights";
 
@@ -82,7 +82,7 @@ export default function InsightsPanel() {
         ))}
       </div>
 
-      {failed ? <div className="mt-4"><Empty>{c.failed}</Empty></div> : !data ? <div className="mt-4"><Pending>{c.loading}</Pending></div> : (
+      {failed ? <div className="mt-4"><Empty>{c.failed}</Empty></div> : !data ? <div className="mt-4"><RunWhile on compact label={c.loading} expectMs={1500} testId="insights-run" /></div> : (
         <>
           <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="insight-tiles">
             {MEASURED.map((k) => {
@@ -125,7 +125,7 @@ export default function InsightsPanel() {
               <p className="mt-2 text-sm text-muted">{c.assumptionsNote}</p>
               <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {((["approved", "meeting", "review"]) as (keyof Weights)[]).map((k) => (
-                  <label key={k} className="flex items-center justify-between gap-2 text-sm text-ink-body">
+                  <label key={k} className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-body">
                     <span>{c.weights[k]}</span>
                     <span className="flex items-center gap-1.5">
                       <input type="number" min={0} max={240} step={1} value={weights[k]} onChange={(e) => setWeight(k, e.target.value)}

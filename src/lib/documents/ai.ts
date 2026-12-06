@@ -2,6 +2,9 @@
 // every value to the grounding check in ./fill: copied word for word from the card field it cites, or the slot stays blank.
 // No AI, a refusal, a timeout or a broken answer all fall back to the built-in filler, so a draft is never empty because a model was down.
 import "server-only";
+import { recordAnthropic, recordOpenAi } from "@/lib/ai/meter";
+import { effortFor } from "@/lib/ai/models";
+import { pickModel } from "@/lib/ai/modelScope";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
@@ -12,7 +15,8 @@ import type { Reader } from "@/lib/ai/select";
 import { acceptProposals, localFill, type Fields, type Sources } from "./fill";
 import { SOURCE_KEYS, TEMPLATES, aiFields, type CardDocType } from "./templates";
 
-export const DOCUMENT_MODEL = "claude-sonnet-5-5";
+/** Haiku by default; AI_MODEL_DOCUMENT overrides it (see @/lib/ai/models). */
+export const DOCUMENT_MODEL = () => pickModel("document");
 const TIMEOUT_MS = 30_000;
 export const Found = z.object({
   values: z.array(z.object({ key: z.string().max(40), value: z.string().max(400), source: z.enum(["title", "detail", "quote", "owner", "due", "project", "none"]) })).max(30),
@@ -33,9 +37,10 @@ export function buildMessage(src: Sources): string {
 async function ask(reader: Exclude<Reader, "local">, system: string, user: string, env: Env): Promise<unknown> {
   if (reader === "claude") {
     const msg = await new Anthropic().beta.messages.parse(
-      { model: DOCUMENT_MODEL, max_tokens: 2000, output_config: { format: betaZodOutputFormat(Found) }, system, messages: [{ role: "user", content: user }] },
+      { model: DOCUMENT_MODEL(), max_tokens: 2000, output_config: { effort: effortFor("document"), format: betaZodOutputFormat(Found) }, system, messages: [{ role: "user", content: user }] },
       { timeout: TIMEOUT_MS, maxRetries: 0 },
     );
+    recordAnthropic(msg.model ?? DOCUMENT_MODEL(), msg.usage);
     return msg.stop_reason === "refusal" ? null : msg.parsed_output;
   }
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -49,7 +54,8 @@ async function ask(reader: Exclude<Reader, "local">, system: string, user: strin
     }),
   });
   if (!res.ok) throw new Error(`OpenAI ${res.status}`);
-  const body = (await res.json()) as { choices?: { message?: { content?: string | null; refusal?: string | null } }[] };
+  const body = (await res.json()) as { choices?: { message?: { content?: string | null; refusal?: string | null } }[]; usage?: Parameters<typeof recordOpenAi>[1] };
+  recordOpenAi(env.OPENAI_MODEL, body.usage);
   const m = body.choices?.[0]?.message;
   if (!m || m.refusal) return null;
   try { return JSON.parse(m.content ?? "null"); } catch { return null; }

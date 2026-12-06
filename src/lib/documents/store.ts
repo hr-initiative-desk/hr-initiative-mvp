@@ -2,6 +2,7 @@
 // Only documents drafted from shareable cards are kept; parsing drops anything malformed instead of showing it.
 import type { Fields, Origin } from "./fill";
 import type { Report, ReportLine } from "./report";
+import { topicOf } from "./topics";
 import { DOC_TYPES, SOURCE_KEYS, TEMPLATES, type DocType } from "./templates";
 
 export type DocStatus = "draft" | "approved";
@@ -10,6 +11,8 @@ export type DocRecord = {
   fields: Fields; status: DocStatus; createdAt: string; approvedAt: string | null;
   by: "claude" | "openai" | "local" | "board"; dropped: number; today: string;
   report?: Report | null;
+  /** The topic pack the document was drafted with (./topics.ts), so it renders the same every time. */
+  topic?: string | null;
 };
 export type Kept = { docs: DocRecord[]; company: string };
 export const KEEP_DOCS = 30;
@@ -26,6 +29,8 @@ function fieldsOf(type: DocType, v: unknown): Fields {
     const value = str(x?.value, 2000);
     const from = (typeof x?.from === "string" && ORIGINS.has(x.from) ? x.from : null) as Origin;
     // A value with no known origin is dropped, never relabelled as a person's own words.
+    // A person-only field (pay, the company, the other party) can only hold a person's words, whatever the stored origin says.
+    if (!f.from.length && from !== "you") return [f.key, { value: "", from: null }];
     return [f.key, from && value ? { value, from } : { value: "", from: null }];
   }));
 }
@@ -56,6 +61,7 @@ export function parseKept(raw: string | null): Kept {
         createdAt: str(d.createdAt, 40), approvedAt: typeof d.approvedAt === "string" ? d.approvedAt : null,
         by: ["claude", "openai", "local", "board"].includes(d.by) ? d.by : "local", dropped: typeof d.dropped === "number" ? d.dropped : 0,
         today: /^\d{4}-\d{2}-\d{2}$/.test(d.today) ? d.today : str(d.createdAt, 10), report: d.type === "status_report" ? reportOf(d.report) : null,
+        topic: typeof d.topic === "string" && topicOf(d.topic) ? d.topic : null,
       });
     }
     return { docs: docs.slice(0, KEEP_DOCS), company: str(v.company, 120) };

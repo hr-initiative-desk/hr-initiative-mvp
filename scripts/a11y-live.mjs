@@ -37,9 +37,12 @@ for (const mode of ["light", "dark"]) {
     await page.getByRole("button", { name: "Load sample notes" }).click();
     await page.getByRole("button", { name: "Read the notes" }).click();
     await page.waitForTimeout(3000);
-    await page.goto(`${BASE}/settings`);
-    await page.waitForTimeout(1500);
-    await scan(page, `${mode} ${width} AI activity`);
+    // Settings shows one section at a time: scan each one (AI activity sits in "AI and rules").
+    for (const sec of ["ai", "usage", "insights", "connections", "team", "demo"]) {
+      await page.goto(`${BASE}/settings#${sec}`);
+      await page.waitForTimeout(sec === "ai" ? 1500 : 600);
+      await scan(page, `${mode} ${width} settings ${sec}`);
+    }
     // Earned autonomy: a full clean streak in Total rewards shows the offer, then the quick yes list.
     await page.evaluate(() => { const m = JSON.parse(localStorage.getItem("hrid-desk-v1")); localStorage.setItem(`hrid-trust-v1:${m.workspaceId}:demo-you`, JSON.stringify({ TR: { outcomes: Array(5).fill("clean"), on: false, strikes: 0 } })); });
     await page.goto(`${BASE}/intake`);
@@ -109,26 +112,27 @@ for (const mode of ["light", "dark"]) {
     await page.goto(`${BASE}/`);
     await page.waitForTimeout(1500);
     // Follow-ups: an approved draft (copy, open in mail, mark as sent) and a card drawer with its nudge.
-    await page.locator("[data-testid=followup]").first().getByRole("button", { name: /^Approve the follow-up/ }).click();
-    await page.waitForTimeout(500);
-    await scan(page, `${mode} ${width} follow-up approved`);
-    await page.locator("[data-testid=followup]").first().getByRole("button", { name: /^Open the card/ }).click();
+    // The lighter demo has one follow-up, and an approved one has no card button: open the card first, then approve.
+    await page.locator("[data-testid=followup][data-state=waiting]").first().getByRole("button", { name: /^Open the card/ }).click();
     await page.waitForTimeout(600);
     await scan(page, `${mode} ${width} card drawer follow up`);
     await page.keyboard.press("Escape");
-    await page.locator("[data-testid=followup]").first().getByRole("button", { name: "Bring back" }).click();
+    await page.locator("[data-testid=followup][data-state=waiting]").first().getByRole("button", { name: /^Approve the follow-up/ }).click();
+    await page.waitForTimeout(500);
+    await scan(page, `${mode} ${width} follow-up approved`);
+    await page.locator("[data-testid=followup]").getByRole("button", { name: "Bring back" }).first().click();
     await page.locator("[data-tour-start]:visible").first().click();
     await page.waitForTimeout(2000);
     await scan(page, `${mode} ${width} tour stop`);
     await page.keyboard.press("Escape");
-    // Guide mode: the picker, then a guided step with the hand and caption.
-    await page.getByRole("switch", { name: /Guide/ }).locator("visible=true").click();
+    // Sprig daily: the picker, then a guided step with the hand and caption.
+    await page.getByRole("switch", { name: /Sprig daily/ }).locator("visible=true").click();
     await page.waitForTimeout(600);
     await scan(page, `${mode} ${width} guide picker`);
     await page.getByTestId("guide-picker").getByRole("button", { name: /^Ask the desk a question/ }).click();
     await page.waitForTimeout(2500);
     await scan(page, `${mode} ${width} guide step`);
-    await page.getByRole("switch", { name: /Guide/ }).locator("visible=true").click();
+    await page.getByRole("switch", { name: /Sprig daily/ }).locator("visible=true").click();
     await page.close();
   }
 }

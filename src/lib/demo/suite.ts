@@ -10,15 +10,15 @@ export const MATE = "mate";
 /** Shared checks for any adapter; convex/demoLoad.test.ts runs the same suite on Convex. */
 export function demoSuite(label: string, make: () => Promise<{ repo: Repo; ws: string }>) {
   describe(`demo desk (${label})`, () => {
-    it("fills every lane across five projects, seals two cards and leaves six proposals for review", async () => {
+    it("fills every lane across four projects, seals two cards and leaves one proposal per project for review", async () => {
       const { repo, ws } = await make();
       const r = await loadDemo(repo, ME, ws);
-      expect(r).toEqual({ approved: 16, waiting: 6, sealed: 2 });
+      expect(r).toEqual({ approved: 16, waiting: 4, sealed: 2 });
       const items = await repo.listItems(ME, ws);
       const lanes = items.reduce<Record<string, number>>((a, i) => { const k = i.sealed ? "sealed" : i.status; a[k] = (a[k] ?? 0) + 1; return a; }, {});
       expect(lanes).toEqual({ open: 8, in_progress: 4, done: 2, sealed: 2 });
-      expect((await repo.listProposals(ME, ws, { status: "open" })).length).toBe(6);
-      expect(new Set(items.map((i) => i.project))).toEqual(new Set(["Open enrollment 2027", "Year-end reviews", "Handbook refresh", "Benefits vendor RFP", "Q1 hiring and onboarding"]));
+      expect((await repo.listProposals(ME, ws, { status: "open" })).length).toBe(4);
+      expect(new Set(items.map((i) => i.project))).toEqual(new Set(["Open enrollment 2027", "Handbook refresh", "Q1 hiring and onboarding", "Candidate experience"]));
       expect(items.every((i) => i.roles)).toBe(true);
     });
 
@@ -38,7 +38,7 @@ export function demoSuite(label: string, make: () => Promise<{ repo: Repo; ws: s
       const items = await repo.listItems(ME, ws);
       const events = await Promise.all(items.map((i) => repo.listEvents(ME, i.id)));
       await loadDemo(repo, ME, ws);
-      expect((await repo.listMeetings(ME, ws)).length).toBe(5);
+      expect((await repo.listMeetings(ME, ws)).length).toBe(4);
       expect((await repo.listItems(ME, ws)).map((i) => i.id).sort()).toEqual(items.map((i) => i.id).sort());
       expect(await Promise.all(items.map((i) => repo.listEvents(ME, i.id)))).toEqual(events);
     });
@@ -62,7 +62,7 @@ export function demoSuite(label: string, make: () => Promise<{ repo: Repo; ws: s
     it("writes one event per change, so undo works on demo cards", async () => {
       const { repo, ws } = await make();
       await loadDemo(repo, ME, ws);
-      const done = (await repo.listItems(ME, ws)).find((i) => i.status === "done" && i.title.startsWith("Send the payroll"))!;
+      const done = (await repo.listItems(ME, ws)).find((i) => i.status === "done" && i.title.startsWith("Update the payroll"))!;
       const evs = await repo.listEvents(ME, done.id);
       expect(evs.map((e) => e.action)).toEqual(["created", "moved", "moved"]);
       expect((await repo.undoEvent(ME, evs[2].id)).status).toBe("in_progress");

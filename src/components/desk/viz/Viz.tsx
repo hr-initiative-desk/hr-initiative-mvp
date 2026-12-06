@@ -294,6 +294,13 @@ function VizBody(p: Props & { now: Date; expanded: boolean }) {
     },
   });
 
+  // A row or dot that vanishes under the cursor (live sync, a filter) never fires leave or blur: drop its highlight.
+  useEffect(() => {
+    if (!hot) return;
+    const n = byId.get(hot);
+    if (!n || !shown(n)) queueMicrotask(() => setHot((h) => (h === hot ? null : h)));
+  }, [hot, byId, shown]);
+
   const visible = p.nodes.filter(shown);
   const tipNode = tip ? byId.get(tip.id) : undefined;
   const sel = last ? byId.get(last) : undefined;
@@ -331,11 +338,11 @@ function VizBody(p: Props & { now: Date; expanded: boolean }) {
   const blastBox = (
     <BlastPanel sel={sel} k={sel ? numberOf.get(sel.id) ?? 0 : 0} blast={lastBlast} byId={byId} numberOf={numberOf}
       only={only} setOnly={p.expanded ? setOnly : undefined}
-      onClear={() => { setLast(null); setOnly(false); setTip(null); }} onOpen={goTo} onHover={(id) => setHot(id)} />
+      onClear={() => { setLast(null); setOnly(false); setTip(null); }} onOpen={goTo} onHot={(id) => setHot(id)} onCool={(id) => setHot((h) => (h === id ? null : h))} />
   );
   const list = (
     <VizList groups={p.groups} byId={byId} numberOf={numberOf} shown={shown} now={p.now} holds={holds} hot={focusId}
-      onHot={(id) => { setHot(id); if (id) setLast(id); }} onOpen={goTo} />
+      onHot={(id) => setHot(id)} onCool={(id) => setHot((h) => (h === id ? null : h))} onPick={(id) => setLast(id)} onOpen={goTo} />
   );
 
   if (!p.expanded) {
@@ -440,21 +447,21 @@ function VizKey({ nodes, extra }: { nodes: VizNode[]; extra?: ReactNode }) {
 }
 
 /* ---------- Blast radius: next to the drawing, follows the last dot you pointed at ---------- */
-function BlastPanel({ sel, k, blast, byId, numberOf, only, setOnly, onClear, onOpen, onHover }: {
+function BlastPanel({ sel, k, blast, byId, numberOf, only, setOnly, onClear, onOpen, onHot, onCool }: {
   sel?: VizNode; k: number; blast: Blast; byId: Map<string, VizNode>; numberOf: Map<string, number>;
-  only: boolean; setOnly?: (v: boolean) => void; onClear: () => void; onOpen: (n: VizNode) => void; onHover: (id: string | null) => void;
+  only: boolean; setOnly?: (v: boolean) => void; onClear: () => void; onOpen: (n: VizNode) => void; onHot: (id: string) => void; onCool: (id: string) => void;
 }) {
   const B = V.blast;
   const mini = (ids: string[], label: string, tone: "danger" | "laurel") => ids.length ? (
     <div className="mt-2.5">
       <p className="text-sm font-semibold text-muted">{label}</p>
-      <ul className="mt-1 flex flex-col">
+      <ul data-row-list className="mt-1">
         {ids.map((id) => {
           const n = byId.get(id);
           if (!n) return null;
           return (
             <li key={id}>
-              <button type="button" onClick={() => onOpen(n)} onPointerEnter={() => onHover(id)} onPointerLeave={() => onHover(null)} onFocus={() => onHover(id)} onBlur={() => onHover(null)}
+              <button type="button" onClick={() => onOpen(n)} {...rowHover(id, onHot, onCool)}
                 className="flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-lg px-1.5 text-left text-sm text-ink-body transition-colors hover:bg-stone active:bg-stone-2">
                 <span className={`grid size-5 shrink-0 place-items-center rounded-full text-[0.75rem] font-semibold tabular-nums ${tone === "danger" ? "bg-danger-soft text-danger" : "bg-laurel-soft text-laurel-ink"}`}>{(numberOf.get(id) ?? 0) + 1}</span>
                 <span className="min-w-0 flex-1 truncate">{n.title}</span>
@@ -466,7 +473,7 @@ function BlastPanel({ sel, k, blast, byId, numberOf, only, setOnly, onClear, onO
     </div>
   ) : null;
   return (
-    <div className="rounded-xl border border-line bg-raised p-3.5">
+    <div data-blast-panel className="rounded-xl border border-line bg-raised p-3.5">
       <div className="flex items-center gap-2">
         <Crosshair size={16} aria-hidden className="text-muted" />
         <h3 className="text-sm font-semibold text-ink">{B.title}</h3>
@@ -506,10 +513,29 @@ function BlastPanel({ sel, k, blast, byId, numberOf, only, setOnly, onClear, onO
   );
 }
 
+/* ---------- Row hover that cannot flicker ----------
+   A row's hover only lights its dot. It never changes anything that takes up space, so nothing moves under a resting cursor
+   and the pointer cannot bounce between two rows. Only a mouse or pen hovers, and only keyboard focus lights a row on focus, so a tap never leaves one lit, and a row only
+   clears the highlight if it is still the one that set it. Rows sit in a [data-row-list], which keeps a 4 px gap between them
+   (globals.css), so no pixel belongs to two rows. */
+function keyboardFocus(el: HTMLElement) {
+  try { return el.matches(":focus-visible"); } catch { return false; } // older engines without :focus-visible
+}
+function rowHover(id: string, onHot: (id: string) => void, onCool: (id: string) => void, onPick?: (id: string) => void) {
+  return {
+    onPointerEnter: (e: RPointerEvent) => { if (e.pointerType !== "touch") onHot(id); },
+    onPointerLeave: () => onCool(id),
+    // Keyboard focus also fills the blast radius panel. A mouse click focuses too, but must not reflow the list mid click.
+    // A tap or click also focuses, so only keyboard focus (focus-visible) lights the row; the pointer already did.
+    onFocus: (e: React.FocusEvent<HTMLElement>) => { if (!keyboardFocus(e.currentTarget)) return; onHot(id); onPick?.(id); },
+    onBlur: () => onCool(id),
+  };
+}
+
 /* ---------- The list: the accessible version, numbers match the dots; hover lights the dot ---------- */
-function VizList({ groups, byId, numberOf, shown, now, holds, hot, onHot, onOpen }: {
+function VizList({ groups, byId, numberOf, shown, now, holds, hot, onHot, onCool, onPick, onOpen }: {
   groups: Props["groups"]; byId: Map<string, VizNode>; numberOf: Map<string, number>; shown: (n: VizNode) => boolean; now: Date;
-  holds: Map<string, number>; hot: string | null; onHot: (id: string | null) => void; onOpen: (n: VizNode) => void;
+  holds: Map<string, number>; hot: string | null; onHot: (id: string) => void; onCool: (id: string) => void; onPick: (id: string) => void; onOpen: (n: VizNode) => void;
 }) {
   return (
     <div className="flex flex-col gap-4">
@@ -519,13 +545,15 @@ function VizList({ groups, byId, numberOf, shown, now, holds, hot, onHot, onOpen
         return (
           <div key={g.key}>
             {g.head}
-            <ol className="mt-1 flex flex-col">
+            <ol data-row-list className="mt-1">
               {ns.map((n) => {
                 const k = numberOf.get(n.id) ?? 0;
                 const days = n.dueDate ? daysUntil(n.dueDate, now) : null;
                 const late = days !== null && days < 0;
                 const h = holds.get(n.id) ?? 0;
-                const cls = `flex min-h-10 w-full items-center gap-2.5 rounded-lg px-1.5 text-left text-sm text-ink-body cursor-pointer transition-colors hover:bg-stone active:bg-stone-2 ${hot === n.id ? "bg-stone" : ""}`;
+                // One source of truth for the lit row: the shared hot id (set by this row, its dot or the panel). No :hover here,
+                // so a stale CSS hover can never light a second row next to the one the state lit.
+                const cls = "flex min-h-10 w-full items-center gap-2.5 rounded-lg px-1.5 text-left text-sm text-ink-body cursor-pointer transition-colors data-[hot]:bg-stone active:bg-stone-2";
                 const body = (
                   <>
                     <span className="grid size-6 shrink-0 place-items-center rounded-full text-[0.75rem] font-semibold tabular-nums"
@@ -537,7 +565,7 @@ function VizList({ groups, byId, numberOf, shown, now, holds, hot, onHot, onOpen
                     </span>
                   </>
                 );
-                const ev = { onPointerEnter: () => onHot(n.id), onPointerLeave: () => onHot(null), onFocus: () => onHot(n.id), onBlur: () => onHot(null) };
+                const ev = { ...rowHover(n.id, onHot, onCool, onPick), "data-hot": hot === n.id ? "" : undefined };
                 return (
                   <li key={n.id}>
                     {n.kind === "card"

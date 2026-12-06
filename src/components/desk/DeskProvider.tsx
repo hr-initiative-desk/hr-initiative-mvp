@@ -3,6 +3,7 @@
 // One place for the desk's data and actions, shared by every page (Today, Intake, Work, People, Room).
 // Guest mode runs on the local adapter (browser storage) with a "Viewing as" switch, so judges never need to sign in.
 // Live mode runs on Convex as the signed-in Clerk user; the server enforces the sealed lane, the client only displays it.
+import { aiHeaders } from "@/lib/ai/modelPrefs";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { canGraduate } from "@/lib/trust/ledger";
 import type { Entry as AiEntry } from "@/lib/ai/activity";
@@ -12,19 +13,38 @@ import { topicOnly } from "@/lib/sensitivity/topicOnly";
 import { copy } from "@/ui/copy";
 import { toast } from "@/ui/copy/toast";
 import { profiles as profilesCopy } from "@/ui/copy/profiles";
+import { withDemoTitles } from "@/lib/demo/titles";
+import { mine as mineCopy } from "@/ui/copy/mine";
+import { company as companyCopy } from "@/ui/copy/company";
+import { myNames } from "@/lib/people/mine";
 import { createLocalRepo } from "@/lib/data/local";
 import type { InviteApi } from "@/lib/team/client";
 import type { Repo } from "@/lib/data/repo";
 import { loadDemo } from "@/lib/demo/load";
-import { AccessDenied, Conflict, NotFound, type Item, type ItemEvent, type ItemStatus, type Meeting, type Profile, type StoredProposal } from "@/lib/data/types";
+import { demoOffset, shiftText } from "@/lib/demo/dates";
+import { localDay } from "@/lib/guide/tasks";
+import { AccessDenied, Conflict, NotFound, type Goal, type Item, type ItemEvent, type ItemStatus, type Meeting, type Profile, type ProjectInfo, type StoredProposal } from "@/lib/data/types";
+import { infoFor, type ProjectInfoInput } from "@/lib/data/projectInfo";
+import { planDeadlines, type Plan } from "@/lib/deadlines/suggest";
+import { shortDate } from "@/ui/format";
+import { deadlines as dlCopy } from "@/ui/copy/deadlines";
 import { DEMO_USERS, SEED_MEETING } from "@/lib/data/seed";
 import type { ExtractResult } from "@/lib/ai/extract";
 import type { Reader } from "@/lib/ai/select";
 import { DESK_HANDOFF_KEY } from "@/lib/room/transcript";
+import { arrivals, type Seen } from "@/lib/handoff/fresh";
 import { handNotes, handProposal, type HandInput } from "@/lib/extraction/hand";
 import { NO_PROJECT, summarize, type ProjectSummary } from "@/lib/projects/summary";
 import type { BriefFilter } from "@/lib/brief/filter";
+import { usageOf } from "@/lib/ai/usage";
 import { readWho, saveWho, tabStore } from "@/lib/viewer/stored";
+import { useRun, type RunView } from "@/ui/kit/RunProgress";
+import { runs } from "@/ui/copy/progress";
+import { names as namesCopy } from "@/ui/copy/names";
+import { cleanDisplayName, normName } from "@/lib/people/mine";
+import { errorCode } from "@/lib/data/convex";
+const pbCopy = copy.projects.basics;
+const cardCopy = copy.projects.card;
 
 const DATA_KEY = "hrid-data-v1";
 const META_KEY = "hrid-desk-v1";
@@ -37,6 +57,7 @@ export type Back = { id: string; run: () => Promise<unknown> | void; lock?: stri
 export type Notice = { tone: "ok" | "warn"; text: string; undo?: ItemEvent; back?: Back } | null;
 export type Edits = { title?: string; ownerName?: string | null; dueDate?: string | null; hrFunction?: string };
 export type Member = { userId: string; name: string };
+export type MyNameResult = { name: string; previous: string | null; previousChosen: boolean; linked: string | null };
 export type Ingest = { key: string; title: string; notes: string; date: string | null; signal?: AbortSignal };
 export type IngestResult = { ok: true; found: number; sealed: number } | { ok: false; why: string };
 /** Guests read through a shorter notes cap on /api/extract (GUEST_NOTES_MAX). */
@@ -51,10 +72,44 @@ export type LiveSource = {
   workspaceId: string;
   listMembers(): Promise<Member[]>;
   myInvites(): Promise<{ itemId: string; from: string }[]>;
+  /** R24: sets the signed-in person's own display name. Returns what Undo needs to put it back exactly. */
+  setMyName?(name: string): Promise<MyNameResult>;
+  /** R24 Undo: puts back the old name (and whether it was chosen) and lets go of any link the change added. */
+  undoMyName?(r: MyNameResult & { previous: string }): Promise<{ name: string }>;
   /** Settings and admin (convex/demo.ts, convex/admin.ts). The server checks the owner role on every call. */
   admin?: DeskAdmin;
   /** Connect Claude or ChatGPT (convex/mcp.ts). The server checks the caller on every call. */
   connect?: DeskConnect;
+  /** The weekly Monday brief email (convex/briefMail.ts). The server checks the owner role on every call. */
+  briefMail?: DeskBriefMail;
+  /** The weekly Monday brief in Slack (convex/briefSlack.ts). The server checks the owner role on every call. */
+  briefSlack?: DeskBriefSlack;
+};
+
+export type BriefSlackLog = { id: string; kind: "scheduled" | "now" | "off"; status: "pending" | "sent" | "dry_run" | "failed" | "off"; label: string; cards: number; held: number; at: string };
+export type BriefSlackSetup = { owner: false } | {
+  owner: true;
+  setup: { label: string; last4: string; enabled: boolean; tz: string; next: string | null } | null;
+  history: BriefSlackLog[];
+};
+export type DeskBriefSlack = {
+  get(): Promise<BriefSlackSetup>;
+  save(webhook: string, label: string, tz: string, offsetMinutes: number): Promise<void>;
+  turnOff(): Promise<void>;
+  postNow(): Promise<{ status: "sent" | "failed"; cards: number }>;
+};
+
+export type BriefMailLog = { id: string; kind: "scheduled" | "now" | "off"; status: "pending" | "sent" | "dry_run" | "failed" | "off"; email: string; cards: number; held: number; at: string };
+export type BriefMailSetup = { owner: false } | {
+  owner: true; live: boolean; myEmail: string | null;
+  setup: { email: string; enabled: boolean; tz: string; next: string | null } | null;
+  history: BriefMailLog[];
+};
+export type DeskBriefMail = {
+  get(): Promise<BriefMailSetup>;
+  save(email: string, tz: string, offsetMinutes: number): Promise<void>;
+  turnOff(): Promise<void>;
+  sendNow(): Promise<{ status: "sent" | "dry_run" | "failed"; cards: number }>;
 };
 
 export type McpToken = { id: string; label: string; scope: "read" | "propose"; prefix: string; createdAt: string; lastUsedAt: string | null };
@@ -155,7 +210,22 @@ export type DeskState = {
   notice: Notice;
   say(n: Notice): void;
 
-  readNotes(): Promise<boolean>;
+  /** over: values to read with instead of the draft's (the Line up run sets the title and project and reads in one go). */
+  readNotes(over?: Partial<Draft>): Promise<boolean>;
+  /** The Intake read's progress card (steps: read, save meeting, add proposals). Null when nothing ran recently. */
+  readRun: RunView | null;
+  /** Stops a read while the reader still has it (nothing saved yet). Later steps cannot be stopped half way. */
+  cancelRead(): void;
+  /** The demo load's progress card. */
+  demoRun: RunView | null;
+  /** Proposals that arrived since this viewer's first snapshot (any source), with the time each batch arrived.
+   *  Intake highlights them as New until the person leaves Intake or acts on them (src/lib/handoff/fresh.ts). */
+  fresh: ReadonlyMap<string, number>;
+  /** Marks these arrivals as seen, so they are no longer New. */
+  seeFresh(ids: readonly string[]): void;
+  /** When notes from the live room were handed to the desk (ms), until Intake picks them up. */
+  handoff: number | null;
+  clearHandoff(): void;
   /** Where this person's AI activity log is kept (desk and person). */
   aiScope: string;
   loaded: boolean;
@@ -184,10 +254,46 @@ export type DeskState = {
   profiles: Profile[];
   /** Saves one profile (replacing the one with the same name). Owners only; the server checks. */
   saveProfile(p: Profile): Promise<boolean>;
+  /** R24: the signed-in person changes their own display name, with an Undo. Resolves "taken" when it means a teammate. */
+  setMyName(name: string): Promise<"ok" | "taken" | "bad" | "failed">;
+  /** R25: an owner sets (or clears) one person's title, with an Undo that puts back the old one. The link and areas stay.
+   *  Pass userId for a signed-in teammate who has no profile yet: one is made under their display name, linked to them. */
+  setTitle(person: { name: string; userId?: string | null }, title: string | null): Promise<boolean>;
   /** The viewer's own sign-in picture, when signed in. */
   meImage: string | null;
+  /** R23: the names (normalized) that mean the viewer on cards: profiles linked to their account, or their exact display name.
+   *  Never a first name or short form (src/lib/people/mine.ts). Drives "Yours" on Today and keeps follow-ups off their own cards. */
+  myNames: string[];
+  /** R23: says a name on the cards is the viewer's (claim) or lets go of it. Gives no extra access. */
+  claimName(name: string, claim: boolean): Promise<boolean>;
   /** Moves a card to another area; written to history and undoable. */
   setArea(i: Item, area: string): Promise<boolean>;
+  /** The company the desk works for, printed on every document ("" until an owner sets it). */
+  company: string;
+  /** True once the company was read from the server; until then "" means unknown, not missing. */
+  companyKnown: boolean;
+  /** Owners set the company name; the server checks. */
+  saveCompany(name: string): Promise<boolean>;
+  /** R22 goal dates per project (everyone reads; owners set). */
+  goals: Goal[];
+  /** Sets or clears a project's goal date, with an Undo that puts back exactly the old date. Owners only; the server checks. */
+  setGoal(project: string, date: string | null): Promise<boolean>;
+  /** Suggested deadlines worked back from the goals, one per open shareable card a goal reaches (lib/deadlines). */
+  plans: Map<string, Plan>;
+  /** R21: sets a card's due date by a person's tap; written to history, with Undo. */
+  setDue(i: Item, date: string | null): Promise<boolean>;
+  /** Sets several cards' dates in one tap; one Undo reverses each that is still as this set it. */
+  setDues(list: { item: Item; date: string }[]): Promise<boolean>;
+  /** R27 project status, note and lead (everyone reads; owners set). */
+  projectInfo: ProjectInfo[];
+  /** Sets (or clears, with null) a project's status, note and lead, with an Undo that puts back exactly what was there. Owners only. */
+  setProjectInfo(project: string, info: ProjectInfoInput | null): Promise<boolean>;
+  /** Renames a project on every card, meeting, goal and status, with an Undo that renames it back. Owners only. */
+  renameProject(from: string, to: string): Promise<boolean>;
+  /** Moves a card to another project (null: none); written to history, with Undo. The creator or an owner. */
+  setItemProject(i: Item, project: string | null): Promise<boolean>;
+  /** Sets or clears a card's owner; written to history, with Undo. The creator or an owner. */
+  setOwner(i: Item, name: string | null): Promise<boolean>;
   /** Resolves true only when the change was saved (false on a conflict, a refusal, or a click while the card is busy). */
   move(i: Item, to: ItemStatus): Promise<boolean>;
   toggleSeal(i: Item): Promise<unknown>;
@@ -241,14 +347,27 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   const readKey = useRef<{ sig: string; key: string } | null>(null);
   const [notice, setNotice] = useState<Notice>(startNotice);
   const [demoBusy, setDemoBusy] = useState(false);
+  const readRun = useRun();
+  const demoRun = useRun(4000);
+  const readAbort = useRef<AbortController | null>(null);
   const autoDemo = useRef(false);
+  // Reset demo (guest) keeps the old desk for one Undo; the fresh load's notice carries it.
+  const resetBack = useRef<Back | null>(null);
 
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [proposals, setProposals] = useState<StoredProposal[]>([]);
   const [areas, setAreasState] = useState<string[]>([]);
-  const [profiles, setProfilesState] = useState<Profile[]>([]);
+  const [storedProfiles, setProfilesState] = useState<Profile[]>([]);
+  const [goals, setGoals] = useState<Goal[]>([]);
+  const [company, setCompany] = useState("");
+  // True once the company has been read from the server at least once, so a failed read never looks like "no company".
+  const [companyKnown, setCompanyKnown] = useState(false);
+  const [projectInfo, setProjectInfoState] = useState<ProjectInfo[]>([]);
   const [role, setRole] = useState<"owner" | "member" | null>(null);
   const [items, setItems] = useState<Item[]>([]);
+  // The fictional demo team always has its titles and areas (lib/demo/titles), so owner suggestions work on a demo desk
+  // even when the demo was loaded before profiles existed. Real people keep exactly what the desk says.
+  const profiles = useMemo(() => withDemoTitles(storedProfiles, items.flatMap((i) => [i.ownerName, i.roles?.responsible, i.roles?.approve, ...(i.roles?.consult ?? []), ...(i.roles?.support ?? []), ...(i.roles?.inform ?? [])])), [storedProfiles, items]);
   // False until the first snapshot lands, so panels never read an empty desk as "nothing here".
   const [loaded, setLoaded] = useState(false);
   // A card that leaves the viewer's board (sealed, unshared) closes the drawer for good, so it never reopens on its own.
@@ -269,10 +388,15 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     return () => { alive = false; };
   }, [live, joining]);
 
-  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: Item[]; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[]; ar: string[]; role: "owner" | "member" | null; pf: Profile[] };
+  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: Item[]; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[]; ar: string[]; role: "owner" | "member" | null; pf: Profile[]; gl: Goal[]; pi: ProjectInfo[]; co: string | null; scope: string; seq: number };
+  // Snapshots are numbered when their load starts; an older one that lands late (a slow poll) is dropped, so a decided card
+  // never comes back for a moment, or comes back marked New.
+  const loadSeq = useRef(0);
+  const appliedSeq = useRef(0);
   const load = useCallback(async (): Promise<Snap | null> => {
     if (!repo || !meta) return null;
-    const [ms, ps, is, sh, ar, role, pf] = await Promise.all([
+    const seq = ++loadSeq.current;
+    const [ms, ps, is, sh, ar, role, pf, gl, pi, co] = await Promise.all([
       repo.listMeetings(actor.id, meta.workspaceId),
       repo.listProposals(actor.id, meta.workspaceId, { status: "open" }),
       repo.listItems(actor.id, meta.workspaceId),
@@ -280,6 +404,12 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       repo.listAreas(actor.id, meta.workspaceId).catch(() => [] as string[]),
       repo.myRole(actor.id, meta.workspaceId).catch(() => null),
       repo.listProfiles(actor.id, meta.workspaceId).catch(() => [] as Profile[]),
+      // Older backends without goal dates answer with an error: no goals, no suggestions.
+      repo.listGoals(actor.id, meta.workspaceId).catch(() => [] as Goal[]),
+      // Older backends without project status answer with an error: no status shown.
+      repo.listProjectInfo(actor.id, meta.workspaceId).catch(() => [] as ProjectInfo[]),
+      // Older backends without a company answer with an error: no company yet.
+      repo.getCompany(actor.id, meta.workspaceId).catch(() => null),
     ]);
     const evs: Record<string, ItemEvent | undefined> = {};
     const all: Record<string, ItemEvent[]> = {};
@@ -292,12 +422,31 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       if (list.some((e) => e.action === "invited")) inv.add(i.id);
     });
     const [mem, pend] = live ? await Promise.all([live.listMembers(), live.myInvites()]) : [[], []];
-    return { ms, ps, is, evs, all, sh, inv, mem, pend, ar, role, pf };
+    return { ms, ps, is, evs, all, sh, inv, mem, pend, ar, role, pf, gl, pi, co, scope: `${meta.workspaceId}:${actor.id}`, seq };
   }, [repo, meta, actor.id, live]);
+  // New arrivals: each snapshot is compared with the last one for the same desk and viewer.
+  const [fresh, setFresh] = useState<Map<string, number>>(new Map());
+  const seen = useRef<Seen>(null);
+  const seeFresh = useCallback((ids: readonly string[]) => setFresh((m) => {
+    if (!ids.some((id) => m.has(id))) return m;
+    const n = new Map(m); ids.forEach((id) => n.delete(id)); return n;
+  }), []);
   const apply = useCallback((s: Snap | null) => {
-    if (!s) return;
+    if (!s || s.seq < appliedSeq.current) return;
+    appliedSeq.current = s.seq;
     setLoaded(true);
-    setMeetings(s.ms); setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setHistory(s.all); setShareable(s.sh.length); setShareableItems(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend); setAreasState(s.ar); setRole(s.role); setProfilesState(s.pf);
+    const scope = s.scope;
+    const { added, next } = arrivals(seen.current, scope, s.ps.map((p) => p.id));
+    const viewerChanged = seen.current?.scope !== scope;
+    seen.current = next;
+    const open = new Set(next!.ids);
+    setFresh((m) => {
+      const n = new Map(viewerChanged ? [] : [...m].filter(([id]) => open.has(id)));
+      const at = Date.now();
+      added.forEach((id) => n.set(id, at));
+      return n.size === m.size && [...n].every(([id, t]) => m.get(id) === t) ? m : n;
+    });
+    setMeetings(s.ms); setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setHistory(s.all); setShareable(s.sh.length); setShareableItems(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend); setAreasState(s.ar); setRole(s.role); setProfilesState(s.pf); setGoals(s.gl); setProjectInfoState(s.pi); if (s.co !== null) { setCompany(s.co); setCompanyKnown(true); }
   }, []);
   const refresh = useCallback(async () => apply(await load()), [apply, load]);
 
@@ -322,13 +471,16 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     return () => { alive = false; };
   }, [live]);
 
-  // Notes sent from the room arrive once, prefilled, for the person to read and approve as usual.
+  // Notes sent from the room arrive once, prefilled, for the person to read and approve as usual. Intake then lands on them
+  // and, at Line up, reads them on its own (IntakePage).
+  const [handoff, setHandoff] = useState<number | null>(null);
+  const clearHandoff = useCallback(() => setHandoff(null), []);
   const takeHandoff = useCallback(() => {
     let handed: string | null = null;
     try { handed = sessionStorage.getItem(DESK_HANDOFF_KEY); sessionStorage.removeItem(DESK_HANDOFF_KEY); } catch { handed = null; }
     if (!handed) return;
     const text = handed;
-    queueMicrotask(() => { setDraftState({ notes: text, title: copy.room.deskTitle, date: new Date().toISOString().slice(0, 10), project: "" }); setNotice({ tone: "ok", text: copy.desk.fromRoom }); });
+    queueMicrotask(() => { setDraftState({ notes: text, title: copy.room.deskTitle, date: new Date().toISOString().slice(0, 10), project: "" }); setNotice({ tone: "ok", text: copy.desk.fromRoom }); setHandoff(Date.now()); });
   }, []);
   useEffect(() => {
     takeHandoff();
@@ -374,6 +526,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     return () => clearInterval(t);
   }, []);
   const projects = useMemo(() => (day ? summarize(items, proposals, meetings, new Date(day)) : []), [items, proposals, meetings, day]);
+  const plans = useMemo(() => (day ? planDeadlines(items, goals, new Date(day)) : new Map<string, Plan>()), [items, goals, day]);
   // A picked project that no longer exists (after a reset or a switch of viewer) falls back to every project.
   const picked = project !== null && projects.some((p) => p.key === project) ? project : null;
   const pickedName = picked && picked !== NO_PROJECT ? picked : "";
@@ -384,31 +537,45 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   // Everyone the reader may match an owner to: signed-in members and the desk's People profiles (teammates who never sign in).
   const deskPeople = () => [...new Set([...(live ? members.map((x) => x.name) : [DEMO_USERS.you.name, DEMO_USERS.colleague.name]), ...profiles.map((p) => p.name)])].slice(0, 200);
 
-  const readNotes = async (): Promise<boolean> => {
+  const readNotes = async (over?: Partial<Draft>): Promise<boolean> => {
     if (!repo || !meta || inFlight.current.has("read")) return false;
     inFlight.current.add("read");
     setBusy(true); setNotice(null);
-    const { notes, title, date } = draft;
-    const proj = draft.project.trim() || pickedName;
+    const use = { ...draft, ...over };
+    const { notes, title, date } = use;
+    const proj = use.project.trim() || pickedName;
     const t0 = Date.now();
     let logged = false;
+    const ctl = new AbortController();
+    readAbort.current = ctl;
+    // A model read usually takes a few seconds per page of notes; the built-in reader is near instant.
+    const expect = reader === "local" || outage ? 1500 : Math.min(30_000, 6000 + notes.length * 2);
+    readRun.start(runs.read.label, runs.read.steps, expect);
+    readRun.step(0, { note: reader === "local" || outage ? runs.read.noteLocal : runs.read.note });
     try {
       const sig = JSON.stringify([notes, title, date, proj]);
       if (!readKey.current || readKey.current.sig !== sig) readKey.current = { sig, key: newKey() };
       const clientKey = readKey.current.key;
       const res = await fetch("/api/extract", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: aiHeaders(),
         body: JSON.stringify({ notes, reader, simulate: outage ? "outage" : undefined, meetingDate: date || null, knownPeople: deskPeople() }),
+        signal: ctl.signal,
       });
       const out = (await res.json()) as ExtractResult & { reader?: Reader; requested?: Reader; fellBack?: boolean; guestLimited?: boolean };
       if (!out.ok) {
-        logAi({ kind: "read", ok: false, ms: Date.now() - t0, by: null, fellBack: false }); logged = true;
+        logAi({ kind: "read", ok: false, ms: Date.now() - t0, by: null, fellBack: false, usage: usageOf(out) }); logged = true;
         if (out.code === "no_answer") setHandOpen(true);
-        setNotice({ tone: "warn", text: outage ? copy.desk.outageNotice : out.message });
+        const why = outage ? copy.desk.outageNotice : out.message;
+        readRun.fail(why);
+        setNotice({ tone: "warn", text: why });
         return false;
       }
+      // Past this point the read is being saved: it can no longer be stopped half way.
+      readAbort.current = null;
+      readRun.step(1, { expectMs: 1200, note: null });
       const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: title || out.meeting.title || copy.regions.paste.title, notes, meetingDate: date || null, clientKey, project: proj || null });
+      readRun.step(2, { expectMs: 1500 });
       const saved = await repo.saveProposals(actor.id, meeting.id, out.proposals);
       logAi({ kind: "read", ok: true, ms: Date.now() - t0, ...readMeta(out, saved) }); logged = true;
       // No vendor names here: a neutral AI-drafted marker. Settings, AI and privacy says which vendor read it.
@@ -418,12 +585,15 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
         ? { tone: "warn", text: `${copy.desk.found(out.proposals.length)} ${copy.desk.fellBack}` }
         : { tone: "ok", text: `${copy.desk.found(out.proposals.length)} ${by}` });
       await refresh();
+      readRun.done(null);
       return true;
     } catch {
+      if (ctl.signal.aborted) { readRun.cancel(runs.read.cancelled); return false; }
       if (!logged) logAi({ kind: "read", ok: false, ms: Date.now() - t0, by: null, fellBack: false });
+      readRun.fail(copy.desk.networkError);
       setNotice({ tone: "warn", text: copy.desk.networkError });
       return false;
-    } finally { setBusy(false); inFlight.current.delete("read"); }
+    } finally { setBusy(false); inFlight.current.delete("read"); readAbort.current = null; }
   };
 
   const ingest = async (m: Ingest): Promise<IngestResult> => {
@@ -434,12 +604,12 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     try {
       const res = await fetch("/api/extract", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: aiHeaders(),
         body: JSON.stringify({ notes, reader, meetingDate: m.date, knownPeople: deskPeople() }),
         signal: m.signal,
       });
       const out = (await res.json()) as ExtractResult & { reader?: Reader; requested?: Reader; fellBack?: boolean; guestLimited?: boolean };
-      if (!out.ok) { logAi({ kind: "sync", ok: false, ms: Date.now() - t0, by: null, fellBack: false }); logged = true; return { ok: false, why: out.message }; }
+      if (!out.ok) { logAi({ kind: "sync", ok: false, ms: Date.now() - t0, by: null, fellBack: false, usage: usageOf(out) }); logged = true; return { ok: false, why: out.message }; }
       // The key is the source's own meeting id, so a second sync of the same meeting reuses the first one (R11).
       const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: m.title || out.meeting.title || copy.regions.paste.title, notes, meetingDate: m.date, clientKey: m.key, project: null });
       const saved = await repo.saveProposals(actor.id, meeting.id, out.proposals).catch(() => [] as StoredProposal[]); // already read once
@@ -484,25 +654,37 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   );
 
   // The demo is loaded as the guest "you" (Sam) or the signed-in user, so the sealed card belongs to the loader.
-  const loadDemoNow = useCallback(async () => {
+  const demoApi = demoRun.api;
+  const loadDemoNow = useCallback(async (after = false) => {
     if (!repo || !meta) return;
     const by = live ? live.me.id : DEMO_USERS.you.id;
     setDemoBusy(true);
+    demoApi.start(runs.demo.label, runs.demo.steps, live ? 2500 : 400);
     try {
-      const r = await loadDemo(repo, by, meta.workspaceId);
+      const r = await loadDemo(repo, by, meta.workspaceId, (s) => {
+        if (s.stage === "meetings") demoApi.step(0, { within: s.of ? s.meetings / s.of : null, note: runs.demo.meeting(Math.min(s.meetings + 1, s.of), s.of) });
+        else demoApi.step(1, { note: null, expectMs: live ? 1500 : 300 });
+      });
       if (!live) setWhoState("you");
-      setNotice({ tone: "ok", text: copy.demo.loaded(r.approved, r.waiting) });
-    } catch { setNotice({ tone: "warn", text: copy.demo.failed }); }
-    finally { setDemoBusy(false); await refresh().catch(() => { /* next poll retries */ }); }
-  }, [repo, meta, live, refresh, setWhoState]);
+      const back = resetBack.current; resetBack.current = null;
+      setNotice({ tone: "ok", text: after ? copy.demo.reset(r.approved, r.waiting) : copy.demo.loaded(r.approved, r.waiting), back: back ?? undefined });
+      demoApi.done(null);
+    } catch { setNotice({ tone: "warn", text: copy.demo.failed }); demoApi.fail(copy.demo.failed); }
+    // The demo's seeded cards are not "new arrivals": the next snapshot is a fresh baseline.
+    finally { setDemoBusy(false); seen.current = null; await refresh().catch(() => { /* next poll retries */ }); }
+  }, [repo, meta, live, refresh, setWhoState, demoApi]);
 
-  // Guests can open /?demo=1 to land on a filled desk (showcase links and recordings).
+  // Reset demo (guest or owner) leaves a one-shot mark, so the fresh desk loads the light demo as soon as it is ready.
+  // Guests can also open /?demo=1 to land on a filled desk (showcase links and recordings).
   useEffect(() => {
-    if (live || !repo || !meta || autoDemo.current || !wantsDemo()) return;
+    if (!repo || !meta) return;
+    if (takeDemoNext()) { queueMicrotask(() => { void loadDemoNow(true); }); return; }
+    if (live || autoDemo.current || !wantsDemo()) return;
     autoDemo.current = true;
     queueMicrotask(() => { void loadDemoNow(); });
   }, [live, repo, meta, loadDemoNow]);
 
+  const mineNames = useMemo(() => myNames({ id: actor.id, name: actor.name }, profiles), [actor.id, actor.name, profiles]);
 
   const value: DeskState = {
     mode: live ? "live" : joining ? "joining" : repo ? "guest" : "loading",
@@ -515,10 +697,12 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     draft, setDraft: (d) => setDraftState((s) => ({ ...s, ...d })),
     projects, project: picked, setProject, workFilter, setWorkFilter,
     openId: openId && items.some((i) => i.id === openId) ? openId : null, openItem: setOpenId,
-    loadSample: () => setDraftState({ notes: SEED_MEETING.notes, title: SEED_MEETING.title, date: SEED_MEETING.meetingDate, project: copy.projects.sampleProject }),
+    loadSample: () => { const n = demoOffset(localDay()); setDraftState({ notes: shiftText(SEED_MEETING.notes, n), title: SEED_MEETING.title, date: shiftText(SEED_MEETING.meetingDate, n), project: copy.projects.sampleProject }); },
     readers, reader, setReader, outage, setOutage, handOpen, setHandOpen,
     busy, pending, notice, say: setNotice,
-    readNotes, ingest, addHand, aiScope, logAi, loaded,
+    readNotes, ingest, addHand, aiScope, logAi, loaded, fresh, seeFresh, handoff, clearHandoff,
+    readRun: readRun.run, demoRun: demoRun.run,
+    cancelRead: () => { if (readAbort.current) { readRun.cancelling(); readAbort.current.abort(); } },
     approve: (p, edits) => act(() => repo!.acceptProposal(actor.id, p.id, edits), copy.desk.approvedToast, `p:${p.id}`),
     approveShared: (p, edits) => act(async () => {
       // Checked again here with the final text: if the edits name someone, the card stays sealed.
@@ -565,6 +749,52 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       }, toast.reopenedMany(done.length), "clear-sourced") } });
     },
     areas, role, profiles, meImage: live?.me.image ?? null,
+    myNames: mineNames,
+    claimName: (name, claim) => act(async () => { if (meta) setProfilesState(await repo!.claimProfile(actor.id, meta.workspaceId, name, claim)); }, claim ? mineCopy.claimed(name) : mineCopy.released(name), "claim"),
+    setMyName: async (raw) => {
+      const clean = cleanDisplayName(raw);
+      if (!clean) return "bad";
+      const set = live?.setMyName;
+      if (!set || inFlight.current.has("my-name")) return "failed";
+      inFlight.current.add("my-name"); setPending(new Set(inFlight.current));
+      try {
+        const r = await set(clean);
+        const prev = r.previous;
+        const undo = live?.undoMyName;
+        setNotice({ tone: "ok", text: namesCopy.saved(r.name), back: undo && prev && prev !== r.name ? { id: `name:${Date.now()}`, lock: "my-name", run: async () => {
+          try { const out = await undo({ ...r, previous: prev }); setNotice({ tone: "ok", text: namesCopy.undone(out.name) }); }
+          catch (e) { setNotice({ tone: "warn", text: errorCode(e) === "Conflict" || e instanceof Conflict ? copy.desk.conflict : namesCopy.failed }); }
+          await refresh().catch(() => undefined);
+        } } : undefined });
+        return "ok";
+      } catch (e) {
+        return e instanceof Conflict || errorCode(e) === "Conflict" ? "taken" : "failed";
+      } finally {
+        inFlight.current.delete("my-name"); setPending(new Set(inFlight.current));
+        await refresh().catch(() => undefined);
+      }
+    },
+    setTitle: async (person, title) => {
+      if (!meta || !repo) return false;
+      const t = title?.trim() || null;
+      const byLink = person.userId ? profiles.find((p) => p.userId === person.userId) : undefined;
+      const had = byLink ?? profiles.find((p) => normName(p.name) === normName(person.name));
+      const name = had?.name ?? person.name;
+      const before = had?.title ?? null;
+      if (before === t) return true;
+      // No userId field: the server keeps whatever link is stored. A new profile for a signed-in teammate is linked to them.
+      const next = (title: string | null): Profile => had
+        ? { name, title, areas: had.areas, startDate: had.startDate }
+        : { name, title, areas: [], startDate: null, ...(person.userId ? { userId: person.userId } : {}) };
+      const ok = await act(async () => { setProfilesState(await repo.upsertProfile(actor.id, meta.workspaceId, next(t))); }, undefined, "profiles");
+      if (ok) setNotice({ tone: "ok", text: namesCopy.titleSaved(name, t), back: { id: `title:${name}:${Date.now()}`, lock: "profiles", run: () => act(async () => {
+        const now = (await repo.listProfiles(actor.id, meta.workspaceId)).find((p) => normName(p.name) === normName(name));
+        // Undo only over our own change: if someone retitled them since, leave it.
+        if ((now?.title ?? null) !== t) throw new Conflict();
+        setProfilesState(await repo.upsertProfile(actor.id, meta.workspaceId, { name, title: before, areas: now?.areas ?? [], startDate: now?.startDate ?? null }));
+      }, namesCopy.titleUndone(name), "profiles") } });
+      return ok;
+    },
     saveProfile: (pr) => act(async () => { if (meta) setProfilesState(await repo!.upsertProfile(actor.id, meta.workspaceId, pr)); }, profilesCopy.saved, "profiles"),
     setAreas: (list) => act(async () => { if (meta) setAreasState(await repo!.setAreas(actor.id, meta.workspaceId, list)); }, copy.areas.saved, "areas"),
     removeArea: async (area) => {
@@ -578,6 +808,74 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       return ok;
     },
     setArea: (i, area) => act(() => repo!.setArea(actor.id, i.id, area), undefined, `i:${i.id}`),
+    company, companyKnown,
+    saveCompany: (name) => act(async () => { if (meta) setCompany(await repo!.setCompany(actor.id, meta.workspaceId, name)); }, companyCopy.saved, "company"),
+    goals, plans,
+    setGoal: async (project, date) => {
+      const prev = goals.find((g) => g.project.toLowerCase() === project.trim().toLowerCase())?.date ?? null;
+      const ok = await act(async () => { if (meta) setGoals(await repo!.setGoal(actor.id, meta.workspaceId, project, date)); }, undefined, "goals");
+      if (ok && prev !== date) setNotice({ tone: "ok", text: date ? dlCopy.goalSaved(shortDate(date) ?? date) : dlCopy.goalCleared, back: { id: `goal:${project}:${Date.now()}`, lock: "goals", run: () => act(async () => {
+        if (!meta) return;
+        // Like card undo (R15): put the old date back only if the goal is still what this change made it.
+        const cur = (await repo!.listGoals(actor.id, meta.workspaceId)).find((g) => g.project.toLowerCase() === project.trim().toLowerCase())?.date ?? null;
+        if (cur !== date) throw new Error(dlCopy.goalChangedSince);
+        setGoals(await repo!.setGoal(actor.id, meta.workspaceId, project, prev));
+      }, dlCopy.goalRestored, "goals") } });
+      return ok;
+    },
+    projectInfo,
+    setProjectInfo: async (project, info) => {
+      if (!meta || !repo) return false;
+      const name = project.trim();
+      const prev = infoFor(projectInfo, name);
+      const ok = await act(async () => { setProjectInfoState(await repo.setProjectInfo(actor.id, meta.workspaceId, name, info)); }, undefined, "project-info");
+      if (ok) setNotice({ tone: "ok", text: pbCopy.saved(name), back: { id: `pinfo:${name}:${Date.now()}`, lock: "project-info", run: () => act(async () => {
+        // Like card undo (R15): put the old basics back only if they are still what this change made them.
+        const cur = infoFor(await repo.listProjectInfo(actor.id, meta.workspaceId), name);
+        if (info === null ? cur !== null : !cur || cur.status !== info.status) throw new Error(pbCopy.changedSince);
+        setProjectInfoState(await repo.setProjectInfo(actor.id, meta.workspaceId, name, prev ? { status: prev.status, note: prev.note, lead: prev.lead } : null));
+      }, pbCopy.restored(name), "project-info") } });
+      return ok;
+    },
+    renameProject: async (from, to) => {
+      if (!meta || !repo) return false;
+      let done: string | null = null;
+      const ok = await act(async () => {
+        try { done = await repo.renameProject(actor.id, meta.workspaceId, from, to); }
+        catch (e) { if (e instanceof Conflict) throw new Error(pbCopy.renameTaken); throw e; }
+      }, undefined, "project-rename");
+      const was = from.trim();
+      if (ok && done) {
+        const now = done as string;
+        if (project !== null && project.toLowerCase() === was.toLowerCase()) setProject(now);
+        setNotice({ tone: "ok", text: pbCopy.renamed(was, now), back: { id: `rename:${now}:${Date.now()}`, lock: "project-rename", run: () => act(async () => {
+          await repo.renameProject(actor.id, meta.workspaceId, now, was);
+          setProject((p) => (p !== null && p.toLowerCase() === now.toLowerCase() ? was : p));
+        }, pbCopy.renameUndone(was), "project-rename") } });
+      }
+      return ok;
+    },
+    setItemProject: (i, to) => undoable(i, () => repo!.setItemProject(actor.id, i.id, to), cardCopy.moved(to?.trim() || null), (e) => e.action === "project"),
+    setOwner: (i, name) => undoable(i, () => repo!.setOwner(actor.id, i.id, name), cardCopy.ownerSet(name?.trim() || null), (e) => e.action === "owner"),
+    setDue: (i, date) => undoable(i, () => repo!.setDue(actor.id, i.id, date), dlCopy.setOne(shortDate(date) ?? ""), (e) => e.action === "due" && (e.after?.dueDate ?? null) === date),
+    setDues: async (list) => {
+      const wrote: ItemEvent[] = [];
+      const ok = await act(async () => {
+        for (const { item, date } of list) {
+          const before = new Set((await repo!.listEvents(actor.id, item.id)).map((e) => e.id));
+          await repo!.setDue(actor.id, item.id, date);
+          const ev = (await repo!.listEvents(actor.id, item.id)).filter((e) => !before.has(e.id) && e.actor === actor.id && e.action === "due").pop();
+          if (ev) wrote.push(ev);
+        }
+      }, undefined, "set-dues");
+      if (wrote.length) setNotice({ tone: ok ? "ok" : "warn", text: ok ? dlCopy.setAllDone(wrote.length) : dlCopy.setSome(wrote.length, list.length), back: { id: `dues:${wrote.map((e) => e.id).join(",")}`, lock: "set-dues", run: async () => {
+        // Each card goes back only if it still has the date this set gave it (R15 refuses the rest, and they stay as they are).
+        let back = 0;
+        await act(async () => { for (const ev of wrote) if (await repo!.undoEvent(actor.id, ev.id).then(() => true, () => false)) back++; }, undefined, "set-dues");
+        setNotice({ tone: back ? "ok" : "warn", text: back ? toast.undone : dlCopy.undoneNone });
+      } } });
+      return ok;
+    },
     move: (i, to) => undoable(i, () => repo!.moveItem(actor.id, i.id, to, { expected: i.status }), toast.moved(to === "done" ? copy.lanes.done : to === "in_progress" ? copy.lanes.inProgress : copy.lanes.open), (e) => e.action === "moved" && e.after?.status === to),
     link: (i, waitsOn) => act(async () => {
       try { await repo!.setWaitsOn(actor.id, i.id, waitsOn); }
@@ -604,12 +902,15 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
         setNotice(text ? { tone: "ok", text, back } : null);
       };
       const had = kept && kept.data !== null ? kept : null;
-      await fresh(had ? copy.desk.resetDone : null, had ? { id: `reset:${Date.now()}`, run: async () => {
+      // The fresh desk loads the light demo (Mo, Dec 6: reset returns to a clean, light starting point, not an empty one).
+      resetBack.current = had ? { id: `reset:${Date.now()}`, run: async () => {
         try { localStorage.setItem(DATA_KEY, had.data!); if (had.meta !== null) localStorage.setItem(META_KEY, had.meta); else localStorage.removeItem(META_KEY); } catch { /* demo only */ }
         await fresh(copy.desk.resetUndone);
-      } } : undefined);
+      } } : null;
+      markDemoNext();
+      await fresh(had ? copy.desk.resetDone : null);
     },
-    loadDemo: loadDemoNow, demoBusy,
+    loadDemo: () => loadDemoNow(), demoBusy,
     refresh,
   };
 
@@ -626,7 +927,15 @@ function readMeta(out: { proposals: { sensitivity: { level: string }; flags: unk
     sealed: out.proposals.filter((p) => p.sensitivity.level === "sealed").length,
     flagged: out.proposals.filter((p) => p.flags.length > 0).length,
     proposalIds: saved.map((p) => p.id),
+    usage: usageOf(out),
   };
+}
+
+const DEMO_NEXT = "hrid-demo-next";
+/** Asks the next desk that is ready (this tab only) to load the light demo: set by Reset demo. */
+export function markDemoNext() { try { sessionStorage.setItem(DEMO_NEXT, "1"); } catch { /* the person can press Load */ } }
+function takeDemoNext(): boolean {
+  try { const v = sessionStorage.getItem(DEMO_NEXT) === "1"; if (v) sessionStorage.removeItem(DEMO_NEXT); return v; } catch { return false; }
 }
 
 /** True when the page was opened with ?demo=1. */

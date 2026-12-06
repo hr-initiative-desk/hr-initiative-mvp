@@ -34,6 +34,7 @@ describe("/api/speak", () => {
     const res = await post({ text: "Order laptops" });
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("audio/mpeg");
+    expect(res.headers.get("x-sprig-voice")).toMatch(/^[\w]+\/eleven_/);
   });
   it("rejects bad bodies", async () => {
     expect((await post({})).status).toBe(400);

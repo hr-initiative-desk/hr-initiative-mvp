@@ -2,7 +2,7 @@
 // each adapter's test file calls repoContract with a factory that returns a fresh, empty repo.
 import { describe, it, expect, beforeEach } from "vitest";
 import type { Repo } from "@/lib/data/repo";
-import { AccessDenied, Conflict, NotFound, type Item, type Workspace } from "@/lib/data/types";
+import { AccessDenied, Conflict, MAX_GOALS, NotFound, type Item, type Workspace } from "@/lib/data/types";
 import type { Proposal } from "@/lib/extraction/postpass";
 
 export const OWNER = "owner";
@@ -1334,6 +1334,207 @@ export function repoContract(label: string, make: () => Repo): void {
       await rejects(w.repo.upsertProfile(OWNER, w.ws.id, { name: "  ", title: "X", areas: [], startDate: null }), AccessDenied);
       const out = await w.repo.upsertProfile(OWNER, w.ws.id, { name: "ann", title: "Lead", areas: ["ON"], startDate: null });
       expect(out.map((p) => [p.name, p.title])).toEqual([["ann", "Lead"], ["Bo", "B"]]);
+    });
+  });
+
+  describe(`${label}: R23 this is me`, () => {
+    it("one account links at most MAX_CLAIMS names", async () => {
+      const w = await world(make());
+      await w.repo.setProfiles(OWNER, w.ws.id, ["A One", "B Two", "C Three", "D Four"].map((name) => ({ name, title: null, areas: [], startDate: null })));
+      for (const n of ["A One", "B Two", "C Three"]) await w.repo.claimProfile(COLLEAGUE, w.ws.id, n, true);
+      await rejects(w.repo.claimProfile(COLLEAGUE, w.ws.id, "D Four", true), Conflict);
+      await rejects(w.repo.claimProfile(COLLEAGUE, w.ws.id, "Priya", true), Conflict);
+      await w.repo.claimProfile(COLLEAGUE, w.ws.id, "A One", false);
+      expect((await w.repo.claimProfile(COLLEAGUE, w.ws.id, "D Four", true)).filter((p) => p.userId === COLLEAGUE)).toHaveLength(3);
+    });
+    it("a member links a name on a shareable card to their own account, once; never a sealed-only name or someone else's", async () => {
+      const w = await world(make());
+      await rejects(w.repo.claimProfile(STRANGER, w.ws.id, "Priya", true), NotFound, AccessDenied);
+      await rejects(w.repo.claimProfile(COLLEAGUE, w.ws.id, "Nobody Here", true), AccessDenied);
+      // Lee is named only on the sealed card: claiming it would tell the desk that a sealed card exists.
+      await rejects(w.repo.claimProfile(INVITEE, w.ws.id, "Lee", true), AccessDenied);
+      const out = await w.repo.claimProfile(COLLEAGUE, w.ws.id, " priya ", true);
+      expect(out).toEqual([{ name: "Priya", title: null, areas: [], startDate: null, userId: COLLEAGUE }]);
+      expect(await w.repo.claimProfile(COLLEAGUE, w.ws.id, "Priya", true)).toEqual(out);
+      await rejects(w.repo.claimProfile(INVITEE, w.ws.id, "Priya", true), Conflict);
+      await rejects(w.repo.claimProfile(INVITEE, w.ws.id, "Priya", false), AccessDenied);
+      const off = await w.repo.claimProfile(COLLEAGUE, w.ws.id, "Priya", false);
+      expect(off).toEqual([{ name: "Priya", title: null, areas: [], startDate: null }]);
+    });
+    it("claiming an owner's profile keeps what the owner wrote", async () => {
+      const w = await world(make());
+      await w.repo.setProfiles(OWNER, w.ws.id, [{ name: "Ann Lee", title: "Payroll lead", areas: ["TR"], startDate: "2024-01-02" }]);
+      const out = await w.repo.claimProfile(INVITEE, w.ws.id, "ann lee", true);
+      expect(out).toEqual([{ name: "Ann Lee", title: "Payroll lead", areas: ["TR"], startDate: "2024-01-02", userId: INVITEE }]);
+      // An owner can still move the link (People, edit).
+      const moved = await w.repo.upsertProfile(OWNER, w.ws.id, { ...out[0], userId: COLLEAGUE });
+      expect(moved[0].userId).toBe(COLLEAGUE);
+      // An owner's edit that leaves userId out keeps the link (a teammate's claim is never wiped by a title change).
+      const edited = await w.repo.upsertProfile(OWNER, w.ws.id, { name: "Ann Lee", title: "Payroll manager", areas: ["TR"], startDate: null });
+      expect(edited[0]).toMatchObject({ title: "Payroll manager", userId: COLLEAGUE });
+      const cleared = await w.repo.upsertProfile(OWNER, w.ws.id, { name: "Ann Lee", title: "Payroll manager", areas: ["TR"], startDate: null, userId: null });
+      expect(cleared[0].userId).toBeUndefined();
+    });
+  });
+
+  describe(`${label}: R21 due dates`, () => {
+    it("a reader sets and clears a date with one undoable event; others cannot", async () => {
+      const w = await world(make());
+      await rejects(w.repo.setDue(STRANGER, w.standard.id, "2026-12-20"), NotFound, AccessDenied);
+      await rejects(w.repo.setDue(COLLEAGUE, w.sealed.id, "2026-12-20"), NotFound);
+      await rejects(w.repo.setDue(COLLEAGUE, w.standard.id, "2026-02-30"), AccessDenied);
+      await rejects(w.repo.setDue(COLLEAGUE, w.standard.id, "Friday"), AccessDenied);
+      const before = (await w.repo.listEvents(OWNER, w.standard.id)).length;
+      const set = await w.repo.setDue(COLLEAGUE, w.standard.id, "2026-12-20");
+      expect(set.dueDate).toBe("2026-12-20");
+      // Same value: no event.
+      await w.repo.setDue(COLLEAGUE, w.standard.id, "2026-12-20");
+      const evs = await w.repo.listEvents(OWNER, w.standard.id);
+      expect(evs.length).toBe(before + 1);
+      const ev = evs[evs.length - 1];
+      expect(ev.action).toBe("due");
+      expect(ev.before).toEqual({ dueDate: "2026-12-11" });
+      expect(ev.after).toEqual({ dueDate: "2026-12-20" });
+      expect((await w.repo.undoEvent(OWNER, ev.id)).dueDate).toBe("2026-12-11");
+      await rejects(w.repo.undoEvent(OWNER, ev.id), Conflict);
+      expect((await w.repo.setDue(OWNER, w.standard.id, null)).dueDate).toBeNull();
+      // An invitee who accepted can read the sealed card, so it can date it.
+      await w.repo.acceptInvite(INVITEE, w.sealed.id);
+      expect((await w.repo.setDue(INVITEE, w.sealed.id, "2026-12-15")).dueDate).toBe("2026-12-15");
+    });
+    it("undo refuses when the date changed since", async () => {
+      const w = await world(make());
+      await w.repo.setDue(OWNER, w.standard.id, "2026-12-20");
+      const ev = (await w.repo.listEvents(OWNER, w.standard.id)).pop()!;
+      await w.repo.setDue(COLLEAGUE, w.standard.id, "2026-12-22");
+      await rejects(w.repo.undoEvent(OWNER, ev.id), Conflict);
+      expect((await w.repo.getItem(OWNER, w.standard.id)).dueDate).toBe("2026-12-22");
+    });
+  });
+
+  describe(`${label}: company name`, () => {
+    it("members read, only owners set, the name is cleaned", async () => {
+      const w = await world(make());
+      expect(await w.repo.getCompany(OWNER, w.ws.id)).toBe("");
+      await rejects(w.repo.setCompany(COLLEAGUE, w.ws.id, "Acme"), AccessDenied);
+      await rejects(w.repo.setCompany(STRANGER, w.ws.id, "Acme"), AccessDenied, NotFound);
+      await rejects(w.repo.setCompany(OWNER, w.ws.id, "   "), AccessDenied);
+      await rejects(w.repo.setCompany(OWNER, w.ws.id, "x".repeat(121)), AccessDenied);
+      expect(await w.repo.setCompany(OWNER, w.ws.id, "  Northwind   Outfitters ")).toBe("Northwind Outfitters");
+      expect(await w.repo.getCompany(COLLEAGUE, w.ws.id)).toBe("Northwind Outfitters");
+      expect(await w.repo.getCompany(STRANGER, w.ws.id)).toBe("");
+    });
+  });
+
+  describe(`${label}: R22 goal dates`, () => {
+    it("members read, only owners set, names and dates are checked", async () => {
+      const w = await world(make());
+      expect(await w.repo.listGoals(OWNER, w.ws.id)).toEqual([]);
+      await rejects(w.repo.setGoal(COLLEAGUE, w.ws.id, "Launch", "2026-12-06"), AccessDenied);
+      await rejects(w.repo.setGoal(STRANGER, w.ws.id, "Launch", "2026-12-06"), AccessDenied, NotFound);
+      await rejects(w.repo.setGoal(OWNER, w.ws.id, "   ", "2026-12-06"), AccessDenied);
+      await rejects(w.repo.setGoal(OWNER, w.ws.id, "Launch", "Sunday"), AccessDenied);
+      await rejects(w.repo.setGoal(OWNER, w.ws.id, "Launch", "2026-02-30"), AccessDenied);
+      expect(await w.repo.setGoal(OWNER, w.ws.id, "  Launch ", "2026-12-06")).toEqual([{ project: "Launch", date: "2026-12-06" }]);
+      await w.repo.setGoal(OWNER, w.ws.id, "Benefits", "2026-12-20");
+      // One goal per project, whatever the case.
+      expect(await w.repo.setGoal(OWNER, w.ws.id, "launch", "2026-12-07")).toEqual([{ project: "Benefits", date: "2026-12-20" }, { project: "launch", date: "2026-12-07" }]);
+      expect(await w.repo.listGoals(COLLEAGUE, w.ws.id)).toEqual([{ project: "Benefits", date: "2026-12-20" }, { project: "launch", date: "2026-12-07" }]);
+      expect(await w.repo.listGoals(STRANGER, w.ws.id)).toEqual([]);
+      expect(await w.repo.setGoal(OWNER, w.ws.id, "Launch", null)).toEqual([{ project: "Benefits", date: "2026-12-20" }]);
+      // Too long a name is refused, never cut.
+      await rejects(w.repo.setGoal(OWNER, w.ws.id, "x".repeat(81), "2026-12-20"), AccessDenied);
+    });
+    it("holds at most MAX_GOALS goals", async () => {
+      const w = await world(make());
+      for (let k = 1; k <= MAX_GOALS; k++) await w.repo.setGoal(OWNER, w.ws.id, `Project ${k}`, "2026-12-20");
+      expect((await w.repo.listGoals(OWNER, w.ws.id)).length).toBe(MAX_GOALS);
+      await rejects(w.repo.setGoal(OWNER, w.ws.id, "One too many", "2026-12-20"), AccessDenied);
+      // Changing an existing goal still works at the cap.
+      expect((await w.repo.setGoal(OWNER, w.ws.id, "Project 1", "2026-12-21")).length).toBe(MAX_GOALS);
+    });
+  });
+
+  describe(`${label}: R27 project basics`, () => {
+    it("the creator or an owner moves a card between projects, with one undoable event", async () => {
+      const w = await world(make());
+      await rejects(w.repo.setItemProject(COLLEAGUE, w.standard.id, "Benefits"), AccessDenied);
+      await rejects(w.repo.setItemProject(STRANGER, w.standard.id, "Benefits"), NotFound, AccessDenied);
+      await rejects(w.repo.setItemProject(OWNER, w.standard.id, "x".repeat(81)), AccessDenied);
+      const moved = await w.repo.setItemProject(OWNER, w.standard.id, "  Benefits ");
+      expect(moved.project).toBe("Benefits");
+      await w.repo.setItemProject(OWNER, w.standard.id, "Benefits");
+      const evs = await w.repo.listEvents(OWNER, w.standard.id);
+      const ev = evs[evs.length - 1];
+      expect(evs.filter((e) => e.action === "project")).toHaveLength(1);
+      expect(ev.before).toEqual({ project: null });
+      expect(ev.after).toEqual({ project: "Benefits" });
+      expect((await w.repo.undoEvent(OWNER, ev.id)).project ?? null).toBeNull();
+      expect((await w.repo.setItemProject(OWNER, w.standard.id, "   ")).project ?? null).toBeNull();
+    });
+    it("the creator or an owner sets a card's owner, undoable; members cannot", async () => {
+      const w = await world(make());
+      await rejects(w.repo.setOwner(COLLEAGUE, w.standard.id, "Jordan Kim"), AccessDenied);
+      await rejects(w.repo.setOwner(COLLEAGUE, w.sealed.id, "Jordan Kim"), NotFound);
+      await rejects(w.repo.setOwner(OWNER, w.standard.id, "123"), AccessDenied);
+      await rejects(w.repo.setOwner(OWNER, w.standard.id, "x".repeat(81)), AccessDenied);
+      const was = w.standard.ownerName;
+      expect((await w.repo.setOwner(OWNER, w.standard.id, " Jordan  Kim ")).ownerName).toBe("Jordan Kim");
+      const ev = (await w.repo.listEvents(OWNER, w.standard.id)).pop()!;
+      expect(ev.action).toBe("owner");
+      expect(ev.before).toEqual({ ownerName: was });
+      // Undo follows the same rule as the change: a member who is not the creator cannot put the owner back.
+      await rejects(w.repo.undoEvent(COLLEAGUE, ev.id), AccessDenied);
+      expect((await w.repo.undoEvent(OWNER, ev.id)).ownerName).toBe(was);
+      expect((await w.repo.setOwner(OWNER, w.standard.id, null)).ownerName).toBeNull();
+    });
+    it("members read project status; only owners set it; bad values and flagged notes are refused", async () => {
+      const w = await world(make());
+      expect(await w.repo.listProjectInfo(COLLEAGUE, w.ws.id)).toEqual([]);
+      await rejects(w.repo.setProjectInfo(COLLEAGUE, w.ws.id, "Launch", { status: "active" }), AccessDenied);
+      await rejects(w.repo.setProjectInfo(STRANGER, w.ws.id, "Launch", { status: "active" }), AccessDenied, NotFound);
+      await rejects(w.repo.setProjectInfo(OWNER, w.ws.id, "Launch", { status: "late" as never }), AccessDenied);
+      await rejects(w.repo.setProjectInfo(OWNER, w.ws.id, "   ", { status: "active" }), AccessDenied);
+      await rejects(w.repo.setProjectInfo(OWNER, w.ws.id, "Launch", { status: "active", note: "x".repeat(161) }), AccessDenied);
+      await rejects(w.repo.setProjectInfo(OWNER, w.ws.id, "Launch", { status: "at_risk", note: "Dana is on medical leave" }), AccessDenied);
+      const set = await w.repo.setProjectInfo(OWNER, w.ws.id, " Launch ", { status: "at_risk", note: " Vendor slipped a week ", lead: "Sam Okafor" });
+      expect(set).toEqual([{ project: "Launch", status: "at_risk", note: "Vendor slipped a week", lead: "Sam Okafor" }]);
+      expect(await w.repo.listProjectInfo(COLLEAGUE, w.ws.id)).toEqual(set);
+      expect(await w.repo.listProjectInfo(STRANGER, w.ws.id)).toEqual([]);
+      expect(await w.repo.setProjectInfo(OWNER, w.ws.id, "launch", { status: "done" })).toEqual([{ project: "launch", status: "done", note: null, lead: null }]);
+      expect(await w.repo.setProjectInfo(OWNER, w.ws.id, "Launch", null)).toEqual([]);
+    });
+    it("only owners rename a project; cards, goal and status follow; a taken name is refused", async () => {
+      const w = await world(make());
+      await w.repo.setItemProject(OWNER, w.standard.id, "Open enrollment");
+      await w.repo.setItemProject(OWNER, w.sealed.id, "Open enrollment");
+      await w.repo.setGoal(OWNER, w.ws.id, "Open enrollment", "2026-12-20");
+      await w.repo.setProjectInfo(OWNER, w.ws.id, "Open enrollment", { status: "active" });
+      await w.repo.setGoal(OWNER, w.ws.id, "Benefits", "2026-12-21");
+      await rejects(w.repo.renameProject(COLLEAGUE, w.ws.id, "Open enrollment", "OE 2027"), AccessDenied);
+      await rejects(w.repo.renameProject(STRANGER, w.ws.id, "Open enrollment", "OE 2027"), AccessDenied, NotFound);
+      await rejects(w.repo.renameProject(OWNER, w.ws.id, "Open enrollment", "benefits"), Conflict);
+      await rejects(w.repo.renameProject(OWNER, w.ws.id, "Open enrollment", "  "), AccessDenied);
+      // A name only on a card the owner cannot read does not count as taken (no Conflict that would reveal it).
+      const m2 = await w.repo.saveMeeting(COLLEAGUE, w.ws.id, { title: "Private", notes: "n", project: "Hidden plan" });
+      const [p2] = await w.repo.saveProposals(COLLEAGUE, m2.id, [sealedProposal()]);
+      await w.repo.acceptProposal(COLLEAGUE, p2.id);
+      expect(await w.repo.renameProject(OWNER, w.ws.id, "Benefits", "Hidden plan")).toBe("Hidden plan");
+      expect(await w.repo.renameProject(OWNER, w.ws.id, "Hidden plan", "Benefits")).toBe("Benefits");
+      expect((await w.repo.getItem(OWNER, w.standard.id)).project).toBe("Open enrollment");
+      expect(await w.repo.renameProject(OWNER, w.ws.id, "Open enrollment", " OE 2027 ")).toBe("OE 2027");
+      expect((await w.repo.getItem(OWNER, w.standard.id)).project).toBe("OE 2027");
+      expect((await w.repo.getItem(OWNER, w.sealed.id)).project).toBe("OE 2027");
+      expect((await w.repo.listGoals(OWNER, w.ws.id)).map((g) => g.project)).toEqual(["Benefits", "OE 2027"]);
+      expect((await w.repo.listProjectInfo(OWNER, w.ws.id)).map((x) => x.project)).toEqual(["OE 2027"]);
+      const ev = (await w.repo.listEvents(OWNER, w.standard.id)).pop()!;
+      expect(ev.action).toBe("project");
+      expect(ev.after).toEqual({ project: "OE 2027" });
+      // A colleague who cannot read the sealed card sees nothing new about it.
+      await rejects(w.repo.getItem(COLLEAGUE, w.sealed.id), NotFound);
+      // Undo is a rename back.
+      expect(await w.repo.renameProject(OWNER, w.ws.id, "OE 2027", "Open enrollment")).toBe("Open enrollment");
+      expect((await w.repo.getItem(OWNER, w.standard.id)).project).toBe("Open enrollment");
     });
   });
 }

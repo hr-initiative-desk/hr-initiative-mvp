@@ -2,6 +2,7 @@
 import type { Provider } from "./extract";
 import type { ExtractionT, ItemT } from "@/lib/extraction/schema";
 import { isNotPerson, resolveName } from "@/lib/extraction/people";
+import { teamOf } from "@/lib/people/teams";
 
 const COMMIT =
   /\b(will|I'll|we'll|can you|could you|needs? to|has to|have to|by (monday|tuesday|wednesday|thursday|friday|[A-Z][a-z]{2,8} \d{1,2}|the \d{1,2}(st|nd|rd|th)?))\b/i;
@@ -87,6 +88,16 @@ const VAGUE_DUE = /\b(?:by|before|until|ahead of)\s+(?:the\s+)?(?:(?:demo|launch
 // A heading that dates everything under it: "By Friday:", "Next week:", "Immediate (today):", "Short-term (by launch):".
 const HEADING = /^(?:#{1,6}\s+|(?:[-*]|\d+[.)])\s+)?([^:]{1,60}):\s*$/;
 const BARE_DAY = /\b(?:by|on|before|until|due)\s+(monday|tuesday|wednesday|thursday|friday)\b/i;
+// "Wellness Week will open on January 11": the day an event opens, runs or happens is not a deadline anyone took.
+const EVENT_VERB = /\b(?:opens?|starts?|begins?|runs?|closes?|launch(?:es)?|kicks? off|happens?|takes? place|is|are)\s+$/i;
+/** The first match of `re` in `s` that is a deadline, skipping "on <date>" right after an event word. */
+function deadline(s: string, re: RegExp): RegExpMatchArray | null {
+  for (const m of s.matchAll(new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`))) {
+    if (/^on\b/i.test(m[0]) && EVENT_VERB.test(s.slice(0, m.index))) continue;
+    return m;
+  }
+  return null;
+}
 // Capitalized words that are never a person: pronouns, verbs, labels, days and months. An owner is only ever a name from the notes.
 const NOT_NAMES = new Set([
   "I", "The", "A", "An", "We", "They", "You", "He", "She", "It", "This", "That", "There", "Someone", "Somebody", "Everyone", "Everybody", "Nobody", "Team", "Please",
@@ -244,6 +255,8 @@ export function localExtract(
         const asked = s.match(/\b([A-Z][a-z]+),\s+(?:can|could|would|will) you\b/);
         const shortOwner = s.match(/\b([A-Z][a-z]+) (?:owns|posting|is on it|to [a-z]+)\b/);
         const lead = s.match(OWNER)?.[1];
+        // "Payroll will send the codes": no person, but the notes hand the job to a named team. The team owns it until a person is picked.
+        const teamLead = teamOf(s.match(/^(?:[-*]\s*)?((?:the |our )?[A-Z][A-Za-z]+(?: team)?)\s+(?:will|to|owns|needs to|should|must|is going to)\b/)?.[1]) ?? undefined;
         const midName = s.match(MID_OWNER)?.[1];
         const mid = midName && !isLabel(midName) ? knownPerson(midName) : undefined;
         // "Kofi already drafted the deck and will finalize it": a known person opens the sentence and commits later in it.
@@ -254,12 +267,12 @@ export function localExtract(
         const exact = (n: string | undefined) => (n && !isLabel(n) ? resolveName(n, known, { shortForms: false }) ?? undefined : undefined);
         const opened = exact(opener) ?? exact(doer);
         // Each candidate on its own: a tool caught by one pattern ("Code to pull the repo") must not hide a person caught by another.
-        owner = taggedOwner ?? inlineOwner ?? person(asked?.[1]) ?? mid ?? opened ?? person(shortOwner?.[1]) ?? person(lead) ?? sectionOwner;
+        owner = taggedOwner ?? inlineOwner ?? person(asked?.[1]) ?? mid ?? opened ?? person(shortOwner?.[1]) ?? person(lead) ?? teamLead ?? sectionOwner;
         if (owner && owner === sectionOwner && !taggedOwner && !inlineOwner) evidence = sectionLabel;
       }
       const extra = s.match(DUE_EXTRA);
       const vague = s.match(VAGUE_DUE);
-      const due = s.match(DUE) ?? (extra ? [extra[1] ? `by ${extra[1]}` : extra[2]] : null) ?? s.match(BARE_DAY) ?? (vague ? [vague[0]] : null) ?? (sectionDue ? [sectionDue] : null);
+      const due = deadline(s, DUE) ?? (extra ? [extra[1] ? `by ${extra[1]}` : extra[2]] : null) ?? deadline(s, BARE_DAY) ?? (vague ? [vague[0]] : null) ?? (sectionDue ? [sectionDue] : null);
       const title = taskTitle(s.replace(/^[-*]\s*/, "").replace(/^[A-Za-z0-9 ]{2,20}:\s+/, ""));
       if (!/[A-Za-z]/.test(title)) continue;
       items.push({

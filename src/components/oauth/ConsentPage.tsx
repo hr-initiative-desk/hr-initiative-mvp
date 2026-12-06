@@ -86,7 +86,7 @@ function Consent() {
           <div className="mt-5 flex flex-wrap items-center gap-2">
             <Button variant="primary" icon={Check} disabled={busy} onClick={() => void answer("allow")}>{busy ? c.allowing : c.allow}</Button>
             <Button icon={X} disabled={busy} onClick={() => void answer("deny")}>{c.deny}</Button>
-            {msg ? <span role="status"><Chip>{msg}</Chip></span> : null}
+            {msg ? <span role="status"><Chip className="whitespace-normal">{msg}</Chip></span> : null}
           </div>
         </>
       )}

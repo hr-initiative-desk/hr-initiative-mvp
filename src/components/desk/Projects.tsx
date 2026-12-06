@@ -12,6 +12,7 @@ import { Panel, Progress, ProgressRing } from "@/ui/kit";
 import type { ProjectSummary } from "@/lib/projects/summary";
 import { projectHref, projectView, type NextStep } from "@/lib/projects/view";
 import type { BriefFilter } from "@/lib/brief/filter";
+import { ProjectTags } from "@/components/desk/ProjectBasics";
 import { copy } from "@/ui/copy";
 
 export const projectLabel = (p: Pick<ProjectSummary, "name">) => p.name ?? copy.projects.none;
@@ -40,7 +41,7 @@ export function RailProjects() {
                 onClick={() => desk.setProject(on ? null : p.key)}
                 title={on ? copy.projects.showAll : copy.projects.focus(projectLabel(p))}
                 className={`grid min-h-10 w-full grid-cols-[10px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-left text-sm transition-colors ${
-                  on ? "border-[#3A3D44] bg-rail-2 text-on-rail" : "border-transparent text-on-rail-muted hover:bg-rail-2 hover:text-on-rail"
+                  on ? "border-[#3A3D44] bg-rail-2 text-on-rail" : "border-transparent text-on-rail-muted hover:bg-rail-hover hover:text-on-rail"
                 }`}
               >
                 <ProjectDot p={p} />
@@ -146,6 +147,7 @@ export function ProjectsPanel() {
                         {c.openProject}<ArrowRight size={14} aria-hidden />
                       </Link>
                     </div>
+                    <ProjectTags name={p.name} className="mt-1.5" />
                     {p.total ? (
                       <>
                         <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[13px] text-muted">

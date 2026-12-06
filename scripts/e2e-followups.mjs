@@ -47,32 +47,60 @@ async function run(browser, width) {
   await page.getByRole("group", { name: "Tone" }).first().getByRole("button", { name: "Brief" }).click();
   check(`${tag}: tone changes the wording`, /Still on track/.test(await first.locator("textarea").inputValue()));
   check(`${tag}: no send button before approval`, (await first.getByRole("link", { name: /^Open in mail/ }).count()) === 0);
-  await first.getByRole("button", { name: /^Approve the follow-up/ }).click();
-  const mail = first.getByRole("link", { name: /^Open in mail/ });
-  await mail.waitFor({ timeout: 5000 });
-  const href = await mail.getAttribute("href");
-  const approvedText = await first.locator("textarea").inputValue();
-  await page.getByRole("group", { name: "Tone" }).first().getByRole("button", { name: "Formal" }).click();
-  check(`${tag}: an approved draft keeps the words that were approved`, (await first.locator("textarea").inputValue()) === approvedText);
-  await page.getByRole("group", { name: "Tone" }).first().getByRole("button", { name: "Brief" }).click();
-  check(`${tag}: approving offers copy and open in mail, prefilled, no address`, !!href && href.startsWith("mailto:?subject=") && decodeURIComponent(href).includes("From the notes"));
-  if (SHOTS) await page.locator("#followups-title").scrollIntoViewIfNeeded().then(() => page.screenshot({ path: `${SHOTS}/followups-approved-${width}.png` }));
-  await first.getByRole("button", { name: "Mark as sent" }).click();
-  await page.waitForTimeout(300);
-  check(`${tag}: mark as sent records it, and the sent row moves below waiting ones`, (await page.locator("[data-testid=followup][data-state=sent]").count()) === 1 && (n < 2 || (await rows.first().getAttribute("data-state")) !== "sent"));
-  await page.reload({ waitUntil: "networkidle" });
-  await page.locator("[data-testid=followup]").first().waitFor();
-  check(`${tag}: decisions survive a reload`, (await page.locator("[data-testid=followup][data-state=sent]").count()) === 1);
+  // R23: the guest is Sam Okafor, who owns cards on the demo board. None of Sam's own cards is a check-in to Sam.
+  const tos = await rows.getByText(/^To /).allInnerTexts();
+  check(`${tag}: no draft is addressed to the viewer about their own card`, tos.every((t) => !/Sam Okafor/.test(t)), tos.join(", "));
+  check(`${tag}: the viewer's own due cards are pointed to Yours instead`, (await page.locator("[data-testid=followups-own]").count()) === 1);
+  check(`${tag}: Yours lists the viewer's open cards`, (await page.getByRole("region", { name: /^Yours/ }).getByRole("listitem").count()) >= 1);
   await page.getByRole("group", { name: "Send as" }).first().getByRole("button", { name: "Chat" }).click();
-  const chat = await page.locator("[data-testid=followup][data-state=waiting] textarea").first().inputValue().catch(() => "");
+  const chat = await first.locator("textarea").inputValue().catch(() => "");
   check(`${tag}: chat drafts are one paragraph`, chat.length > 0 && !chat.includes("\n"));
+  await page.getByRole("group", { name: "Send as" }).first().getByRole("button", { name: "Email" }).click();
 
   // The drawer offers the same nudge for one card.
-  await page.locator("[data-testid=followup][data-state=waiting]").first().getByRole("button", { name: /^Open the card/ }).click();
+  await first.getByRole("button", { name: /^Open the card/ }).click();
   await page.locator("[data-testid=drawer-followup]").waitFor({ timeout: 5000 });
   check(`${tag}: the card drawer drafts a nudge`, /From the notes: "/.test(await page.locator("[data-testid=drawer-draft]").innerText()));
   if (SHOTS) await page.locator("[data-testid=drawer-followup]").scrollIntoViewIfNeeded().then(() => page.screenshot({ path: `${SHOTS}/followups-drawer-${width}.png` }));
   await page.keyboard.press("Escape");
+  await page.locator("[data-testid=drawer-followup]").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+
+  const firstTitle = await first.locator("p.font-semibold").first().innerText();
+  await first.getByRole("button", { name: /^Approve the follow-up/ }).click();
+  // An approved draft folds into one line under "Ready for you to send", with copy and open in mail.
+  const done = page.locator("[data-testid=followups-ready] [data-testid=followup][data-state=approved]").filter({ hasText: firstTitle }).first();
+  const mail = done.getByRole("link", { name: /^Open in mail/ });
+  await mail.waitFor({ timeout: 5000 });
+  const href = await mail.getAttribute("href");
+  await done.getByRole("button", { name: "Show the words" }).click();
+  const words = done.locator("p.whitespace-pre-wrap");
+  const approvedText = await words.innerText();
+  await page.getByRole("group", { name: "Tone" }).first().getByRole("button", { name: "Formal" }).click();
+  check(`${tag}: an approved draft keeps the words that were approved`, (await words.innerText()) === approvedText);
+  await page.getByRole("group", { name: "Tone" }).first().getByRole("button", { name: "Brief" }).click();
+  check(`${tag}: approving offers copy and open in mail, prefilled, no address`, !!href && href.startsWith("mailto:?subject=") && decodeURIComponent(href).includes("From the notes"));
+  if (SHOTS) await page.locator("#followups-title").scrollIntoViewIfNeeded().then(() => page.screenshot({ path: `${SHOTS}/followups-approved-${width}.png` }));
+  await done.getByRole("button", { name: "Mark as sent" }).click();
+  await page.waitForTimeout(300);
+  check(`${tag}: mark as sent records it, below the waiting drafts`, (await page.locator("[data-testid=followup][data-state=sent]").count()) === 1 && (n < 2 || (await rows.first().getAttribute("data-state")) === "waiting"));
+
+  // Approve all: one press approves every waiting draft, and one Undo takes the batch back.
+  const waiting = await page.locator("[data-testid=followup][data-state=waiting]").count();
+  const all = page.locator("[data-testid=followups-approve-all]");
+  if (waiting > 1) {
+    check(`${tag}: waiting drafts are capped so the queue does not pile up`, waiting <= 4 || (await page.getByRole("button", { name: /^Show \d+ more$/ }).count()) === 1, `${waiting} shown`);
+    const label = await all.innerText();
+    await all.click();
+    await page.locator("[data-testid=followups-batch]").waitFor({ timeout: 5000 });
+    check(`${tag}: Approve all approves every waiting draft and sends nothing`, (await page.locator("[data-testid=followup][data-state=waiting]").count()) === 0 && /Nothing|ready for you to send/i.test(await page.locator("[data-testid=followups-batch]").innerText()) && calls === 0, label);
+    await page.locator("[data-testid=followups-batch]").getByRole("button", { name: /^Undo/ }).click();
+    await page.waitForTimeout(300);
+    check(`${tag}: one Undo brings the whole batch back`, (await page.locator("[data-testid=followup][data-state=waiting]").count()) === waiting);
+    if (SHOTS) await page.locator("#followups-title").scrollIntoViewIfNeeded().then(() => page.screenshot({ path: `${SHOTS}/followups-grouped-${width}.png` }));
+  } else check(`${tag}: Approve all shows only with two or more waiting drafts`, (await all.count()) === 0);
+  await page.reload({ waitUntil: "networkidle" });
+  await page.locator("[data-testid=followup]").first().waitFor();
+  check(`${tag}: decisions survive a reload`, (await page.locator("[data-testid=followup][data-state=sent]").count()) === 1);
 
   // Cmd+K finds it.
   await page.goto(`${BASE}/work`, { waitUntil: "networkidle" });

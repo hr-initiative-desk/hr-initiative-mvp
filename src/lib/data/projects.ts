@@ -21,6 +21,11 @@ export function sourceOf(clientKey: string | null | undefined): "granola" | "tac
   return head === "granola" || head === "tactiq" ? head : null;
 }
 
+/** True for the demo desk's meetings, read off the same key ("hrid-demo-v1", "hrid-demo-v2-..."; src/lib/demo/script.ts). */
+export function isDemoKey(clientKey: string | null | undefined): boolean {
+  return !!clientKey && clientKey.startsWith("hrid-demo-");
+}
+
 /** The source's own meeting id, read off the same key ("tactiq:<id>" gives "<id>"). Pasted notes: null. */
 export function sourceIdOf(clientKey: string | null | undefined): string | null {
   return clientKey && sourceOf(clientKey) ? clientKey.slice(clientKey.indexOf(":") + 1) : null;

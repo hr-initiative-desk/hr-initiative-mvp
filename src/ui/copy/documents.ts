@@ -1,24 +1,43 @@
 // Document drafting copy. Plain, short, no dashes. Kept apart from copy.ts so parallel PRs do not collide.
-import type { DocType } from "@/lib/documents/templates";
+import type { DocType, OfferedDoc } from "@/lib/documents/templates";
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
 
 export const documents = {
   title: "Documents",
   meta: (drafts: number, approved: number) => [drafts ? `${drafts} for your yes` : null, approved ? `${approved} approved` : null].filter(Boolean).join(", ") || "None yet",
-  intro: "The desk drafts an offer letter or a policy acknowledgment from a card, and a weekly status report from the board. Every value shows where it came from. Anything the card does not say stays blank for you to fill. Nothing is final until you approve it.",
-  empty: "No documents yet. Open a card and press Draft a document, or draft this week's status report.",
-  types: { offer_letter: "Offer letter", policy_ack: "Policy acknowledgment", status_report: "Weekly status report" } as Record<DocType, string>,
+  intro: "Only cards that need a policy, SOP, agreement, FAQ, checklist, offer letter or acknowledgment are listed, grouped by type. Each one becomes a full document to print and sign. Every value shows where it came from, and nothing is final until you approve it.",
+  empty: "No documents yet. Open a card that needs a policy, an SOP or an agreement and press Draft, or draft this week's status report.",
+  types: {
+    policy: "Policy", sop: "Standard operating procedure", agreement: "Confidentiality agreement", faq: "FAQ", checklist: "Checklist",
+    offer_letter: "Offer letter", policy_ack: "Policy acknowledgment", policy_update: "Policy update memo", announcement: "Team announcement",
+    work_brief: "One page brief", status_report: "Weekly status report",
+  } as Record<DocType, string>,
   typeHint: {
+    policy: "A full policy: purpose, scope, definitions, numbered rules, roles, exceptions, review, revision history and a signature block. About 4 pages.",
+    sop: "A standard operating procedure: roles, what you need, numbered steps with who and when, quality checks, what to do when something goes wrong, and sign off.",
+    agreement: "A confidentiality agreement with numbered clauses, protected rights, and signature blocks for both sides. The other party and the governing law are typed by you.",
+    faq: "Questions and answers people can read on their own, grouped by topic, with who to ask.",
+    checklist: "Boxes to tick, grouped by phase, with who completed and checked it.",
     offer_letter: "From a hiring card: candidate, role, start date, manager. Pay is always typed by you.",
-    policy_ack: "From a policy card: the policy name and dates. You write what changed.",
+    policy_ack: "For people to sign once a policy changed: the policy name and dates. You write what changed.",
+    policy_update: "A short memo on a policy or section that is changing: what changes, who it is for, from the card's owner.",
+    announcement: "A note to the team: the card's title as the headline, the details from its notes, questions to its owner.",
+    work_brief: "One page on the work: owner, project, due date and background, all from the card.",
     status_report: "From the whole shareable board, in code. No AI, nothing sealed, about the work only.",
   } as Record<DocType, string>,
+  groups: { policy: "Policies", sop: "Procedures (SOPs)", agreement: "Agreements", faq: "FAQs", checklist: "Checklists", offer_letter: "Offer letters", policy_ack: "Acknowledgments" } as Record<OfferedDoc, string>,
+  noCards: "No open card needs a document yet",
+  noType: "Nothing to draft yet",
+  noCardsHint: "A card shows up here once its work is a document, for example \"Write the remote work policy\" or \"Draft the contractor NDA\".",
+  autoDraft: "Auto is on: picking a card drafts the best fit for you. It stays a draft until you approve it.",
+  autoDrafting: (name: string, card: string) => `Auto picked a ${name} for ${card}.`,
   draftReport: "Draft the status report",
   blanksLeft: (n: number) => (n === 1 ? "1 blank to fill" : `${n} blanks to fill`),
   draftFromCard: "Draft from a card",
   pickCard: "Card",
   pickCardNone: "Pick a card",
+  pickCardFirst: "Pick a card first",
   pickType: "Document",
   start: "Draft it",
   open: (name: string) => `Open ${name}`,
@@ -27,8 +46,7 @@ export const documents = {
 
   drawer: {
     title: "Documents",
-    offer: "Draft offer letter",
-    policy: "Draft policy acknowledgment",
+    draft: (name: string) => `Draft ${name.toLowerCase()}`,
     none: "No documents from this card yet.",
     sealed: "Sealed cards are never used for documents.",
     sensitive: "This card's notes touch private matters, so it is not used for documents.",
@@ -56,12 +74,19 @@ export const documents = {
     remove: "Delete draft",
     removeConfirm: "Press again to delete",
     refill: "Read the card again",
-    legal: "Not legal advice. A person must review this letter, and the law where the person will work, before it is sent.",
+    legal: "Not legal advice. Time limits, notice periods and rules here are a starting point. A person must check them against the company's practice and the law where its people work before this is approved or sent.",
     draftMark: "DRAFT",
     blank: (label: string) => `[${label}]`,
     failed: "The desk could not read the card just now. The built-in reader filled what it could.",
     refused: { sealed: "Sealed cards are never used for documents.", sensitive: "This card's notes touch private matters, so the desk will not draft from it." } as Record<string, string>,
     sentNote: "The desk never sends a document. Download or print it and send it yourself.",
+    pages: (n: number) => (n === 1 ? "About 1 page" : `About ${n} pages`),
+    newPage: "New page",
+    box: "Box to tick:",
+    required: "(required)",
+    table: "Table, scrolls sideways",
+    topic: (name: string) => `Written from the desk's ${name.toLowerCase()} template. The body is standard text for you to check; the blanks come from the card. Edit the .docx for anything specific to your company.`,
+    generic: "Written from the desk's general template. Fill the blanks, then edit the .docx for anything specific to your company.",
   },
 
   report: {
@@ -79,5 +104,5 @@ export const documents = {
     footer: "Built from the shareable board by the desk. Sealed work is never included. This report is about the work, not about any person.",
   },
 
-  palette: { report: "Draft the weekly status report", reportHint: "A document built from the board", doc: "Draft a document from a card", docHint: "Offer letter or policy acknowledgment" },
+  palette: { report: "Draft the weekly status report", reportHint: "A document built from the board", doc: "Draft a document from a card", docHint: "A policy, SOP, agreement, FAQ, checklist or letter that fits the card" },
 } as const;

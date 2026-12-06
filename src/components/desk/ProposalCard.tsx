@@ -10,13 +10,18 @@ import { shortDate } from "@/ui/format";
 import type { Edits } from "./DeskProvider";
 import { topicOnly } from "@/lib/sensitivity/topicOnly";
 import { suggestOwner } from "@/lib/people/suggest";
+import { routeTeam, teamOf } from "@/lib/people/teams";
 import type { Profile } from "@/lib/people/profiles";
 import { areaName } from "@/ui/kit";
 import { profiles as pc } from "@/ui/copy/profiles";
 import { resolveName } from "@/lib/extraction/people";
 import { localToday, quickDates } from "@/lib/extraction/quickDates";
+import type { Goal } from "@/lib/data/types";
+import { deadlines as dl } from "@/ui/copy/deadlines";
 import { agentic as ac } from "@/ui/copy/agentic";
+import { handoff as hc } from "@/ui/copy/handoff";
 import type { Fill } from "@/lib/agentic/level";
+import type { Band } from "@/lib/agentic/risk";
 
 /** What a person has set by hand on owner or date. undefined = nothing yet, so the notes (or an AI fill) show. "" = left blank on purpose. */
 export type Picks = { owner?: string; due?: string; title?: string; area?: string };
@@ -28,7 +33,8 @@ export type { Edits };
 const TOPIC: Record<string, string> = { individual_employee: "One person", pay: "Pay", discipline: "Discipline", medical: "Medical", leave: "Leave", investigation: "Investigation", performance: "Performance" };
 
 // On a phone the list becomes a stack: only the current proposal shows, and the stack bar on Intake steps through the rest.
-const STACK = { none: "", hidden: "max-sm:hidden", current: "max-sm:!border-t-0 max-sm:!pt-1 max-sm:motion-safe:animate-[land_.28s_cubic-bezier(.2,.8,.2,1)]" } as const;
+const STACK = { none: "", hidden: "max-sm:hidden", current: "max-sm:!border-t-0 max-sm:!pt-1 max-sm:motion-safe:animate-[land_.28s_cubic-bezier(.2,.8,.2,1)]", boxed: "max-sm:motion-safe:animate-[land_.28s_cubic-bezier(.2,.8,.2,1)]" } as const;
+// boxed: a New card keeps its full hairline on the phone stack (a card with a top edge missing reads as a one-sided bar).
 
 /** Desk people whose name the quote uses ("Ricky has the deck" offers Ricky Garrard), at most three. Never a tool or team. */
 export function namedInQuote(quote: string, people: readonly string[]): string[] {
@@ -40,12 +46,14 @@ export function namedInQuote(quote: string, people: readonly string[]): string[]
   return out.slice(0, 3);
 }
 
-export default function ProposalCard({ p, n, busy, onApprove, onReject, onApproveShared, areas = [], stack, profiles = [], fill = {}, picks = {}, onPick, ready = false, people = [] }: {
+export default function ProposalCard({ p, n, busy, onApprove, onReject, onApproveShared, areas = [], stack, profiles = [], fill = {}, picks = {}, onPick, ready = false, risk, riskAuto, fresh = false, people = [], goal = null }: {
   p: StoredProposal; n?: number; stack?: "current" | "hidden"; busy: boolean; onApprove: (edits?: Edits) => void; onReject: () => void; onApproveShared?: (edits?: Edits) => void; areas?: readonly string[];
   /** R19 people profiles: when the notes name no owner, the card suggests one from these (a person still has to use it and approve). */
   profiles?: readonly Profile[];
   /** Signed-in members' names: with the profiles, the people a blank owner can be picked from. */
   people?: readonly string[];
+  /** The goal date of this proposal's project, if an owner set one: offered as one more quick pick, with its reason. */
+  goal?: Goal | null;
   /** The agentic dial's fills for this card (src/lib/agentic/level.ts). Empty at "Suggest", and always for sealed or personal cards. */
   fill?: Fill;
   /** Owner and date a person set by hand; kept by Intake so "Approve" buttons above the list approve what each card shows. */
@@ -53,6 +61,11 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
   onPick?: (field: keyof Picks, value: string) => void;
   /** Lined up at the "Line up" level: complete, safe, nothing flagged. Still waits for a person's yes. */
   ready?: boolean;
+  /** The heat map band of approving this card now, and at Auto (src/lib/agentic/risk.ts). The Sprig walk reads them. */
+  risk?: Band;
+  riskAuto?: Band;
+  /** Arrived just now (any source): a sage surface inside a full hairline and a post-it "New" tag, until the person leaves Intake or decides. */
+  fresh?: boolean;
 }) {
   const d = p.data;
   const sealed = d.sensitivity.level === "sealed";
@@ -80,8 +93,13 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
   const [used, setUsed] = useState(false);
   // After an Undo of an AI-filled owner the card stays ownerless: no suggestion box pops back up in its place.
   const hint = owner.trim() || (pk.owner === "" && fill.owner) ? null : suggestOwner({ title: title.trim() || d.title, detail: d.detail, sourceQuote: d.source_quote, hrFunction: area, ownerName: owner }, profiles);
+  // The notes gave the card to a team: it stays with the team until a person is picked. The route is a suggestion only.
+  const team = teamOf(owner);
+  const route = team ? routeTeam(team, profiles) : null;
   const named = owner.trim() || hint?.kind === "pick" ? [] : namedInQuote(d.source_quote, [...people, ...profiles.map((x) => x.name)]);
-  const dueQuick = due ? [] : quickDates(localToday());
+  const today = localToday();
+  const dueQuick = due ? [] : quickDates(today);
+  const goalPick = !due && goal && goal.date >= today ? goal : null;
   const why = hint?.kind === "pick"
     ? hint.because === "area" ? pc.because.area(areaName(hint.area!)) : hint.because === "area_title" ? pc.because.area_title(areaName(hint.area!), hint.word!) : pc.because.title(hint.word!)
     : null;
@@ -105,13 +123,14 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
   const topics = d.sensitivity.categories.map((c) => TOPIC[c] ?? c).join(", ");
 
   return (
-    <li data-testid="proposal" data-guide="proposal" data-proposal={p.id} data-land={p.id} data-land-name={d.title} className={`grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 gap-y-1 ${sealed ? "my-2 rounded-xl border border-porphyry-line bg-porphyry-soft p-4" : "border-line py-4 [&+li]:border-t first:pt-1"} ${STACK[stack ?? "none"]}`}>
+    <li data-testid="proposal" data-guide="proposal" data-proposal={p.id} data-risk={risk} data-risk-auto={riskAuto} data-land={p.id} data-land-name={d.title} data-fresh={fresh ? "" : undefined} className={`grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 gap-y-1 ${sealed ? "my-2 rounded-xl border border-porphyry-line bg-porphyry-soft p-4" : fresh ? "my-2 rounded-xl border border-ok/45 bg-ok-soft p-4 first:mt-0" : "border-line py-4 [&+li]:border-t first:pt-1"} ${fresh && stack === "current" ? STACK.boxed : STACK[stack ?? "none"]}`}>
       <span aria-hidden className="font-display text-lg font-bold leading-snug text-laurel">{n ?? ""}</span>
       <div className="flex min-w-0 flex-col gap-2.5">
         {editing ? (
           <Field label={copy.desk.titleLabel}><input value={title} maxLength={90} onChange={(e) => setTitle(e.target.value)} className={fieldClass} /></Field>
         ) : <h3 className="text-[1.0625rem] font-bold leading-snug text-ink">{title}</h3>}
         <div className="flex flex-wrap gap-1.5">
+          {fresh ? <span data-chip data-testid="new-tag" title={hc.newTagHint} className="desk-pop inline-flex -rotate-2 items-center rounded-[2px] border border-warn/50 bg-warn-soft px-1.5 py-0.5 text-xs font-bold text-warn shadow-1">{hc.newTag}<span className="sr-only">: {hc.newTagHint}</span></span> : null}
           <FunctionChip fn={area} />
           {sealed ? <Chip tone="seal" icon={Lock}>{topics ? copy.desk.sealedTopics(topics) : copy.desk.sealedBadge}</Chip> : null}
           {aiOwner ? null : owner ? <Chip icon={User}>{owner}</Chip> : <Chip icon={User} className="border border-dashed border-line-strong">{copy.desk.ownerBlank}</Chip>}
@@ -142,9 +161,15 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
             ) : null}
           </div>
         ) : null}
-        {dueQuick.length ? (
+        {dueQuick.length || goalPick ? (
           <div role="group" aria-label={copy.desk.dueQuick} data-testid="due-picks" className="flex flex-wrap items-center gap-1.5">
             <span className="text-sm text-muted">{copy.desk.dueQuick}:</span>
+            {goalPick ? (
+              <button type="button" disabled={busy} data-testid="due-pick-goal" onClick={() => setDue(goalPick.date)} title={dl.goalPickTitle(goalPick.project, shortDate(goalPick.date) ?? goalPick.date)}
+                className="inline-flex min-h-8 cursor-pointer items-center rounded-[2px] border border-laurel bg-laurel-soft px-2.5 text-[0.8125rem] font-semibold text-laurel-ink transition-colors duration-150 hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laurel active:bg-stone-2 disabled:pointer-events-none disabled:opacity-45">
+                {dl.goalPickLabel}<span className="ml-1 font-normal">{shortDate(goalPick.date)}</span>
+              </button>
+            ) : null}
             {dueQuick.map((q) => (
               <button key={q.key} type="button" disabled={busy} onClick={() => setDue(q.date)} title={shortDate(q.date) ?? q.date}
                 className="inline-flex min-h-8 cursor-pointer items-center rounded-[2px] border border-line-strong bg-raised px-2.5 text-[0.8125rem] font-semibold text-ink transition-colors duration-150 hover:border-muted hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laurel active:bg-stone-2 disabled:pointer-events-none disabled:opacity-45">
@@ -159,6 +184,14 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
           <div data-testid="owner-named" className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm text-ink-body" title={copy.desk.ownerNamedRule}>
             <span className="text-muted">{copy.desk.ownerNamed}:</span>
             {named.map((name) => <Button key={name} size="sm" icon={User} disabled={busy} onClick={() => { setOwner(name); setUsed(true); }}>{pc.use(name)}</Button>)}
+          </div>
+        ) : null}
+        {route ? (
+          <div data-testid="team-route" className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border border-line bg-stone px-3 py-2 text-sm text-ink-body" title={pc.teamOwner.rule}>
+            <Sparkles size={15} aria-hidden className="shrink-0 text-laurel-ink" />
+            <span className="min-w-0">{pc.teamOwner.owns(route.team)} {route.kind === "lead" ? pc.teamOwner.lead(route.team, route.name) : route.kind === "member" ? pc.teamOwner.member(route.team, route.name) : route.kind === "any" ? pc.teamOwner.any(route.team, route.names) : pc.teamOwner.none(route.team)}</span>
+            {route.kind === "lead" || route.kind === "member" ? <Button size="sm" icon={User} disabled={busy} className="ml-auto" onClick={() => { setOwner(route.name); setUsed(true); }}>{pc.use(route.name)}</Button> : null}
+            {route.kind === "any" ? route.names.map((n) => <Button key={n} size="sm" icon={User} disabled={busy} onClick={() => { setOwner(n); setUsed(true); }}>{pc.use(n)}</Button>) : null}
           </div>
         ) : null}
         {hint?.kind === "pick" ? (

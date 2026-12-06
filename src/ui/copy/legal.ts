@@ -17,12 +17,14 @@ export const legal = {
         "When the desk speaks, the text of an answer or the Monday brief goes to ElevenLabs to be turned into audio. Only shareable work is ever read aloud. Without a voice key, your browser's own voice speaks and nothing is sent.",
         "When you ask by voice, your browser's speech service listens. In Chrome that is Google's service. Your audio does not pass through our server.",
         "Signed in, your desk is stored in Convex and sign-in is handled by Clerk. The live room uses LiveKit for audio between teammates.",
+        "If a desk owner turns on the Monday brief email in Settings, the brief (shareable cards only, never sealed work) goes every Monday through Resend, our email service, to the one address that owner typed. The email has a link that turns it off.",
+        "If a desk owner connects Slack in Settings, the same brief is posted every Monday to the one channel whose webhook link they pasted. The link stays on our server and is never shown again.",
         "Hosting is on Vercel, which keeps ordinary request logs.",
       ] },
-      { h: "The sealed lane", p: ["Anything about one employee's pay, leave, health, discipline or an investigation is sealed. Sealed items are readable only by their creator and the people they invite. They are kept out of the board, the Monday brief, Ask the desk, the agent, the AI summaries and the desk's voice. The check happens where the data is read, not just on screen. A keyword check is a safety net, not a guarantee, so a person approves every proposal before it reaches the board."] },
-      { h: "What this app never does", ul: ["It never gives a person a score, a rating or a rank.", "It never recommends action on an individual employee.", "It never sends a message or changes a card without a person's yes.", "It never sells your data or shows ads."] },
+      { h: "The sealed lane", p: ["Anything about one employee's pay, leave, health, discipline or an investigation is sealed. Sealed items are readable only by their creator and the people they invite. They are kept out of the board, the Monday brief, Ask the desk, the agent, the AI summaries and the desk's voice. The check happens where the data is read, not just on screen. A keyword check is a safety net, not a guarantee, so a person approves every sealed proposal and every proposal about one person before it reaches the board."] },
+      { h: "What this app never does", ul: ["It never gives a person a score, a rating or a rank.", "It never recommends action on an individual employee.", "It never sends a message or changes a card without a person's yes. The only things it sends on a schedule are the Monday brief email and Slack post, and only after a desk owner turns them on.", "It never sells your data or shows ads."] },
       { h: "Cookies and tracking", p: ["We set no advertising or analytics cookies. Clerk sets the cookies it needs to keep you signed in. The theme and tour choices are saved in local storage."] },
-      { h: "Keeping and deleting", p: ["Guests: Reset demo clears everything on your device. Signed in: an owner can start a fresh desk in Settings, which archives the old one. To have a signed-in desk fully removed after the hackathon, open an issue on the project's GitHub page or contact the team."] },
+      { h: "Keeping and deleting", p: ["Guests: Reset demo clears everything on your device. Signed in: an owner can press Reset demo in Settings, which archives the old desk and opens a fresh one. To have a signed-in desk fully removed after the hackathon, open an issue on the project's GitHub page or contact the team."] },
     ],
   },
   terms: {
@@ -34,7 +36,7 @@ export const legal = {
       { h: "Your content", p: ["Keep notes fictional. You are responsible for anything you enter. You keep ownership of your content, and you let the demo process it only to run the features described in the Privacy page."] },
       { h: "Fair use", p: ["Do not try to break the demo, read other people's desks, overload the AI or voice features, or use it to harass anyone. Features have rate limits to protect the project's spending."] },
       { h: "Open source", p: ["The code is open source under the MIT license. See the repository for the license text and the full source."] },
-      { h: "Questions", p: ["Open an issue on the project's GitHub page, or use the Feedback page."] },
+      { h: "Questions", p: ["Open an issue on the project's GitHub page, or use the Feedback link at the bottom of any page."] },
     ],
   },
   feedback: {
@@ -50,5 +52,6 @@ export const legal = {
     needBoth: "Add a title and a few words about it first.",
     publicNote: "GitHub issues are public. Use fictional examples only.",
     opened: "Opened in a new tab. Thank you.",
+    close: "Close feedback",
   },
 } as const;
