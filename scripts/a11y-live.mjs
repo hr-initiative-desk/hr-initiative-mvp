@@ -112,14 +112,15 @@ for (const mode of ["light", "dark"]) {
     await page.goto(`${BASE}/`);
     await page.waitForTimeout(1500);
     // Follow-ups: an approved draft (copy, open in mail, mark as sent) and a card drawer with its nudge.
-    await page.locator("[data-testid=followup]").first().getByRole("button", { name: /^Approve the follow-up/ }).click();
-    await page.waitForTimeout(500);
-    await scan(page, `${mode} ${width} follow-up approved`);
-    await page.locator("[data-testid=followup]").first().getByRole("button", { name: /^Open the card/ }).click();
+    // The lighter demo has one follow-up, and an approved one has no card button: open the card first, then approve.
+    await page.locator("[data-testid=followup][data-state=waiting]").first().getByRole("button", { name: /^Open the card/ }).click();
     await page.waitForTimeout(600);
     await scan(page, `${mode} ${width} card drawer follow up`);
     await page.keyboard.press("Escape");
-    await page.locator("[data-testid=followup]").first().getByRole("button", { name: "Bring back" }).click();
+    await page.locator("[data-testid=followup][data-state=waiting]").first().getByRole("button", { name: /^Approve the follow-up/ }).click();
+    await page.waitForTimeout(500);
+    await scan(page, `${mode} ${width} follow-up approved`);
+    await page.locator("[data-testid=followup]").getByRole("button", { name: "Bring back" }).first().click();
     await page.locator("[data-tour-start]:visible").first().click();
     await page.waitForTimeout(2000);
     await scan(page, `${mode} ${width} tour stop`);
