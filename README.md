@@ -108,6 +108,8 @@ It runs the typecheck, lint, the no-long-dash check, the assignments check and t
 - `docs/contracts/`: the sealed lane and extraction rules
 - `docs/CHANGELOG.md`: what shipped, in order
 - `docs/DEMO_SCRIPT.md`: the demo script (about 5 minutes), with reset steps
+- `docs/BRAND.md`: the logo and Sprig files (`public/brand/`), vector and 4096 px transparent PNG
+- `docs/GOOGLE_CALENDAR.md`: switching on Google Calendar sync
 - `CONTRIBUTING.md`: how to add to the project
 
 ## Team
