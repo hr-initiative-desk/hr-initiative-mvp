@@ -370,6 +370,8 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
   dialog.docstudio > div > .grid { display: block; overflow: visible; }
   dialog.docstudio .doc-paper { max-width: none; border: 0; box-shadow: none; padding: 0; }
   dialog.docstudio .doc-fill { background: none; text-decoration: none; }
+  dialog.docstudio .doc-break { break-after: page; border: 0; margin: 0; }
+  dialog.docstudio .doc-paper h3 { break-after: avoid; }
 }
 /* Landing (src/components/shell/Landing.tsx): the thing a click was about gets a post-it fill and a full hairline
    that fade after a few seconds. No side stripe, no lift. Under reduced motion it stays still and simply clears. */

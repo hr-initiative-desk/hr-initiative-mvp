@@ -11,13 +11,14 @@
 import { aiHeaders } from "@/lib/ai/modelPrefs";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { Check, Download, FileSignature, FilePlus2, FileText, Lock, Printer, RotateCcw, Stamp, Trash2, X } from "lucide-react";
+import { Check, Download, FileSignature, FilePlus2, FileText, Lock, MessageSquare, Printer, RotateCcw, Stamp, Trash2, X } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
-import { blanks, grounded, refusal, sourcesOf, typed, type Fields } from "@/lib/documents/fill";
+import { blanks, fieldsFor, grounded, refusal, sourcesOf, typed, type Fields } from "@/lib/documents/fill";
 import { buildReport } from "@/lib/documents/report";
-import { fileName, plain, render, type RBlock, type Run } from "@/lib/documents/render";
+import { fileName, pageCount, plain, render, type RBlock, type Run } from "@/lib/documents/render";
+import { pickTopic, topicOf } from "@/lib/documents/topics";
 import { EMPTY, parseKept, scrubReport, storeKey, upsert, visible, type DocRecord, type Kept } from "@/lib/documents/store";
-import { CARD_TYPES, TEMPLATES, type CardDocType, type DocType } from "@/lib/documents/templates";
+import { CARD_TYPES, OFFERED, TEMPLATES, type CardDocType, type DocType } from "@/lib/documents/templates";
 import { otherDocs, suggestDocs } from "@/lib/documents/suggest";
 import { ACTIONS, band, gate } from "@/lib/agentic/risk";
 import { useAgentic } from "@/components/desk/useAgentic";
@@ -71,7 +72,8 @@ function useDocs() {
 
 /* ---------- Small pieces ---------- */
 const docTitle = (d: DocRecord) => {
-  const who = d.fields.candidate?.value || d.fields.policy?.value || d.fields.section?.value || d.fields.headline?.value || d.fields.work?.value;
+  const f = d.fields;
+  const who = f.candidate?.value || f.policy?.value || f.process?.value || f.faq?.value || f.list?.value || (d.type === "agreement" ? f.party?.value || f.work?.value : f.work?.value) || f.section?.value || f.headline?.value;
   return who ? `${c.types[d.type]}: ${who}` : c.types[d.type];
 };
 export function StatusChip({ d }: { d: Pick<DocRecord, "status"> }) {
@@ -89,19 +91,22 @@ export default function DocumentsPanel() {
   const { level } = useAgentic();
   const cards = useMemo(() => desk.shareableItems.filter((i) => i.sealed === false && i.status !== "done" && !refusal(i)), [desk.shareableItems]);
   const [cardId, setCardId] = useState("");
-  const [type, setType] = useState<CardDocType>("work_brief");
+  const [type, setType] = useState<CardDocType>("policy");
+  const [anyway, setAnyway] = useState(false);
   const pick = cards.find((i) => i.id === cardId);
   const fit = useMemo(() => (pick ? suggestDocs(pick) : []), [pick]);
+  const offered = anyway ? [...fit, ...otherDocs(fit)] : fit;
   // At Auto the desk drafts the best fit as soon as a card is picked; below Auto it preselects it for one press.
   const autoDraft = gate(level, band(ACTIONS.draftDocument)) === "auto";
   if (!desk.loaded || !desk.shareableItems.length) return null;
   const drafts = docs.filter((d) => d.status === "draft").length;
   const approved = docs.length - drafts;
   const choose = (id: string) => {
-    setCardId(id);
+    setCardId(id); setAnyway(false);
     const card = cards.find((i) => i.id === id);
     if (!card) return;
     const best = suggestDocs(card)[0];
+    if (!best) return;
     setType(best);
     if (autoDraft) { desk.say({ tone: "ok", text: c.autoDrafting(c.types[best].toLowerCase(), card.title) }); openDocument({ type: best, itemId: card.id }); }
   };
@@ -118,22 +123,28 @@ export default function DocumentsPanel() {
             </select>
           </label>
           <label className="grid gap-1 text-sm font-medium text-muted">{c.pickType}
-            <select className={selectClass} value={type} onChange={(e) => setType(e.target.value as CardDocType)} data-testid="doc-type" disabled={!pick}>
-              {pick ? (
+            <select className={selectClass} value={pick && offered.length ? type : ""} onChange={(e) => setType(e.target.value as CardDocType)} data-testid="doc-type" disabled={!pick || !offered.length}>
+              {pick && offered.length ? (
                 <>
-                  <optgroup label={c.fits}>{fit.map((t) => <option key={t} value={t}>{c.types[t]}</option>)}</optgroup>
-                  <optgroup label={c.others}>{otherDocs(fit).map((t) => <option key={t} value={t}>{c.types[t]}</option>)}</optgroup>
+                  {fit.length ? <optgroup label={c.fits}>{fit.map((t) => <option key={t} value={t}>{c.types[t]}</option>)}</optgroup> : null}
+                  {anyway ? <optgroup label={c.others}>{otherDocs(fit).map((t) => <option key={t} value={t}>{c.types[t]}</option>)}</optgroup> : null}
                 </>
-              ) : <option value={type}>{c.pickCardFirst}</option>}
+              ) : <option value="">{pick ? c.noFitOption : c.pickCardFirst}</option>}
             </select>
           </label>
         </div>
+        {pick && !fit.length ? (
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-line bg-raised px-3 py-2 text-sm text-ink-body" data-testid="doc-nofit">
+            <MessageSquare size={15} aria-hidden className="shrink-0 text-muted" />{c.noFit}
+            {!anyway ? <button type="button" className="cursor-pointer font-semibold text-laurel-ink underline underline-offset-2" onClick={() => { setAnyway(true); setType(OFFERED[0]); }}>{c.anyway}</button> : null}
+          </p>
+        ) : null}
         <div className="flex flex-wrap items-end gap-2">
-          <Button icon={FilePlus2} disabled={!pick} onClick={() => pick && openDocument({ type, itemId: pick.id })}>{c.start}</Button>
+          <Button icon={FilePlus2} disabled={!pick || !offered.length} onClick={() => pick && offered.includes(type as never) && openDocument({ type, itemId: pick.id })}>{c.start}</Button>
           <Button variant="primary" icon={FileText} onClick={() => openDocument({ type: "status_report" })}>{c.draftReport}</Button>
         </div>
         {autoDraft ? <p className="text-xs font-semibold text-ai-ink" data-testid="doc-auto">{c.autoDraft}</p> : null}
-        <p className="text-xs text-muted">{c.typeHint[pick ? type : "status_report"]}</p>
+        <p className="text-xs text-muted">{c.typeHint[pick && offered.length ? type : "status_report"]}</p>
       </div>
       {docs.length === 0 ? <p className="text-sm text-muted">{c.empty}</p> : (
         <ul className="grid gap-2" aria-label={c.title}>
@@ -146,7 +157,7 @@ export default function DocumentsPanel() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold text-ink">{docTitle(d)}</span>
-                  <span className="block truncate text-sm text-muted">{d.cardTitle ? c.forCard(d.cardTitle) : c.fromBoard}{d.status === "draft" && blanks(d.type, d.fields).length ? `, ${c.blanksLeft(blanks(d.type, d.fields).length)}` : ""}</span>
+                  <span className="block truncate text-sm text-muted">{d.cardTitle ? c.forCard(d.cardTitle) : c.fromBoard}{d.status === "draft" && blanks(d.type, d.fields, d.topic).length ? `, ${c.blanksLeft(blanks(d.type, d.fields, d.topic).length)}` : ""}</span>
                 </span>
                 <StatusChip d={d} />
               </button>
@@ -187,18 +198,22 @@ export function DrawerDocuments({ item }: { item: Item }) {
   );
 }
 
-/** The documents that fit this card first (the best fit as the main button), the rest one click away. */
+/** Only the documents that fit this card (the best fit as the main button). A card whose work is a message gets none, says so,
+ *  and keeps a quiet way to pick one anyway for the rare card the words miss. */
 function DrawerDocButtons({ item }: { item: Item }) {
   const [more, setMore] = useState(false);
   const fit = suggestDocs(item);
   return (
-    <div className="flex flex-wrap items-center gap-2" data-testid="drawer-doc-fits">
-      {fit.map((t, i) => (
-        <Button key={t} size="sm" variant={i === 0 ? "primary" : "quiet"} icon={FilePlus2} data-doc={t} onClick={() => openDocument({ type: t, itemId: item.id })}>{c.drawer.draft(c.types[t])}</Button>
-      ))}
-      {more ? otherDocs(fit).map((t) => (
-        <Button key={t} size="sm" variant="ghost" icon={FilePlus2} data-doc={t} onClick={() => openDocument({ type: t, itemId: item.id })}>{c.drawer.draft(c.types[t])}</Button>
-      )) : <Button size="sm" variant="ghost" icon={ChevronDown} aria-expanded={false} onClick={() => setMore(true)}>{c.drawer.more}</Button>}
+    <div className="grid gap-2" data-testid="drawer-doc-fits">
+      {!fit.length ? <p className="flex items-start gap-1.5 text-sm text-muted" data-testid="drawer-doc-nofit"><MessageSquare size={14} aria-hidden className="mt-[3px] shrink-0" />{c.drawer.noFit}</p> : null}
+      <div className="flex flex-wrap items-center gap-2">
+        {fit.map((t, i) => (
+          <Button key={t} size="sm" variant={i === 0 ? "primary" : "quiet"} icon={FilePlus2} data-doc={t} onClick={() => openDocument({ type: t, itemId: item.id })}>{c.drawer.draft(c.types[t])}</Button>
+        ))}
+        {!fit.length ? (more ? otherDocs(fit).map((t) => (
+          <Button key={t} size="sm" variant="ghost" icon={FilePlus2} data-doc={t} onClick={() => openDocument({ type: t, itemId: item.id })}>{c.drawer.draft(c.types[t])}</Button>
+        )) : <Button size="sm" variant="ghost" icon={ChevronDown} aria-expanded={false} onClick={() => setMore(true)}>{c.drawer.more}</Button>) : null}
+      </div>
     </div>
   );
 }
@@ -247,38 +262,100 @@ function Paper({ blocks, approved, approvedAt, ...p }: { blocks: RBlock[]; appro
   );
 
   function block(b: RBlock, i: number, st: CSSProperties) {
-          if (b.kind === "title") return <h2 key={i} style={st} data-part className="font-display text-[clamp(22px,3vw,30px)] font-bold leading-tight text-[#16181c]"><Runs runs={b.runs} approved={approved} {...p} /></h2>;
-          if (b.kind === "meta") return <p key={i} style={st} data-part className="text-sm text-[#5a5d64]"><Runs runs={b.runs} approved={approved} {...p} /></p>;
-          if (b.kind === "h") return <h3 key={i} style={st} data-part className="mt-2 font-display text-sm font-bold tracking-[.12em] text-[#5e450a] uppercase">{plain(b.runs)}</h3>;
-          if (b.kind === "legal") return <p key={i} style={st} data-part role="note" className="rounded-md border border-[#7a5106]/50 bg-[#fbefd5] px-3 py-2 text-sm font-semibold text-[#7a5106]">{plain(b.runs)}</p>;
-          if (b.kind === "note") return <p key={i} style={st} data-part className="text-[13px] text-[#5a5d64] italic">{plain(b.runs)}</p>;
-          if (b.kind === "p") return <p key={i} style={st} data-part><Runs runs={b.runs} approved={approved} {...p} /></p>;
-          if (b.kind === "list") return <ul key={i} style={st} data-part className="list-disc space-y-1 pl-5">{b.items.map((t, j) => <li key={j}>{t}</li>)}</ul>;
-          // One row of counts reads better as tiles on screen (the .docx keeps the table).
-          if (b.kind === "table" && b.rows.length === 1) return (
-            <dl key={i} style={st} data-part className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {b.head.map((h, j) => (
-                <div key={j} className="flex flex-col-reverse rounded-md border border-[#e2dcd0] bg-[#f7f4ee] px-3 py-2">
-                  <dt className="text-xs text-[#5a5d64]">{h}</dt>
-                  <dd className="font-display text-2xl font-bold tabular-nums text-[#16181c]">{b.rows[0][j]}</dd>
-                </div>
-              ))}
-            </dl>
-          );
-          if (b.kind === "table") return (
-            <div key={i} style={st} data-part className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
-                <thead><tr>{b.head.map((h, j) => <th key={j} scope="col" className="border border-[#cbc3b3] bg-[#f1e6cc] px-2 py-1.5 text-left font-semibold">{h}</th>)}</tr></thead>
-                <tbody>{b.rows.map((r, j) => <tr key={j}>{r.map((x, k) => <td key={k} className="border border-[#cbc3b3] px-2 py-1.5 tabular-nums">{x}</td>)}</tr>)}</tbody>
-              </table>
+    const R = (rs: Run[]) => <Runs runs={rs} approved={approved} {...p} />;
+    switch (b.kind) {
+      case "title": return <h2 key={i} style={st} data-part className="mt-1 text-center font-display text-[clamp(20px,2.8vw,28px)] font-bold leading-tight tracking-[.06em] text-[#1d3b2a] uppercase">{R(b.runs)}</h2>;
+      case "subtitle": return <p key={i} style={st} data-part className="-mt-2 border-b border-[#b9975b]/60 pb-3 text-center text-[12.5px] font-semibold tracking-[.22em] text-[#5e450a] uppercase">{R(b.runs)}</p>;
+      case "meta": return <p key={i} style={st} data-part className="text-sm text-[#5a5d64]">{R(b.runs)}</p>;
+      case "h": return b.num
+        ? <h3 key={i} style={st} data-part className="mt-3 flex items-baseline gap-2 font-display text-[17px] font-bold text-[#1d3b2a] [break-after:avoid]"><span className="tabular-nums text-[#8a6a2f]">{b.num}</span>{plain(b.runs)}</h3>
+        : <h3 key={i} style={st} data-part className="mt-3 font-display text-sm font-bold tracking-[.12em] text-[#5e450a] uppercase [break-after:avoid]">{plain(b.runs)}</h3>;
+      case "legal": return <p key={i} style={st} data-part role="note" className="rounded-md border border-[#7a5106]/50 bg-[#fbefd5] px-3 py-2 text-sm font-semibold text-[#7a5106]">{plain(b.runs)}</p>;
+      case "note": return <p key={i} style={st} data-part className="text-[13px] text-[#5a5d64] italic">{plain(b.runs)}</p>;
+      case "p": return <p key={i} style={st} data-part>{b.num ? <span className="mr-1.5 font-semibold tabular-nums text-[#8a6a2f]">{b.num}</span> : null}{b.lead ? <strong className="font-semibold text-[#1d3b2a]">{b.lead}. </strong> : null}{R(b.runs)}</p>;
+      case "facts": return (
+        <table key={i} style={st} data-part className="doc-facts w-full border-collapse border border-[#2a2a2a]/70 text-[14px]">
+          <tbody>{b.rows.map((r, j) => (
+            <tr key={j} className="border-t border-[#ded1ba] first:border-t-0">
+              <th scope="row" className="w-[34%] bg-[#f5f0e8] px-3 py-1.5 text-left text-[11.5px] font-bold tracking-[.06em] text-[#1d3b2a] uppercase">{r.label}</th>
+              <td className="px-3 py-1.5">{R(r.runs)}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      );
+      case "grid": return (
+        <div key={i} style={st} data-part className="overflow-x-auto">
+          <table className="w-full border-collapse text-[13.5px]">
+            <thead><tr>{b.head.map((h, j) => <th key={j} scope="col" className="border border-[#cbc3b3] bg-[#f5f0e8] px-2 py-1.5 text-left text-[11.5px] font-bold tracking-[.05em] text-[#1d3b2a] uppercase">{h}</th>)}</tr></thead>
+            <tbody>{b.rows.map((r, j) => <tr key={j} className="[break-inside:avoid]">{r.map((x, k) => <td key={k} className="border border-[#cbc3b3] px-2 py-1.5 align-top">{R(x)}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      );
+      case "items": {
+        if (b.check) return (
+          <ul key={i} style={st} data-part className="grid gap-1.5">
+            {b.items.map((x, j) => <li key={j} className="flex items-start gap-2.5"><span aria-hidden className="mt-[5px] size-3.5 shrink-0 rounded-[3px] border-[1.5px] border-[#5e450a]/70" />{R(x)}</li>)}
+          </ul>
+        );
+        const L = b.ordered ? "ol" : "ul";
+        return <L key={i} style={st} data-part className={`${b.ordered ? "list-decimal" : "list-disc"} space-y-1 pl-6 marker:text-[#8a6a2f]`}>{b.items.map((x, j) => <li key={j}>{R(x)}</li>)}</L>;
+      }
+      case "notice": return (
+        <aside key={i} style={st} data-part className="rounded-[4px] border border-[#2a2a2a]/70 bg-[#f5f0e8] px-4 py-3 text-[14px]">
+          <p className="mb-1 text-[11.5px] font-bold tracking-[.12em] text-[#1d3b2a] uppercase">{b.title}</p>
+          <p>{R(b.runs)}</p>
+        </aside>
+      );
+      case "qa": return (
+        <div key={i} style={st} data-part className="[break-inside:avoid]">
+          <p className="font-semibold text-[#1d3b2a]">{R(b.q)}</p>
+          <p className="mt-0.5">{R(b.a)}</p>
+        </div>
+      );
+      case "break": return (
+        <div key={i} data-part data-break className="doc-break relative my-4 -mx-[clamp(20px,6vw,64px)] border-t-2 border-dashed border-[#d9d1c1]">
+          <span data-noprint className="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-white px-2 text-[11px] font-semibold tracking-[.12em] text-[#8a8170] uppercase">{c.studio.newPage}</span>
+        </div>
+      );
+      case "rule": return <div key={i} style={st} data-part className="grid gap-6 pt-2">{Array.from({ length: b.count }, (_, j) => <span key={j} aria-hidden className="h-px bg-[#c9c1b1]" />)}</div>;
+      case "list": return <ul key={i} style={st} data-part className="list-disc space-y-1 pl-5">{b.items.map((t, j) => <li key={j}>{t}</li>)}</ul>;
+      case "table": {
+        // One row of counts reads better as tiles on screen (the .docx keeps the table).
+        if (b.rows.length === 1) return (
+          <dl key={i} style={st} data-part className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {b.head.map((h, j) => (
+              <div key={j} className="flex flex-col-reverse rounded-md border border-[#e2dcd0] bg-[#f7f4ee] px-3 py-2">
+                <dt className="text-xs text-[#5a5d64]">{h}</dt>
+                <dd className="font-display text-2xl font-bold tabular-nums text-[#16181c]">{b.rows[0][j]}</dd>
+              </div>
+            ))}
+          </dl>
+        );
+        return (
+          <div key={i} style={st} data-part className="overflow-x-auto">
+            <table className="w-full border-collapse text-sm">
+              <thead><tr>{b.head.map((h, j) => <th key={j} scope="col" className="border border-[#cbc3b3] bg-[#f1e6cc] px-2 py-1.5 text-left font-semibold">{h}</th>)}</tr></thead>
+              <tbody>{b.rows.map((r, j) => <tr key={j}>{r.map((x, k) => <td key={k} className="border border-[#cbc3b3] px-2 py-1.5 tabular-nums">{x}</td>)}</tr>)}</tbody>
+            </table>
+          </div>
+        );
+      }
+      case "sign2": return (
+        <div key={i} style={st} data-part className="mt-4 grid gap-8 sm:grid-cols-2 [break-inside:avoid]">
+          {b.cols.map((col) => (
+            <div key={col.head} className="grid content-start gap-6">
+              <p className="text-[11.5px] font-bold tracking-[.12em] text-[#1d3b2a] uppercase">{col.head}</p>
+              {col.lines.map((l) => <p key={l} className="flex items-end gap-2 text-sm text-[#5a5d64]"><span className="shrink-0">{l}</span><span aria-hidden className="mb-1 h-px flex-1 bg-[#9c9484]" /></p>)}
             </div>
-          );
-          if (b.kind !== "sign") return null;
-          return (
-            <div key={i} style={st} data-part className="mt-6 grid gap-6">
-              {b.lines.map((l) => <p key={l} className="flex items-end gap-2 text-sm text-[#5a5d64]"><span className="shrink-0">{l}</span><span aria-hidden className="mb-1 h-px flex-1 bg-[#9c9484]" /></p>)}
-            </div>
-          );
+          ))}
+        </div>
+      );
+      case "sign": return (
+        <div key={i} style={st} data-part className="mt-6 grid gap-6 [break-inside:avoid]">
+          {b.lines.map((l) => <p key={l} className="flex items-end gap-2 text-sm text-[#5a5d64]"><span className="shrink-0">{l}</span><span aria-hidden className="mb-1 h-px flex-1 bg-[#9c9484]" /></p>)}
+        </div>
+      );
+    }
   }
 }
 
@@ -355,7 +432,7 @@ export function DocumentStudio() {
     // Reading the card again keeps everything the person typed.
     if (keep) for (const [k, f] of Object.entries(keep.fields)) if (f.from === "you" && f.value && k in fields) fields = typed(fields, k, f.value);
     if (keep) writeKept(scope, (k) => ({ ...k, docs: k.docs.filter((x) => x.id !== keep.id) }));
-    const rec: DocRecord = { id: newId(), type, cardId: item.id, cardTitle: item.title, fields, status: "draft", createdAt: new Date().toISOString(), approvedAt: null, by, dropped, today };
+    const rec: DocRecord = { id: newId(), type, cardId: item.id, cardTitle: item.title, fields, status: "draft", createdAt: new Date().toISOString(), approvedAt: null, by, dropped, today, topic: pickTopic(type, item) };
     save(rec);
     setOpenId(rec.id);
     draftApi.done();
@@ -405,8 +482,10 @@ export function DocumentStudio() {
   }, []);
 
   const t = doc ? TEMPLATES[doc.type] : busy ? TEMPLATES[busy.type] : null;
-  const blocks = useMemo(() => (doc ? render({ type: doc.type, fields: doc.fields, today: doc.today, report: doc.report }) : []), [doc]);
-  const missing = doc ? blanks(doc.type, doc.fields) : [];
+  const blocks = useMemo(() => (doc ? render({ type: doc.type, fields: doc.fields, today: doc.today, report: doc.report, topic: doc.topic }) : []), [doc]);
+  const pages = useMemo(() => pageCount(blocks), [blocks]);
+  const topic = doc ? topicOf(doc.topic) : null;
+  const missing = doc ? blanks(doc.type, doc.fields, doc.topic) : [];
   const approved = doc?.status === "approved";
 
   const edit = (key: string, value: string) => {
@@ -419,7 +498,7 @@ export function DocumentStudio() {
   const download = async () => {
     if (!doc) return;
     const { toDocx } = await import("@/lib/documents/docx");
-    const blob = await toDocx(blocks, { draft: !approved, title: docTitle(doc) });
+    const blob = await toDocx(blocks, { draft: !approved, title: docTitle(doc), company: doc.fields.company?.value ?? "" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob); a.download = fileName({ type: doc.type, fields: doc.fields, today: doc.today }, approved);
     document.body.appendChild(a); a.click(); a.remove();
@@ -441,6 +520,7 @@ export function DocumentStudio() {
           <FileText size={20} aria-hidden className="text-laurel-ink" />
           <h2 id="doc-title" className="mr-1 font-display text-lg font-bold">{t ? (doc ? docTitle(doc) : c.types[t.type]) : c.title}</h2>
           {doc ? <StatusChip d={doc} /> : null}
+          {doc ? <Chip tone="neutral" icon={FileText}><span data-testid="doc-pages">{c.studio.pages(pages)}</span></Chip> : null}
           <span className="flex-1" />
           {doc ? (
             <>
@@ -465,9 +545,10 @@ export function DocumentStudio() {
               <div className="grid gap-3">
                 <p className="text-sm text-muted">{c.studio.fieldsNote}</p>
                 {doc.by !== "board" ? <p className="text-xs font-semibold text-laurel-ink">{c.studio.by[doc.by]}</p> : null}
+                {doc.type !== "status_report" ? <p className="rounded-md border border-line bg-stone px-2.5 py-1.5 text-xs text-ink-body" data-testid="doc-topic">{topic && topic.docs.includes(doc.type) ? c.studio.topic(topic.name) : c.studio.generic}</p> : null}
                 {doc.dropped ? <p className="rounded-md border border-line bg-stone px-2.5 py-1.5 text-xs text-ink-body">{c.studio.dropped(doc.dropped)}</p> : null}
                 {note ? <p className="rounded-md border border-porphyry-line bg-porphyry-soft px-2.5 py-1.5 text-xs text-ink">{note}</p> : null}
-                {TEMPLATES[doc.type].fields.map((f, i) => {
+                {fieldsFor(doc.type, doc.topic).map((f, i) => {
                   const v = doc.fields[f.key] ?? { value: "", from: null };
                   const origin = v.value ? (v.from ?? "you") : "blank";
                   const id = `docf-${f.key}`;
