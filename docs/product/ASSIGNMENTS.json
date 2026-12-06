@@ -729,6 +729,42 @@
       "prs": [
         174
       ]
+    },
+    {
+      "n": 64,
+      "id": "settings-sections-usage",
+      "title": "Settings in sections, Usage and cost charts, read-only preview for demo users (PR 173)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        173
+      ]
+    },
+    {
+      "n": 65,
+      "id": "hr-only-auto-read",
+      "title": "Meetings: auto-read only what looks like HR (PR 171)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        171
+      ]
+    },
+    {
+      "n": 66,
+      "id": "sprig-voice-v4",
+      "title": "Sprig voice: Jessica on Eleven v4 (PR 180)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        180
+      ]
     }
   ]
 }
