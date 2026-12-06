@@ -9,13 +9,14 @@ export const DEFAULT_MODEL = "eleven_multilingual_v2";
 type Env = Record<string, string | undefined>;
 export const cloudVoiceOn = (env: Env) => Boolean(env.ELEVENLABS_API_KEY?.trim());
 
-/** A calm, steady read: more stability and no added style keep short lines from rushing or wobbling, and the speed sits a
- * little under normal so a guided step is easy to follow. ELEVENLABS_SPEED overrides it (the vendor allows 0.7 to 1.2). */
-export const DEFAULT_SPEED = 0.92;
+/** A warm, unhurried read (Mo, Dec 5: the first read was too fast and flat). Lower stability and some style let the
+ * voice rise and fall with the line; the speed sits under normal so each step is easy to follow. Same model and credits
+ * per character. ELEVENLABS_SPEED overrides the speed (the vendor allows 0.7 to 1.2). */
+export const DEFAULT_SPEED = 0.86;
 export function voiceSettings(env: Env) {
   const n = Number(env.ELEVENLABS_SPEED);
   const speed = Number.isFinite(n) && n > 0 ? Math.min(1.2, Math.max(0.7, n)) : DEFAULT_SPEED;
-  return { stability: 0.6, similarity_boost: 0.8, style: 0, use_speaker_boost: true, speed };
+  return { stability: 0.42, similarity_boost: 0.8, style: 0.3, use_speaker_boost: true, speed };
 }
 
 /** The request we send. Pure, so the shape is tested without calling the vendor. */
