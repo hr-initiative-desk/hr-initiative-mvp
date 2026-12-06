@@ -149,8 +149,8 @@ export default function IntakePage() {
                 onRetry={desk.readRun.state === "failed" && draft.notes.trim() ? () => { void desk.readNotes(); } : undefined} />
             ) : null}
             {!desk.live && desk.reader === "claude" ? <p className="mt-2 text-xs text-muted">{copy.desk.guestReaderNote}</p> : null}
-            <label className="mt-3 inline-flex items-center gap-2 text-sm text-muted">
-              <input type="checkbox" checked={desk.outage} onChange={(e) => desk.setOutage(e.target.checked)} className="size-4 accent-[var(--laurel)]" />
+            <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-muted">
+              <input type="checkbox" checked={desk.outage} onChange={(e) => desk.setOutage(e.target.checked)} className="size-5 accent-[var(--laurel)]" />
               {copy.desk.simulateOutage}
             </label>
             <HandItem open={desk.handOpen} onToggle={desk.setHandOpen} onAdd={desk.addHand} busy={desk.busy} />

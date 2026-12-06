@@ -87,6 +87,16 @@ const VAGUE_DUE = /\b(?:by|before|until|ahead of)\s+(?:the\s+)?(?:(?:demo|launch
 // A heading that dates everything under it: "By Friday:", "Next week:", "Immediate (today):", "Short-term (by launch):".
 const HEADING = /^(?:#{1,6}\s+|(?:[-*]|\d+[.)])\s+)?([^:]{1,60}):\s*$/;
 const BARE_DAY = /\b(?:by|on|before|until|due)\s+(monday|tuesday|wednesday|thursday|friday)\b/i;
+// "Wellness Week will open on January 11": the day an event opens, runs or happens is not a deadline anyone took.
+const EVENT_VERB = /\b(?:opens?|starts?|begins?|runs?|closes?|launch(?:es)?|kicks? off|happens?|takes? place|is|are)\s+$/i;
+/** The first match of `re` in `s` that is a deadline, skipping "on <date>" right after an event word. */
+function deadline(s: string, re: RegExp): RegExpMatchArray | null {
+  for (const m of s.matchAll(new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`))) {
+    if (/^on\b/i.test(m[0]) && EVENT_VERB.test(s.slice(0, m.index))) continue;
+    return m;
+  }
+  return null;
+}
 // Capitalized words that are never a person: pronouns, verbs, labels, days and months. An owner is only ever a name from the notes.
 const NOT_NAMES = new Set([
   "I", "The", "A", "An", "We", "They", "You", "He", "She", "It", "This", "That", "There", "Someone", "Somebody", "Everyone", "Everybody", "Nobody", "Team", "Please",
@@ -259,7 +269,7 @@ export function localExtract(
       }
       const extra = s.match(DUE_EXTRA);
       const vague = s.match(VAGUE_DUE);
-      const due = s.match(DUE) ?? (extra ? [extra[1] ? `by ${extra[1]}` : extra[2]] : null) ?? s.match(BARE_DAY) ?? (vague ? [vague[0]] : null) ?? (sectionDue ? [sectionDue] : null);
+      const due = deadline(s, DUE) ?? (extra ? [extra[1] ? `by ${extra[1]}` : extra[2]] : null) ?? deadline(s, BARE_DAY) ?? (vague ? [vague[0]] : null) ?? (sectionDue ? [sectionDue] : null);
       const title = taskTitle(s.replace(/^[-*]\s*/, "").replace(/^[A-Za-z0-9 ]{2,20}:\s+/, ""));
       if (!/[A-Za-z]/.test(title)) continue;
       items.push({

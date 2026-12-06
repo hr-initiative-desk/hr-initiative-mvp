@@ -1,0 +1,62 @@
+name: team board
+# Keeps pull requests flowing and the progress board (PRD section 2.1) current.
+# Every 5 minutes (GitHub may run a scheduled job a few minutes late) and on every pull request event:
+#   1. merges docs-only pull requests that are green and conflict free (scripts/lib/board.mjs, isDocsPath),
+#   2. labels pull requests that conflict with main (needs-update) and tells the author once,
+#   3. rebuilds docs/product/BOARD.md, ASSIGNMENTS.json and the PRD snapshot from the pull requests,
+#   4. posts the board to the pinned issue "Progress board (live)".
+# Code pull requests are never merged here: they need a review. Add the label "hold" to keep any pull request out.
+# It only ever checks out main, never a pull request's code, so pull_request_target is safe here.
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited, closed, ready_for_review, labeled, unlabeled]
+  workflow_run:
+    workflows: [verify]
+    types: [completed]
+  workflow_dispatch:
+
+concurrency:
+  group: team-board
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  board:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # BOARD_BOT_TOKEN is optional: a fine-grained token from a repo admin (contents, pull requests and issues: read and write).
+      # With it the workflow can merge past the required review and commit the board to main.
+      # Without it, it still labels, posts the live board issue and merges wherever the default token is allowed to.
+      GITHUB_TOKEN: ${{ secrets.BOARD_BOT_TOKEN || github.token }}
+      HAS_BOT_TOKEN: ${{ secrets.BOARD_BOT_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.BOARD_BOT_TOKEN || github.token }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test the board rules
+        run: node --test scripts/lib/board.test.mjs
+      - name: Merge, label and rebuild the board
+        run: node scripts/sync-board.mjs --autopilot
+      - name: Post the live board issue
+        run: node scripts/board-issue.mjs docs/product/BOARD.md
+      - name: Commit the board to main
+        if: env.HAS_BOT_TOKEN == 'true'
+        run: |
+          node scripts/check-assignments.mjs
+          git add docs/product/BOARD.md docs/product/ASSIGNMENTS.json docs/product/PRD.html
+          # The synced-at line alone is not worth a commit.
+          if git diff --cached --quiet -I '^Synced '; then echo "Board unchanged"; exit 0; fi
+          git -c user.name="hrid-board-bot" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Board sync: progress board and PRD snapshot"
+          git pull -q --rebase origin main && git push -q origin HEAD:main
