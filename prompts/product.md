@@ -1,4 +1,4 @@
-version: product-v2.8 (2026-12-06)
+version: product-v2.9 (2026-12-06)
 
 The product brief for HR Initiative Desk, written as a prompt for Claude Code and for teammates. Part 1 is the current brief and changes as the product changes. Part 2 is the original kickoff prompt, trimmed to the product ask (personal framing removed). Keep both in step with `docs/PLAN.md` and `docs/DECISIONS.md`.
 
@@ -14,7 +14,7 @@ Why it wins: other entries ship a Kanban board with AI subtasks. This one shows 
 ## Red lines (never change these without Mo)
 - The AI never scores, rates, ranks or recommends action on an individual employee. No field anywhere holds such a judgment.
 - AI summaries never read sealed items.
-- Nothing is sent anywhere, and nothing reaches the board, without a person's approval.
+- Nothing is sent anywhere without a person's approval. What reaches the board by itself is set by the AI help level and the approval heat map (`docs/product/approval-heat-map.md`): at Line up (shown in red with "AI can make mistakes"), complete safe cards land after a short hold the person can stop; sealed cards, cards about one person, and anything that leaves the desk always wait for a person.
 - Fictional data only.
 
 ## What is built (on `main`)
