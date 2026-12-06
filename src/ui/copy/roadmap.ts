@@ -12,6 +12,7 @@ export const roadmap = {
   all: "Every step",
   showing: (step: string) => `Showing ${step}`,
   whatsNew: "See what shipped each day",
+  features: "See every feature play",
   count: (n: number) => (n === 1 ? "1 item" : `${n} items`),
   empty: "Nothing here for this step.",
   stations: {
