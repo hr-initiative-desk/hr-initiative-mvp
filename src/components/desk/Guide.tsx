@@ -57,10 +57,12 @@ const subscribe = (f: () => void) => {
 };
 export function useGuide() { return useSyncExternalStore(subscribe, () => state, () => SERVER); }
 
+/** The tour closes the list so the two never stack. */
+export const closeGuidePicker = () => { if (state.picker) emit({ picker: false }); };
 export const setGuide = (on: boolean) => emit(on ? { on, picker: true, note: null } : { on, picker: false, task: null, k: 0, paused: false, talking: false, changed: null, waiting: null });
 const runTask = (task: TaskKey, note: string | null = null) => { stopTour(); setView("full"); emit({ on: true, picker: false, task, run: state.run + 1, k: 0, paused: false, note, changed: null, waiting: null }); };
 /** Today's walk: built from the list when it starts, so it points at the person's own cards by id. */
-const runDay = (picks: DayPick[]) => { stopTour(); setView("full"); emit({ on: true, picker: false, task: "day", day: daySteps(picks), run: state.run + 1, k: 0, paused: false, note: null, changed: null, waiting: null }); };
+const runDay = (picks: DayPick[], one = false) => { stopTour(); setView("full"); emit({ on: true, picker: false, task: "day", day: daySteps(picks, one), run: state.run + 1, k: 0, paused: false, note: null, changed: null, waiting: null }); };
 /** Sprig daily opens its list once on a person's first visit of each local day (only while the switch is on). */
 const DAY_KEY = "hrid-sprig-daily-day";
 const endTask = (note: string | null = null) => emit({ task: null, k: 0, paused: false, talking: false, picker: !!note, note, changed: null, waiting: null });
@@ -83,7 +85,7 @@ export function GuideSwitch() {
         data-state={tone}
         className="group inline-flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg border border-line-strong bg-raised py-1 pl-2 pr-2.5 text-[0.9375rem] font-semibold text-ink transition-colors duration-150 hover:border-muted hover:bg-stone active:bg-stone-2"
       >
-        <Sprig size={24} mood={s.talking ? "talking" : "idle"} className={s.on ? "" : "opacity-60 grayscale"} />
+        <Sprig size={24} still mood={s.talking ? "talking" : "idle"} className={s.on ? "" : "opacity-60 grayscale"} />
         {g.switchLabel}
         <span aria-hidden className={`relative inline-block h-[22px] w-10 rounded-full border transition-colors duration-200 ${track}`}>
           <span className={`absolute top-[2px] size-4 rounded-full bg-raised shadow-1 transition-[left] duration-200 ${s.on ? "left-[20px]" : "left-[2px]"}`} />
@@ -100,7 +102,7 @@ export function GuideSwitch() {
 }
 
 /** One line of today's list: kinds and counts only, never a card's words. */
-const dayLine = (p: DayPick) => p.kind === "yes" ? g.day.pick.yes(p.n) : p.kind === "followups" ? g.day.pick.followups(p.n) : g.day.pick[p.kind];
+const dayLine = (p: DayPick) => p.kind === "yes" ? g.day.pick.yes(p.n) : g.day.pick[p.kind];
 
 /* ---------- The picker: today's list first, then ask in your own words, or pick a task ---------- */
 export function GuidePicker() {
@@ -127,14 +129,16 @@ export function GuidePicker() {
   const listen = useListen(onHeard);
 
   // On arrival: the first visit of each local day opens today's list (only while Sprig daily is on, never mid-task).
+  const tour = useTour();
   useEffect(() => {
-    if (!s.on || !today || s.task || state.picker) return;
+    if (!s.on || !today) return;
     let last: string | null = null;
-    try { last = localStorage.getItem(DAY_KEY); } catch { /* blocked storage: no arrival list */ return; }
-    if (last === today) return;
-    try { localStorage.setItem(DAY_KEY, today); } catch { /* ignore */ }
-    if (last !== null) emit({ picker: true, note: g.day.newDay });
-  }, [s.on, s.task, today]);
+    try { last = localStorage.getItem(DAY_KEY); localStorage.setItem(DAY_KEY, today); } catch { /* blocked storage: no arrival list */ return; }
+    // Seen today already, or switched on just now (the switch opens the list itself): nothing to do.
+    if (last === today || last === null) return;
+    // Never over a running task, the tour or an open card (the page behind a card is inert).
+    if (!state.task && !state.picker && !tour.on && !desk.openId) emit({ picker: true, note: g.day.newDay });
+  }, [s.on, today, tour.on, desk.openId]);
 
   useEffect(() => {
     if (!s.picker) return;
@@ -164,7 +168,7 @@ export function GuidePicker() {
             <ol className="mt-2 flex flex-col gap-1.5">
               {picks.map((p, i) => (
                 <li key={`${p.kind}:${p.id ?? i}`}>
-                  <button type="button" data-day-pick={p.kind} onClick={() => runDay([p])}
+                  <button type="button" data-day-pick={p.kind} onClick={() => runDay([p], true)}
                     className="grid w-full cursor-pointer grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-line bg-raised px-2.5 py-2 text-left text-[0.9375rem] text-ink transition-colors duration-150 hover:border-muted hover:bg-stone active:bg-stone-2">
                     <span aria-hidden className="grid size-[22px] place-items-center rounded-[2px] border border-laurel/50 text-xs font-semibold text-laurel-ink">{i + 1}</span>
                     <span className="min-w-0">{dayLine(p)}</span>
@@ -411,7 +415,11 @@ export function GuideOverlay() {
     const follow = () => { if (target.current?.isConnected) place(target.current); };
     window.addEventListener("scroll", follow, { passive: true });
     window.addEventListener("resize", follow);
-    return () => { cleanup(); window.removeEventListener("scroll", follow); window.removeEventListener("resize", follow); };
+    // A card or target that changes size without a scroll (a longer line, a drawer opening) is placed again too.
+    const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => follow());
+    if (sizes && card.current) sizes.observe(card.current);
+    const watch = setInterval(() => { if (target.current && sizes) { sizes.observe(target.current); clearInterval(watch); } }, 200);
+    return () => { cleanup(); clearInterval(watch); sizes?.disconnect(); window.removeEventListener("scroll", follow); window.removeEventListener("resize", follow); };
     // The step runs once per step id and page; place, act and finish are stable, and steps follows stepId.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.on, stepId, path]);
@@ -539,7 +547,7 @@ export function GuideOverlay() {
           <Button size="sm" icon={s.paused ? Play : Pause} onClick={pausePlay} aria-pressed={s.paused}>{s.paused ? g.play : g.pause}</Button>
           <Button size="sm" icon={s.voice ? Volume2 : VolumeX} onClick={toggleVoice} aria-pressed={s.voice} data-state={s.voice ? "on" : "off"}>{`${g.voice}: ${s.voice ? g.voiceOn : g.voiceOff}`}</Button>
         </div>
-        <div className="mt-3 flex items-center gap-2 border-t border-laurel/30 pt-3">
+        <div className="mt-3 flex items-center gap-2 border-t border-line pt-3">
           <button type="button" onClick={() => finish(null)} className="cursor-pointer text-sm font-semibold text-muted underline-offset-2 hover:text-ink hover:underline active:text-ink">{g.skip}</button>
           <span className="flex-1" />
           {k > 0 ? <Button size="sm" variant="icon" icon={ArrowLeft} aria-label={g.back} onClick={() => go(k - 1)} /> : null}

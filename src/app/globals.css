@@ -594,6 +594,7 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
   .sprig-badge { animation: sprig-swing 3.6s ease-in-out infinite; transform-box: view-box; transform-origin: 50px 33px; }
   .sprig[data-mood="talking"] .sprig-mouth { animation: sprig-talk .28s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
   .sprig[data-mood="talking"] .sprig-leaf-r { animation-duration: 1.2s; }
+  .sprig[data-still] .sprig-bob, .sprig[data-still] .sprig-leaf-l, .sprig[data-still] .sprig-leaf-r, .sprig[data-still] .sprig-eyes, .sprig[data-still] .sprig-badge { animation: none; }
 }
 @keyframes sprig-pop { 0% { transform: scale(.82) translateY(3px); } 70% { transform: scale(1.04); } 100% { transform: none; } }
 @keyframes sprig-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.2px); } }

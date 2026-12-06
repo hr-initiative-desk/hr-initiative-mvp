@@ -54,6 +54,18 @@ describe("Sprig daily: the walk", () => {
   });
 });
 
+describe("Sprig daily: sealed and single rows", () => {
+  it("only points at a sealed undated card: no open, no caption with its words", () => {
+    const steps = daySteps(planDay({ proposals: 0, today, mine, items: [item("s", "Sam Okafor", null, "open", true)] }));
+    expect(steps.some((s) => s.act === "openCard" || s.act === "closeCard")).toBe(false);
+    expect(steps.some((s) => s.say === guide.day.sealedNoDate)).toBe(true);
+  });
+  it("a single row starts with its own hello", () => {
+    const steps = daySteps(planDay({ proposals: 0, today, mine, items: [item("b", "Sam Okafor", "2026-12-01")] }), true);
+    expect(steps[0].say).toBe(guide.day.helloOne);
+  });
+});
+
 describe("waiting for a move", () => {
   it("counts only the card the person pressed, once its stage changes", () => {
     const before = [item("b", "Sam Okafor", null), item("z", "Priya Shah", null)];

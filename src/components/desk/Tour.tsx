@@ -8,7 +8,7 @@
 // A small store (no context) so the rail button, the phone bar and the Today banner can all start it. Each stop finds
 // its target, rings it with a 2 px hairline, and places Sprig's card where it covers none of it (placeCard). With the
 // voice on, Sprig reads each stop and moves on a beat after the line ends; Pause holds it. Escape ends it; arrows step.
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
@@ -20,7 +20,7 @@ import { TOUR_SEEN_KEY, TOUR_STEPS } from "@/lib/tour/steps";
 import { WIDE, fitRing, placeCard } from "@/lib/presenter/place";
 import { copy } from "@/ui/copy";
 import { setView } from "@/components/shell/useView";
-import { setGuide } from "@/components/desk/Guide";
+import { closeGuidePicker, setGuide, useGuide } from "@/components/desk/Guide";
 
 type State = { on: boolean; k: number; seen: boolean; paused: boolean; voice: boolean };
 const VOICE_KEY = "hrid-tour-voice";
@@ -46,13 +46,16 @@ const SERVER: State = { on: false, k: 0, seen: true, paused: false, voice: true 
 const markSeen = () => { try { window.localStorage.setItem(TOUR_SEEN_KEY, "1"); } catch { /* private mode: the banner just comes back */ } };
 
 // The tour visits every panel, so it switches to the Full view first.
-export const startTour = () => { setView("full"); markSeen(); emit({ on: true, k: 0, seen: true, paused: false }); };
+export const startTour = () => { closeGuidePicker(); setView("full"); markSeen(); emit({ on: true, k: 0, seen: true, paused: false }); };
 export const skipTour = () => { markSeen(); emit({ seen: true }); };
 /** Sprig daily takes over the screen: it closes a running tour first so the two never overlap. */
 export const stopTour = () => { if (state.on) emit({ on: false }); };
 const endTour = () => {
   emit({ on: false });
-  const btn = [...document.querySelectorAll<HTMLElement>("[data-tour-start]")].find((b) => b.getClientRects().length > 0);
+  // Focus goes back to a Tour button that is on screen, or to the main content when none is (a phone with the rail shut).
+  const btn = [...document.querySelectorAll<HTMLElement>("[data-tour-start]")].find((b) => b.getClientRects().length > 0)
+    ?? document.querySelector<HTMLElement>("main");
+  if (btn && btn.tagName === "MAIN" && !btn.hasAttribute("tabindex")) btn.setAttribute("tabindex", "-1");
   btn?.focus({ preventScroll: true });
 };
 
@@ -96,10 +99,14 @@ export function TourOverlay() {
   const [box, setBox] = useState<Box | null>(null);
   const [placedKey, setPlacedKey] = useState<string | null>(null);
   const reached = useRef<string | null>(null);
-  const heard = useRef<string | null>(null);
+  // Which stop Sprig has started reading, and whether the voice ever actually started for it. If it never does (a blocked
+  // speaker, no voices), the tour still moves on after a reading-time pause instead of waiting forever.
+  const [heard, setHeard] = useState<string | null>(null);
+  const [started, setStarted] = useState<string | null>(null);
+  const guide = useGuide();
   const voiceRef = useRef(voice);
   useEffect(() => { voiceRef.current = voice; });
-  const steps = desk.mode === "guest" ? TOUR_STEPS : TOUR_STEPS.filter((s) => s.key !== "try");
+  const steps = useMemo(() => (desk.mode === "guest" ? TOUR_STEPS : TOUR_STEPS.filter((s) => s.key !== "try")), [desk.mode]);
   const k = Math.min(t.k, steps.length - 1);
   const step = steps[k];
   const words = step ? copy.tour.steps[step.key as keyof typeof copy.tour.steps] : null;
@@ -126,10 +133,14 @@ export function TourOverlay() {
     }
     reached.current = step.key;
     let frame = 0, focusFrame = 0, followFrame = 0, tries = 0, el: HTMLElement | null = null, found = false;
+    // The card or the target can change size without a scroll (a longer line, a panel loading): place again then too.
+    const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => follow());
+    if (sizes && card.current) sizes.observe(card.current);
     const find = () => {
       el = step.target ? visible(step.target) : null;
       if (step.target && !el && tries++ < 240) { frame = requestAnimationFrame(find); return; }
       found = true;
+      if (el) sizes?.observe(el);
       if (el) {
         const behavior = reduced() ? "auto" : "smooth";
         // On a phone the card docks top or bottom, so the target goes near the top with room for its ring.
@@ -150,25 +161,29 @@ export function TourOverlay() {
     const follow = () => { if (!found) return; cancelAnimationFrame(followFrame); followFrame = requestAnimationFrame(() => place(el)); };
     window.addEventListener("scroll", follow, { passive: true });
     window.addEventListener("resize", follow);
-    return () => { cancelAnimationFrame(frame); cancelAnimationFrame(focusFrame); cancelAnimationFrame(followFrame); window.removeEventListener("scroll", follow); window.removeEventListener("resize", follow); };
+    return () => { cancelAnimationFrame(frame); cancelAnimationFrame(focusFrame); cancelAnimationFrame(followFrame); sizes?.disconnect(); window.removeEventListener("scroll", follow); window.removeEventListener("resize", follow); };
   }, [t.on, step, k, path, router, place]);
 
   // Sprig reads the stop once it has landed, and warms up the next line so there is no gap.
   useEffect(() => {
     if (!t.on || !placed || !words || t.paused || !t.voice) return;
     const id = `${k}:${step.key}`;
-    if (heard.current === id) return;
-    const timer = setTimeout(() => { heard.current = id; voiceRef.current.speak(words.b); }, reduced() ? 0 : PACE.talkAfterLand);
+    if (heard === id) return;
+    const timer = setTimeout(() => { setHeard(id); voiceRef.current.speak(words.b); }, reduced() ? 0 : PACE.talkAfterLand);
     const next = steps[k + 1];
     if (next) void preloadVoice(copy.tour.steps[next.key as keyof typeof copy.tour.steps].b);
     return () => clearTimeout(timer);
-  }, [t.on, placed, words, t.paused, t.voice, k, step, steps]);
+  }, [t.on, placed, words, t.paused, t.voice, k, step, steps, heard]);
+  // Noted during render (no effect): once the voice is busy for this stop, the line really started.
+  if (heard && voice.state !== "idle" && started !== heard) setStarted(heard);
   // With the voice on, the tour plays itself: a beat after the line ends it moves on. The last stop waits for Done.
   useEffect(() => {
-    if (!t.on || !placed || t.paused || !t.voice || last || voice.state !== "idle" || heard.current !== `${k}:${step.key}`) return;
-    const timer = setTimeout(() => emit({ k: k + 1 }), PACE.afterLine);
+    const id = step ? `${k}:${step.key}` : "";
+    if (!t.on || !placed || t.paused || !t.voice || last || !words || voice.state !== "idle" || heard !== id) return;
+    const read = Math.max(4000, Math.min(9000, words.b.length * 75));
+    const timer = setTimeout(() => emit({ k: k + 1 }), started === id ? PACE.afterLine : read + PACE.afterLine);
     return () => clearTimeout(timer);
-  }, [t.on, placed, t.paused, t.voice, last, voice.state, k, step]);
+  }, [t.on, placed, t.paused, t.voice, last, voice.state, k, step, words, heard, started]);
   // Ending the tour (or turning the voice off) stops the voice.
   const stopVoice = voice.stop;
   useEffect(() => { if (!t.on || !t.voice) stopVoice(); }, [t.on, t.voice, stopVoice]);
@@ -193,10 +208,10 @@ export function TourOverlay() {
   if (!t.on || !step || !words) return null;
   const pausePlay = () => {
     if (!t.paused) { voice.stop(); emit({ paused: true }); return; }
-    heard.current = null; // play again reads the stop from the top
+    setHeard(null); // play again reads the stop from the top
     emit({ paused: false });
   };
-  const toggleVoice = () => { if (t.voice) voice.stop(); else heard.current = null; emit({ voice: !t.voice }); };
+  const toggleVoice = () => { if (t.voice) voice.stop(); else setHeard(null); emit({ voice: !t.voice }); };
   return (
     <>
       {box?.ring && placed ? <div aria-hidden data-testid="tour-ring" className="pointer-events-none fixed z-[85] rounded-xl border-2 border-laurel motion-safe:transition-all motion-safe:duration-300" style={box.ring} /> : null}
@@ -214,11 +229,11 @@ export function TourOverlay() {
           <Button size="sm" icon={t.paused ? Play : Pause} onClick={pausePlay} aria-pressed={t.paused} data-state={t.paused ? "paused" : "playing"}>{t.paused ? copy.tour.play : copy.tour.pause}</Button>
           <Button size="sm" icon={t.voice ? Volume2 : VolumeX} onClick={toggleVoice} aria-pressed={t.voice} data-state={t.voice ? "on" : "off"}>{`${copy.tour.voice}: ${t.voice ? copy.tour.voiceOn : copy.tour.voiceOff}`}</Button>
         </div>
-        <div className="mt-3 flex items-center gap-2 border-t border-laurel/30 pt-3">
+        <div className="mt-3 flex items-center gap-2 border-t border-line pt-3">
           <button type="button" onClick={endTour} className="cursor-pointer text-sm font-semibold text-muted underline-offset-2 hover:text-ink hover:underline active:text-ink">{copy.tour.close}</button>
           <span className="flex-1" />
           {k > 0 ? <Button size="sm" variant="icon" icon={ArrowLeft} aria-label={copy.tour.back} onClick={() => go(k - 1)} /> : null}
-          {last ? <Button size="sm" data-tour-daily onClick={() => { voice.stop(); emit({ on: false }); setGuide(true); }}>{copy.tour.tryDaily}</Button> : null}
+          {last && !guide.on ? <Button size="sm" data-tour-daily onClick={() => { voice.stop(); emit({ on: false }); setGuide(true); }}>{copy.tour.tryDaily}</Button> : null}
           <Button size="sm" variant="primary" data-tour-next onClick={() => (last ? endTour() : go(k + 1))}>
             {last ? copy.tour.done : copy.tour.next}{last ? null : <ArrowRight size={16} aria-hidden />}
           </Button>

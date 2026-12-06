@@ -316,3 +316,10 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - New `/join` page renders Clerk's sign-up (or sign-in) form, which reads the ticket and fills in the invited email. After sign-up the desk accepts the invite and the person lands with the role the owner picked.
 - New invites point at `/join?invite=...`. Links already emailed (`/?invite=...&__clerk_ticket=...`) forward to `/join`, so teammates can click the same email again.
 - `scripts/e2e-invites.mjs` checks the join page and the forward (24 checks).
+
+## Sprig: the Tour presenter and Sprig daily (2026-12-06)
+- Two separate things, one character. The **Tour** is Sprig presenting how the app works (14 stops, read aloud, it presses nothing) and it ends on the AI help dial (Suggest means you do it by hand) and on Sprig daily. **Guide mode is renamed Sprig daily** (Mo's pick): the agentic daily helper.
+- Sprig daily opens with **Today**: proposals waiting for your yes, then your own late, due-soon and undated cards (max 4), read from the Yours rule. "Walk me through it" points at each one; changes are still yours to press, or tap "Press it for me". A moved card is rung "Just moved". A sealed card is only pointed at, never opened or read. A new day opens the list once.
+- Sprig (src/components/desk/Sprig.tsx): an office plant in a mug with a staff badge, drawn in SVG. Mascot idea by David Keys (Group 40), from his Sprig video tour. Idle motion (sway, blink) on the presenter only; the small switch copy stays still; all of it is off under reduced motion.
+- Shared presenter card (Presenter.tsx): tinted surface with a full hairline, Sprig on the left. placeCard (src/lib/presenter/place.ts) puts it where it covers none of its target on wide screens and docks it top or bottom on phones; it re-places on resize.
+- Checks: `npm run e2e:tour` (new, 30 checks at 390, 1280 and 2560), `e2e:guide` 67 checks, a11y:live scans the tour stop and Sprig daily.

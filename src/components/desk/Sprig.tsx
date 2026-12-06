@@ -7,9 +7,10 @@
 // when a new step starts. Every bit of motion is off under reduced motion (globals.css, "Sprig").
 type Mood = "idle" | "talking";
 
-export function Sprig({ size = 56, mood = "idle", step, className = "" }: { size?: number; mood?: Mood; step?: string | number; className?: string }) {
+/** `still` turns off the idle loops (sway, blink, bob): for small, always-on copies such as the Sprig daily switch. */
+export function Sprig({ size = 56, mood = "idle", step, still = false, className = "" }: { size?: number; mood?: Mood; step?: string | number; still?: boolean; className?: string }) {
   return (
-    <span aria-hidden className={`sprig inline-grid shrink-0 place-items-center ${className}`} data-mood={mood} style={{ width: size, height: size }}>
+    <span aria-hidden className={`sprig inline-grid shrink-0 place-items-center ${className}`} data-mood={mood} data-still={still ? "" : undefined} style={{ width: size, height: size }}>
       {/* Keyed by step so the pop plays once per new step: motion that says "this changed". */}
       <svg key={step} viewBox="0 0 64 64" width={size} height={size} className="sprig-body overflow-visible">
         <g className="sprig-bob">

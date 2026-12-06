@@ -55,9 +55,9 @@ export const guide = {
       late: "One of your cards is past due",
       soon: "One of your cards is due soon",
       nodate: "One of your cards has no date",
-      followups: (n: number) => `${n} ${n === 1 ? "check-in is" : "check-ins are"} drafted for you`,
     },
     hello: (n: number) => `Hi, it is Sprig. ${n === 1 ? "One thing matters" : `${n} things matter`} most today. I will take you to each one. You say yes, I do the clicking.`,
+    helloOne: "Hi, it is Sprig. Let us do this one together.",
     clear: "Hi, it is Sprig. Nothing needs you right now. Your cards are on track.",
     yes: {
       look: (n: number) => `${n === 1 ? "A to-do from a meeting is" : "To-dos from your meetings are"} waiting here. Check the owner and the date.`,
@@ -72,7 +72,7 @@ export const guide = {
     openIt: "I will open it so you can see where it came from.",
     inside: "Here are the words it came from. Give it a date when you know one.",
     closeIt: "I will close it and keep going.",
-    followups: (n: number) => `${n === 1 ? "A check-in note is" : "Check-in notes are"} drafted for late work. Read each one before it goes out.`,
+    sealedNoDate: "It is private, so I will not open it. Give it a date from the card when you know one.",
     bye: "That is your day. Want to do it all by hand? Turn this dial to Suggest, or switch me off at the top.",
   },
   // "What should I do next?" reasons, built from counts only.
