@@ -17,13 +17,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Hand, ListChecks, Mic, Pause, Play, Pointer, Sparkles, Square, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Hand, ListChecks, Mic, Pause, Play, Sparkles, Square, Volume2, VolumeX, X } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { preloadVoice, useListen, useVoice } from "@/components/desk/useVoice";
 import { useNow } from "@/components/desk/useNow";
 import { stopTour, useTour } from "@/components/desk/Tour";
 import { Presenter } from "@/components/desk/Presenter";
 import { Sprig } from "@/components/desk/Sprig";
+import { SprigHand } from "@/components/desk/SprigHand";
+import { useAgentic } from "@/components/desk/useAgentic";
+import { approveRisk, band, gate, type Gate } from "@/lib/agentic/risk";
+import type { Level } from "@/lib/agentic/level";
+import { agentic as agenticCopy } from "@/ui/copy/agentic";
 import { WIDE, fitRing, placeCard } from "@/lib/presenter/place";
 import { daySteps, planDay, type DayPick } from "@/lib/guide/day";
 import { isMine } from "@/lib/people/mine";
@@ -59,10 +64,15 @@ export function useGuide() { return useSyncExternalStore(subscribe, () => state,
 
 /** The tour closes the list so the two never stack. */
 export const closeGuidePicker = () => { if (state.picker) emit({ picker: false }); };
+/** For Sprig's page read: is the switch on, and turn it on without opening today's list over the read. */
+export const guideOn = () => state.on;
+export const setGuideQuiet = (on: boolean) => emit({ on, picker: false, note: null });
+/** Sprig's page read opens today's list from its footer. */
+export const openGuidePicker = () => { stopTour(); emit({ on: true, picker: true, note: null }); };
 export const setGuide = (on: boolean) => emit(on ? { on, picker: true, note: null } : { on, picker: false, task: null, k: 0, paused: false, talking: false, changed: null, waiting: null });
-const runTask = (task: TaskKey, note: string | null = null) => { stopTour(); setView("full"); emit({ on: true, picker: false, task, run: state.run + 1, k: 0, paused: false, note, changed: null, waiting: null }); };
+export const runTask = (task: TaskKey, note: string | null = null) => { stopTour(); setView("full"); emit({ on: true, picker: false, task, run: state.run + 1, k: 0, paused: false, note, changed: null, waiting: null }); };
 /** Today's walk: built from the list when it starts, so it points at the person's own cards by id. */
-const runDay = (picks: DayPick[], one = false) => { stopTour(); setView("full"); emit({ on: true, picker: false, task: "day", day: daySteps(picks, one), run: state.run + 1, k: 0, paused: false, note: null, changed: null, waiting: null }); };
+export const runDay = (picks: DayPick[], one = false) => { stopTour(); setView("full"); emit({ on: true, picker: false, task: "day", day: daySteps(picks, one), run: state.run + 1, k: 0, paused: false, note: null, changed: null, waiting: null }); };
 /** Sprig daily opens its list once on a person's first visit of each local day (only while the switch is on). */
 const DAY_KEY = "hrid-sprig-daily-day";
 const endTask = (note: string | null = null) => emit({ task: null, k: 0, paused: false, talking: false, picker: !!note, note, changed: null, waiting: null });
@@ -223,7 +233,9 @@ type Pt = { x: number; y: number };
 type Ring = { left: number; top: number; width: number; height: number };
 /** Where the fingertip goes: the middle of a small control, or just inside the top left of a big panel. */
 const aim = (r: DOMRect): Pt => (r.width > 260 || r.height > 140 ? { x: r.left + 56, y: r.top + 26 } : { x: r.left + r.width / 2, y: r.top + r.height / 2 });
-const HAND = 36;
+const HAND = 56;
+/** The countdown before the hand presses a button the AI help level allows. */
+const AUTO_MS = 3500;
 /** Pacing, in ms. The hand's glide is 700 ms, so the voice waits for it to land; a finished line gets a pause before
  * the next step, long enough to look at what was shown. */
 const PACE = { talkAfterLand: 650, afterLine: 2200, navAim: 900, navGo: 380, act: 1100, pressAfter: 450, moveAfterChange: 1200, waitMax: 45_000 };
@@ -253,6 +265,8 @@ export function GuideOverlay() {
   const path = usePathname();
   const router = useRouter();
   const voice = useVoice();
+  const { level, setLevel } = useAgentic();
+  const levelName = agenticCopy.levels[level].name;
   const card = useRef<HTMLDivElement>(null);
   const [hand, setHand] = useState<Pt | null>(null);
   const [ring, setRing] = useState<Ring | null>(null);
@@ -325,6 +339,22 @@ export function GuideOverlay() {
     return () => cancelAnimationFrame(f);
   }, [desk.openId]);
   useEffect(() => () => clearTimeout(pend.current), [stepId]);
+  // While the card sits over live progress (a running read), it fades so everyone can watch the bar move behind it,
+  // then comes back to full once the run ends or the card moves off it.
+  const [seeThrough, setSeeThrough] = useState(false);
+  useEffect(() => {
+    if (!s.task) return;
+    const check = () => {
+      const c = card.current?.getBoundingClientRect();
+      const over = !!c && [...document.querySelectorAll<HTMLElement>('[data-run="running"]')].some((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top;
+      });
+      setSeeThrough((v) => (v === over ? v : over));
+    };
+    const t = setInterval(check, 200);
+    return () => { clearInterval(t); setSeeThrough(false); };
+  }, [s.task]);
 
   const place = useCallback((el: HTMLElement | null) => {
     const W = window.innerWidth, H = window.innerHeight;
@@ -419,7 +449,16 @@ export function GuideOverlay() {
     const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => follow());
     if (sizes && card.current) sizes.observe(card.current);
     const watch = setInterval(() => { if (target.current && sizes) { sizes.observe(target.current); clearInterval(watch); } }, 200);
-    return () => { cleanup(); clearInterval(watch); sizes?.disconnect(); window.removeEventListener("scroll", follow); window.removeEventListener("resize", follow); };
+    // Something above the target can grow or shrink (the read's progress card ending, a new card arriving) and move it
+    // with no scroll or resize event: watch where it sits and bring the ring, hand and card along.
+    let at = "";
+    const drift = setInterval(() => {
+      const el = target.current;
+      if (!el?.isConnected) return;
+      const r = el.getBoundingClientRect(), now = `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}`;
+      if (now !== at) { const first = at === ""; at = now; if (!first) follow(); }
+    }, 150);
+    return () => { cleanup(); clearInterval(watch); clearInterval(drift); sizes?.disconnect(); window.removeEventListener("scroll", follow); window.removeEventListener("resize", follow); };
     // The step runs once per step id and page; place, act and finish are stable, and steps follows stepId.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.on, stepId, path]);
@@ -451,7 +490,7 @@ export function GuideOverlay() {
     const t = setTimeout(() => { emit({ waiting: null }); advance(); }, Math.max(0, deadline.current - Date.now()));
     return () => clearTimeout(t);
   }, [waiting, step, desk.proposals, desk.items, advance]);
-  /** "Press it for me": the person's tap is the yes; the hand taps, then presses the real button. */
+  /** The hand presses the real button (the AI help level allows it here, after the countdown). */
   const pressForMe = () => {
     const el = target.current;
     if (!el || !stepId) return;
@@ -460,6 +499,40 @@ export function GuideOverlay() {
     clearTimeout(pend.current);
     pend.current = setTimeout(() => { if (el.isConnected) el.click(); }, reduced() ? 0 : PACE.pressAfter);
   };
+
+  // How far the walk goes by itself follows AI help: the heat map's gate decides each "yours" step. At "auto" the hand
+  // presses after a short countdown with Stop; otherwise the step is the person's, with a button to switch to Auto
+  // when Auto would allow it. Sealing and sealed or one-person cards always wait for the person.
+  const gateFor = useCallback((lvl: Level): Gate => {
+    const el = target.current;
+    if (!step || step.kind !== "yours" || !el) return "one";
+    if (step.after === "proposals") return gate(lvl, "medium");
+    if (step.after === "moved") return gate(lvl, "low");
+    if (step.after === "items") {
+      const id = el.closest<HTMLElement>("[data-proposal]")?.dataset.proposal;
+      const p = deskRef.current.proposals.find((x) => x.id === id);
+      if (!p) return "one";
+      const m = deskRef.current.meetings.find((x) => x.id === p.meetingId);
+      return gate(lvl, band(approveRisk(p.data, { owner: p.data.owner.name ?? "", due: p.data.due.date ?? "", filled: false, outside: !m || !!m.source })));
+    }
+    return "one";
+  }, [step]);
+  const mayNow = placed && !missing && !waiting && gateFor(level) === "auto";
+  const mayAtAuto = placed && !missing && gateFor("lineup") === "auto";
+  const [stopped, setStopped] = useState<string | null>(null);
+  const [left, setLeft] = useState(0);
+  const autoRun = mayNow && stopped !== stepId && !s.paused;
+  useEffect(() => {
+    if (!autoRun) return;
+    const until = Date.now() + (reduced() ? 1500 : AUTO_MS);
+    const count = () => setLeft(Math.max(0, Math.ceil((until - Date.now()) / 1000)));
+    count();
+    const t = setInterval(count, 250);
+    const go = setTimeout(() => pressForMe(), until - Date.now());
+    return () => { clearInterval(t); clearTimeout(go); };
+    // pressForMe reads the target ref; the countdown restarts only for a new step or a change of level.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoRun, stepId]);
 
   // Autoplay: after the voice finishes (or a reading pause when the voice is off), go to the next step.
   // A "yours" step never moves on by itself, the last step waits for Done so there is time to look around, and Pause
@@ -507,7 +580,7 @@ export function GuideOverlay() {
   return createPortal(
     <>
       {ring && aimed ? (
-        <div aria-hidden data-testid="guide-ring" data-marked={marked ? step.mark : undefined} className="pointer-events-none fixed z-[95] rounded-xl border-2 border-laurel motion-safe:transition-all motion-safe:duration-500" style={ring}>
+        <div aria-hidden data-testid="guide-ring" data-marked={marked ? step.mark : undefined} className="pointer-events-none fixed z-[95] rounded-xl border-[3px] border-[#D9A11E] shadow-[0_0_0_4px_rgb(217_161_30/0.28),0_0_18px_rgb(217_161_30/0.45)] motion-safe:transition-all motion-safe:duration-500" style={ring}>
           {marked ? <span key={stepId} className="guide-flash absolute inset-0 rounded-[10px] bg-laurel-soft" /> : null}
           {marked ? <span className="absolute -top-3.5 left-2 rounded-[2px] border border-laurel bg-laurel-soft px-1.5 text-xs font-semibold leading-5 text-laurel-ink">{g.marks[step.mark!]}</span> : null}
         </div>
@@ -515,25 +588,33 @@ export function GuideOverlay() {
       {hand && aimed ? (
         <div aria-hidden data-testid="guide-hand" className="pointer-events-none fixed z-[97] motion-safe:transition-[left,top] motion-safe:duration-700 motion-safe:ease-[cubic-bezier(.2,.8,.2,1)]"
           style={{ left: hand.x - HAND * 0.36, top: hand.y - HAND * 0.08 }}>
-          {tap ? <span key={tap} className="guide-tap absolute left-[calc(36%-14px)] top-[calc(8%-14px)] size-7 rounded-full border-2 border-laurel" /> : null}
-          <span key={`h${tap}`} className="guide-hand block text-ink"><Pointer size={HAND} strokeWidth={1.6} fill="var(--raised)" /></span>
+          {tap ? <span key={tap} className="guide-tap absolute left-[calc(36%-18px)] top-[calc(8%-18px)] size-9 rounded-full border-2 border-laurel" /> : null}
+          <span key={`h${tap}`} className="guide-hand block"><SprigHand size={HAND} /></span>
         </div>
       ) : null}
-      <Presenter ref={card} labelledBy="guide-title" testId="guide-card" z={96} talking={s.talking} stepKey={stepId ?? ""}
+      <Presenter ref={card} labelledBy="guide-title" testId="guide-card" z={96} talking={s.talking} stepKey={stepId ?? ""} seeThrough={seeThrough}
         style={cardPos && placed ? cardPos : { left: 12, bottom: 12, visibility: "hidden" }}>
         <p className="flex flex-wrap items-center gap-2 text-[0.8125rem] font-semibold text-muted">
           <span>{taskName}</span><span aria-hidden>{g.sep}</span><span data-testid="guide-step">{g.stepOf(k + 1, steps.length)}</span>
-          {step.kind === "yours" ? <span className="rounded-[2px] border border-laurel bg-laurel-soft px-1.5 text-xs leading-5 text-laurel-ink">{g.yourTurn}</span> : null}
+          {step.kind === "yours" && autoRun ? <span className="rounded-[2px] border border-ai-mark bg-ai px-1.5 text-xs leading-5 text-ai-ink">{g.auto.chip}</span>
+            : step.kind === "yours" ? <span className="rounded-[2px] border border-laurel bg-laurel-soft px-1.5 text-xs leading-5 text-laurel-ink">{g.yourTurn}</span> : null}
           {step.kind === "do" ? <span className="rounded-[2px] border border-ok bg-ok-soft px-1.5 text-xs leading-5 text-ok">{g.didIt}</span> : null}
         </p>
         <p id="guide-title" aria-live="polite" className="mt-1.5 text-[1rem] leading-relaxed text-ink">{step.say}</p>
         {missing ? <p className="mt-2 text-sm text-muted">{g.missing}</p> : null}
         {waiting ? <p role="status" className="mt-2 rounded-lg border border-laurel/40 bg-laurel-soft px-3 py-2 text-sm text-ink">{g.working}</p> : null}
         {step.kind === "yours" && step.offer && !missing && !waiting ? (
-          <div className="mt-3">
-            <Button variant="primary" icon={Hand} data-guide-offer onClick={pressForMe} title={g.offerHint}>{g.offer}</Button>
-            <p className="mt-1.5 text-xs text-muted">{g.offerHint}</p>
-          </div>
+          autoRun ? (
+            <div data-guide-auto className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-ai-mark bg-ai px-3 py-2">
+              <span className="min-w-0 flex-1 text-sm text-ai-ink">{g.auto.doing(left)}</span>
+              <Button size="sm" onClick={() => setStopped(stepId)}>{g.auto.stop}</Button>
+            </div>
+          ) : (
+            <div data-guide-yours className="mt-3">
+              <p className="text-sm text-ink-body">{mayAtAuto ? g.auto.yours(levelName) : g.auto.always}</p>
+              {mayAtAuto && level !== "lineup" ? <Button size="sm" icon={Hand} className="mt-2" data-guide-auto-switch onClick={() => { setStopped(null); setLevel("lineup"); }}>{g.auto.switch}</Button> : null}
+            </div>
+          )
         ) : null}
         {s.note && k === 0 ? <p className="mt-2 text-sm text-ink-body">{s.note}</p> : null}
         <ol aria-label={g.progress} className="mt-3 flex gap-1.5">

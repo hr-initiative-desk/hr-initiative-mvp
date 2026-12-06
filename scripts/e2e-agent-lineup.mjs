@@ -22,8 +22,8 @@ async function run(browser, width) {
   // Line up first, before its hold lands the demo's proposals and changes what the planner picks.
   await page.locator('[data-agentic="lineup"]:visible').first().click();
   await runGoal(page);
-  const plan = page.locator("[data-testid=agent-run]", { hasText: /Line up applied/ });
-  await plan.getByText(/Line up applied \d+ steps? by itself/).waitFor({ timeout: 15_000 }).then(() => check(`${tag}: at Line up the steps apply by themselves and it says so`, true)).catch(() => check(`${tag}: at Line up the steps apply by themselves and it says so`, false));
+  const plan = page.locator("[data-testid=agent-run]", { hasText: /Auto applied/ });
+  await plan.getByText(/Auto applied \d+ steps? by itself/).waitFor({ timeout: 15_000 }).then(() => check(`${tag}: at Line up the steps apply by themselves and it says so`, true)).catch(() => check(`${tag}: at Line up the steps apply by themselves and it says so`, false));
   const done = await plan.locator("[data-testid=agent-action]").getByText(/^Done$/).count();
   check(`${tag}: each applied step shows Done`, done >= 1, `${done}`);
   const opens = await plan.locator("[data-testid=agent-action]").getByRole("button", { name: /^Approve the step/ }).count();
@@ -38,7 +38,7 @@ async function run(browser, width) {
   await runGoal(page);
   await page.waitForFunction((n) => document.querySelectorAll("[data-testid=agent-run]").length > n, before, { timeout: 90_000 }).catch(() => {});
   await page.waitForTimeout(800);
-  check(`${tag}: at Fill in nothing applies by itself`, (await page.getByText(/Line up applied/).count()) === 0 || (await page.locator("[data-testid=agent-run]").count()) > before && (await page.locator("[data-testid=agent-run]", { hasText: /Line up applied/ }).count()) === 1);
+  check(`${tag}: at Fill in nothing applies by itself`, (await page.getByText(/Auto applied/).count()) === 0 || (await page.locator("[data-testid=agent-run]").count()) > before && (await page.locator("[data-testid=agent-run]", { hasText: /Auto applied/ }).count()) === 1);
   check(`${tag}: no page errors`, errors.length === 0, errors[0]);
   await page.close();
 }

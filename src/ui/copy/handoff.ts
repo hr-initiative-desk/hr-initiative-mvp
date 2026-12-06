@@ -24,7 +24,7 @@ export const handoff = {
   dismiss: "Not now",
   privacy: "New project names are generic on purpose: everyone on the desk sees project names.",
 
-  // The Line up run
+  // The Auto run
   runTitle: "Lining up your meeting",
   runDone: (n: number) => (n === 1 ? "1 card is waiting in Needs your yes, marked New." : `${n} cards are waiting in Needs your yes, marked New.`),
   runNone: "The desk read the notes and found nothing to add.",
@@ -35,7 +35,7 @@ export const handoff = {
   stillApprove: "Routine cards go on the board after a short hold you can stop. Sealed, one person and flagged cards wait for you.",
 
   // Room hint beside Send
-  roomHint: { suggest: "The desk opens Intake on your notes.", fill: "The desk opens Intake on your notes and fills a project and title.", lineup: "Line up is on: the desk opens Intake, reads the notes and lines up the cards for your yes." },
+  roomHint: { suggest: "The desk opens Intake on your notes.", fill: "The desk opens Intake on your notes and fills a project and title.", lineup: "Auto is on: the desk opens Intake, reads the notes and lines up the cards for your yes." },
 
   // Needs your yes
   newTag: "New",

@@ -52,4 +52,17 @@ describe("fitRing", () => {
     const r = { left: 10, top: 10, width: 370, height: 700 };
     expect(fitRing(r, 260, 1280, 800)).toBe(r);
   });
+  it("on a phone, a tall panel low on the screen at the end of the page gets its top ringed and the card docked below", () => {
+    const low = { left: 10, top: 297, width: 370, height: 464 };
+    const ring = fitRing(low, 385, 390, 844);
+    const s = placeCard(ring, 366, 385, 390, 844);
+    expect(ring.top).toBe(297);
+    expect(ring.height).toBeGreaterThanOrEqual(48);
+    expect(covers(card(s, 366, 385), ring)).toBe(false);
+  });
+
+  it("leaves a panel that starts below the top dock whole", () => {
+    const r = { left: 10, top: 500, width: 370, height: 300 };
+    expect(fitRing(r, 260, 390, 844)).toBe(r);
+  });
 });

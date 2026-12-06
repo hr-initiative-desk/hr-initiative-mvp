@@ -3,24 +3,46 @@ import { TOUR_STEPS } from "./steps";
 import { copy } from "@/ui/copy";
 import { speakable } from "@/lib/voice/script";
 
+const keys = (kind: "quick" | "full") => TOUR_STEPS[kind].map((s) => s.key);
+
 describe("the tour with Sprig", () => {
-  it("has fifteen stops, each with its own words and a known page", () => {
-    expect(TOUR_STEPS).toHaveLength(15);
-    expect(new Set(TOUR_STEPS.map((s) => s.key)).size).toBe(15);
-    for (const s of TOUR_STEPS) {
-      const words = copy.tour.steps[s.key as keyof typeof copy.tour.steps];
-      expect(words, s.key).toBeTruthy();
-      expect(words.h.length).toBeGreaterThan(3);
-      expect(words.b.length).toBeGreaterThan(20);
-      expect(["/", "/intake", "/work", "/people"]).toContain(s.path);
+  it("comes in two lengths: a quick tour of five stops and a full walkthrough of eight", () => {
+    expect(TOUR_STEPS.quick).toHaveLength(5);
+    expect(TOUR_STEPS.full).toHaveLength(8);
+    for (const kind of ["quick", "full"] as const) {
+      expect(new Set(keys(kind)).size).toBe(TOUR_STEPS[kind].length);
+      for (const s of TOUR_STEPS[kind]) {
+        const words = copy.tour.steps[s.key as keyof typeof copy.tour.steps];
+        expect(words, s.key).toBeTruthy();
+        expect(words.h.length).toBeGreaterThan(3);
+        expect(words.b.length).toBeGreaterThan(20);
+        expect([null, "/", "/intake", "/work", "/people"]).toContain(s.path);
+      }
     }
   });
 
-  it("shows Pop out Sprig early (within the first four stops), pointing at the header button", () => {
-    const i = TOUR_STEPS.findIndex((s) => s.key === "popout");
+  it("the quick tour hits the big ideas: say yes, the sealed secret, the dial, Sprig daily", () => {
+    expect(keys("quick")).toEqual(["hi", "yes", "sealed", "dial", "daily"]);
+    expect(copy.tour.steps.sealed.b).toMatch(/secret/);
+    expect(copy.tour.steps.hi.b.toLowerCase()).toMatch(/five/);
+  });
+
+  it("flows forward: once the tour leaves a page it never comes back to it", () => {
+    for (const kind of ["quick", "full"] as const) {
+      const seen: string[] = [];
+      for (const s of TOUR_STEPS[kind]) {
+        if (!s.path || seen.at(-1) === s.path) continue;
+        expect(seen, `${kind}: ${s.key}`).not.toContain(s.path);
+        seen.push(s.path);
+      }
+    }
+  });
+
+  it("shows Pop out Sprig early in the full walkthrough (within the first four stops), pointing at the header button", () => {
+    const i = keys("full").indexOf("popout");
     expect(i).toBeGreaterThanOrEqual(0);
     expect(i).toBeLessThan(4);
-    expect(TOUR_STEPS[i].target).toBe('[data-tour="sprig-pop"]');
+    expect(TOUR_STEPS.full[i].target).toBe('[data-tour="sprig-pop"]');
     const b = copy.tour.steps.popout.b.toLowerCase();
     expect(b).toMatch(/float over your other windows/);
     expect(b).toMatch(/counts/);
@@ -29,12 +51,16 @@ describe("the tour with Sprig", () => {
     expect(b).toMatch(/live room/);
   });
 
-  it("ends by pointing at the AI help dial (manual is Suggest) and then at Sprig daily", () => {
-    const [dial, daily] = TOUR_STEPS.slice(-2);
-    expect(dial.target).toBe('[data-guide="agentic"]');
+  it("both end by pointing at the AI help dial (manual is Suggest) and then at Sprig daily, from whatever page they are on", () => {
+    for (const kind of ["quick", "full"] as const) {
+      const [dial, daily] = TOUR_STEPS[kind].slice(-2);
+      expect(dial.target).toBe('[data-guide="agentic"]');
+      expect(daily.target).toBe("[data-guide-switch]");
+      expect(dial.path).toBeNull();
+      expect(daily.path).toBeNull();
+    }
     expect(copy.tour.steps.dial.b).toMatch(/Suggest/);
-    expect(daily.target).toBe("[data-guide-switch]");
-    expect(copy.tour.steps.daily.b.toLowerCase()).toMatch(/you always give the yes/);
+    expect(copy.tour.steps.daily.b.toLowerCase()).toMatch(/always wait for you/);
   });
 
   it("every spoken line passes the voice net", () => {
@@ -46,6 +72,6 @@ describe("the tour with Sprig", () => {
     expect(all).not.toMatch(/\b(score|scores|rank|ranks|performance rating)\b/);
     expect(all).not.toMatch(/granola|tactiq|openai|claude|elevenlabs/);
     expect(all).toMatch(/never a rating/);
-    expect(copy.tour.steps.ask.b.toLowerCase()).toMatch(/never reads sealed/);
+    expect(copy.tour.steps.sealed.b.toLowerCase()).toMatch(/i stay out of it/);
   });
 });
