@@ -3,6 +3,7 @@
 // Bounded: at most MAX_TURNS model calls, one timeout per call, and the output passes Finish (Zod) and checkFinish before it is shown.
 import "server-only";
 import { recordAnthropic, recordOpenAi } from "@/lib/ai/meter";
+import { effortFor, modelFor } from "@/lib/ai/models";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
@@ -21,7 +22,8 @@ export function shownArgs(a: unknown): Record<string, unknown> {
 }
 export type AgentResult = { ok: true; by: Reader; steps: Step[]; finish: Finish; dropped: number };
 
-export const AGENT_MODEL = "claude-sonnet-5-5";
+/** Sonnet by default; AI_MODEL_AGENT overrides it (see @/lib/ai/models). */
+export const AGENT_MODEL = () => modelFor("agent");
 const MAX_TURNS = 6;
 /** The whole run, every model call included. After this the built-in planner answers. */
 export const RUN_BUDGET_MS = 45_000;
@@ -48,8 +50,8 @@ async function claudeLoop(goal: string, board: AgentCard[], today: string, steps
     // prompt steers: on the last turn a system message (after the tool results, as the API requires) says to call finish.
     const last = turn === MAX_TURNS - 1;
     const sent: Anthropic.MessageParam[] = last ? [...messages, { role: "system", content: "This is the last step. Call finish now with what you have." } as unknown as Anthropic.MessageParam] : messages;
-    const res = await client.messages.create({ model: AGENT_MODEL, max_tokens: 8000, system, tools, tool_choice: { type: "auto" }, output_config: { effort: "low" }, messages: sent }, { timeout: left(deadline), maxRetries: 0 });
-    recordAnthropic(res.model ?? AGENT_MODEL, res.usage);
+    const res = await client.messages.create({ model: AGENT_MODEL(), max_tokens: 8000, system, tools, tool_choice: { type: "auto" }, output_config: { effort: effortFor("agent") }, messages: sent }, { timeout: left(deadline), maxRetries: 0 });
+    recordAnthropic(res.model ?? AGENT_MODEL(), res.usage);
     if (res.stop_reason === "refusal") return null;
     const uses = res.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
     if (!uses.length) {

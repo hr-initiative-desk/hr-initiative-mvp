@@ -391,3 +391,10 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - At Line up the desk agent's moves and links on shared cards apply by themselves when the plan arrives (heat map `agentStep`: one card, one-click undo, low). The plan says "Line up applied N steps by itself", each step shows Done, and Undo all puts every card back as new history events. Opening a card and every draft still wait for a person. Suggest and Fill in are unchanged.
 - The Claude agent loop no longer sends a forced `tool_choice`, which Claude Sonnet 5.5 rejects with a 400 (so every Claude run fell back to the built-in planner). It uses `auto`, low effort, a nudge when a turn has no tool call, and a last-turn system message to call finish.
 - New check: `npm run e2e:agent-lineup`.
+
+## Cheaper AI models per feature (2026-12-06)
+- One place sets the model and effort for each AI feature: `src/lib/ai/models.ts`. Server overrides `AI_MODEL_EXTRACT`, `AI_MODEL_AGENT`, `AI_MODEL_FOLLOWUP`, `AI_MODEL_DOCUMENT`, `AI_MODEL_POLISH` (Claude ids only).
+- Follow-up drafts, documents and Tidy with AI move from Sonnet 5.5 (effort high by default) to Haiku 5.5 at low effort. The agent stays on Sonnet 5.5 at low effort. Reading notes stays on Opus 5.5 until a paid eval on a cheaper model passes the safety bar.
+- The refusal fallback beta is sent only to models that support it (not Haiku).
+- Price list adds Sonnet 4.6, Haiku 4.5 and OpenAI Sol, Terra and Luna. The guest sample month uses the real defaults.
+- Audit, cost table and the eval commands for the next step: `docs/AI_MODELS.md`.

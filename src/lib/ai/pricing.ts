@@ -1,6 +1,8 @@
 // List prices per million tokens, used to turn the AI log's token counts into an estimated cost.
 // Source: the vendors' published API price lists, checked 2026-12-06. Update the date and the numbers together.
 // These are estimates: cache writes are priced as plain input, and a model not listed here is counted in tokens but not priced.
+// Haiku 5.5 is listed at its up to 100K token prompt price ($0.50 / $2.50 beyond); every prompt on this desk is far below that.
+// OpenAI rows are its standard tier, for the OPENAI_MODEL reader. Ids match by prefix, so gpt-6.2-sol-2026-11-01 prices as gpt-6.2-sol.
 
 export const PRICES_CHECKED = "2026-12-06";
 
@@ -13,6 +15,11 @@ export const PRICES: Record<string, Price> = {
   "claude-opus-5": { label: "Claude Opus 5", vendor: "Anthropic", input: 5, output: 25, cached: 0.5 },
   "claude-sonnet-5": { label: "Claude Sonnet 5", vendor: "Anthropic", input: 2, output: 10, cached: 0.2 },
   "claude-opus-4-8": { label: "Claude Opus 4.8", vendor: "Anthropic", input: 5, output: 25, cached: 0.5 },
+  "claude-sonnet-4-6": { label: "Claude Sonnet 4.6", vendor: "Anthropic", input: 3, output: 15, cached: 0.3 },
+  "claude-haiku-4-5": { label: "Claude Haiku 4.5", vendor: "Anthropic", input: 1, output: 5, cached: 0.1 },
+  "gpt-6.2-sol": { label: "GPT-6.2 Sol", vendor: "OpenAI", input: 2, output: 10, cached: 0.1 },
+  "gpt-6.1-terra": { label: "GPT-6.1 Terra", vendor: "OpenAI", input: 0.5, output: 2.5, cached: 0.025 },
+  "gpt-6-luna": { label: "GPT-6 Luna", vendor: "OpenAI", input: 0.05, output: 0.25, cached: 0.005 },
 };
 
 /** The price row for a model id, matching a dated or suffixed id to its base (claude-sonnet-5-5-x reads as claude-sonnet-5-5). */
