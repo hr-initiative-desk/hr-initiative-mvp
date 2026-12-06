@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:local": "node scripts/dev.mjs local",
+    "dev:cloud": "node scripts/dev.mjs cloud",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

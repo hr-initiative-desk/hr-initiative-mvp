@@ -16,6 +16,7 @@ import type { LucideIcon } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { CompanyAsk } from "@/components/desk/Company";
 import AuthControls from "@/components/AuthControls";
+import CompanySwitcher from "@/components/company/CompanySwitcher";
 import { RailProjects } from "@/components/desk/Projects";
 import { DocumentStudio } from "@/components/desk/Documents";
 import ItemDrawer from "@/components/desk/ItemDrawer";
@@ -189,6 +190,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <p className="font-display text-lg font-bold leading-tight tracking-[0.01em] text-[#D9B45E]">{copy.appName}</p>
             {who ? <p className="mt-1 text-[0.8125rem] font-medium text-on-rail-muted">{who}</p> : null}
           </div>
+          <CompanySwitcher />
           <A11yMenu />
           <button onClick={openPalette} title={palette.open} aria-keyshortcuts="Control+K Meta+K" className="flex min-h-[38px] w-full cursor-pointer items-center gap-2.5 rounded-lg border border-[#2E3239] px-2.5 text-sm text-on-rail-muted transition-colors duration-150 hover:bg-rail-hover hover:text-on-rail active:bg-rail-sel">
             <Search size={16} aria-hidden />{palette.railButton}<kbd aria-hidden className="ml-auto rounded border border-[#3A3D44] px-1.5 font-sans text-xs">{palette.railKey}</kbd>
@@ -227,6 +229,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
               {backendMode ? <AuthControls /> : null}
             </div>
           </div>
+          <div className="mt-2"><CompanySwitcher compact /></div>
           <div className="mt-2">{nav(true)}</div>
           <div className="mt-2 flex flex-wrap items-center justify-end gap-x-4 gap-y-2"><OfflinePill compact /><AgenticDial compact /><GuideSwitch /><PopOutSprigButton /></div>
           {guest ? (

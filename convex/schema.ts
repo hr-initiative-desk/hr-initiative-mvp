@@ -9,6 +9,10 @@ export default defineSchema({
   accountMembers: defineTable({ accountId: v.id("accounts"), userId: v.string(), role: v.union(v.literal("owner"), v.literal("admin"), v.literal("member")) })
     .index("by_account_user", ["accountId", "userId"])
     .index("by_user", ["userId"]),
+  // F1 part 2: single-use join links for one desk of a company. Only the token's SHA-256 is stored. Never an email or a name.
+  accountInvites: defineTable({ accountId: v.id("accounts"), deskId: v.id("workspaces"), role: v.union(v.literal("member"), v.literal("admin")), tokenHash: v.string(), createdBy: v.string(), createdAt: v.number(), expiresAt: v.number(), usedBy: v.optional(v.string()), usedAt: v.optional(v.number()), revokedAt: v.optional(v.number()) })
+    .index("by_hash", ["tokenHash"])
+    .index("by_account", ["accountId"]),
   // `chosen`: the person set this name themself in Settings (desk:setMyName), so a later sign-in never puts the provider's name back.
   users: defineTable({ subject: v.string(), name: v.string(), chosen: v.optional(v.boolean()) }).index("by_subject", ["subject"]),
   workspaces: defineTable({ name: v.string(), ownerId: v.string(), demo: v.optional(v.boolean()), archivedAt: v.optional(v.string()), replacedBy: v.optional(v.id("workspaces")), generation: v.optional(v.number()), areas: v.optional(v.array(v.string())),
