@@ -177,8 +177,9 @@ export async function syncDueDates(cards: SyncCard[], origin: string): Promise<S
   return { ok: true, added, removed, failed };
 }
 
-/** uid: optional and stable per thing (a scheduled room); the same uid updates one event instead of adding another. */
-export type NewEvent = { title: string; start: string; end?: string; description?: string; url?: string; uid?: string };
+export type NewEvent = { title: string; start: string; end?: string; description?: string; url?: string;
+  /** A stable key (for example the room's uid). With it, pressing add twice updates one event instead of making two. */
+  uid?: string };
 
 /** One timed event on the person's own calendar (the live room thread schedules rooms with this). Null when off or not connected. */
 export async function createCalendarEvent(e: NewEvent): Promise<{ id: string; htmlLink: string } | null> {
@@ -189,19 +190,25 @@ export async function createCalendarEvent(e: NewEvent): Promise<{ id: string; ht
   if (Number.isNaN(s.getTime())) return null;
   const en = e.end ? new Date(e.end) : new Date(s.getTime() + 30 * 60_000);
   const url = e.url && /^https:\/\//.test(e.url) ? e.url : undefined;
+  // The link goes on the event once: skip it in the text when the description already carries it.
+  const text = [e.description, url && !e.description?.includes(url) ? url : undefined].filter(Boolean).join("\n\n").slice(0, 2000);
   const body = {
-    summary: e.title.slice(0, 200), description: [e.description, url && !(e.description ?? "").includes(url) ? url : ""].filter(Boolean).join("\n\n").slice(0, 2000),
+    summary: e.title.slice(0, 200), description: text,
     start: { dateTime: s.toISOString() }, end: { dateTime: (en > s ? en : new Date(s.getTime() + 30 * 60_000)).toISOString() },
     ...(url ? { source: { title: "HR Initiative Desk", url } } : {}),
     extendedProperties: { private: { [TAG]: "room" } }, status: "confirmed",
   };
   let res: Response;
   if (e.uid) {
-    // Same uid, same event: update it (bringing back one the person deleted), or create it with that id the first time.
-    const id = await googleEventId(`room:${e.uid}`);
+    // Same key, same event: update it, and create it with that id the first time (404).
+    const id = await googleEventId(`room:${await currentOwner()}:${e.uid}`);
     res = await call(token, `${API}/${id}`, { method: "PUT", body: JSON.stringify(body) });
     if (res.status === 404) res = await call(token, API, { method: "POST", body: JSON.stringify({ ...body, id }) });
-  } else res = await call(token, API, { method: "POST", body: JSON.stringify(body) });
+    // Two presses at once can both miss on the PUT; the second create then answers 409, so update once more.
+    if (res.status === 409) res = await call(token, `${API}/${id}`, { method: "PUT", body: JSON.stringify(body) });
+  } else {
+    res = await call(token, API, { method: "POST", body: JSON.stringify(body) });
+  }
   if (!res.ok) return null;
   const j = (await res.json()) as { id: string; htmlLink: string };
   return { id: j.id, htmlLink: j.htmlLink };
