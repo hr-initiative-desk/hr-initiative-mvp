@@ -1,4 +1,4 @@
-version: product-v2.16 (2026-12-06)
+version: product-v2.17 (2026-12-06)
 
 The product brief for HR Initiative Desk, written as a prompt for Claude Code and for teammates. Part 1 is the current brief and changes as the product changes. Part 2 is the original kickoff prompt, trimmed to the product ask (personal framing removed). Keep both in step with `docs/PLAN.md` and `docs/DECISIONS.md`.
 
