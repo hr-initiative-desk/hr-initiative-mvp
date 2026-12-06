@@ -12,11 +12,11 @@ Pick the path that matches the window you will show.
 1. Open a private window at 1440 x 900, light mode.
 2. Go to `/?demo=1`. The demo desk loads with 4 projects, cards on the board, proposals waiting and two sealed ones. Dates are set from today: two cards due within three days, nothing late.
 3. If the desk looks used from an earlier take: Settings, Demo desk, Reset demo, then Load the demo desk.
-4. If sample meetings were read in an earlier take: Intake, Meeting sources, Clear N from sources, Yes, reject them. Then Disconnect on Granola.
+4. If sample meetings were read in an earlier take: Intake, Meeting sources, Reject N proposals from meetings, Yes, reject them. Then Disconnect on Granola.
 5. Set AI help to Suggest or Fill in, so the switch to Auto happens on camera. Sprig daily on, Viewing as You. Leave Sprig's top card on Today as the opening shot.
 
 **Signed in (only if you must show the shared team desk).** Your real meetings are connected here, so clear old proposals first. New meeting titles can still appear in the pick list.
-1. Intake, Meeting sources: press Clear N from sources, then Yes, reject them. Leave Granola and Tactiq live with Auto-read off: new meetings only appear under New from your sources, and nothing is read until you pick it.
+1. Intake, Meeting sources: press Reject N proposals from meetings, then Yes, reject them. Leave Granola and Tactiq live with Auto-read off: new meetings only appear under New from your sources, and nothing is read until you pick it.
 2. Settings, Demo desk: Reset demo, then Archive and reset. Nothing is deleted; the old desk is archived and the fresh one loads the light demo.
 3. Settings, Demo desk: Load the demo desk.
 4. Check the rail says Viewing as: You.

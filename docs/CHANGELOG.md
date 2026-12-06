@@ -565,3 +565,7 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Options, kept in this browser per person: sync automatically, all open cards or only mine, Google reminder (day before 9 AM, two days before 9 AM, none). Changing an option resyncs once.
 - `GET /api/calendar/google?health=1` reads Google live and writes nothing. One sync at a time per tab. Sealed cards are still never sent.
 - Check: `node scripts/e2e-gcal-health.mjs <url>` (Google stubbed).
+
+## Clear from sources, explained (2026-12-06)
+- The Intake button "Clear N from sources" is now "Reject N proposals from meetings", with a "?" helper tip beside it: it rejects every open proposal a meeting source brought in, nothing is deleted, approved cards stay, Undo on the following note brings them back, and Not now is the way to set meetings aside unread.
+- Its confirm no longer names vendors. Demo script and undo audit use the new label.

@@ -2,7 +2,7 @@
 // full guide on /guides. Kept apart from copy.ts so parallel PRs do not collide on one file.
 // Every `guide` is an article id in src/ui/copy/guides.ts (a unit test checks they exist).
 
-export type TipKey = "aiHelp" | "sprigDaily" | "sprigApp" | "sealed" | "resetDemo" | "models" | "needsYes" | "followups" | "documents";
+export type TipKey = "aiHelp" | "sprigDaily" | "sprigApp" | "sealed" | "resetDemo" | "models" | "needsYes" | "followups" | "documents" | "clearSourced";
 export type Tip = { title: string; body: string; steps: readonly string[]; guide: string };
 
 export const helpTips = {
@@ -106,6 +106,17 @@ export const helpTips = {
         "Fill what is left, then approve it. Nothing is final until you do.",
       ],
       guide: "documents",
+    },
+    clearSourced: {
+      title: "Reject proposals from meetings",
+      body: "Rejects every open proposal your meeting sources brought in, in one go. Nothing is deleted.",
+      steps: [
+        "A proposal is a to-do the desk read from a synced meeting. It waits in Needs your yes.",
+        "Press the button, then Yes, reject them. Approved cards on the board stay.",
+        "Changed your mind? Press Undo right away on the note that follows and they come back.",
+        "To set meetings aside before they are read, tick them and press Not now instead.",
+      ],
+      guide: "meeting-sources",
     },
   } satisfies Record<TipKey, Tip>,
 } as const;
