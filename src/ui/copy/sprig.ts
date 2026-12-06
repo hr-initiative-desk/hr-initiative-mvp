@@ -34,11 +34,13 @@ export const sprig = {
     ask: "At this AI help level Sprig waits for your tap.",
     no: "Sprig never does this one.",
   } satisfies Record<Verdict, string>,
-  rule: "Sprig never approves cards, never opens private cards and never judges a person.",
+  rule: "Sprig never approves a card on its own here, never opens private cards and never judges a person. At Auto, Intake lands complete, safe cards after a hold you can stop.",
   // One line per suggestion. Counts only.
   line: {
     readNotes: "You have notes in the box. I can read them into proposed to-dos.",
-    approve: (n: number) => `${n} ${n === 1 ? "proposal waits" : "proposals wait"} for your yes. I can walk you to it.`,
+    approve: (n: number, auto = false) => auto
+      ? `${n} ${n === 1 ? "proposal is" : "proposals are"} on Intake. At Auto the complete, safe ones land after a hold you can stop; the rest wait for your yes. I can walk you there.`
+      : `${n} ${n === 1 ? "proposal waits" : "proposals wait"} for your yes. I can walk you to it.`,
     walkDay: (n: number) => `${n === 1 ? "1 thing matters" : `${n} things matter`} most today. I can walk you through them.`,
     late: (n: number) => `${cards(n)} ${n === 1 ? "is" : "are"} past due. I can pull ${n === 1 ? "it" : "them"} up.`,
     fillDates: (n: number) => `${cards(n)} ${n === 1 ? "has" : "have"} no date, and the project goal gives one. I can set ${n === 1 ? "it" : "them"}, with Undo.`,
@@ -68,6 +70,7 @@ export const sprig = {
   did: {
     fillDates: (n: number) => `I set dates on ${cards(n)}. Undo is at the bottom of the screen.`,
     readNotes: "I read your notes. The proposed to-dos are on Intake, waiting for your yes.",
+    readNotesAuto: "I read your notes. At Auto the complete, safe to-dos land on the board after a hold you can stop; the rest wait on Intake for your yes.",
     readFailed: "I could not read the notes this time. Try Read on the Intake page.",
     stopped: "Okay, I stopped. Nothing changed.",
   },

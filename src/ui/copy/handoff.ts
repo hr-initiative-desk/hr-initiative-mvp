@@ -35,7 +35,7 @@ export const handoff = {
   stillApprove: "Routine cards go on the board after a short hold you can stop. Sealed, one person and flagged cards wait for you.",
 
   // Room hint beside Send
-  roomHint: { suggest: "The desk opens Intake on your notes.", fill: "The desk opens Intake on your notes and fills a project and title.", lineup: "Auto is on: the desk opens Intake, reads the notes and lines up the cards for your yes." },
+  roomHint: { suggest: "The desk opens Intake on your notes.", fill: "The desk opens Intake on your notes and fills a project and title.", lineup: "Auto is on: the desk opens Intake and reads the notes. Complete, safe cards land on the board after a hold you can stop; the rest wait for your yes." },
 
   // Needs your yes
   newTag: "New",

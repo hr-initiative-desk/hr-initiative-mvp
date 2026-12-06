@@ -1,6 +1,6 @@
 # Approval heat map: what waits for a person, by risk
 
-Decided by Mo on 2026-12-06 (D-006). Replaces the blanket rule "a person approves every card". Code: `src/lib/agentic/risk.ts` (tests in `risk.test.ts`). The AI help dial at the top of the desk (Suggest, Fill in, Line up) picks how much routine work the desk does by itself; the heat map decides what is routine.
+Decided by Mo on 2026-12-06 (D-006). Replaces the blanket rule "a person approves every card". Code: `src/lib/agentic/risk.ts` (tests in `risk.test.ts`). The AI help dial at the top of the desk (Suggest, Fill in, Auto; Auto was called Line up until 2026-12-06, and is still stored as `lineup`) picks how much routine work the desk does by itself; the heat map decides what is routine.
 
 ## The three axes
 
@@ -26,7 +26,7 @@ Plus two kinds of doubt:
 
 ## What each AI help level does
 
-| Band | Suggest | Fill in | Line up |
+| Band | Suggest | Fill in | Auto |
 |---|---|---|---|
 | Minimal | one press | **by itself** | **by itself** |
 | Low | one press | one press | **by itself** |
@@ -34,18 +34,18 @@ Plus two kinds of doubt:
 | High | a person, one at a time | a person, one at a time | a person, one at a time |
 | Critical | a person, one at a time | a person, one at a time | a person, one at a time |
 
-"By itself" always means shown first and stoppable. Fills carry an AI filled mark and an Undo. Line up turns the dial red with "AI can make mistakes" beside it. At Line up, complete safe cards wait 8 seconds in a bar that says how many and has a Stop button; stopped cards stay in the Ready list for one press; otherwise they land and the desk says how many it put on the board. Moving the dial off Line up cancels the hold. A card on the board cannot be un-approved yet (only its edits undo), which is why the hold comes before the approval, not after. Critical never runs by itself at any level, in code as well as here (`gate()` checks it before the level).
+"By itself" always means shown first and stoppable. Fills carry an AI filled mark and an Undo. Auto turns the dial red with "AI can make mistakes" beside it. At Auto, complete safe cards wait 8 seconds in a bar that says how many and has a Stop button; stopped cards stay in the Ready list for one press; otherwise they land and the desk says how many it put on the board. Moving the dial off Auto cancels the hold. A card on the board cannot be un-approved yet (only its edits undo), which is why the hold comes before the approval, not after. Critical never runs by itself at any level, in code as well as here (`gate()` checks it before the level).
 
 ## The desk's actions on the map
 
 | Action | Reach | Rev. | Sens. | Band | Wired |
 |---|---|---|---|---|---|
-| Fill a blank owner or date on a proposal | 0 | 1 | 1 | Minimal | Yes (Fill in, Line up) |
+| Fill a blank owner or date on a proposal | 0 | 1 | 1 | Minimal | Yes (Fill in, Auto) |
 | Draft a follow-up nudge (nothing sends) | 0 | 1 | 1 | Minimal | Drafts already appear by themselves |
-| Approve a card the notes stated in full | 1 | 1 | 1 | Low | Yes: by itself at Line up |
-| Approve a card the desk filled | 1 | 1 | 1 + guess | Medium | Yes: by itself at Line up |
+| Approve a card the notes stated in full | 1 | 1 | 1 | Low | Yes: by itself at Auto |
+| Approve a card the desk filled | 1 | 1 | 1 + guess | Medium | Yes: by itself at Auto |
 | Approve a flagged, ambiguous or blank card, or one from another app | 1 | 1 | 1 + doubt | High | One at a time |
-| Desk agent step: move one shared card or link what it waits on | 1 | 1 | 1 | Low | Yes: by itself at Line up, with Undo all under the plan (opening a card stays a press) |
+| Desk agent step: move one shared card or link what it waits on | 1 | 1 | 1 | Low | Yes: by itself at Auto, with Undo all under the plan (opening a card stays a press) |
 | Approve many cards at once | 2 | 1 | 1 | Medium | A person's press, as before |
 | Approve a card about one person | 1 | 1 | 2 | High | One at a time, as before |
 | Approve a follow-up draft (lines it up for the owner; nothing sends) | 1 | 1 | 1 | Low | Yes: by itself at Auto after the 8 second hold with Stop; Approve all is one press at Suggest and Fill in |
@@ -62,7 +62,7 @@ Plus two kinds of doubt:
 - Another app can only propose. Its proposals count as doubt (high), so they never land by themselves.
 
 ## Not built yet
-- Un-approve: return a card from the board to Needs your yes. Until then the hold with Stop is the undo for Line up.
-- Line up runs while the Intake page is open; the server does not check the level (an automatic approval and a press look the same in the history).
-- A per-card "Added by Line up" mark in the history (today the toast says how many; the history shows the person who set the level).
+- Un-approve: return a card from the board to Needs your yes. Until then the hold with Stop is the undo for Auto.
+- Auto runs while the Intake page is open; the server does not check the level (an automatic approval and a press look the same in the history).
+- A per-card "Added by Auto" mark in the history (today the toast says how many; the history shows the person who set the level).
 - A Settings page for the level and a plain-words guide to this map (Mo parked the guidelines and FAQ page until near the end).

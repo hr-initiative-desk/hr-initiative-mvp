@@ -46,12 +46,12 @@ const d = guide.day;
 /** The walk through today's list (or one row of it, when `one`). Every step names its page; cards are found by id. */
 export function daySteps(picks: DayPick[], one = false): GuideStep[] {
   const hello = !picks.length ? d.clear : one ? d.helloOne : d.hello(picks.length);
-  const steps: GuideStep[] = [{ key: "hello", path: "/", target: '[aria-labelledby="yours-title"]', fallback: '[aria-labelledby="ask-title"]', say: hello, kind: "show" }];
+  const steps: GuideStep[] = [{ key: "hello", path: "/", target: '[aria-labelledby="yours-title"]', fallback: '[aria-labelledby="ask-title"]', say: hello, sayAuto: picks.length ? `${hello} ${d.helloAuto}` : undefined, kind: "show" }];
   picks.forEach((p, n) => {
     const k = `${n}`;
     if (p.kind === "yes") {
       steps.push({ key: `${k}-yes`, path: "/intake", target: '[data-guide="proposal"]', fallback: '[aria-labelledby="needs-yes-title"]', say: d.yes.look(p.n), kind: "show" });
-      steps.push({ key: `${k}-approve`, path: "/intake", target: '[data-guide="approve"]', say: d.yes.press, kind: "yours", offer: true, after: "items" });
+      steps.push({ key: `${k}-approve`, path: "/intake", target: '[data-guide="approve"]', say: d.yes.press, sayAuto: d.yes.pressAuto, kind: "yours", offer: true, after: "items" });
       steps.push({ key: `${k}-added`, path: "/work", target: CHANGED, fallback: '[data-guide="card"]', say: d.yes.added, kind: "show", mark: "added" });
     } else if (p.id) {
       steps.push({ key: `${k}-${p.kind}`, path: "/work", target: card(p.id), say: d[p.kind], kind: "show" });
@@ -63,7 +63,7 @@ export function daySteps(picks: DayPick[], one = false): GuideStep[] {
         steps.push({ key: `${k}-inside`, path: "/work", target: '[aria-labelledby="drawer-title"]', say: d.inside, kind: "show" });
         steps.push({ key: `${k}-close`, path: "/work", target: card(p.id), say: d.closeIt, kind: "do", act: "closeCard" });
       } else {
-        steps.push({ key: `${k}-move`, path: "/work", target: `${card(p.id)} [data-guide="move-on"]`, say: d.move, kind: "yours", offer: true, after: "moved" });
+        steps.push({ key: `${k}-move`, path: "/work", target: `${card(p.id)} [data-guide="move-on"]`, say: d.move, sayAuto: d.moveAuto, kind: "yours", offer: true, after: "moved" });
         steps.push({ key: `${k}-moved`, path: "/work", target: CHANGED, fallback: card(p.id), say: d.moved, kind: "show", mark: "moved" });
       }
     }
