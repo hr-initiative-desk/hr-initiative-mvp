@@ -7,7 +7,7 @@ The product brief for HR Initiative Desk, written as a prompt for Claude Code an
 You are working on HR Initiative Desk (working name), a hackathon entry in the Task Management App track. Deadline: submit by Sun Dec 6, 9:30 AM ET (hard close 10 AM ET). Read `CLAUDE.md`, `CONTRIBUTING.md` and `docs/HANDOFF.md` before changing anything.
 
 ## The product
-An HR lead brings in a meeting (pasted notes, a transcript, or the live room). The AI proposes action items and fills owner and due date only when the notes state them; otherwise the blanks are flagged. Every item gets a sensitivity check: anything about one employee's pay, discipline, medical details, leave or an investigation is sealed, visible only to its creator and people they invite. The AI suggests RASCI roles (Responsible, Approve, Consult, Support, Inform). Nothing reaches the board until a person approves it, and every accepted change can be undone.
+An HR lead brings in a meeting (pasted notes, a transcript, or the live room). The AI proposes action items and fills owner and due date only when the notes state them; otherwise the blanks are flagged. Every item gets a sensitivity check: anything about one employee's pay, discipline, medical details, leave or an investigation is sealed, visible only to its creator and people they invite. The AI suggests RASCI roles (Responsible, Approve, Consult, Support, Inform). What reaches the board by itself is set by the AI help level and the approval heat map (D-006): at Line up, routine low and medium risk cards land after an 8 second hold with Stop; sealed, one person, flagged and outbound work always waits for a person. Every accepted change can be undone.
 
 Why it wins: other entries ship a Kanban board with AI subtasks. This one shows the source sentence behind every owner and date it fills, and proves live that a colleague sees zero sealed rows.
 
@@ -66,5 +66,6 @@ Decide with me before writing code: (1) stack, defaulting to Next.js on Vercel p
 | product-v2.7 | 2026-12-06 | Monday brief to Slack: owner connects one channel by incoming webhook, same schedule and rules as the email |
 | product-v2.6 | 2026-12-05 | Monday brief email: owner turns on a weekly email in Settings (Resend, Convex cron, dry run without a key) |
 | product-v2.8 | 2026-12-06 | Tour presented by Sprig, ending on Sprig daily (Guide mode renamed): today's list for the signed-in person |
+| product-v2.11 | 2026-12-06 | Approval wording follows the heat map (D-006): the AI help level decides what lands by itself |
 | product-v2.10 | 2026-12-06 | Settings in sections; Usage and cost (tokenomics) from metered AI routes; read-only Settings preview for guests |
 | product-v2.11 | 2026-12-06 | Sprig daily is agentic: on every page while on, reads the page on a click, steps in by itself on triggers, autonomy follows the AI help level |

@@ -52,7 +52,7 @@ Full contract: `docs/contracts/extraction-schema.md`. Key choices:
 - **Must:** paste notes, extracted items with blanks flagged, sensitivity check, RASCI suggested, human approves, Kanban board with a sealed lane. Plus: no-login demo with one seeded meeting (open enrollment kickoff with at least one sensitive item), a live link, graceful errors when the AI call fails.
 - **Should** (only after the must-have flow passes end to end **twice in a row**): AI Monday status brief (never reads sealed items); approve by magic link for a guest approver.
 - **Out:** playbook library, HR calendar, jurisdiction overlay, multi-client mode, living docs.
-- **Red lines:** the AI never scores or recommends action on an individual employee, never reads sealed items for summaries, never sends anything without human approval.
+- **Red lines:** the AI never scores or recommends action on an individual employee, never reads sealed items for summaries, never sends anything without human approval. (Approval of board cards now follows the risk heat map, D-006: routine cards can land by themselves at Line up; sensitive and outbound work always waits for a person.)
 
 ## 3. Build plan as /goal runs (1 to 3 hours each)
 Each run is one `/goal`, one branch, one PR, ending with the standard thread report (done with hashes, NOT RUN, decisions with reversal, blockers, what to look at first). Model per run follows Mo's "Sonnet for mechanical steps".

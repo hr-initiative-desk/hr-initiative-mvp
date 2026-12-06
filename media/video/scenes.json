@@ -70,9 +70,9 @@
       "kind": "screen",
       "shot": "board",
       "title": "Work",
-      "subtitle": "Human approval first, every change undoable",
+      "subtitle": "Approval by risk, every change undoable",
       "narration": [
-        "Nothing reaches the board without a human yes.",
+        "Sensitive work always waits for a human yes.",
         "And every change can be undone."
       ]
     },
