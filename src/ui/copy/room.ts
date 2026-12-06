@@ -1,16 +1,16 @@
 // Words for the live room's guide, states and hand-off. Plain, short, no dashes. The older room strings stay in copy.ts (copy.room).
 export const roomGuide = {
-  purpose: "A shared notepad for a team call. Everyone talks, the room writes down who said what, and the desk turns it into proposed tasks that a person approves.",
-  purposeSolo: "A notepad for a meeting. Type or dictate what was said, then the desk turns it into proposed tasks that a person approves.",
+  purpose: "A shared notepad for a team call. Everyone talks, the room writes down who said what, and the desk turns it into proposed tasks for the board.",
+  purposeSolo: "A notepad for a meeting. Type or dictate what was said, then the desk turns it into proposed tasks for the board.",
   howTitle: "How this room works",
   steps: [
     { title: "Join", body: "Join with your mic, join muted, or just type. Sign in to join your team live." },
     { title: "Talk or type", body: "Each thing you say or type becomes a line with your name on it, so the notes know who said what." },
     { title: "Send to the desk", body: "When the meeting ends, one person sends the notes. Usually whoever runs the call." },
-    { title: "A person approves", body: "The desk proposes tasks and quotes the line each came from. Nothing reaches the board until someone says yes." },
+    { title: "You stay in charge", body: "The desk proposes tasks and quotes the line each came from. Sensitive work always waits for a person. At Line up, routine cards land after a short hold you can stop." },
   ],
   promises: {
-    approve: "Nothing is added without a yes",
+    approve: "Sensitive work always waits for a yes",
     sealed: "Sealed stays sealed",
     noScore: "No one is scored",
     google: "Chrome sends voice to Google to make text",
@@ -33,7 +33,7 @@ export const roomGuide = {
   emptyTitle: "No lines yet",
   emptyBody: "When someone talks or types, their line shows up here with their name and the time. Try saying: Sam will send the benefits FAQ by Friday.",
   summary: (lines: number, people: number) => `${lines} ${lines === 1 ? "line" : "lines"} from ${people} ${people === 1 ? "person" : "people"}.`,
-  sendHint: "The desk reads them and proposes tasks. You approve each one before it lands on the board.",
+  sendHint: "The desk reads them and proposes tasks. Your AI help level decides which routine ones land by themselves. Sensitive ones always wait for you.",
   send: (n: number) => `Send ${n} ${n === 1 ? "line" : "lines"} to the desk`,
   promisesLabel: "What this room promises",
   dropped: "The room connection dropped. Your notes are still here. Join again to carry on.",
