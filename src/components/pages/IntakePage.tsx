@@ -80,6 +80,8 @@ export default function IntakePage() {
   const jumpToNew = () => landOn(freshEach[0] ? { id: freshEach[0].id, kind: "item" } : { id: "needs-yes", kind: "element" });
   // After a read, land on the first card it added, so nobody hunts for where the work went.
   const [landFrom, setLandFrom] = useState<number | null>(null);
+  // While the Line up run reads (Handoff), its card shows the read's progress; the one under Read the notes stays hidden.
+  const [liningUp, setLiningUp] = useState(false);
   const { readNotes } = desk;
   const readAndLand = useCallback(async (over?: Partial<Draft>) => {
     const t0 = Date.now();
@@ -137,7 +139,7 @@ export default function IntakePage() {
         <div className="flex flex-col gap-5 max-xl:contents">
           <div data-guide="sources"><MeetingSources compact /></div>
           <Panel title={copy.intake.sources} icon={FileText} id="sources" domId="sources">
-            <Handoff read={readAndLand} showNew={jumpToNew} />
+            <Handoff read={readAndLand} showNew={jumpToNew} onRunning={setLiningUp} />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,11rem)]">
               <Field label={copy.desk.meetingTitle}><input value={draft.title} onChange={(e) => desk.setDraft({ title: e.target.value })} className={fieldClass} /></Field>
               <Field label={copy.desk.meetingDate}><input type="date" value={draft.date} onChange={(e) => desk.setDraft({ date: e.target.value })} className={fieldClass} /></Field>
@@ -182,7 +184,7 @@ export default function IntakePage() {
                 </select>
               </label>
             </div>
-            {desk.readRun ? (
+            {desk.readRun && !liningUp ? (
               <RunProgress className="mt-3" testId="read-run" run={desk.readRun}
                 onCancel={desk.readRun.step === 0 ? desk.cancelRead : undefined}
                 onRetry={desk.readRun.state === "failed" && draft.notes.trim() ? () => { void desk.readNotes(); } : undefined} />
