@@ -4,15 +4,18 @@
 // colleague can never find a sealed card here: `desk.items` holds only cards the viewer may read.
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowRight, CheckCheck, Compass, Keyboard, Lock, MailCheck, Moon, NotebookPen, Sparkles, Search, Sun, UserRound, Bot } from "lucide-react";
+import { ArrowRight, CheckCheck, Compass, Keyboard, Lock, MailCheck, Moon, NotebookPen, Sparkles, Search, Sun, UserRound, Bot, FileText } from "lucide-react";
 import { FOLLOWUPS_EVENT } from "@/components/desk/FollowupsPanel";
 import { followups as fu } from "@/ui/copy/followups";
+import { openDocument } from "@/components/desk/Documents";
+import { documents as dc } from "@/ui/copy/documents";
 import type { LucideIcon } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { startTour } from "@/components/desk/Tour";
 import { useMode } from "@/components/shell/useMode";
 import { chordTarget, CHORDS, isEditable, isPaletteKey, rankCommands, type Command } from "@/lib/palette/rank";
 import { palette as c } from "@/ui/copy/palette";
+import { landOn } from "@/lib/land/land";
 
 type Runnable = Command & { icon: LucideIcon; run: () => void };
 
@@ -46,9 +49,14 @@ export default function CommandPalette() {
     if (!desk.draft.notes.trim()) out.push({ id: "do-sample", group: "do", label: c.actions.sample, hint: c.actions.sampleHint, keywords: ["notes", "meeting", "read"], icon: NotebookPen, run: () => { desk.loadSample(); router.push("/intake"); } });
     if (desk.mode === "guest") out.push({ id: "do-demo", group: "do", label: c.actions.demo, keywords: ["sample", "fill"], icon: Sparkles, run: () => { void desk.loadDemo(); } });
     out.push({ id: "do-mode", group: "do", label: mode === "dark" ? c.actions.light : c.actions.dark, keywords: ["theme", "dark", "light"], icon: mode === "dark" ? Sun : Moon, run: toggleMode });
-    if (waiting) out.push({ id: "do-review", group: "do", label: c.actions.review(waiting), hint: c.actions.reviewHint, keywords: ["approve", "accept", "proposals", "yes"], icon: CheckCheck, run: go("/intake") });
+    if (waiting) out.push({ id: "do-review", group: "do", label: c.actions.review(waiting), hint: c.actions.reviewHint, keywords: ["approve", "accept", "proposals", "yes"], icon: CheckCheck, run: () => { landOn({ id: "needs-yes", kind: "element" }); router.push("/intake"); } });
     // Lands on the Today follow-up queue. It only lines drafts up; nothing is approved or sent from the palette.
     if (desk.shareableItems.length) out.push({ id: "do-followups", group: "do", label: fu.palette.run, hint: fu.palette.hint, keywords: ["follow up", "nudge", "chase", "remind", "overdue", "late", "email", "overnight"], icon: MailCheck, run: () => { if (path !== "/") router.push("/#followups"); else window.dispatchEvent(new Event(FOLLOWUPS_EVENT)); } });
+    // Drafts only: the studio opens with a Draft that a person fills and approves.
+    if (desk.shareableItems.length) {
+      out.push({ id: "do-report", group: "do", label: dc.palette.report, hint: dc.palette.reportHint, keywords: ["document", "status", "report", "weekly", "docx", "pdf"], icon: FileText, run: () => openDocument({ type: "status_report" }) });
+      out.push({ id: "do-document", group: "do", label: dc.palette.doc, hint: dc.palette.docHint, keywords: ["document", "offer", "letter", "policy", "acknowledgment", "docx"], icon: FileText, run: () => { if (path !== "/") router.push("/#documents"); else document.getElementById("documents")?.scrollIntoView({ behavior: "smooth" }); } });
+    }
     out.push({ id: "do-ai", group: "do", label: c.actions.aiLog, hint: c.actions.aiLogHint, keywords: ["ai", "activity", "audit", "log", "model"], icon: Bot, run: go("/settings#ai-activity-title") });
     for (const href of Object.values(CHORDS)) out.push({ id: `go-${href}`, group: "go", label: c.pages[href], hint: c.pageHint, icon: ArrowRight, run: go(href) });
     for (const i of desk.items) {
@@ -147,7 +155,7 @@ export default function CommandPalette() {
             value={query}
             onChange={(e) => { setQuery(e.target.value); setActive(0); }}
             onKeyDown={onInputKey}
-            className="min-h-12 w-full min-w-0 bg-transparent text-[15px] text-ink outline-none placeholder:text-muted focus-visible:outline-none"
+            className="min-h-12 w-full min-w-0 bg-transparent text-[0.9375rem] text-ink outline-none placeholder:text-muted focus-visible:outline-none"
           />
           <kbd className="hidden shrink-0 rounded border border-line px-1.5 text-xs text-muted sm:inline">{c.escKey}</kbd>
         </div>

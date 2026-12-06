@@ -17,10 +17,13 @@ import { z } from "zod";
 import type { Doc, Id } from "./_generated/dataModel";
 import { Item as ItemSchema } from "../src/lib/extraction/schema";
 import { scanSensitivity } from "../src/lib/sensitivity";
-import { projectName, rolesOf, sourceOf } from "../src/lib/data/projects";
+import { projectName, rolesOf, sourceIdOf, sourceOf } from "../src/lib/data/projects";
 import { cleanAreas, isArea } from "../src/lib/data/areas";
+import { isDay, withGoal } from "../src/lib/data/goals";
 import { cleanProfile, cleanProfiles, upsertProfile as upsertInto } from "../src/lib/people/profiles";
+import { claimInto } from "../src/lib/people/mine";
 import { MAX_PROJECT } from "../src/lib/data/types";
+import { applyInvite, inviteForEmail, nameFromInvite } from "./team";
 import { canRead, fail, isMember, load, loadMaybe, memberWorkspace, readableItem, who, whoMaybe } from "./lib/access";
 
 const status = v.union(v.literal("open"), v.literal("in_progress"), v.literal("done"));
@@ -38,7 +41,7 @@ const tooLong = (s: string | null | undefined, n: number) => typeof s === "strin
 
 // Domain shapes (id, not _id), matching src/lib/data/types.ts.
 const wsOut = (w: Doc<"workspaces">) => ({ id: w._id as string, name: w.name, ownerId: w.ownerId });
-const meetingOut = (m: Doc<"meetings">) => ({ id: m._id as string, workspaceId: m.workspaceId as string, createdBy: m.createdBy, title: m.title, notes: m.notes, meetingDate: m.meetingDate, createdAt: m.createdAt, project: m.project ?? null, source: sourceOf(m.clientKey) });
+const meetingOut = (m: Doc<"meetings">) => ({ id: m._id as string, workspaceId: m.workspaceId as string, createdBy: m.createdBy, title: m.title, notes: m.notes, meetingDate: m.meetingDate, createdAt: m.createdAt, project: m.project ?? null, source: sourceOf(m.clientKey), sourceId: sourceIdOf(m.clientKey) });
 const proposalOut = (p: Doc<"proposals">) => ({ id: p._id as string, meetingId: p.meetingId as string, workspaceId: p.workspaceId as string, createdBy: p.createdBy, status: p.status, data: p.data });
 const itemOut = (i: Doc<"items">) => ({
   id: i._id as string, workspaceId: i.workspaceId as string, createdBy: i.createdBy, proposalId: i.proposalId as string | null,
@@ -104,7 +107,8 @@ async function ownProposal(ctx: MutationCtx, me: string, raw: string) {
 async function upsertUser(ctx: MutationCtx, subject: string, name: string) {
   const u = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", subject)).first();
   if (!u) await ctx.db.insert("users", { subject, name });
-  else if (u.name !== name) await ctx.db.patch(u._id, { name });
+  // A bare subject (no name claim) never replaces a real name, such as the one an invite gave.
+  else if (u.name !== name && name !== subject) await ctx.db.patch(u._id, { name });
 }
 
 export const joinDemo = mutation({
@@ -122,8 +126,15 @@ export const joinDemo = mutation({
       const id = await ctx.db.insert("workspaces", { name: "People team (demo)", ownerId: me, demo: true });
       await ctx.db.insert("members", { workspaceId: id, userId: me, role: "owner" });
       ws = (await ctx.db.get(id))!;
-    } else if (!(await isMember(ctx, me, ws._id))) {
-      await ctx.db.insert("members", { workspaceId: ws._id, userId: me, role: "member" });
+    } else {
+      // T4 (convex/team.ts): an open invite for this verified sign-in email sets the role the owner chose, even when the link was lost.
+      const inv = await inviteForEmail(ctx, ident.email, ident.emailVerified, ws);
+      if (inv) {
+        await applyInvite(ctx, inv, me, ws);
+        if (!ident.name) await nameFromInvite(ctx, me, inv.name);
+      } else if (!(await isMember(ctx, me, ws._id))) {
+        await ctx.db.insert("members", { workspaceId: ws._id, userId: me, role: "member" });
+      }
     }
     return wsOut(ws);
   },
@@ -266,6 +277,19 @@ export const rejectProposal = mutation({
     if (p.status === "rejected") return null;
     if (p.status !== "open") return fail("Conflict");
     await ctx.db.patch(p._id, { status: "rejected" });
+    return null;
+  },
+});
+
+/** Undo for a reject: the creator's own rejected proposal goes back to open. Same creator-only lane as reject. */
+export const reopenProposal = mutation({
+  args: { proposalId: v.string() },
+  handler: async (ctx, { proposalId }) => {
+    const me = await who(ctx);
+    const p = await ownProposal(ctx, me, proposalId);
+    if (p.status === "open") return null;
+    if (p.status !== "rejected") return fail("Conflict");
+    await ctx.db.patch(p._id, { status: "open" });
     return null;
   },
 });
@@ -543,11 +567,98 @@ export const upsertProfile = mutation({
     const ws = await memberWorkspace(ctx, me, workspaceId);
     if ((await roleIn(ctx, me, ws._id)) !== "owner") return fail("AccessDenied");
     if (ws.archivedAt !== undefined) return fail("Conflict");
-    const p = tooBig(profile) ? null : cleanProfile(profile);
-    if (!p) return fail("AccessDenied");
+    const raw = tooBig(profile) ? null : cleanProfile(profile);
+    if (!raw) return fail("AccessDenied");
+    // R23: no userId field means "leave the link as it is", so an owner's edit never wipes a teammate's "This is me".
+    const kept = (ws.profiles ?? []).find((x) => x.name.toLowerCase() === raw.name.toLowerCase())?.userId;
+    const p = profile.userId === undefined && kept ? { ...raw, userId: kept } : raw;
     // Read and write in one transaction: an edit to one person never drops another owner's edit to someone else.
     const list = upsertInto(ws.profiles ?? [], p);
     await ctx.db.patch(ws._id, { profiles: list });
     return list;
+  },
+});
+
+// R23 "This is me": a member ties a name on the cards to their own account, or lets go of it (src/lib/people/mine.ts claimInto).
+export const claimProfile = mutation({
+  args: { workspaceId: v.string(), name: v.string(), claim: v.boolean() },
+  handler: async (ctx, { workspaceId, name, claim }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    if (ws.archivedAt !== undefined) return fail("Conflict");
+    const cards = await ctx.db.query("items").withIndex("by_ws", (q) => q.eq("workspaceId", ws._id)).collect();
+    const list = claimInto(ws.profiles ?? [], cards, me, name, claim, (code) => fail(code));
+    await ctx.db.patch(ws._id, { profiles: list });
+    return list;
+  },
+});
+
+// R21 due dates: anyone who can read the card (same reach as move); one "due" event, undoable.
+export const setDue = mutation({
+  args: { itemId: v.string(), dueDate: v.union(v.string(), v.null()) },
+  handler: async (ctx, { itemId, dueDate }) => {
+    const me = await who(ctx);
+    const i = await readableItem(ctx, me, itemId);
+    if (dueDate !== null && !isDay(dueDate)) return fail("AccessDenied");
+    if (i.dueDate === dueDate) return itemFor(ctx, me, i);
+    const before = pick(i, ["dueDate"]);
+    await ctx.db.patch(i._id, { dueDate });
+    const after = (await ctx.db.get(i._id))!;
+    await log(ctx, { itemId: i._id, actor: me, action: "due", before, after: pick(after, ["dueDate"]) });
+    return itemFor(ctx, me, after);
+  },
+});
+
+// R22 goal dates: members read, owners set. Read and written in one transaction, so two owners never drop each other's goal.
+export const listGoals = query({
+  args: { workspaceId: v.string() },
+  handler: async (ctx, { workspaceId }) => {
+    const me = await whoMaybe(ctx);
+    const ws = me ? await loadMaybe(ctx, "workspaces", workspaceId) : null;
+    if (!me || !ws || !(await isMember(ctx, me, ws._id))) return [];
+    return ws.goals ?? [];
+  },
+});
+export const setGoal = mutation({
+  args: { workspaceId: v.string(), project: v.string(), date: v.union(v.string(), v.null()) },
+  handler: async (ctx, { workspaceId, project, date }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    if ((await roleIn(ctx, me, ws._id)) !== "owner") return fail("AccessDenied");
+    if (ws.archivedAt !== undefined) return fail("Conflict");
+    if (project.length > 200) return fail("AccessDenied");
+    let goals;
+    try { goals = withGoal(ws.goals ?? [], project, date); } catch { return fail("AccessDenied"); }
+    await ctx.db.patch(ws._id, { goals });
+    return goals;
+  },
+});
+
+// R20 insights: owners only. Counts and times per meeting, no titles, notes, creators or ids; sealed cards never count.
+export const meetingStats = query({
+  args: { workspaceId: v.string() },
+  handler: async (ctx, { workspaceId }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    const role = (await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", ws._id).eq("userId", me)).first())?.role;
+    if (role !== "owner") return fail("AccessDenied");
+    const meetings = await ctx.db.query("meetings").withIndex("by_ws_creator", (q) => q.eq("workspaceId", ws._id)).collect();
+    const out: { at: string; firstApprovedAt: string | null }[] = [];
+    for (const m of meetings) {
+      let first: string | null = null;
+      const props = await ctx.db.query("proposals").withIndex("by_meeting", (q) => q.eq("meetingId", m._id)).collect();
+      for (const p of props) {
+        if (p.status !== "approved") continue;
+        const items = await ctx.db.query("items").withIndex("by_proposal", (q) => q.eq("proposalId", p._id)).collect();
+        for (const i of items) {
+          if (i.sealed || i.workspaceId !== ws._id) continue;
+          const created = (await ctx.db.query("events").withIndex("by_item", (q) => q.eq("itemId", i._id)).collect()).find((e) => e.action === "created");
+          if (created && (first === null || created.at < first)) first = created.at;
+        }
+      }
+      // A meeting with no standard approved card yet is not listed: its existence and time stay with its creator.
+      if (first !== null) out.push({ at: m.createdAt, firstApprovedAt: first });
+    }
+    return out;
   },
 });

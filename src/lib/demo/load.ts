@@ -4,7 +4,7 @@
 import type { Repo } from "@/lib/data/repo";
 import { AccessDenied, Conflict, type ItemStatus } from "@/lib/data/types";
 import { postPass } from "@/lib/extraction/postpass";
-import { DEMO_MEETINGS, DEMO_PEOPLE, DEMO_PROFILES, type DemoMeeting } from "./script";
+import { DEMO_GOALS, DEMO_MEETINGS, DEMO_PEOPLE, DEMO_PROFILES, type DemoMeeting } from "./script";
 import { cleanProfiles } from "@/lib/people/profiles";
 
 export type DemoResult = { approved: number; waiting: number; sealed: number };
@@ -31,7 +31,19 @@ async function loadOnce(repo: Repo, actor: string, workspaceId: string): Promise
   const out: DemoResult = { approved: 0, waiting: 0, sealed: 0 };
   for (const m of DEMO_MEETINGS) await loadMeeting(repo, actor, workspaceId, m, out);
   await loadProfiles(repo, actor, workspaceId);
+  await loadGoals(repo, actor, workspaceId);
   return out;
+}
+
+/** Adds the demo goal dates a desk does not have yet; a goal someone already set is left as it is. Owners only (R22). */
+async function loadGoals(repo: Repo, actor: string, workspaceId: string) {
+  const have = await repo.listGoals(actor, workspaceId).catch(() => null);
+  if (!have) return;
+  for (const g of DEMO_GOALS) {
+    if (have.some((h) => h.project.toLowerCase() === g.project.toLowerCase())) continue;
+    try { await repo.setGoal(actor, workspaceId, g.project, g.date); }
+    catch (e) { if (e instanceof AccessDenied) return; throw e; }
+  }
 }
 
 /** Adds the demo profiles a desk does not have yet; a profile someone already edited is left as it is.

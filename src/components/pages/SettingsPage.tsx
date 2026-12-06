@@ -2,7 +2,7 @@
 
 // Settings and admin, grouped by job: run the demo, manage the team, and see the AI's rules on this desk.
 // Every owner action is checked on the server (convex/demo.ts, convex/admin.ts); this page only shows the controls.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Archive, Check, Lock, RotateCcw, ShieldCheck, Sparkles, UserRound, Users } from "lucide-react";
 import { useDesk, type DeskInfo, type DeskPerson } from "@/components/desk/DeskProvider";
 import { Button, Chip, Empty, Field, PageHeader, Panel, Row, Rows, fieldClass } from "@/ui/kit";
@@ -10,7 +10,12 @@ import { Conflict } from "@/lib/data/types";
 import MeetingSources from "@/components/desk/MeetingSources";
 import AreasPanel from "@/components/desk/AreasPanel";
 import AiActivity from "@/components/desk/AiActivity";
+import InsightsPanel from "@/components/desk/InsightsPanel";
 import ConnectApps from "@/components/desk/ConnectApps";
+import BriefEmailPanel from "@/components/desk/BriefEmailPanel";
+import BriefSlackPanel from "@/components/desk/BriefSlackPanel";
+import InvitePanel from "@/components/desk/InvitePanel";
+import { guestInvites } from "@/lib/team/client";
 import { errorCode } from "@/lib/data/convex";
 import { copy } from "@/ui/copy";
 
@@ -28,7 +33,10 @@ export default function SettingsPage() {
   const ownerCount = people.filter((p) => p.role === "owner").length;
   const [name, setName] = useState("");
   const [confirming, setConfirming] = useState(false);
+  // Stepping down yourself cannot be undone by you (only an owner can change roles), so it asks first.
+  const [stepDown, setStepDown] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const undoSeq = useRef(0);
 
   const load = useCallback(async () => {
     if (!admin) return;
@@ -38,10 +46,17 @@ export default function SettingsPage() {
   useEffect(() => { queueMicrotask(() => { void load().catch(() => { /* shown as empty */ }); }); }, [load]);
 
   const owner = info?.role === "owner";
-  const run = async (key: string, fn: () => Promise<unknown>, ok: string) => {
+  // Invites: signed-in owners send real ones; the guest demo's "you" (an owner of the browser desk) gets a preview that emails nobody.
+  const guestApi = useMemo(() => (typeof window === "undefined" ? null : guestInvites(window.localStorage, window.location.origin)), []);
+  const inviteApi = admin ? (owner ? admin.invites ?? null : null) : desk.mode === "guest" && desk.role === "owner" ? guestApi : null;
+  const run = async (key: string, fn: () => Promise<unknown>, ok: string, back?: () => Promise<unknown>) => {
     if (busy) return;
     setBusy(key);
-    try { await fn(); desk.say({ tone: "ok", text: ok }); }
+    try {
+      await fn();
+      // A reversible change (another person's role) gets the Undo toast; undo sets exactly the role it had before.
+      desk.say(back ? { tone: "ok", text: ok, back: { id: `${key}:${++undoSeq.current}`, run: () => run(key, back, c.roleUndone) } } : { tone: "ok", text: ok });
+    }
     catch (e) { desk.say({ tone: "warn", text: e instanceof Conflict || errorCode(e) === "Conflict" ? (key.startsWith("role") ? c.lastOwner : copy.desk.conflict) : c.failed }); }
     finally { setBusy(null); await load().catch(() => { /* next visit */ }); }
   };
@@ -56,6 +71,8 @@ export default function SettingsPage() {
         <div className="flex min-w-0 flex-col gap-5">
           <MeetingSources />
           <ConnectApps />
+          <BriefEmailPanel deskName={info?.name ?? ""} />
+          <BriefSlackPanel deskName={info?.name ?? ""} />
           <AreasPanel />
           <Panel title={c.demoTitle} icon={Sparkles} id="demo" meta={info ? c.generation(info.generation) : undefined}>
             <p className="max-w-[62ch] text-ink-body">{c.demoBody}</p>
@@ -103,9 +120,19 @@ export default function SettingsPage() {
                         title={<span className="flex items-center gap-2"><UserRound size={16} aria-hidden className="text-muted" />{p.name}{p.you ? <span className="font-normal text-muted">({c.you})</span> : null}</span>}
                         meta={<Chip tone={p.role === "owner" ? "laurel" : "neutral"}>{p.role === "owner" ? c.owner : c.member}</Chip>}
                         actions={owner && !(p.role === "owner" && ownerCount === 1) ? (
-                          <Button size="sm" disabled={busy !== null} onClick={() => run(`role:${p.userId}`, () => admin.setRole(p.userId, p.role === "owner" ? "member" : "owner"), c.roleSaved)}>
-                            {p.role === "owner" ? c.makeMember : c.makeOwner}
-                          </Button>
+                          p.you && p.role === "owner" ? (
+                            stepDown ? (
+                              <span className="flex flex-wrap items-center gap-2" role="group" aria-label={c.stepDownAsk}>
+                                <span className="text-sm font-semibold text-ink">{c.stepDownAsk}</span>
+                                <Button size="sm" variant="primary" disabled={busy !== null} onClick={() => { setStepDown(false); void run(`role:${p.userId}`, () => admin.setRole(p.userId, "member"), c.roleSaved); }}>{c.stepDownGo}</Button>
+                                <Button size="sm" onClick={() => setStepDown(false)}>{c.cancel}</Button>
+                              </span>
+                            ) : <Button size="sm" disabled={busy !== null} onClick={() => setStepDown(true)}>{c.makeMember}</Button>
+                          ) : (
+                            <Button size="sm" disabled={busy !== null} onClick={() => { const was = p.role; void run(`role:${p.userId}`, () => admin.setRole(p.userId, was === "owner" ? "member" : "owner"), c.roleSaved, () => admin.setRole(p.userId, was)); }}>
+                              {p.role === "owner" ? c.makeMember : c.makeOwner}
+                            </Button>
+                          )
                         ) : undefined}
                       />
                     ))}
@@ -115,6 +142,8 @@ export default function SettingsPage() {
               </>
             ) : <p className="text-ink-body">{c.guestTeam}</p>}
           </Panel>
+
+          {inviteApi ? <InvitePanel api={inviteApi} deskName={info?.name ?? copy.invitesDeskFallback} from={desk.live?.me.name ?? desk.actor.name} /> : null}
         </div>
 
         <div className="flex min-w-0 flex-col gap-5">
@@ -133,6 +162,8 @@ export default function SettingsPage() {
             </ul>
             <p className="mt-4 rounded-lg border border-line bg-stone px-3 py-2 text-sm text-muted">{c.shareable(desk.shareable, visible)}</p>
           </Panel>
+
+          <InsightsPanel />
 
           <AiActivity />
 

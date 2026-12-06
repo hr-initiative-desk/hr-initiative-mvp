@@ -12,10 +12,16 @@ import { topicOnly } from "@/lib/sensitivity/topicOnly";
 import { copy } from "@/ui/copy";
 import { toast } from "@/ui/copy/toast";
 import { profiles as profilesCopy } from "@/ui/copy/profiles";
+import { mine as mineCopy } from "@/ui/copy/mine";
+import { myNames } from "@/lib/people/mine";
 import { createLocalRepo } from "@/lib/data/local";
+import type { InviteApi } from "@/lib/team/client";
 import type { Repo } from "@/lib/data/repo";
 import { loadDemo } from "@/lib/demo/load";
-import { AccessDenied, Conflict, NotFound, type Item, type ItemEvent, type ItemStatus, type Meeting, type Profile, type StoredProposal } from "@/lib/data/types";
+import { AccessDenied, Conflict, NotFound, type Goal, type Item, type ItemEvent, type ItemStatus, type Meeting, type Profile, type StoredProposal } from "@/lib/data/types";
+import { planDeadlines, type Plan } from "@/lib/deadlines/suggest";
+import { shortDate } from "@/ui/format";
+import { deadlines as dlCopy } from "@/ui/copy/deadlines";
 import { DEMO_USERS, SEED_MEETING } from "@/lib/data/seed";
 import type { ExtractResult } from "@/lib/ai/extract";
 import type { Reader } from "@/lib/ai/select";
@@ -30,10 +36,13 @@ const META_KEY = "hrid-desk-v1";
 type Meta = { workspaceId: string; shared: string[] };
 export type Who = "you" | "colleague";
 /** `undo` makes the notice a toast with an Undo button for that event (a move or a seal). */
-export type Notice = { tone: "ok" | "warn"; text: string; undo?: ItemEvent } | null;
+/** undo: an item event to reverse (moves, seals). back: any other one-click reversal (a reject, a skipped meeting, a clear);
+ *  its id keys the toast, and run puts back exactly what that one action changed. */
+export type Back = { id: string; run: () => Promise<unknown> | void; lock?: string };
+export type Notice = { tone: "ok" | "warn"; text: string; undo?: ItemEvent; back?: Back } | null;
 export type Edits = { title?: string; ownerName?: string | null; dueDate?: string | null; hrFunction?: string };
 export type Member = { userId: string; name: string };
-export type Ingest = { key: string; title: string; notes: string; date: string | null };
+export type Ingest = { key: string; title: string; notes: string; date: string | null; signal?: AbortSignal };
 export type IngestResult = { ok: true; found: number; sealed: number } | { ok: false; why: string };
 /** Guests read through a shorter notes cap on /api/extract (GUEST_NOTES_MAX). */
 const GUEST_INGEST_MAX = 7_900;
@@ -51,6 +60,36 @@ export type LiveSource = {
   admin?: DeskAdmin;
   /** Connect Claude or ChatGPT (convex/mcp.ts). The server checks the caller on every call. */
   connect?: DeskConnect;
+  /** The weekly Monday brief email (convex/briefMail.ts). The server checks the owner role on every call. */
+  briefMail?: DeskBriefMail;
+  /** The weekly Monday brief in Slack (convex/briefSlack.ts). The server checks the owner role on every call. */
+  briefSlack?: DeskBriefSlack;
+};
+
+export type BriefSlackLog = { id: string; kind: "scheduled" | "now" | "off"; status: "pending" | "sent" | "dry_run" | "failed" | "off"; label: string; cards: number; held: number; at: string };
+export type BriefSlackSetup = { owner: false } | {
+  owner: true;
+  setup: { label: string; last4: string; enabled: boolean; tz: string; next: string | null } | null;
+  history: BriefSlackLog[];
+};
+export type DeskBriefSlack = {
+  get(): Promise<BriefSlackSetup>;
+  save(webhook: string, label: string, tz: string, offsetMinutes: number): Promise<void>;
+  turnOff(): Promise<void>;
+  postNow(): Promise<{ status: "sent" | "failed"; cards: number }>;
+};
+
+export type BriefMailLog = { id: string; kind: "scheduled" | "now" | "off"; status: "pending" | "sent" | "dry_run" | "failed" | "off"; email: string; cards: number; held: number; at: string };
+export type BriefMailSetup = { owner: false } | {
+  owner: true; live: boolean; myEmail: string | null;
+  setup: { email: string; enabled: boolean; tz: string; next: string | null } | null;
+  history: BriefMailLog[];
+};
+export type DeskBriefMail = {
+  get(): Promise<BriefMailSetup>;
+  save(email: string, tz: string, offsetMinutes: number): Promise<void>;
+  turnOff(): Promise<void>;
+  sendNow(): Promise<{ status: "sent" | "dry_run" | "failed"; cards: number }>;
 };
 
 export type McpToken = { id: string; label: string; scope: "read" | "propose"; prefix: string; createdAt: string; lastUsedAt: string | null };
@@ -71,6 +110,8 @@ export type DeskAdmin = {
   rename(name: string): Promise<string>;
   /** Archives this desk and opens an empty one with the same people; the app then follows the new desk. */
   reset(): Promise<void>;
+  /** Invite teammates (convex/team.ts and /api/team/invites). Owners only; the server checks every call. */
+  invites?: InviteApi;
 };
 
 /** randomUUID is missing outside secure contexts (plain http on a phone) and in older Safari. */
@@ -161,9 +202,10 @@ export type DeskState = {
   /** Topic-only seals: approves, then unseals the new card (the creator's own unseal, written to its history). */
   approveShared(p: StoredProposal, edits?: Edits): Promise<unknown>;
   reject(p: StoredProposal): Promise<boolean>;
-  approveAll(): Promise<unknown>;
+  /** editsFor: the owner and date a person sees on each card (AI fills included), so one press approves what is shown. */
+  approveAll(editsFor?: (p: StoredProposal) => Edits | undefined): Promise<unknown>;
   /** A person's quick yes on a checked list (earned autonomy). Each card is still accepted one by one through the same rules. */
-  approveMany(ps: StoredProposal[]): Promise<boolean>;
+  approveMany(ps: StoredProposal[], editsFor?: (p: StoredProposal) => Edits | undefined): Promise<boolean>;
   /** Rejects every open proposal that a meeting source (Granola, Tactiq) brought in. Nothing is deleted: rejected proposals stay on record. */
   clearSourced(): Promise<unknown>;
   /** This desk's custom areas (the nine built-in ones are always there). */
@@ -171,14 +213,31 @@ export type DeskState = {
   /** The viewer's role on this desk: owners create areas and can change any card's area. */
   role: "owner" | "member" | null;
   setAreas(list: string[]): Promise<boolean>;
+  /** Removes one custom area, with an Undo that adds back exactly that area (cards keep their area text either way). */
+  removeArea(area: string): Promise<boolean>;
   /** R19 people profiles (title, owned areas, start date). Everyone reads; owners edit. They drive owner suggestions. */
   profiles: Profile[];
   /** Saves one profile (replacing the one with the same name). Owners only; the server checks. */
   saveProfile(p: Profile): Promise<boolean>;
   /** The viewer's own sign-in picture, when signed in. */
   meImage: string | null;
+  /** R23: the names (normalized) that mean the viewer on cards: profiles linked to their account, or their exact display name.
+   *  Never a first name or short form (src/lib/people/mine.ts). Drives "Yours" on Today and keeps follow-ups off their own cards. */
+  myNames: string[];
+  /** R23: says a name on the cards is the viewer's (claim) or lets go of it. Gives no extra access. */
+  claimName(name: string, claim: boolean): Promise<boolean>;
   /** Moves a card to another area; written to history and undoable. */
   setArea(i: Item, area: string): Promise<boolean>;
+  /** R22 goal dates per project (everyone reads; owners set). */
+  goals: Goal[];
+  /** Sets or clears a project's goal date, with an Undo that puts back exactly the old date. Owners only; the server checks. */
+  setGoal(project: string, date: string | null): Promise<boolean>;
+  /** Suggested deadlines worked back from the goals, one per open shareable card a goal reaches (lib/deadlines). */
+  plans: Map<string, Plan>;
+  /** R21: sets a card's due date by a person's tap; written to history, with Undo. */
+  setDue(i: Item, date: string | null): Promise<boolean>;
+  /** Sets several cards' dates in one tap; one Undo reverses each that is still as this set it. */
+  setDues(list: { item: Item; date: string }[]): Promise<boolean>;
   /** Resolves true only when the change was saved (false on a conflict, a refusal, or a click while the card is busy). */
   move(i: Item, to: ItemStatus): Promise<boolean>;
   toggleSeal(i: Item): Promise<unknown>;
@@ -238,6 +297,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   const [proposals, setProposals] = useState<StoredProposal[]>([]);
   const [areas, setAreasState] = useState<string[]>([]);
   const [profiles, setProfilesState] = useState<Profile[]>([]);
+  const [goals, setGoals] = useState<Goal[]>([]);
   const [role, setRole] = useState<"owner" | "member" | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   // False until the first snapshot lands, so panels never read an empty desk as "nothing here".
@@ -260,10 +320,10 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     return () => { alive = false; };
   }, [live, joining]);
 
-  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: Item[]; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[]; ar: string[]; role: "owner" | "member" | null; pf: Profile[] };
+  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: Item[]; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[]; ar: string[]; role: "owner" | "member" | null; pf: Profile[]; gl: Goal[] };
   const load = useCallback(async (): Promise<Snap | null> => {
     if (!repo || !meta) return null;
-    const [ms, ps, is, sh, ar, role, pf] = await Promise.all([
+    const [ms, ps, is, sh, ar, role, pf, gl] = await Promise.all([
       repo.listMeetings(actor.id, meta.workspaceId),
       repo.listProposals(actor.id, meta.workspaceId, { status: "open" }),
       repo.listItems(actor.id, meta.workspaceId),
@@ -271,6 +331,8 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       repo.listAreas(actor.id, meta.workspaceId).catch(() => [] as string[]),
       repo.myRole(actor.id, meta.workspaceId).catch(() => null),
       repo.listProfiles(actor.id, meta.workspaceId).catch(() => [] as Profile[]),
+      // Older backends without goal dates answer with an error: no goals, no suggestions.
+      repo.listGoals(actor.id, meta.workspaceId).catch(() => [] as Goal[]),
     ]);
     const evs: Record<string, ItemEvent | undefined> = {};
     const all: Record<string, ItemEvent[]> = {};
@@ -283,12 +345,12 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       if (list.some((e) => e.action === "invited")) inv.add(i.id);
     });
     const [mem, pend] = live ? await Promise.all([live.listMembers(), live.myInvites()]) : [[], []];
-    return { ms, ps, is, evs, all, sh, inv, mem, pend, ar, role, pf };
+    return { ms, ps, is, evs, all, sh, inv, mem, pend, ar, role, pf, gl };
   }, [repo, meta, actor.id, live]);
   const apply = useCallback((s: Snap | null) => {
     if (!s) return;
     setLoaded(true);
-    setMeetings(s.ms); setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setHistory(s.all); setShareable(s.sh.length); setShareableItems(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend); setAreasState(s.ar); setRole(s.role); setProfilesState(s.pf);
+    setMeetings(s.ms); setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setHistory(s.all); setShareable(s.sh.length); setShareableItems(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend); setAreasState(s.ar); setRole(s.role); setProfilesState(s.pf); setGoals(s.gl);
   }, []);
   const refresh = useCallback(async () => apply(await load()), [apply, load]);
 
@@ -365,12 +427,16 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     return () => clearInterval(t);
   }, []);
   const projects = useMemo(() => (day ? summarize(items, proposals, meetings, new Date(day)) : []), [items, proposals, meetings, day]);
+  const plans = useMemo(() => (day ? planDeadlines(items, goals, new Date(day)) : new Map<string, Plan>()), [items, goals, day]);
   // A picked project that no longer exists (after a reset or a switch of viewer) falls back to every project.
   const picked = project !== null && projects.some((p) => p.key === project) ? project : null;
   const pickedName = picked && picked !== NO_PROJECT ? picked : "";
 
   const aiScope = `${meta?.workspaceId ?? "none"}:${actor.id}`;
   const logAi = (e: Omit<AiEntry, "id" | "at">) => writeAiLog(aiScope, e);
+
+  // Everyone the reader may match an owner to: signed-in members and the desk's People profiles (teammates who never sign in).
+  const deskPeople = () => [...new Set([...(live ? members.map((x) => x.name) : [DEMO_USERS.you.name, DEMO_USERS.colleague.name]), ...profiles.map((p) => p.name)])].slice(0, 200);
 
   const readNotes = async (): Promise<boolean> => {
     if (!repo || !meta || inFlight.current.has("read")) return false;
@@ -387,7 +453,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       const res = await fetch("/api/extract", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ notes, reader, simulate: outage ? "outage" : undefined, meetingDate: date || null, knownPeople: live ? members.map((m) => m.name) : [DEMO_USERS.you.name, DEMO_USERS.colleague.name] }),
+        body: JSON.stringify({ notes, reader, simulate: outage ? "outage" : undefined, meetingDate: date || null, knownPeople: deskPeople() }),
       });
       const out = (await res.json()) as ExtractResult & { reader?: Reader; requested?: Reader; fellBack?: boolean; guestLimited?: boolean };
       if (!out.ok) {
@@ -399,11 +465,11 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: title || out.meeting.title || copy.regions.paste.title, notes, meetingDate: date || null, clientKey, project: proj || null });
       const saved = await repo.saveProposals(actor.id, meeting.id, out.proposals);
       logAi({ kind: "read", ok: true, ms: Date.now() - t0, ...readMeta(out, saved) }); logged = true;
-      const by = out.reader === "claude" ? copy.desk.readerClaude : out.reader === "openai" ? copy.desk.readerOpenai : copy.ai.localMode;
-      const from = out.requested === "openai" ? "OpenAI" : "Claude";
+      // No vendor names here: a neutral AI-drafted marker. Settings, AI and privacy says which vendor read it.
+      const by = out.reader === "claude" || out.reader === "openai" ? copy.desk.readerAi : copy.ai.localMode;
       readKey.current = null; // saved: the next press is a new reading
       setNotice(out.fellBack && out.requested !== "local"
-        ? { tone: "warn", text: `${copy.desk.found(out.proposals.length)} ${copy.desk.fellBack(from)}` }
+        ? { tone: "warn", text: `${copy.desk.found(out.proposals.length)} ${copy.desk.fellBack}` }
         : { tone: "ok", text: `${copy.desk.found(out.proposals.length)} ${by}` });
       await refresh();
       return true;
@@ -423,7 +489,8 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       const res = await fetch("/api/extract", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ notes, reader, meetingDate: m.date, knownPeople: live ? members.map((x) => x.name) : [DEMO_USERS.you.name, DEMO_USERS.colleague.name] }),
+        body: JSON.stringify({ notes, reader, meetingDate: m.date, knownPeople: deskPeople() }),
+        signal: m.signal,
       });
       const out = (await res.json()) as ExtractResult & { reader?: Reader; requested?: Reader; fellBack?: boolean; guestLimited?: boolean };
       if (!out.ok) { logAi({ kind: "sync", ok: false, ms: Date.now() - t0, by: null, fellBack: false }); logged = true; return { ok: false, why: out.message }; }
@@ -434,6 +501,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       await refresh();
       return { ok: true, found: out.proposals.length, sealed: out.proposals.filter((p) => p.sensitivity.level === "sealed").length };
     } catch {
+      if (m.signal?.aborted) return { ok: false, why: "cancelled" };
       if (!logged) logAi({ kind: "sync", ok: false, ms: Date.now() - t0, by: null, fellBack: false });
       return { ok: false, why: copy.desk.networkError };
     }
@@ -489,6 +557,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     queueMicrotask(() => { void loadDemoNow(); });
   }, [live, repo, meta, loadDemoNow]);
 
+  const mineNames = useMemo(() => myNames({ id: actor.id, name: actor.name }, profiles), [actor.id, actor.name, profiles]);
 
   const value: DeskState = {
     mode: live ? "live" : joining ? "joining" : repo ? "guest" : "loading",
@@ -511,24 +580,29 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       const item = await repo!.acceptProposal(actor.id, p.id, edits);
       if (item.sealed && topicOnly(p.data, { title: edits?.title, ownerName: edits?.ownerName })) await repo!.setSealed(actor.id, item.id, false);
     }, copy.desk.approvedShared, `p:${p.id}`),
-    reject: (p) => act(() => repo!.rejectProposal(actor.id, p.id), copy.desk.rejectedToast, `p:${p.id}`),
-    approveAll: async () => {
+    reject: async (p) => {
+      const ok = await act(() => repo!.rejectProposal(actor.id, p.id), undefined, `p:${p.id}`);
+      // Undo reopens only this proposal, and only if it is still the creator's and still rejected (the server checks both).
+      if (ok) setNotice({ tone: "ok", text: copy.desk.rejectedToast, back: { id: `reject:${p.id}`, lock: `p:${p.id}`, run: () => act(() => repo!.reopenProposal(actor.id, p.id), toast.reopened, `p:${p.id}`) } });
+      return ok;
+    },
+    approveAll: async (editsFor) => {
       // Same gate as the quick yes: sealed work and anything about one person get a one-by-one look.
       const standard = proposals.filter((p) => canGraduate(p.data));
       if (!repo || !standard.length) return;
       let done = 0;
       await act(async () => {
-        try { for (const p of standard) { await repo.acceptProposal(actor.id, p.id); done++; } }
+        try { for (const p of standard) { await repo.acceptProposal(actor.id, p.id, editsFor?.(p)); done++; } }
         catch (e) { throw new Error(`${trustCopy.partial(done, standard.length)} ${e instanceof Error ? e.message : String(e)}`); }
       }, copy.desk.approvedMany(standard.length), "approve-all");
     },
-    approveMany: async (asked) => {
+    approveMany: async (asked, editsFor) => {
       // Checked again here, whoever calls: sealed or one-person work never goes through a quick yes.
       const ps = asked.filter((p) => canGraduate(p.data));
       if (!repo || !ps.length) return false;
       let done = 0;
       return act(async () => {
-        try { for (const p of ps) { await repo.acceptProposal(actor.id, p.id); done++; } }
+        try { for (const p of ps) { await repo.acceptProposal(actor.id, p.id, editsFor?.(p)); done++; } }
         catch (e) { throw new Error(`${trustCopy.partial(done, ps.length)} ${e instanceof Error ? e.message : String(e)}`); }
       }, copy.desk.approvedMany(ps.length), "approve-quick");
     },
@@ -536,14 +610,63 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       const from = new Set(meetings.filter((m) => m.source).map((m) => m.id));
       const mine = proposals.filter((p) => from.has(p.meetingId));
       if (!repo || !mine.length) return;
-      await act(async () => {
-        for (let i = 0; i < mine.length; i += 10) await Promise.all(mine.slice(i, i + 10).map((p) => repo.rejectProposal(actor.id, p.id)));
-      }, copy.sources.cleared(mine.length), "clear-sourced");
+      const done: string[] = [];
+      const ok = await act(async () => {
+        for (let i = 0; i < mine.length; i += 10) await Promise.all(mine.slice(i, i + 10).map(async (p) => { await repo.rejectProposal(actor.id, p.id); done.push(p.id); }));
+      }, undefined, "clear-sourced");
+      // Undo reopens exactly the proposals this clear rejected, never ones rejected earlier by hand.
+      if (done.length) setNotice({ tone: ok ? "ok" : "warn", text: copy.sources.cleared(done.length), back: { id: `clear:${done[0]}:${done.length}`, lock: "clear-sourced", run: () => act(async () => {
+        for (let i = 0; i < done.length; i += 10) await Promise.all(done.slice(i, i + 10).map((id) => repo.reopenProposal(actor.id, id)));
+      }, toast.reopenedMany(done.length), "clear-sourced") } });
     },
     areas, role, profiles, meImage: live?.me.image ?? null,
+    myNames: mineNames,
+    claimName: (name, claim) => act(async () => { if (meta) setProfilesState(await repo!.claimProfile(actor.id, meta.workspaceId, name, claim)); }, claim ? mineCopy.claimed(name) : mineCopy.released(name), "claim"),
     saveProfile: (pr) => act(async () => { if (meta) setProfilesState(await repo!.upsertProfile(actor.id, meta.workspaceId, pr)); }, profilesCopy.saved, "profiles"),
     setAreas: (list) => act(async () => { if (meta) setAreasState(await repo!.setAreas(actor.id, meta.workspaceId, list)); }, copy.areas.saved, "areas"),
+    removeArea: async (area) => {
+      const ok = await act(async () => { if (meta) setAreasState(await repo!.setAreas(actor.id, meta.workspaceId, areas.filter((x) => x !== area))); }, undefined, "areas");
+      if (ok) setNotice({ tone: "ok", text: copy.areas.removed(area), back: { id: `area:${area}:${Date.now()}`, lock: "areas", run: () => act(async () => {
+        // Reads the list at undo time, so an area added in between is kept; only the removed one comes back.
+        if (!meta) return;
+        const now = await repo!.listAreas(actor.id, meta.workspaceId);
+        if (!now.includes(area)) setAreasState(await repo!.setAreas(actor.id, meta.workspaceId, [...now, area]));
+      }, copy.areas.restored(area), "areas") } });
+      return ok;
+    },
     setArea: (i, area) => act(() => repo!.setArea(actor.id, i.id, area), undefined, `i:${i.id}`),
+    goals, plans,
+    setGoal: async (project, date) => {
+      const prev = goals.find((g) => g.project.toLowerCase() === project.trim().toLowerCase())?.date ?? null;
+      const ok = await act(async () => { if (meta) setGoals(await repo!.setGoal(actor.id, meta.workspaceId, project, date)); }, undefined, "goals");
+      if (ok && prev !== date) setNotice({ tone: "ok", text: date ? dlCopy.goalSaved(shortDate(date) ?? date) : dlCopy.goalCleared, back: { id: `goal:${project}:${Date.now()}`, lock: "goals", run: () => act(async () => {
+        if (!meta) return;
+        // Like card undo (R15): put the old date back only if the goal is still what this change made it.
+        const cur = (await repo!.listGoals(actor.id, meta.workspaceId)).find((g) => g.project.toLowerCase() === project.trim().toLowerCase())?.date ?? null;
+        if (cur !== date) throw new Error(dlCopy.goalChangedSince);
+        setGoals(await repo!.setGoal(actor.id, meta.workspaceId, project, prev));
+      }, dlCopy.goalRestored, "goals") } });
+      return ok;
+    },
+    setDue: (i, date) => undoable(i, () => repo!.setDue(actor.id, i.id, date), dlCopy.setOne(shortDate(date) ?? ""), (e) => e.action === "due" && (e.after?.dueDate ?? null) === date),
+    setDues: async (list) => {
+      const wrote: ItemEvent[] = [];
+      const ok = await act(async () => {
+        for (const { item, date } of list) {
+          const before = new Set((await repo!.listEvents(actor.id, item.id)).map((e) => e.id));
+          await repo!.setDue(actor.id, item.id, date);
+          const ev = (await repo!.listEvents(actor.id, item.id)).filter((e) => !before.has(e.id) && e.actor === actor.id && e.action === "due").pop();
+          if (ev) wrote.push(ev);
+        }
+      }, undefined, "set-dues");
+      if (wrote.length) setNotice({ tone: ok ? "ok" : "warn", text: ok ? dlCopy.setAllDone(wrote.length) : dlCopy.setSome(wrote.length, list.length), back: { id: `dues:${wrote.map((e) => e.id).join(",")}`, lock: "set-dues", run: async () => {
+        // Each card goes back only if it still has the date this set gave it (R15 refuses the rest, and they stay as they are).
+        let back = 0;
+        await act(async () => { for (const ev of wrote) if (await repo!.undoEvent(actor.id, ev.id).then(() => true, () => false)) back++; }, undefined, "set-dues");
+        setNotice({ tone: back ? "ok" : "warn", text: back ? toast.undone : dlCopy.undoneNone });
+      } } });
+      return ok;
+    },
     move: (i, to) => undoable(i, () => repo!.moveItem(actor.id, i.id, to, { expected: i.status }), toast.moved(to === "done" ? copy.lanes.done : to === "in_progress" ? copy.lanes.inProgress : copy.lanes.open), (e) => e.action === "moved" && e.after?.status === to),
     link: (i, waitsOn) => act(async () => {
       try { await repo!.setWaitsOn(actor.id, i.id, waitsOn); }
@@ -561,9 +684,19 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     acceptInvite: (itemId) => act(() => repo!.acceptInvite(actor.id, itemId)),
     undo: (ev) => act(() => repo!.undoEvent(actor.id, ev.id), toast.undone, `i:${ev.itemId}`),
     reset: async () => {
-      try { localStorage.removeItem(DATA_KEY); localStorage.removeItem(META_KEY); } catch { /* demo only */ }
-      const b = await boot();
-      setRepo(b.repo); setMeta(b.meta); setWhoState("you"); setDraftState({ title: "", date: "", notes: "", project: "" }); setProject(null); setWorkFilter(null); setNotice(null);
+      // A guest reset wipes this browser's demo desk, so it keeps the old copy for one Undo (in memory, this tab only).
+      let kept: { data: string | null; meta: string | null } | null = null;
+      try { kept = { data: localStorage.getItem(DATA_KEY), meta: localStorage.getItem(META_KEY) }; localStorage.removeItem(DATA_KEY); localStorage.removeItem(META_KEY); } catch { /* demo only */ }
+      const fresh = async (text: string | null, back?: Back) => {
+        const b = await boot();
+        setRepo(b.repo); setMeta(b.meta); setWhoState("you"); setDraftState({ title: "", date: "", notes: "", project: "" }); setProject(null); setWorkFilter(null);
+        setNotice(text ? { tone: "ok", text, back } : null);
+      };
+      const had = kept && kept.data !== null ? kept : null;
+      await fresh(had ? copy.desk.resetDone : null, had ? { id: `reset:${Date.now()}`, run: async () => {
+        try { localStorage.setItem(DATA_KEY, had.data!); if (had.meta !== null) localStorage.setItem(META_KEY, had.meta); else localStorage.removeItem(META_KEY); } catch { /* demo only */ }
+        await fresh(copy.desk.resetUndone);
+      } } : undefined);
     },
     loadDemo: loadDemoNow, demoBusy,
     refresh,

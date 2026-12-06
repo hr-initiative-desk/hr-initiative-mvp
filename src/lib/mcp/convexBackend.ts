@@ -5,7 +5,7 @@ import { makeFunctionReference } from "convex/server";
 import { readWithFallback, sharedBreaker, type Named } from "@/lib/ai/chain";
 import { localProvider } from "@/lib/ai/local";
 import { pickReader } from "@/lib/ai/select";
-import type { Backend, BeginFail, BeginOk, ProposeOut } from "./server";
+import type { Backend, BeginFail, BeginOk, PreviewOut, ProposeOut } from "./server";
 import type { Caller } from "./http";
 
 export function convexBackend(c: Caller, systemPrompt: () => Promise<string>): Backend {
@@ -16,6 +16,7 @@ export function convexBackend(c: Caller, systemPrompt: () => Promise<string>): B
     check: () => q<boolean>("check", {}),
     begin: (tool, clientKey) => m<BeginOk | BeginFail>("begin", clientKey === undefined ? { tool } : { tool, clientKey }),
     propose: (a) => m<ProposeOut>("propose", { ...a }),
+    preview: (a) => m<PreviewOut>("preview", { ...a }),
     finish: async (callId, ok, count) => { await m("finish", { callId, ok, count }); },
     extract: async (input) => {
       // The token's person is signed in, so they get the desk's default paid reader, retried once, then the built-in reader.

@@ -8,6 +8,8 @@ import { Clock, Link2, Lock, User, X } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import ItemHistory from "@/components/desk/ItemHistory";
 import { DrawerFollowup } from "@/components/desk/FollowupsPanel";
+import { DrawerDocuments } from "@/components/desk/Documents";
+import { DrawerDeadline } from "@/components/desk/Deadlines";
 import { useNow } from "@/components/desk/useNow";
 import { ProjectDot, projectLabel } from "@/components/desk/Projects";
 import { AreaSelect, Button, Chip, Field, Quote } from "@/ui/kit";
@@ -66,21 +68,23 @@ export default function ItemDrawer() {
             {item.ownerName ? <Chip icon={User}>{item.ownerName}</Chip> : <Chip tone="warn" icon={User}>{copy.desk.ownerBlank}</Chip>}
             {item.dueDate ? <Chip icon={Clock}>{copy.desk.dueOn(shortDate(item.dueDate)!)}</Chip> : <Chip tone="warn" icon={Clock}>{copy.desk.dueBlank}</Chip>}
           </div>
+          {!item.sealed && item.status !== "done" ? <DrawerDeadline key={item.id} item={item} /> : null}
           <Field label={copy.areas.label} hint={item.createdBy === desk.actor.id || desk.role === "owner" ? undefined : copy.areas.whoCanChange}>
             <AreaSelect id="drawer-area" value={item.hrFunction} custom={desk.areas} disabled={desk.pending.has(`i:${item.id}`) || (item.createdBy !== desk.actor.id && desk.role !== "owner")} onChange={(v) => { void desk.setArea(item, v); }} />
           </Field>
           {item.sealed ? <p className="rounded-lg border border-porphyry-line bg-porphyry-soft px-3 py-2 text-sm text-ink">{copy.drawer.sealedNote}</p> : null}
-          {item.detail ? <p className="text-[15px] text-ink-body">{item.detail}</p> : null}
+          {item.detail ? <p className="text-[0.9375rem] text-ink-body">{item.detail}</p> : null}
           <section aria-labelledby="drawer-source">
             <h3 id="drawer-source" className="mb-1.5 text-sm font-semibold text-muted">{copy.drawer.source}</h3>
             <Quote>{item.sourceQuote}</Quote>
             <p className="mt-1.5 text-xs text-muted">{copy.drawer.sourceNote}</p>
           </section>
           {!item.sealed ? <DrawerFollowup item={item} now={now} /> : null}
+          {!item.sealed ? <DrawerDocuments item={item} /> : null}
           {named.length ? (
             <section aria-labelledby="drawer-roles">
               <h3 id="drawer-roles" className="mb-1.5 text-sm font-semibold text-muted">{copy.drawer.roles}</h3>
-              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-[15px]">
+              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-[0.9375rem]">
                 {named.map(({ k, list }) => (
                   <div key={k} className="contents"><dt className="text-muted">{copy.people.webRoles[k]}</dt><dd className="text-ink">{list.join(", ")}</dd></div>
                 ))}
@@ -97,7 +101,7 @@ export default function ItemDrawer() {
                   value={blocker?.id ?? ""}
                   aria-busy={busy}
                   onChange={(e) => { if (!busy) void desk.link(item, e.target.value || null); }}
-                  className="min-h-10 w-full cursor-pointer rounded-lg border border-line-strong bg-raised px-2.5 text-[15px] text-ink transition-colors hover:border-muted aria-busy:opacity-60"
+                  className="min-h-10 w-full cursor-pointer rounded-lg border border-line-strong bg-raised px-2.5 text-[0.9375rem] text-ink transition-colors hover:border-muted aria-busy:opacity-60"
                 >
                   <option value="">{copy.waits.pick}</option>
                   {choices.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}

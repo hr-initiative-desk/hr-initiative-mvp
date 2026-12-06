@@ -28,7 +28,7 @@ export function newToken(): string {
 
 export function snippets(url: string, token: string) {
   return {
-    claudeCode: `export HRID_TOKEN=${token}\nclaude mcp add --transport http hr-desk ${url} --header "Authorization: Bearer $HRID_TOKEN"`,
+    claudeCode: `claude mcp add --transport http hr-desk ${url} --header "Authorization: Bearer ${token}"`,
     claudeDesktop: JSON.stringify({ mcpServers: { "hr-desk": { command: "npx", args: ["-y", "mcp-remote", url, "--header", "Authorization:${HRID_AUTH}"], env: { HRID_AUTH: `Bearer ${token}` } } } }, null, 2),
     other: `URL: ${url}\nHeader: Authorization: Bearer ${token}`,
   };

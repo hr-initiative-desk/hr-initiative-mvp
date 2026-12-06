@@ -37,7 +37,7 @@ export function Panel({ title, icon: Icon, meta, children, tone, className, id, 
       className,
     )}>
       {title ? (
-        <h2 id={id ? `${id}-title` : undefined} className="mb-3 flex items-center gap-2.5 text-[17px] font-bold text-ink">
+        <h2 id={id ? `${id}-title` : undefined} className="mb-3 flex items-center gap-2.5 text-[1.0625rem] font-bold text-ink">
           {Icon ? <Icon size={18} aria-hidden className="shrink-0 text-muted" /> : null}
           <span className="min-w-0">{title}</span>
           {meta ? <small className="ml-auto text-sm font-medium text-muted">{meta}</small> : null}
@@ -60,7 +60,7 @@ const CHIP: Record<ChipTone, string> = {
 };
 export function Chip({ tone = "neutral", icon: Icon, children, className }: { tone?: ChipTone; icon?: LucideIcon; children: ReactNode; className?: string }) {
   return (
-    <span className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-[2px] px-2.5 text-[13px] font-semibold leading-[22px]", CHIP[tone], className)}>
+    <span data-chip className={cx("inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-[2px] px-2.5 text-[0.8125rem] font-semibold leading-[22px]", CHIP[tone], className)}>
       {Icon ? <Icon size={13} aria-hidden /> : null}
       {children}
     </span>
@@ -98,7 +98,7 @@ export function AreaSelect({ value, custom, onChange, id, disabled }: { value: s
 
 export function FunctionChip({ fn }: { fn: string }) {
   if (!isFn(fn)) return <Chip>{fn}</Chip>;
-  return <span className={cx("inline-flex items-center whitespace-nowrap rounded-[2px] px-2.5 text-[13px] font-semibold leading-[22px]", FN[fn])}>{copy.functions[fn]}</span>;
+  return <span className={cx("inline-flex items-center whitespace-nowrap rounded-[2px] px-2.5 text-[0.8125rem] font-semibold leading-[22px]", FN[fn])}>{copy.functions[fn]}</span>;
 }
 
 /* ---------- Buttons: ink primary, hairline quiet, 40 px square icon ---------- */
@@ -107,7 +107,7 @@ export function Button({ variant = "quiet", icon: Icon, size = "md", className, 
   // States (Mo's bar): rest, hover (one step darker fill), pressed (two steps), focus (2 px laurel ring from globals), disabled (faded, no hover),
   // and toggles (aria-pressed: laurel-soft fill inside a full laurel hairline). No lift, no glow.
   const base = "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:cursor-default disabled:opacity-45 aria-pressed:border-laurel aria-pressed:bg-laurel-soft aria-pressed:text-laurel-ink";
-  const sz = variant === "icon" ? (size === "sm" ? "size-9" : "size-10") : size === "sm" ? "min-h-9 px-3 text-sm" : "min-h-10 px-3.5 text-[15px]";
+  const sz = variant === "icon" ? (size === "sm" ? "size-9" : "size-10") : size === "sm" ? "min-h-9 px-3 text-sm" : "min-h-10 px-3.5 text-[0.9375rem]";
   const v = {
     primary: "border-ink bg-ink text-surface hover:border-laurel-ink hover:bg-laurel-ink active:border-ink active:bg-ink/80",
     quiet: "border-line-strong bg-raised text-ink hover:border-muted hover:bg-stone active:bg-stone-2",
@@ -123,7 +123,7 @@ export function Button({ variant = "quiet", icon: Icon, size = "md", className, 
 }
 
 /* ---------- Form fields ---------- */
-export const fieldClass = "min-h-10 w-full min-w-0 rounded-lg border border-line-strong bg-raised px-3 text-[15px] text-ink transition-colors duration-150 placeholder:text-muted hover:border-muted focus-visible:border-laurel disabled:cursor-default disabled:opacity-45 disabled:hover:border-line-strong";
+export const fieldClass = "min-h-10 w-full min-w-0 rounded-lg border border-line-strong bg-raised px-3 text-[0.9375rem] text-ink transition-colors duration-150 placeholder:text-muted hover:border-muted focus-visible:border-laurel disabled:cursor-default disabled:opacity-45 disabled:hover:border-line-strong";
 /** Selects share the field look, with a pointer so they read as pickable. */
 export const selectClass = `${fieldClass} cursor-pointer pr-8`;
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {
@@ -156,7 +156,7 @@ export function Row({ title, meta, actions, children }: { title: ReactNode; meta
 /* ---------- Quote from the notes ---------- */
 export function Quote({ children }: { children: ReactNode }) {
   return (
-    <blockquote className="flex gap-2.5 rounded-lg border border-line bg-stone px-3 py-2.5 text-[15px] text-ink-body">
+    <blockquote className="flex gap-2.5 rounded-lg border border-line bg-stone px-3 py-2.5 text-[0.9375rem] text-ink-body">
       <span aria-hidden className="mt-0.5 font-display text-lg leading-none text-muted">&ldquo;</span>
       <span><span className="sr-only">{copy.desk.quote}: </span>{children}</span>
     </blockquote>
@@ -167,8 +167,8 @@ export function Quote({ children }: { children: ReactNode }) {
 export function Stat({ value, label }: { value: ReactNode; label: string }) {
   return (
     <div className="rounded-lg border border-line bg-stone px-3 py-2.5">
-      <b className="block text-[26px] leading-[1.1] text-ink tabular-nums">{typeof value === "number" ? <CountUp value={value} /> : value}</b>
-      <span className="text-[13px] text-muted">{label}</span>
+      <b className="block text-[1.625rem] leading-[1.1] text-ink tabular-nums">{typeof value === "number" ? <CountUp value={value} /> : value}</b>
+      <span className="text-[0.8125rem] text-muted">{label}</span>
     </div>
   );
 }
