@@ -39,6 +39,7 @@
     "e2e:agentic": "node scripts/e2e-agentic.mjs",
     "e2e:tour": "node scripts/e2e-tour.mjs",
     "e2e:welcome": "node scripts/e2e-welcome.mjs",
+    "e2e:features": "node scripts/e2e-features.mjs",
     "e2e:sprig": "node scripts/e2e-sprig.mjs",
     "e2e:sprig-pop": "node scripts/e2e-sprig-pop.mjs",
     "e2e:runs": "node scripts/e2e-runs.mjs",
@@ -51,7 +52,8 @@
     "e2e:sprig-app": "node scripts/e2e-sprig-app.mjs",
     "e2e:demo": "node scripts/e2e-demo.mjs",
     "e2e:guides": "node scripts/e2e-guides.mjs",
-    "guides:shots": "node scripts/guide-shots.mjs"
+    "guides:shots": "node scripts/guide-shots.mjs",
+    "e2e:overflow": "node scripts/e2e-overflow.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

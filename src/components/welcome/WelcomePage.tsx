@@ -1,6 +1,6 @@
 // The /welcome landing page. It sits outside the app frame (AppShell renders it bare). Top to bottom: the hero with
 // one card to approve, the line (one meeting moving through the desk), three steps, the playable desk with the AI
-// help levels, the promises with the colleague view, and the closing plant. Motion is in welcome.css and is all off
+// help levels, where the desk reaches people beyond the board (More), the promises with the colleague view, and the closing plant. Motion is in welcome.css and is all off
 // under reduced motion. Everything shown is made up; nothing on this page reads the desk.
 import Link from "next/link";
 import { ArrowRight, Lock, ShieldCheck, Undo2, UserX } from "lucide-react";
@@ -10,6 +10,7 @@ import { welcome as w } from "@/ui/copy/welcome";
 import { ColleagueView } from "./ColleagueView";
 import { Hero } from "./Hero";
 import { Line } from "./Line";
+import { More } from "./More";
 import { Playable } from "./Playable";
 import "./welcome.css";
 
@@ -23,7 +24,10 @@ export default function WelcomePage() {
     <div className="wl mx-auto w-full max-w-[1240px] px-[max(4vw,16px)]">
       <header className="flex items-center justify-between gap-3 py-5">
         <p className="font-display text-lg font-bold text-laurel">{copy.appName}</p>
-        <Link href="/" className="wl-btn" style={{ minHeight: 44, padding: "0 18px" }}>{w.openDesk}</Link>
+        <nav className="flex flex-wrap items-center gap-2">
+          <Link href="/features" className="wl-btn" style={{ minHeight: 44, padding: "0 18px", border: 0 }}>{w.features}</Link>
+          <Link href="/" className="wl-btn" style={{ minHeight: 44, padding: "0 18px" }}>{w.openDesk}</Link>
+        </nav>
       </header>
 
       <main id="main">
@@ -52,6 +56,12 @@ export default function WelcomePage() {
           <h2 id="play-title" className={h2}>{w.desk.title}<Dot /></h2>
           <p className="mb-6 mt-2 max-w-[62ch] text-lg text-ink-body">{w.desk.lede}</p>
           <Playable />
+        </section>
+
+        <section aria-labelledby="more-title" className="wl-rv py-10">
+          <h2 id="more-title" className={h2}>{w.more.title}<Dot /></h2>
+          <p className="mb-6 mt-2 max-w-[62ch] text-lg text-ink-body">{w.more.lede}</p>
+          <More />
         </section>
 
         <section aria-labelledby="promises-title" className="wl-rv py-10">

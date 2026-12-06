@@ -261,7 +261,7 @@ export default function MeetingSources({ compact = false }: { compact?: boolean 
   return (
     <Panel title={compact ? c.intakeTitle : c.title} icon={CloudDownload} id="meeting-sources" meta={compact ? <Link href="/settings#meeting-sources-title" className="inline-flex min-h-11 items-center text-sm text-laurel-ink underline-offset-2 hover:underline">{c.manage}</Link> : undefined}>
       {!compact ? <p className="max-w-[66ch] text-ink-body">{c.subtitle}</p> : null}
-      <div className={`grid grid-cols-1 gap-3 ${compact ? "" : "mt-3 md:grid-cols-2"}`}>
+      <div className={`grid gap-3 ${compact ? "grid-cols-1" : "mt-3 grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))]"}`}>
         {sync.checked ? sync.sources.map((s) => <SourceCard key={s.id} s={s} compact={compact} />) : <Pending>{loading.sources}</Pending>}
       </div>
       {compact ? <Picker /> : null}

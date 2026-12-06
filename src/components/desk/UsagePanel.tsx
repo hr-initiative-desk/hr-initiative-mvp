@@ -68,7 +68,7 @@ function DayChart({ days, metric, active, onActive }: { days: Day[]; metric: "to
             <button key={d.day} type="button" data-day={d.day} tabIndex={d.day === stop ? 0 : -1}
               aria-label={c.dayLabel(shortDay(d.day), tokens(d.input + d.cached), tokens(d.output), money(d.cost), d.calls)}
               onMouseEnter={() => onActive(d.day)} onFocus={() => onActive(d.day)}
-              className={`group relative flex h-full min-w-0 flex-1 cursor-default flex-col justify-end rounded-t-[2px] outline-offset-2 ${on ? "bg-stone" : ""}`}>
+              className={`chart-bar group relative flex h-full min-w-0 flex-1 cursor-default flex-col justify-end rounded-t-[2px] outline-offset-2 ${on ? "bg-stone" : ""}`}>
               {metric === "cost" ? (
                 <span className="w-full rounded-t-[2px] bg-ai-mark transition-[height] duration-300 ease-out motion-reduce:transition-none" style={{ height: pct(d.cost) }} />
               ) : (

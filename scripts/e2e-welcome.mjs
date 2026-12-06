@@ -72,6 +72,8 @@ async function run(browser, width, height, still) {
   check(`${tag}: at Auto, the routine card holds first`, (await state("routine")) === "holding" && (await play.getByRole("button", { name: "Stop" }).count()) === 1);
   await play.getByRole("button", { name: "Stop" }).click();
   check(`${tag}: Stop puts it back to waiting`, (await state("routine")) === "proposed" && (await count("waiting")) === 3 && (await count("board")) === 0);
+  // Focus moves on the next animation frame, so give it one before reading it.
+  await page.waitForFunction(() => document.activeElement?.getAttribute("data-card") === "routine", null, { timeout: 1000 }).catch(() => {});
   check(`${tag}: after Stop, focus is on the card`, await page.evaluate(() => document.activeElement?.getAttribute("data-card") === "routine"));
   await play.getByRole("button", { name: "Start over" }).click();
   // Leaving Auto during the hold cancels it, and waiting past the hold proves nothing lands later.

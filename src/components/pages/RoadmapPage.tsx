@@ -4,7 +4,8 @@
 // stands at each step. Picking a step narrows the lanes below in place; the pick lives in ?step= so a link can share it.
 // Every word comes from copy/roadmap.ts and renders as text.
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check, CircleDashed, Clock3, Hammer, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { Check, CircleDashed, Clock3, Hammer, Play, Sparkles } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button, Chip, PageHeader, type ChipTone } from "@/ui/kit";
 import { roadmap as R, type RoadItem, type Station, type Status } from "@/ui/copy/roadmap";
@@ -39,7 +40,10 @@ export function RoadmapView({ step, pick }: { step: Station | null; pick?: (s: S
 
   return (
     <>
-      <PageHeader title={R.title} subtitle={R.subtitle} actions={<Button icon={Sparkles} onClick={openWhatsNew}>{R.whatsNew}</Button>} />
+      <PageHeader title={R.title} subtitle={R.subtitle} actions={<div className="flex flex-wrap gap-2">
+        <Link href="/features" className="inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-line-strong bg-raised px-3.5 text-[0.9375rem] font-semibold text-ink no-underline transition-colors duration-150 hover:border-muted hover:bg-stone active:bg-stone-2"><Play size={18} aria-hidden />{R.features}</Link>
+        <Button icon={Sparkles} onClick={openWhatsNew}>{R.whatsNew}</Button>
+      </div>} />
 
       <nav aria-label={R.routeLabel} className="mb-6 rounded-xl border border-line bg-raised px-4 py-5 shadow-1 sm:px-6">
         <ol className="road grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 lg:grid-cols-6 lg:gap-0">
