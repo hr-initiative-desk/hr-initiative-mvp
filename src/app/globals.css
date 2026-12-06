@@ -764,3 +764,19 @@ html { scrollbar-color: var(--scroll-thumb) var(--scroll-track); scrollbar-width
 @keyframes reminder-ring { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(14deg); } 30% { transform: rotate(-12deg); } 45% { transform: rotate(8deg); } 60% { transform: rotate(-5deg); } 75% { transform: rotate(2deg); } }
 .reminder-ring { transform-origin: 50% 10%; animation: reminder-ring 900ms ease-in-out 2; }
 @media (prefers-reduced-motion: reduce) { .reminder-ring { animation: none; } }
+/* Sitemap and other short lists (after Talent Brand Studio): rows arrive one at a time, 40 ms apart up to the eighth, and an
+   arrow leans toward where its link goes. Opacity and a small rise only, no fill after: a transform left on a row would trap
+   any fixed dialog opened inside it. Off under reduced motion. */
+@keyframes list-step-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .stagger > * { animation: list-step-in 340ms cubic-bezier(.2,.8,.2,1) backwards; }
+  .stagger > :nth-child(2) { animation-delay: 40ms; }
+  .stagger > :nth-child(3) { animation-delay: 80ms; }
+  .stagger > :nth-child(4) { animation-delay: 120ms; }
+  .stagger > :nth-child(5) { animation-delay: 160ms; }
+  .stagger > :nth-child(6) { animation-delay: 200ms; }
+  .stagger > :nth-child(7) { animation-delay: 240ms; }
+  .stagger > :nth-child(n + 8) { animation-delay: 280ms; }
+  .map-arrow { transition: transform 200ms cubic-bezier(.2,.8,.2,1); }
+  .map-link:is(:hover, :focus-visible) .map-arrow { transform: translateX(3px); }
+}

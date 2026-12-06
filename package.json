@@ -20,6 +20,7 @@
     "e2e:progress": "node scripts/e2e-progress.mjs",
     "e2e:room": "node scripts/e2e-room.mjs",
     "e2e:room-multi": "node scripts/e2e-room-multi.mjs",
+    "e2e:room-invite": "node scripts/e2e-room-invite.mjs",
     "a11y:live": "node scripts/a11y-live.mjs",
     "e2e:voice": "node scripts/e2e-voice.mjs",
     "e2e:agent": "node scripts/e2e-agent.mjs",

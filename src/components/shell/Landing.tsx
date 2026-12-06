@@ -36,8 +36,10 @@ export default function Landing() {
     // Everything this run marked, so a cleanup (navigation, strict mode) never leaves a glow or a tabindex behind.
     const marked = new Set<{ el: HTMLElement; tab: boolean }>();
     const unmark = (m: { el: HTMLElement; tab: boolean }) => { m.el.removeAttribute("data-landed"); if (m.tab) m.el.removeAttribute("tabindex"); marked.delete(m); };
+    let settle: AbortController | null = null;
     const land = (t: LandTarget) => {
       window.clearInterval(poll);
+      settle?.abort();
       const started = Date.now();
       const focusAtStart = document.activeElement;
       const tryNow = () => {
@@ -58,6 +60,20 @@ export default function Landing() {
         if (!moved) el.focus({ preventScroll: true });
         const name = el.getAttribute("data-land-name") ?? el.querySelector("h2,h3")?.textContent ?? "";
         setSaid(name ? copy.land.shown(name) : "");
+        // The page can still be settling (the desk loads, panels arrive) and pull the view away from the scroll. Check once the
+        // scroll has had time to finish and put the target back in view, unless the person has scrolled, typed or tapped since.
+        // A newer landing or leaving the page cancels the check.
+        const ac = new AbortController();
+        settle = ac;
+        for (const ev of ["wheel", "touchstart", "keydown", "pointerdown"]) window.addEventListener(ev, () => ac.abort(), { passive: true, signal: ac.signal });
+        const recheck = window.setTimeout(() => {
+          if (!ac.signal.aborted && el.isConnected) {
+            const r = el.getBoundingClientRect();
+            if (r.bottom < 0 || r.top > window.innerHeight) el.scrollIntoView({ block: "center", behavior: "auto" });
+          }
+          ac.abort();
+        }, 1600);
+        ac.signal.addEventListener("abort", () => window.clearTimeout(recheck));
         const m = { el, tab };
         marked.add(m);
         timers.push(window.setTimeout(() => unmark(m), GLOW_MS));
@@ -72,7 +88,7 @@ export default function Landing() {
     const off = onLandRequest(land);
     window.addEventListener("hashchange", fromHash);
     return () => {
-      off(); window.removeEventListener("hashchange", fromHash); window.clearInterval(poll);
+      off(); window.removeEventListener("hashchange", fromHash); window.clearInterval(poll); settle?.abort();
       timers.forEach((x) => window.clearTimeout(x));
       [...marked].forEach(unmark);
     };
