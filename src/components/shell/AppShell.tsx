@@ -14,7 +14,8 @@ import AuthControls from "@/components/AuthControls";
 import { RailProjects } from "@/components/desk/Projects";
 import { DocumentStudio } from "@/components/desk/Documents";
 import ItemDrawer from "@/components/desk/ItemDrawer";
-import { TourOverlay, startTour } from "@/components/desk/Tour";
+import { TourOverlay, askTour } from "@/components/desk/Tour";
+import { SprigDo } from "@/components/desk/SprigDo";
 import { GuideOverlay, GuidePicker, GuideSwitch } from "@/components/desk/Guide";
 import { SprigWatch } from "@/components/desk/SprigBuddy";
 import { AgenticDial } from "@/components/desk/AgenticDial";
@@ -119,7 +120,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const railBtn = "inline-flex min-h-[38px] flex-1 items-center justify-center gap-2 rounded-lg border border-[#2E3239] text-sm text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45";
   const tools = (
     <div className="flex flex-wrap gap-2">
-      <button className={`${railBtn} basis-full`} onClick={startTour} data-tour-start title={copy.tour.buttonLabel}><Compass size={16} aria-hidden />{copy.tour.button}</button>
+      <button className={`${railBtn} basis-full`} onClick={askTour} data-tour-start title={copy.tour.buttonLabel}><Compass size={16} aria-hidden />{copy.tour.button}</button>
       <Link href="/settings" aria-current={path.startsWith("/settings") ? "page" : undefined} className={`${railBtn} basis-full no-underline ${path.startsWith("/settings") ? "border-rail-line bg-rail-sel text-on-rail" : ""}`}><Settings size={16} aria-hidden />{copy.settings.nav}</Link>
       {guest ? <button className={railBtn} onClick={() => desk.reset()}><RotateCcw size={16} aria-hidden />{copy.desk.reset}</button> : null}
       {guest ? <button className={`${railBtn} basis-full`} disabled={desk.demoBusy} onClick={() => desk.loadDemo()}><Sparkles size={16} aria-hidden />{desk.demoBusy ? copy.demo.loading : copy.demo.load}</button> : null}
@@ -196,7 +197,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
               <A11yMenu compact />
               <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel" onClick={openPalette} aria-label={palette.open}><Search size={16} aria-hidden /></button>
               <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel" onClick={() => setView(view === "full" ? "simple" : "full")} aria-label={viewCopy.fullToggle} aria-pressed={view === "full"}>{view === "full" ? <LayoutList size={16} aria-hidden /> : <LayoutGrid size={16} aria-hidden />}</button>
-              <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45" onClick={startTour} data-tour-start aria-label={copy.tour.buttonLabel}><Compass size={16} aria-hidden /></button>
+              <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45" onClick={askTour} data-tour-start aria-label={copy.tour.buttonLabel}><Compass size={16} aria-hidden /></button>
               <Link href="/settings" aria-label={copy.settings.nav} aria-current={path.startsWith("/settings") ? "page" : undefined} className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45"><Settings size={16} aria-hidden /></Link>
               {backendMode ? <AuthControls /> : null}
             </div>
@@ -237,6 +238,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <TourOverlay />
           <GuidePicker />
           <SprigWatch />
+          <SprigDo />
           <GuideOverlay />
           <CommandPalette />
           <UndoToast />

@@ -14,6 +14,7 @@ import { ArrowLeft, ArrowRight, Pause, Play, Volume2, VolumeX } from "lucide-rea
 import { useAgentic } from "@/components/desk/useAgentic";
 import { preloadVoice, useVoice } from "@/components/desk/useVoice";
 import { popSupported } from "@/components/desk/SprigPop";
+import { useDesk } from "@/components/desk/DeskProvider";
 import { Presenter } from "@/components/desk/Presenter";
 import { Sprig } from "@/components/desk/Sprig";
 import { Button } from "@/ui/kit";
@@ -23,9 +24,9 @@ import { copy } from "@/ui/copy";
 import { setView } from "@/components/shell/useView";
 import { closeGuidePicker, setGuide, useGuide } from "@/components/desk/Guide";
 
-type State = { on: boolean; k: number; seen: boolean; paused: boolean; voice: boolean; kind: TourKind };
+type State = { on: boolean; k: number; seen: boolean; paused: boolean; voice: boolean; kind: TourKind; choose: boolean };
 const VOICE_KEY = "hrid-tour-voice";
-let state: State = { on: false, k: 0, seen: true, paused: false, voice: true, kind: "quick" };
+let state: State = { on: false, k: 0, seen: true, paused: false, voice: true, kind: "quick", choose: false };
 let booted = false;
 const subs = new Set<() => void>();
 const emit = (next: Partial<State>) => {
@@ -43,12 +44,14 @@ const subscribe = (f: () => void) => {
   }
   return () => { subs.delete(f); };
 };
-const SERVER: State = { on: false, k: 0, seen: true, paused: false, voice: true, kind: "quick" };
+const SERVER: State = { on: false, k: 0, seen: true, paused: false, voice: true, kind: "quick", choose: false };
 const markSeen = () => { try { window.localStorage.setItem(TOUR_SEEN_KEY, "1"); } catch { /* private mode: the banner just comes back */ } };
 
 // The tour visits every panel, so it switches to the Full view first. A button's click passes its event, so anything
 // that is not a kind starts the quick tour.
-export const startTour = (kind?: unknown) => { closeGuidePicker(); setView("full"); markSeen(); emit({ on: true, k: 0, seen: true, paused: false, kind: kind === "full" ? "full" : "quick" }); };
+export const startTour = (kind?: unknown) => { closeGuidePicker(); setView("full"); markSeen(); emit({ on: true, k: 0, seen: true, paused: false, choose: false, kind: kind === "full" ? "full" : "quick" }); };
+/** The Tour buttons ask first: quick or full, never straight into one (Mo, Dec 6: "you're supposed to have a choice"). */
+export const askTour = () => { closeGuidePicker(); emit({ choose: true }); };
 export const skipTour = () => { markSeen(); emit({ seen: true }); };
 /** Sprig daily takes over the screen: it closes a running tour first so the two never overlap. */
 export const stopTour = () => { if (state.on) emit({ on: false }); };
@@ -108,7 +111,8 @@ export function TourOverlay() {
   const guide = useGuide();
   const voiceRef = useRef(voice);
   useEffect(() => { voiceRef.current = voice; });
-  const steps = useMemo(() => TOUR_STEPS[t.kind].filter((s) => s.key !== "popout" || popSupported()), [t.kind]);
+  const desk = useDesk();
+  const steps = useMemo(() => TOUR_STEPS[t.kind].filter((s) => (s.key !== "try" || desk.mode === "guest") && (s.key !== "popout" || popSupported())), [t.kind, desk.mode]);
   const k = Math.min(t.k, steps.length - 1);
   const step = steps[k];
   // A stop about the AI help dial says what the current level does: never "set it to Auto" to someone already at Auto.
@@ -220,6 +224,7 @@ export function TourOverlay() {
     return () => window.removeEventListener("keydown", key);
   }, [t.on, k, steps.length, go]);
 
+  if (t.choose && !t.on) return <TourChooser />;
   if (!t.on || !step || !words) return null;
   const pausePlay = () => {
     if (!t.paused) { voice.stop(); emit({ paused: true }); return; }
@@ -257,5 +262,36 @@ export function TourOverlay() {
         {voice.note ? <p className="mt-2 text-xs text-muted">{voice.note}</p> : null}
       </Presenter>
     </>
+  );
+}
+
+/** Quick tour or full walkthrough: the choice a Tour click opens (the RIVANI Welcome pattern). */
+function TourChooser() {
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    card.current?.querySelector<HTMLButtonElement>("[data-tour-pick]")?.focus({ preventScroll: true });
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") emit({ choose: false }); };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+  const pick = (kind: TourKind) => startTour(kind);
+  return (
+    <Presenter ref={card} labelledBy="tour-choose-title" testId="tour-chooser" z={86} talking={false} stepKey="choose" style={{ right: 12, bottom: 12 }}>
+      <h2 id="tour-choose-title" className="font-display text-lg font-bold leading-snug text-ink">{copy.tour.chooseTitle}</h2>
+      <p className="mt-1 text-sm text-ink-body">{copy.tour.chooseBody}</p>
+      <div className="mt-3 flex flex-col gap-2">
+        {(["quick", "full"] as const).map((kind) => (
+          <button key={kind} type="button" data-tour-pick={kind} onClick={() => pick(kind)}
+            className="cursor-pointer rounded-xl border border-line-strong bg-raised p-3 text-left transition-colors duration-150 hover:border-ink hover:bg-stone focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink active:bg-stone-2">
+            <span className="block font-bold text-ink">{kind === "quick" ? copy.tour.quickTitle : copy.tour.fullTitle}</span>
+            <span className="mt-0.5 block text-sm text-ink-body">{kind === "quick" ? copy.tour.quickBody : copy.tour.fullBody}</span>
+            <span className="mt-1 block text-xs font-semibold text-muted">{kind === "quick" ? copy.tour.quickLen : copy.tour.fullLen}</span>
+          </button>
+        ))}
+      </div>
+      <div className="mt-3 flex items-center border-t border-line pt-3">
+        <button type="button" onClick={() => emit({ choose: false })} className="cursor-pointer text-sm font-semibold text-muted underline-offset-2 hover:text-ink hover:underline">{copy.tour.welcomeSkip}</button>
+      </div>
+    </Presenter>
   );
 }

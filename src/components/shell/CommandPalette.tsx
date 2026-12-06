@@ -11,7 +11,7 @@ import { openDocument } from "@/components/desk/Documents";
 import { documents as dc } from "@/ui/copy/documents";
 import type { LucideIcon } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
-import { startTour } from "@/components/desk/Tour";
+import { askTour } from "@/components/desk/Tour";
 import { useMode } from "@/components/shell/useMode";
 import { chordTarget, CHORDS, isEditable, isPaletteKey, rankCommands, type Command } from "@/lib/palette/rank";
 import { palette as c } from "@/ui/copy/palette";
@@ -44,8 +44,7 @@ export default function CommandPalette() {
     const out: Runnable[] = [];
     const waiting = desk.proposals.length;
     // Safe, reversible commands first: Enter on an empty search must never approve anything.
-    out.push({ id: "do-tour", group: "do", label: c.actions.tour, keywords: ["help", "walkthrough"], icon: Compass, run: () => { if (path !== "/") router.push("/"); setTimeout(() => startTour("quick"), path === "/" ? 0 : 400); } });
-    out.push({ id: "do-tour-full", group: "do", label: c.actions.tourFull, keywords: ["help", "walkthrough", "tour", "detailed"], icon: Compass, run: () => { if (path !== "/") router.push("/"); setTimeout(() => startTour("full"), path === "/" ? 0 : 400); } });
+    out.push({ id: "do-tour", group: "do", label: c.actions.tour, keywords: ["help", "walkthrough"], icon: Compass, run: () => { if (path !== "/") router.push("/"); setTimeout(askTour, path === "/" ? 0 : 400); } });
     out.push({ id: "do-keys", group: "do", label: c.actions.shortcuts, keywords: ["keyboard", "help", "keys"], icon: Keyboard, run: () => setSheet(true) });
     if (!desk.draft.notes.trim()) out.push({ id: "do-sample", group: "do", label: c.actions.sample, hint: c.actions.sampleHint, keywords: ["notes", "meeting", "read"], icon: NotebookPen, run: () => { desk.loadSample(); router.push("/intake"); } });
     if (desk.mode === "guest") out.push({ id: "do-demo", group: "do", label: c.actions.demo, keywords: ["sample", "fill"], icon: Sparkles, run: () => { void desk.loadDemo(); } });

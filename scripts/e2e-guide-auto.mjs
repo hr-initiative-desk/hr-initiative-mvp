@@ -83,7 +83,7 @@ async function run(browser, width) {
     check(`${tag}: when Auto already landed them, the walk moves on by itself`, (await page.locator('[data-testid="guide-step"]', { hasText: /Step 5 of/ }).count()) === 1);
   }
   if (auto) {
-    check(`${tag}: the words say Sprig presses it, not the person`, /You're at Auto, so I'll press Approve/.test(text) && !/Your turn/.test(text), text.slice(0, 120));
+    check(`${tag}: the words say Sprig presses it, not the person`, /Auto/.test(text) && !/Your turn/.test(text), text.slice(0, 120));
     await card.getByRole("button", { name: /Stop, I'll do it/ }).click();
     await card.locator('[data-guide-why="stopped"]').waitFor({ timeout: 5000 }).catch(() => {});
     check(`${tag}: after Stop the step is plainly the person's, with no "at Auto I would"`, (await card.locator('[data-guide-why="stopped"]').count()) === 1 && !/At Auto I would/.test(await card.innerText()));

@@ -38,7 +38,13 @@ async function run(browser, width, height, kind = "quick") {
   await banner.waitFor({ timeout: 20_000 }).catch(() => {});
   check(`${tag}: Sprig says hello on the welcome banner`, (await banner.locator(".sprig").count()) === 1);
   check(`${tag}: the welcome offers a quick tour and a full walkthrough`, (await banner.locator("[data-tour-pick]").count()) === 2);
-  await banner.locator(`[data-tour-pick="${kind}"]`).click();
+  // The rail's Tour button asks first: quick or full, never straight into one.
+  const rail = page.locator("[data-tour-start]").locator("visible=true").first();
+  await rail.click();
+  const chooser = page.getByTestId("tour-chooser");
+  await chooser.waitFor({ timeout: 10_000 }).catch(() => {});
+  check(`${tag}: the Tour button asks quick or full first`, (await chooser.locator("[data-tour-pick]").count()) === 2 && (await page.getByTestId("tour-card").count()) === 0);
+  await chooser.locator(`[data-tour-pick="${kind}"]`).click();
   const card = page.getByTestId("tour-card");
   await card.waitFor({ state: "visible", timeout: 15_000 });
   const proposals = await page.evaluate(() => document.querySelectorAll('[data-guide="proposal"]').length);
@@ -48,7 +54,7 @@ async function run(browser, width, height, kind = "quick") {
   check(`${tag}: with the voice on, the tour plays itself`, /^Step [3-9]/.test(await page.getByTestId("tour-step").innerText()));
   await card.getByRole("button", { name: "Pause" }).click();
   const total = Number((await page.getByTestId("tour-step").innerText()).match(/of (\d+)/)[1]);
-  check(`${tag}: ${kind === "quick" ? "five stops" : "eight stops (seven where Pop out is not supported)"}`, kind === "quick" ? total === 5 : total === 8 || total === 7, `${total}`);
+  check(`${tag}: ${kind === "quick" ? "eight stops" : "fifteen stops (14 outside the demo, 13 without pop-out)"}`, kind === "quick" ? total === 8 : total >= 13 && total <= 15, `${total}`);
   const drift = [];
   let covered = [], shots = 0, manual = false, popStop = { n: 0, ok: false, pressedNothing: false };
   for (let i = 0; i < total; i++) {

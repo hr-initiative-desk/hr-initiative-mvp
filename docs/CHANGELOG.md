@@ -517,3 +517,10 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Heat map: three new rows (approve a follow-up draft: low; an edited or reworded one: medium; draft a document: medium).
 - Dropdown lists hover and select in laurel on the card color in browsers that support a styled select (Chrome 135 and later); other browsers keep their own list.
 - Checks: `src/lib/documents/suggest.test.ts`, `src/lib/documents/cardDocs.test.ts`, `src/lib/agentic/risk.test.ts`, `npm run e2e:documents` (58/58 locally), `npm run e2e:followups` (48/48 locally).
+
+## Sprig at work: Today's stops do the work; tour choice; smoother Sprig daily (2026-12-06)
+- Today's top card: every stop has a button that does it, by AI help level. Auto (**Sprig, do it**): Sprig pops up, moves her hand to each routine proposal, approves it one at a time with Stop, then sets missing dates from project goals with Undo, and says plainly what she left for you and why (sealed, about one person, flagged, unclear, blank, another app). Fill in (**Get it ready**): the same list, one confirm. Suggest (**Show me**): she walks you there. **Do all of today's stops** runs them in turn. A stop is ticked only when its work is done; what is left shows "Waits for you".
+- With Sprig daily on at Auto, Sprig offers this herself once a day on Today, after an 8 s hold with Stop and Do it now. Demo proposals are not auto-offered.
+- Tour: pressing Tour asks Quick (8 stops, about two minutes) or Full (15 stops, about five). Quick adds the Desk, the board and pressure map, and meetings in, the PRD's main jobs.
+- Sprig daily sounds less canned: over 60 wordings rotate (never the same line twice in a row, a new opener each day), and the stop lines rotate too. At Auto the countdown starts only after Sprig finishes talking, and she never talks over herself.
+- Checks: `src/lib/sprig/stops.test.ts`, `src/lib/guide/day.test.ts` (rotation), `src/lib/tour/steps.test.ts`; `npm run e2e:guide` (countdown after talk, no cut off), `e2e:guide-auto`, `e2e:tour`, `e2e:sprig`, `e2e:agentic` on a local build.
