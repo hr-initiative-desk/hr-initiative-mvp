@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { BookOpenCheck, ChevronDown, ChevronRight, ChevronUp, CloudDownload, ExternalLink, Link2, ListX, Lock, Pause, Play, PlugZap, RefreshCw, SkipForward, Sparkles, Undo2, Unplug, Zap } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { useSync, type ReadProgress, type SourceStatus, type SourceView } from "@/components/desk/MeetingSync";
+import { HelpTip } from "@/components/shell/HelpTip";
 import { Button, Chip, Panel, Pending, RunProgress, useRun, type ChipTone, type RunView } from "@/ui/kit";
 import { runs } from "@/ui/copy/progress";
 import { clock, shortDate } from "@/ui/format";
@@ -253,7 +254,12 @@ function ClearSourced() {
         <Button size="sm" onClick={() => setAsking(false)}>{c.cancel}</Button>
       </div>
     </div>
-  ) : <Button className="mt-3" size="sm" variant="ghost" icon={ListX} disabled={busy} onClick={() => setAsking(true)}>{c.clearGo(n)}</Button>;
+  ) : (
+    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+      <Button size="sm" variant="ghost" icon={ListX} disabled={busy} onClick={() => setAsking(true)}>{c.clearGo(n)}</Button>
+      <HelpTip tip="clearSourced" />
+    </div>
+  );
 }
 
 export default function MeetingSources({ compact = false }: { compact?: boolean }) {

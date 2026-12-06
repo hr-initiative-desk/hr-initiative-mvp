@@ -8,7 +8,7 @@ press changed, through the same creator-only and sealed-lane checks as the actio
 |---|---|---|---|
 | Skip a source meeting | Intake, New from your sources | One click, gone for good (id kept, title lost) | Renamed **Not now** with a line saying what it does; Undo toast; **Skipped (n)** list with **Put back**; meetings skipped before this change are found once and listed there |
 | Reject a proposal | Intake, Needs your yes | One click, no way back | Undo toast reopens that proposal (new `reopenProposal`, creator only) |
-| Clear N from sources | Intake | Confirm, no way back | Confirm plus Undo that reopens exactly the proposals this clear rejected |
+| Reject N proposals from meetings | Intake | Confirm, no way back | Confirm plus Undo that reopens exactly the proposals this clear rejected |
 | Reset demo (guest) | Rail, Settings | One click wiped the browser desk | Undo toast restores the old copy |
 | Remove a custom area | Settings | One click | Undo toast adds that area back |
 | Change someone's role | Settings | One click, same button reverses | Undo toast; stepping yourself down asks first (you could not undo it) |
