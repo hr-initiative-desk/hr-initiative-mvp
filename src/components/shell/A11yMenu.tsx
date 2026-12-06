@@ -46,7 +46,7 @@ export default function A11yMenu({ compact = false }: { compact?: boolean }) {
   return (
     <div ref={box} className={compact ? "relative" : "relative w-full"}>
       <button ref={btn} type="button" aria-expanded={open} aria-controls={id} onClick={() => {
-          if (!open && btn.current) { const r = btn.current.getBoundingClientRect(); const w = Math.min(304, window.innerWidth - 16); setAt({ left: compact ? Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) - r.left : r.left, top: r.bottom + 8 }); }
+          if (!open && btn.current) { const r = btn.current.getBoundingClientRect(); const w = Math.min(19 * parseFloat(getComputedStyle(document.documentElement).fontSize), window.innerWidth - 16); /* the menu is 19rem, and rem grows with the text size */ setAt({ left: compact ? Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) - r.left : r.left, top: r.bottom + 8 }); }
           setOpen(!open);
         }}
         aria-label={compact ? a11y.buttonLabel(size, modeName ?? "", tone === "standard" ? "" : a11y.tone[tone]) : undefined} title={a11y.button}
