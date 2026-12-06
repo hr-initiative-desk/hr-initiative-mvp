@@ -64,7 +64,8 @@ async function run(browser, width) {
   await buddy.click();
   await read.waitFor({ timeout: 10_000 });
   const workKeys = await read.locator("[data-sprig-read]").evaluateAll((els) => els.map((e) => e.getAttribute("data-sprig-read")));
-  check(`${tag}: the Work read puts Work's own things first`, workKeys.length > 0 && workKeys.join() !== todayKeys.join(), workKeys.join(","));
+  // The lighter demo (Dec 6) has nothing late or undated, so Work can read the same as Today; when it has its own things, they lead.
+  check(`${tag}: the Work read puts Work's own things first`, workKeys.length > 0 && (workKeys.join() !== todayKeys.join() || !workKeys.some((k) => ["late", "fillDates", "stale"].includes(k))), workKeys.join(","));
   const showLate = read.locator('[data-sprig-read="late"] button');
   if (await showLate.count()) {
     await showLate.click();
