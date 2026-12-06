@@ -2,6 +2,7 @@
 import type { Provider } from "./extract";
 import type { ExtractionT, ItemT } from "@/lib/extraction/schema";
 import { isNotPerson, resolveName } from "@/lib/extraction/people";
+import { teamOf } from "@/lib/people/teams";
 
 const COMMIT =
   /\b(will|I'll|we'll|can you|could you|needs? to|has to|have to|by (monday|tuesday|wednesday|thursday|friday|[A-Z][a-z]{2,8} \d{1,2}|the \d{1,2}(st|nd|rd|th)?))\b/i;
@@ -254,6 +255,8 @@ export function localExtract(
         const asked = s.match(/\b([A-Z][a-z]+),\s+(?:can|could|would|will) you\b/);
         const shortOwner = s.match(/\b([A-Z][a-z]+) (?:owns|posting|is on it|to [a-z]+)\b/);
         const lead = s.match(OWNER)?.[1];
+        // "Payroll will send the codes": no person, but the notes hand the job to a named team. The team owns it until a person is picked.
+        const teamLead = teamOf(s.match(/^(?:[-*]\s*)?((?:the |our )?[A-Z][A-Za-z]+(?: team)?)\s+(?:will|to|owns|needs to|should|must|is going to)\b/)?.[1]) ?? undefined;
         const midName = s.match(MID_OWNER)?.[1];
         const mid = midName && !isLabel(midName) ? knownPerson(midName) : undefined;
         // "Kofi already drafted the deck and will finalize it": a known person opens the sentence and commits later in it.
@@ -264,7 +267,7 @@ export function localExtract(
         const exact = (n: string | undefined) => (n && !isLabel(n) ? resolveName(n, known, { shortForms: false }) ?? undefined : undefined);
         const opened = exact(opener) ?? exact(doer);
         // Each candidate on its own: a tool caught by one pattern ("Code to pull the repo") must not hide a person caught by another.
-        owner = taggedOwner ?? inlineOwner ?? person(asked?.[1]) ?? mid ?? opened ?? person(shortOwner?.[1]) ?? person(lead) ?? sectionOwner;
+        owner = taggedOwner ?? inlineOwner ?? person(asked?.[1]) ?? mid ?? opened ?? person(shortOwner?.[1]) ?? person(lead) ?? teamLead ?? sectionOwner;
         if (owner && owner === sectionOwner && !taggedOwner && !inlineOwner) evidence = sectionLabel;
       }
       const extra = s.match(DUE_EXTRA);

@@ -2,6 +2,7 @@
 // proposals. Claude (tool use) or OpenAI (function calling), the reader the server picked; the built-in planner if neither answers.
 // Bounded: at most MAX_TURNS model calls, one timeout per call, and the output passes Finish (Zod) and checkFinish before it is shown.
 import "server-only";
+import { recordAnthropic, recordOpenAi } from "@/lib/ai/meter";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
@@ -43,6 +44,7 @@ async function claudeLoop(goal: string, board: AgentCard[], today: string, steps
   const messages: Anthropic.MessageParam[] = [{ role: "user", content: `Goal: ${goal}\nThe board has ${board.length} cards.` }];
   for (let turn = 0; turn < MAX_TURNS && Date.now() < deadline; turn++) {
     const res = await client.messages.create({ model: AGENT_MODEL, max_tokens: 4000, system, tools, tool_choice: turn === MAX_TURNS - 1 ? { type: "tool", name: "finish" } : { type: "any" }, messages }, { timeout: left(deadline), maxRetries: 0 });
+    recordAnthropic(res.model ?? AGENT_MODEL, res.usage);
     if (res.stop_reason === "refusal") return null;
     const uses = res.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
     if (!uses.length) return null;
@@ -73,7 +75,8 @@ async function openaiLoop(goal: string, board: AgentCard[], today: string, steps
       body: JSON.stringify({ model: env.OPENAI_MODEL, messages, tools, max_completion_tokens: 4000, ...reasoning(env.OPENAI_MODEL), tool_choice: turn === MAX_TURNS - 1 ? { type: "function", function: { name: "finish" } } : "required" }),
     });
     if (!res.ok) throw new Error(`OpenAI ${res.status}`);
-    const body = (await res.json()) as { choices?: { message?: OaMsg & { refusal?: string | null } }[] };
+    const body = (await res.json()) as { choices?: { message?: OaMsg & { refusal?: string | null } }[]; usage?: Parameters<typeof recordOpenAi>[1] };
+    recordOpenAi(env.OPENAI_MODEL, body.usage);
     const msg = body.choices?.[0]?.message;
     if (!msg || msg.refusal) return null;
     const calls = msg.tool_calls ?? [];

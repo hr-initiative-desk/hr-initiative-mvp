@@ -11,7 +11,7 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log("FAIL", m); } }
 for (const [w, h, tag] of [[1280, 900, "1280"], [390, 844, "390"]]) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, permissions: ["clipboard-read", "clipboard-write"] });
   const p = await ctx.newPage();
-  await p.goto(`${base}/settings`, { waitUntil: "networkidle" });
+  await p.goto(`${base}/settings#team`, { waitUntil: "networkidle" });
   const panel = p.locator("section#invite, section[aria-labelledby='invite-title']");
   ok(await panel.count() === 1, "panel shows for the guest owner");
   await panel.scrollIntoViewIfNeeded();
@@ -59,7 +59,7 @@ for (const [w, h, tag] of [[1280, 900, "1280"], [390, 844, "390"]]) {
 {
   const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
   const p = await ctx.newPage();
-  await p.goto(`${base}/settings`, { waitUntil: "networkidle" });
+  await p.goto(`${base}/settings#team`, { waitUntil: "networkidle" });
   await p.evaluate(() => sessionStorage.setItem("hrid-viewer-v1", "colleague"));
   await p.reload({ waitUntil: "networkidle" });
   ok(await p.locator("section[aria-labelledby='invite-title']").count() === 0, "colleague (non-owner) sees no invite panel");

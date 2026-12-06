@@ -1,6 +1,7 @@
 // Server only. Optional second reader. Same schema, same grounding pass and same sealed rules as Claude: only the model call differs.
 // Reads OPENAI_API_KEY and OPENAI_MODEL from the server environment; never sent to the browser.
 import "server-only";
+import { recordOpenAi } from "./meter";
 import { z } from "zod";
 import { Extraction } from "@/lib/extraction/schema";
 import type { Provider } from "./extract";
@@ -21,7 +22,8 @@ export function openaiProvider(env: Record<string, string | undefined> = process
       }),
     });
     if (!res.ok) throw new Error(`OpenAI ${res.status}`);
-    const body = (await res.json()) as { choices?: { message?: { content?: string | null; refusal?: string | null } }[] };
+    const body = (await res.json()) as { choices?: { message?: { content?: string | null; refusal?: string | null } }[]; usage?: Parameters<typeof recordOpenAi>[1] };
+    recordOpenAi(model, body.usage);
     const msg = body.choices?.[0]?.message;
     if (msg?.refusal) return { stop: "refusal", output: null };
     let output: unknown = null;

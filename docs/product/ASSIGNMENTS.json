@@ -705,6 +705,30 @@
       "prs": [
         165
       ]
+    },
+    {
+      "n": 62,
+      "id": "risk-heat-map",
+      "title": "Approval risk heat map: AI help levels decide what waits for a person (PR 164)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        164
+      ]
+    },
+    {
+      "n": 63,
+      "id": "team-owned-cards",
+      "title": "Let a team own a card until a person is picked (PR 174)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        174
+      ]
     }
   ]
 }
