@@ -80,13 +80,14 @@ export const roomInvite = {
   dismissLabel: "Dismiss this invite",
   sampleIncomingFrom: "Elena Park",
   email: "Also email them",
-  emailHint: "Only people who have signed in to this desk can get the email, and each can turn it off.",
+  emailHint: "Goes to people who have signed in to this desk, at most one every 15 minutes. Each can turn it off from the email.",
+  emailed: (n: number, of: number) => (n === 0 ? "No email went out: nobody picked has an email on file yet, or they got one recently." : n === of ? "Emailed them too." : `Emailed ${n} of ${of}.`),
 } as const;
 
 export const schedule = {
   button: "Schedule a room",
   title: "Schedule a live room",
-  hint: "Pick a time. You get a calendar event that opens this room, and teammates you pick get a join invite from a day before.",
+  hint: "Pick a time. You get a calendar event that opens this room. Teammates you pick get an email now and a join invite in the app from a day before.",
   when: "Starts",
   length: "Length",
   minutes: (n: number) => `${n} min`,
@@ -96,7 +97,7 @@ export const schedule = {
   download: "Download calendar file",
   downloaded: "Calendar file downloaded. Open it to add the room to Google Calendar, Outlook or Apple Calendar.",
   invite: (n: number) => (n === 1 ? "Send 1 invite" : `Send ${n} invites`),
-  invited: (names: string, when: string) => `Invites sent to ${names} for ${when}. They get a join invite in the app from a day before, and an email if they have signed in here.`,
+  invited: (names: string, when: string) => `Invites sent to ${names} for ${when}. They get a join invite in the app from a day before.`,
   sampleInvited: (names: string) => `Sample: ${names} would get a join invite from a day before. Download the calendar file to try the event.`,
   google: "Add to Google Calendar",
   googleAdded: "Added to your Google Calendar.",

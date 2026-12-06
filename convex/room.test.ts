@@ -109,7 +109,7 @@ describe("R3 rate limit", () => {
 describe("R4 and R5 reading and answering", () => {
   it("each person sees only their own invites, with the sender's name and nothing else", async () => {
     const t = newT(); await desk(t);
-    expect(await m(t, ANA, "room:invite", { to: ["ben"] })).toEqual({ sent: 1 });
+    expect(await m(t, ANA, "room:invite", { to: ["ben"] })).toEqual({ sent: 1, emailed: 0 });
     const ben = await q(t, BEN, "room:mine");
     expect(ben).toHaveLength(1);
     expect(Object.keys(ben[0]).sort()).toEqual(["at", "from", "id", "startsAt"]);
@@ -192,6 +192,21 @@ describe("R6 email", () => {
     await m(t, ANA, "room:invite", { to: ["ben"], startsAt: Date.now() + 7_200_000, email: true });
     const log = await emails(t);
     expect(log.map((r) => [r.actor, r.ref])).toEqual([["ana", "queued"]]);
+  });
+
+  it("a sign-in with no email_verified claim is not kept, nor is someone off the desk", async () => {
+    const t = newT(); await desk(t);
+    await m(t, { ...BEN, email: "ben@example.com" }, "room:hello");
+    await m(t, { ...EVE, email: "eve@example.com", emailVerified: true }, "room:hello");
+    expect(await t.run((ctx) => ctx.db.query("roomEmails").collect())).toEqual([]);
+  });
+
+  it("one email per person per 15 minutes, from everyone; the in-app invite still goes", async () => {
+    const t = newT(); await desk(t);
+    await m(t, BENV, "room:hello");
+    expect(await m(t, ANA, "room:invite", { to: ["ben"], email: true })).toEqual({ sent: 1, emailed: 1 });
+    expect(await m(t, CY, "room:invite", { to: ["ben"], email: true })).toEqual({ sent: 1, emailed: 0 });
+    expect(await q(t, BEN, "room:mine")).toHaveLength(2);
   });
 
   it("a resend refreshes without emailing again", async () => {

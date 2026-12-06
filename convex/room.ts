@@ -6,7 +6,8 @@
 // R4 A person reads only open invites sent to them on the current desk, from senders still on it; answering someone else's is NotFound.
 // R5 An invite carries the sender's display name and times only. No notes, no card, nothing sealed.
 // R6 Email (optional per send): only to recipients whose verified sign-in email room:hello recorded and who have not turned it off
-//    from the email's link; only for a new invite (a refresh sends nothing). Without RESEND_API_KEY on Convex it is a dry run.
+//    from the email's link; only for a new invite (a refresh sends nothing); at most one email per person per EMAIL_GAP and
+//    EMAILS_PER_DAY a day, from everyone (the in-app invite still goes past those). Without RESEND_API_KEY on Convex it is a dry run.
 //    Sent with the same Convex settings as the Monday brief (RESEND_API_KEY, BRIEF_FROM, SITE_URL). Each email writes an auditLog
 //    row ("room.email", ref "queued") with no address or name.
 // The room itself is the one LiveKit room of the team desk (desk:roomAccess), so an invite needs no room id.
@@ -18,6 +19,8 @@ import { v } from "convex/values";
 import { fail, isMember, load, who, whoMaybe } from "./lib/access";
 
 export const CALLS_PER_HOUR = 30;
+export const EMAIL_GAP = 15 * 60_000;
+export const EMAILS_PER_DAY = 5;
 /** Open invites one person can be holding from everyone at once; more is spam, whoever sends it. */
 export const OPEN_PER_PERSON = 10;
 const HOUR = 3_600_000;
@@ -48,7 +51,9 @@ export const invite = mutation({
       .filter((r) => r.action === "room.invite").reduce((n, r) => n + (Number(r.ref) || 0), 0);
     if (recent + ids.length > CALLS_PER_HOUR) return fail("RateLimited");
     for (const id of ids) if (!(await isMember(ctx, id, ws._id))) return fail("Invalid");
-    const fromName = ((await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", me)).first())?.name ?? "").slice(0, 120) || "A teammate";
+    // Control characters and runs of spaces never reach an email subject.
+    const fromName = ((await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", me)).first())?.name ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "A teammate";
+    let emailed = 0;
     for (const id of ids) {
       // Invites past their window are closed here, so stale ones can never fill a person's cap.
       const all = await openTo(ctx, id).take(50);
@@ -61,14 +66,18 @@ export const invite = mutation({
       await ctx.db.insert("roomCalls", { workspaceId: ws._id, from: me, fromName, to: id, at: now, startsAt, answeredAt: null });
       if (email) {
         const box = await ctx.db.query("roomEmails").withIndex("by_user", (q) => q.eq("userId", id)).first();
-        if (box && !box.off) {
+        const day = new Date(now).toISOString().slice(0, 10);
+        const count = box?.day === day ? (box.dayCount ?? 0) : 0;
+        if (box && !box.off && (box.lastEmailAt ?? 0) < now - EMAIL_GAP && count < EMAILS_PER_DAY) {
+          await ctx.db.patch(box._id, { lastEmailAt: now, day, dayCount: count + 1 });
+          emailed++;
           await ctx.scheduler.runAfter(0, sendEmail, { to: box.email, token: box.token, fromName, startsAt, tz: (tz ?? "").slice(0, 64) });
           await ctx.db.insert("auditLog", { workspaceId: ws._id, actor: me, action: "room.email", ref: "queued", at: now });
         }
       }
     }
     await ctx.db.insert("auditLog", { workspaceId: ws._id, actor: me, action: "room.invite", ref: String(ids.length), at: now });
-    return { sent: ids.length };
+    return { sent: ids.length, emailed };
   },
 });
 
@@ -111,7 +120,10 @@ export const hello = mutation({
     const ident = await ctx.auth.getUserIdentity();
     if (!ident) return null;
     const email = typeof ident.email === "string" ? ident.email.trim().toLowerCase() : "";
-    if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || ident.emailVerified === false) return null;
+    if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || ident.emailVerified !== true) return null;
+    // Only people on the team desk are kept; nobody else can be invited, so nobody else needs an address on file.
+    const ws = await teamDesk(ctx);
+    if (!ws || !(await isMember(ctx, ident.subject, ws._id))) return null;
     const row = await ctx.db.query("roomEmails").withIndex("by_user", (q) => q.eq("userId", ident.subject)).first();
     if (!row) await ctx.db.insert("roomEmails", { userId: ident.subject, email, token: newToken(), off: false, updatedAt: Date.now() });
     // A new address starts on (it is a new inbox); the same address keeps its choice.
