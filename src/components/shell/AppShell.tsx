@@ -8,6 +8,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { legal } from "@/ui/copy/legal";
 import { sitemap as sitemapCopy } from "@/ui/copy/sitemap";
 import { roadmap as roadmapCopy } from "@/ui/copy/roadmap";
+import { features as featuresCopy } from "@/ui/copy/features";
 import FeedbackDialog, { openFeedback } from "@/components/legal/FeedbackDialog";
 import { Compass, Inbox, KanbanSquare, LayoutGrid, LayoutList, Radio, RotateCcw, Search, Settings, Sparkles, SunMedium, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -141,7 +142,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
   const footer = (
     <footer aria-label={legal.nav.label} className="mt-12 flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-4 text-sm">
-      {([["/welcome", legal.nav.about], ["/map", sitemapCopy.footer], ["/roadmap", roadmapCopy.footer], ["/privacy", legal.nav.privacy], ["/terms", legal.nav.terms]] as const).map(([href, label]) => (
+      {([["/welcome", legal.nav.about], ["/features", featuresCopy.footer], ["/map", sitemapCopy.footer], ["/roadmap", roadmapCopy.footer], ["/privacy", legal.nav.privacy], ["/terms", legal.nav.terms]] as const).map(([href, label]) => (
         <Link key={href} href={href} aria-current={path.startsWith(href) ? "page" : undefined} className="font-semibold text-muted underline-offset-2 hover:text-ink hover:underline">{label}</Link>
       ))}
       {/* Feedback opens a dialog over the page rather than leaving it. */}
@@ -156,7 +157,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   if (path === "/sprig" || path.startsWith("/sprig/")) return <>{children}<SprigPopHost /><RoomCallsSync /></>;
 
   // The landing page stands on its own, without the rail.
-  if (path === "/welcome" || path.startsWith("/oauth/")) {
+  if (path === "/welcome" || path === "/features" || path.startsWith("/oauth/")) {
     return (
       <>
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-raised focus:px-3 focus:py-2 focus:text-ink">{copy.skipToContent}</a>

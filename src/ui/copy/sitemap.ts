@@ -60,6 +60,7 @@ export const sitemap = {
       id: "about", title: "About this demo", blurb: "What it is, and where your words go.",
       pages: [
         { name: "About", path: "/welcome", body: "What the desk does, in one page." },
+        { name: "Features", path: "/features", body: "Every feature as a card that plays: the MCP, meeting sources, Sprig, the Monday brief, cost and time saved, and more." },
         { name: "Roadmap", path: "/roadmap", body: "Where the build stands at each step a meeting takes through the desk." },
         { name: "Privacy", path: "/privacy", body: "Where your notes go, and what stays sealed." },
         { name: "Terms", path: "/terms", body: "The ground rules for this hackathon demo." },

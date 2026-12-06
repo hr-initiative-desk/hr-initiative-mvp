@@ -13,6 +13,7 @@ export const whatsNew = {
       date: "2026-12-06",
       label: "Sunday, December 6",
       items: [
+        "A Features page where every part of the desk plays as a card, with commands to try in Claude.",
         "Sprig at work: the stops on Today do the work for you, at the AI help level you picked.",
         "AI help levels: Suggest, Fill in and Auto, with an approval heat map so risky changes still wait for a person.",
         "Sprig, the folder buddy, with her own voice, a pop out window and a desktop app.",
