@@ -2,8 +2,8 @@
 
 // Pop out Sprig (spike build plan step 4): the Sprig helper in its own small window that stays on top of other apps while
 // the desk tab is open. It uses Document Picture-in-Picture (Chrome and Edge 116+), so the button is hidden where that API is missing.
-// The window is Sprig himself (like the installed app, desktop/sprig/index.html): a big living character on paper, a speech
-// line above him, and a menu bubble he opens when pressed. It shows counts only (never a card or proposal title), a link to the Live Room, a note box that goes to Intake as
+// The window is Sprig herself (like the installed app, desktop/sprig/index.html): a big living character on paper, a speech
+// line above her, and a menu bubble she opens when pressed. It shows counts only (never a card or proposal title), a link to the Live Room, a note box that goes to Intake as
 // proposals a person approves (the same readNotes path Intake uses), and a manual Quiet mode. Listening is push to talk:
 // it starts on a press of Talk and ends on Stop, after 60 seconds, or when the window closes.
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -144,7 +144,7 @@ function PopContent() {
   const status = popStatus(shared, sealed, quiet);
   const say = speechLine(status, { need: t.sayNeed, some: t.saySome });
 
-  // Sprig: pressing him (or Enter or Space on him) makes him laugh for 0.9 s and opens or closes the menu.
+  // Sprig: pressing her (or Enter or Space on her) makes her laugh for 0.9 s and opens or closes the menu.
   const [menu, setMenu] = useState(false);
   const [laugh, setLaugh] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
@@ -247,7 +247,7 @@ function PopContent() {
         </div>
       ) : null}
 
-      {/* Sprig himself: the whole interface. Enter and Space work because he is a real button. */}
+      {/* Sprig herself: the whole interface. Enter and Space work because she is a real button. */}
       <button
         ref={sprigRef} type="button" data-testid="sprig-pop-sprig" data-laugh={laugh ? "true" : "false"}
         aria-label={t.sprigButton} aria-expanded={menu} aria-controls="sp-menu" onClick={poke}

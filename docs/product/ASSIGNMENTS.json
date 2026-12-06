@@ -765,6 +765,30 @@
       "prs": [
         180
       ]
+    },
+    {
+      "n": 67,
+      "id": "agent-acts-at-lineup",
+      "title": "Desk agent acts at Line up; Claude agent loop fixed (PR 178)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        178
+      ]
+    },
+    {
+      "n": 68,
+      "id": "sprig-desktop",
+      "title": "Sprig on the desktop: pop-out Sprig and installed-app prototype (PR 168)",
+      "size": "M",
+      "status": "doing",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        168
+      ]
     }
   ]
 }

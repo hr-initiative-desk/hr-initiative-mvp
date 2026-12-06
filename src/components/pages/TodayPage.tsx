@@ -11,6 +11,11 @@ import { useDesk } from "@/components/desk/DeskProvider";
 import BriefPanel from "@/components/desk/BriefPanel";
 import { WelcomeBanner } from "@/components/desk/Tour";
 import { SprigPromo } from "@/components/desk/SprigPromo";
+import { SprigStops, type Stop } from "@/components/desk/SprigStops";
+import { PlantRail } from "@/components/desk/PlantRail";
+import { useAgentic } from "@/components/desk/useAgentic";
+import { useWide } from "@/components/desk/useWide";
+import { sprigTop } from "@/ui/copy/sprigTop";
 import DeskPanel from "@/components/desk/DeskPanel";
 import FollowupsPanel from "@/components/desk/FollowupsPanel";
 import YoursPanel from "@/components/desk/YoursPanel";
@@ -19,9 +24,10 @@ import DocumentsPanel from "@/components/desk/Documents";
 import { useNow } from "@/components/desk/useNow";
 import { ProjectPicker, ProjectsPanel } from "@/components/desk/Projects";
 import { NO_PROJECT, inProject, proposalProject } from "@/lib/projects/summary";
-import { Button, Chip, FunctionChip, PageHeader, Panel, Row, Rows, RunProgress } from "@/ui/kit";
+import { Button, Chip, FunctionChip, Panel, Row, Rows, RunProgress } from "@/ui/kit";
 import { greeting, todayLabel } from "@/lib/greeting/greeting";
 import { GreetingSprig } from "@/components/desk/SprigBuddy";
+import { useGuide } from "@/components/desk/Guide";
 import { daysUntil, shortDate } from "@/ui/format";
 import { copy } from "@/ui/copy";
 import { landOn } from "@/lib/land/land";
@@ -32,6 +38,7 @@ export default function TodayPage() {
   const desk = useDesk();
   const router = useRouter();
   const now = useNow();
+  const guide = useGuide();
   // The picked project focuses the lists; the Projects panel always shows every project.
   const items = inProject(desk.items, desk.project);
   const proposals = desk.project === null ? desk.proposals : desk.proposals.filter((p) => proposalProject(p, desk.meetings) === desk.project);
@@ -46,10 +53,20 @@ export default function TodayPage() {
   const summary = desk.loaded ? ` ${copy.today.summary(desk.projects.length, desk.proposals.length, counts.open + counts.prog, sealed)}` : "";
   const subtitle = now ? `${todayLabel(now)}.${summary}` : null;
   const empty = desk.meetings.length === 0 && desk.items.length === 0 && desk.proposals.length === 0;
+  const { level } = useAgentic();
+  const wide = useWide();
+  // Today's stops point at the real panels below; they press nothing themselves.
+  const t = sprigTop.stops;
+  const stops: Stop[] = !desk.loaded || empty ? [] : [
+    { key: "waiting", title: t.waiting.title(proposals.length), why: t.waiting.why[level], target: "waiting-title", done: proposals.length === 0 },
+    ...(gaps.length ? [{ key: "gaps", title: t.gaps.title(gaps.length), why: t.gaps.why, target: "needs-person-title", done: false }] : []),
+    { key: "followups", title: t.followups.title, why: t.followups.why, target: "followups-title", done: false },
+    { key: "brief", title: t.brief.title, why: t.brief.why, target: "brief-title", done: false },
+  ].slice(0, 3);
 
   return (
     <>
-      <PageHeader title={title} subtitle={subtitle} actions={<ProjectPicker />} afterTitle={now ? <GreetingSprig /> : null} />
+      <SprigStops title={title} subtitle={subtitle} actions={<ProjectPicker />} stops={stops} sealed={desk.loaded ? sealed : 0} sprig={now && guide.on ? <GreetingSprig /> : undefined} />
       <SprigPromo />
       <WelcomeBanner />
       {empty && desk.mode !== "loading" && desk.mode !== "joining" ? (
@@ -63,7 +80,7 @@ export default function TodayPage() {
           {desk.demoRun ? <RunProgress className="mt-3 max-w-xl" testId="demo-run" run={desk.demoRun} /> : null}
         </Panel>
       ) : null}
-      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] 2xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)_200px]">
         <div className="flex flex-col gap-5">
           {now && !empty ? <DeskPanel now={now} /> : null}
           {now && !empty ? <YoursPanel now={now} /> : null}
@@ -117,7 +134,9 @@ export default function TodayPage() {
         <div className="flex flex-col gap-5">
           {now ? <BriefPanel now={now} /> : null}
           <ProjectsPanel />
+          {wide ? null : <PlantRail />}
         </div>
+        {wide ? <div className="sticky top-4"><PlantRail /></div> : null}
       </div>
     </>
   );

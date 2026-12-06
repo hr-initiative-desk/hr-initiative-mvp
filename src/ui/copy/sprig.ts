@@ -1,5 +1,5 @@
-// Sprig on watch: the buddy at the top of every page while Sprig daily is on, the page read it gives on a click, and
-// the nudges it brings up by itself. Counts and kinds only, never a card's words or a person's name, so every line is
+// Sprig on watch: the buddy at the top of every page while Sprig daily is on, the page read she gives on a click, and
+// the nudges she brings up by itself. Counts and kinds only, never a card's words or a person's name, so every line is
 // safe to show and to speak. Kept apart from guide.ts so parallel PRs do not collide on one file.
 import type { Verdict } from "@/lib/sprig/autonomy";
 import type { SprigAct } from "@/lib/sprig/read";
@@ -10,7 +10,7 @@ const cards = (n: number) => `${n} ${n === 1 ? "card" : "cards"}`;
 export const sprig = {
   name: "Sprig",
   buddy: "Ask Sprig what's next",
-  buddyHint: "Sprig reads this page and tells you what it can do, and what is yours.",
+  buddyHint: "Sprig reads this page and tells you what she can do, and what is yours.",
   watching: "Watching",
   greetOn: "Ask Sprig",
   badge: (n: number) => `${n} ${n === 1 ? "thing" : "things"} Sprig noticed`,

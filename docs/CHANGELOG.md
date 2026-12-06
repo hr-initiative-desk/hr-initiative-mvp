@@ -412,6 +412,9 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - The Claude agent loop no longer sends a forced `tool_choice`, which Claude Sonnet 5.5 rejects with a 400 (so every Claude run fell back to the built-in planner). It uses `auto`, low effort, a nudge when a turn has no tool call, and a last-turn system message to call finish.
 - New check: `npm run e2e:agent-lineup`.
 
+## Sprig is a she (2026-12-06)
+- Pronouns for Sprig are she and her everywhere: the Pop out Sprig promo ("Pop her out and she floats over your other windows."), the pop-out window copy and comments, the installed-app prototype, AGENTIC.md and the e2e checks. The Tour and Sprig daily speak as "I", so they needed no change. Earlier entries above keep their original wording (append-only).
+
 ## Sprig daily on watch (2026-12-06)
 - The Sprig daily switch now means Sprig is working. While it is on, Sprig sits at the top of every page (beside the switch, which now says Watching) and the Tasks list stays one tap away.
 - A click on Sprig reads the page: "I can do" (walk your day, pull up late cards, set suggested dates from a project goal, read notes left in the box, fill a sample) and "Yours to do" (proposals waiting for your yes, stale work, cards with no owner). Each page puts its own work first. Counts only, sealed cards out of every count.
@@ -426,3 +429,6 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - The walk follows the AI help level through the heat map gate: where the level allows the step (reading notes or moving a card at Auto, approving a complete safe card at Auto), Sprig presses it itself after a 3.5 second countdown with Stop. Otherwise the step is the person's, said in words, with a Switch to Auto button when Auto would allow it. Sealing, and sealed or one-person cards, always wait. "Press it for me" is gone.
 - "Line up" is called "Auto" on every screen (the stored level key stays `lineup`).
 - The highlight ring is thicker (3 px) and brighter (amber with a soft glow).
+
+## Sprig daily on the top card (2026-12-06)
+- With Sprig daily on, the Sprig on the corner of Today's top card (the Sprig stops card) is the Sprig daily one: click her for the page read. With the switch off the card keeps its plain Sprig. The card and plant rail look are unchanged. Sprig copy says she and her.

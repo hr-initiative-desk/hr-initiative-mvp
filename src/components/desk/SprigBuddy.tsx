@@ -71,10 +71,10 @@ export function GreetingSprig() {
   const g = useGuide();
   if (!g.on) return null;
   return (
-    <button type="button" data-sprig-greeting aria-expanded={s.panel} aria-label={s.nudge ? `${c.buddy}. ${c.badge(1)}` : c.buddy} title={c.buddyHint}
+    <button type="button" data-sprig-daily aria-expanded={s.panel} aria-label={s.nudge ? `${c.buddy}. ${c.badge(1)}` : c.buddy} title={c.buddyHint}
       onClick={(e) => { if (state.panel) emit({ panel: false }); else openSprigRead(e.currentTarget); }}
-      className="group relative -my-3 inline-grid cursor-pointer place-items-center rounded-xl p-1 transition-colors duration-150 hover:bg-laurel-soft focus-visible:bg-laurel-soft active:bg-stone-2">
-      <Sprig size={92} mood={g.talking ? "talking" : "idle"} className="sprig-greet" />
+      className="group relative inline-grid cursor-pointer place-items-center rounded-xl p-1 transition-colors duration-150 hover:bg-laurel-soft focus-visible:bg-laurel-soft active:bg-stone-2">
+      <Sprig size={120} mood={g.talking ? "talking" : "idle"} className="sprig-greet" />
       <span className="pointer-events-none absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-[2px] border border-laurel/60 bg-laurel-soft px-1.5 text-xs font-semibold leading-5 text-laurel-ink opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">{c.greetOn}</span>
       {s.nudge ? <span aria-hidden data-sprig-badge className="absolute right-1 top-1 grid size-5 place-items-center rounded-full border-2 border-raised bg-porphyry text-[0.6875rem] font-bold text-white">1</span> : null}
     </button>

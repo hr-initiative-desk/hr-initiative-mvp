@@ -36,7 +36,7 @@ async function run(browser, width) {
   const sw = page.getByRole("switch", { name: /Sprig daily/ }).locator("visible=true");
   await sw.waitFor({ timeout: 30_000 });
   const buddy = page.locator("[data-sprig-buddy]").locator("visible=true");
-  const greet = page.locator("[data-sprig-greeting]");
+  const greet = page.locator("[data-sprig-daily]");
   check(`${tag}: no corner Sprig while the switch is off`, (await buddy.count()) === 0);
   check(`${tag}: no Sprig by the greeting while the switch is off`, (await greet.count()) === 0);
   await sw.click();

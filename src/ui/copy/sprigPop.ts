@@ -1,5 +1,5 @@
-// Pop out Sprig: the always-on-top window (Document Picture-in-Picture, Chrome and Edge 116+). Sprig himself is the interface:
-// a speech line above him and a menu bubble he opens. Counts only, never a card title.
+// Pop out Sprig: the always-on-top window (Document Picture-in-Picture, Chrome and Edge 116+). Sprig herself is the interface:
+// a speech line above her and a menu bubble she opens. Counts only, never a card title.
 export const sprigPop = {
   open: "Pop out Sprig",
   close: "Close Sprig",
@@ -44,10 +44,10 @@ export const sprigPop = {
   quietState: { on: "On", off: "Off" },
   // The call-out on Today for guests and new signed-in people, and the stronger header button.
   promo: {
-    title: "Meet Sprig. Pop him out and he floats over your other windows.",
-    body: "He shows how many things need your yes (counts only, never titles), lets you talk a note that waits for your approval, and opens the Live Room in one click.",
+    title: "Meet Sprig. Pop her out and she floats over your other windows.",
+    body: "She shows how many things need your yes (counts only, never titles), lets you talk a note that waits for your approval, and opens the Live Room in one click.",
     button: "Pop out Sprig",
-    open: "Sprig is open in his own window",
+    open: "Sprig is open in her own window",
     dismiss: "Not now",
     dismissLabel: "Not now, hide the Pop out Sprig tip",
     label: "Pop out Sprig",
