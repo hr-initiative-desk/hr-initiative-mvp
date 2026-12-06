@@ -887,6 +887,30 @@
       "prs": [
         195
       ]
+    },
+    {
+      "n": 77,
+      "id": "documents-fit-card-approve-all",
+      "title": "Documents that fit the card; Approve all and Auto for follow-ups (PR 197)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        197
+      ]
+    },
+    {
+      "n": 78,
+      "id": "ai-help-audit-sprig-walk",
+      "title": "AI help audit: Sprig walk follows Suggest, Fill in and Auto (PR 196)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        196
+      ]
     }
   ]
 }
