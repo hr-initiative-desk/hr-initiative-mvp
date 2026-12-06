@@ -6,7 +6,7 @@ export const guide = {
   switchLabel: "Sprig daily",
   barLabel: "Sprig daily",
   switchHint: "Sprig brings up your most important things each day and clicks through them with you. You still say yes.",
-  state: { off: "Off", on: "On", talking: "Talking", paused: "Paused" },
+  state: { off: "Off", on: "Watching", talking: "Talking", paused: "Paused" },
   tasks: "Tasks",
   tasksLabel: "Tasks",
   tasksHint: "Your day, or pick a task for Sprig",

@@ -24,6 +24,7 @@ import { useNow } from "@/components/desk/useNow";
 import { stopTour, useTour } from "@/components/desk/Tour";
 import { Presenter } from "@/components/desk/Presenter";
 import { Sprig } from "@/components/desk/Sprig";
+import { SprigBuddyButton } from "@/components/desk/SprigBuddy";
 import { WIDE, fitRing, placeCard } from "@/lib/presenter/place";
 import { daySteps, planDay, type DayPick } from "@/lib/guide/day";
 import { isMine } from "@/lib/people/mine";
@@ -59,10 +60,12 @@ export function useGuide() { return useSyncExternalStore(subscribe, () => state,
 
 /** The tour closes the list so the two never stack. */
 export const closeGuidePicker = () => { if (state.picker) emit({ picker: false }); };
+/** Sprig's page read opens today's list from its footer. */
+export const openGuidePicker = () => { stopTour(); emit({ on: true, picker: true, note: null }); };
 export const setGuide = (on: boolean) => emit(on ? { on, picker: true, note: null } : { on, picker: false, task: null, k: 0, paused: false, talking: false, changed: null, waiting: null });
-const runTask = (task: TaskKey, note: string | null = null) => { stopTour(); setView("full"); emit({ on: true, picker: false, task, run: state.run + 1, k: 0, paused: false, note, changed: null, waiting: null }); };
+export const runTask = (task: TaskKey, note: string | null = null) => { stopTour(); setView("full"); emit({ on: true, picker: false, task, run: state.run + 1, k: 0, paused: false, note, changed: null, waiting: null }); };
 /** Today's walk: built from the list when it starts, so it points at the person's own cards by id. */
-const runDay = (picks: DayPick[], one = false) => { stopTour(); setView("full"); emit({ on: true, picker: false, task: "day", day: daySteps(picks, one), run: state.run + 1, k: 0, paused: false, note: null, changed: null, waiting: null }); };
+export const runDay = (picks: DayPick[], one = false) => { stopTour(); setView("full"); emit({ on: true, picker: false, task: "day", day: daySteps(picks, one), run: state.run + 1, k: 0, paused: false, note: null, changed: null, waiting: null }); };
 /** Sprig daily opens its list once on a person's first visit of each local day (only while the switch is on). */
 const DAY_KEY = "hrid-sprig-daily-day";
 const endTask = (note: string | null = null) => emit({ task: null, k: 0, paused: false, talking: false, picker: !!note, note, changed: null, waiting: null });
@@ -92,6 +95,7 @@ export function GuideSwitch() {
         </span>
         <span aria-hidden className={`rounded-[2px] border px-1.5 text-xs leading-5 ${chip}`}>{word}</span>
       </button>
+      {s.on ? <SprigBuddyButton /> : null}
       {s.on ? (
         <Button size="sm" icon={ListChecks} aria-expanded={s.picker} onClick={() => emit({ picker: !s.picker, note: null })} aria-label={g.tasksLabel} title={g.tasksHint}>
           <span className="hidden sm:inline">{g.tasks}</span>

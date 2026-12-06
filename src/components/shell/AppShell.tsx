@@ -15,6 +15,7 @@ import { DocumentStudio } from "@/components/desk/Documents";
 import ItemDrawer from "@/components/desk/ItemDrawer";
 import { TourOverlay, startTour } from "@/components/desk/Tour";
 import { GuideOverlay, GuidePicker, GuideSwitch } from "@/components/desk/Guide";
+import { SprigWatch } from "@/components/desk/SprigBuddy";
 import { AgenticDial } from "@/components/desk/AgenticDial";
 import { guide as guideCopy } from "@/ui/copy/guide";
 import { backendMode } from "@/lib/config";
@@ -222,6 +223,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <DocumentStudio />
           <TourOverlay />
           <GuidePicker />
+          <SprigWatch />
           <GuideOverlay />
           <CommandPalette />
           <UndoToast />

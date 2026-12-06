@@ -44,7 +44,7 @@ async function run(browser, width) {
   await sw.waitFor({ timeout: 30_000 });
   check(`${tag}: switch starts Off, in words`, (await sw.getAttribute("aria-checked")) === "false" && /Off/.test(await sw.innerText()));
   await sw.click();
-  check(`${tag}: switch shows On, in words`, (await sw.getAttribute("aria-checked")) === "true" && /On|Talking/.test(await sw.innerText()));
+  check(`${tag}: switch shows On, in words`, (await sw.getAttribute("aria-checked")) === "true" && /Watching|Talking/.test(await sw.innerText()));
   const picker = page.getByTestId("guide-picker");
   check(`${tag}: picker opens with today's list and the tasks`, await picker.isVisible() && await picker.getByTestId("sprig-day").isVisible() && (await picker.locator("[data-day-pick]").count()) > 0);
   check(`${tag}: today's list names kinds and counts, never a card's words`, !SEALED.test(await picker.getByTestId("sprig-day").innerText()));
