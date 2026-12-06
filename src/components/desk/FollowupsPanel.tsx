@@ -5,7 +5,7 @@
 // mail app. The overnight desk runs the same pass once a day on the first visit and lists what changed. Rules: src/lib/followups/rules.ts.
 import { aiHeaders } from "@/lib/ai/modelPrefs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Check, ClipboardCopy, Clock, Mail, MailCheck, MoonStar, RotateCcw, Send, Sparkles, X } from "lucide-react";
+import { ArrowRight, Check, CheckCheck, ClipboardCopy, Clock, Mail, MailCheck, MoonStar, RotateCcw, Send, Sparkles, X } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import {
   touchesSensitive, changesSince, decisionKey, draftNudge, mailtoHref, nudgeable, pickFollowups, shouldPrep, snapshot, toFollow,
@@ -18,6 +18,12 @@ import { Button, Chip, Panel, RunWhile } from "@/ui/kit";
 import { runs } from "@/ui/copy/progress";
 import { followups as c } from "@/ui/copy/followups";
 import { usageOf } from "@/lib/ai/usage";
+import { useAgentic } from "@/components/desk/useAgentic";
+import { autoApproves, capGroups, groupByOwner } from "@/lib/followups/queue";
+import { HOLD_MS } from "@/lib/sprig/autonomy";
+
+/** Waiting drafts shown before "Show all": enough to act on, few enough that the panel never reads as a pile. */
+const CAP = 4;
 
 export const FOLLOWUPS_EVENT = "hrid:followups";
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -95,6 +101,12 @@ export default function FollowupsPanel({ now }: { now: Date }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [all, setAll] = useState(false);
+  const [allReady, setAllReady] = useState(false);
+  /** The keys the last Approve all (or Auto) approved, so one Undo takes the whole batch back. */
+  const [batch, setBatch] = useState<{ keys: string[]; by: "you" | "auto" } | null>(null);
+  const [hold, setHold] = useState<string[] | null>(null);
+  const tried = useRef(new Set<string>());
+  const { level, loaded: levelLoaded } = useAgentic();
   const ref = useRef<HTMLDivElement>(null);
   const inFlight = useRef(false);
 
@@ -161,6 +173,65 @@ export default function FollowupsPanel({ now }: { now: Date }) {
     return { ...k, decisions, frozen };
   });
 
+  const editedNow = (f: FollowCard) => edits[`${decisionKey(f)}|${kept.tone}|${kept.channel}`] !== undefined;
+  const rewordedNow = (f: FollowCard) => ai?.at === `${kept.tone}|${kept.channel}` && ai.drafts.has(decisionKey(f));
+  /** Approves several drafts in one go, each frozen with its quote, exactly as one press on each would. */
+  const approveMany = (fs: FollowCard[], by: "you" | "auto") => {
+    if (!fs.length) return;
+    const drafts = fs.map((f) => [f, draftFor(f)] as const);
+    update((k) => {
+      const decisions = { ...k.decisions };
+      const frozen = { ...k.frozen };
+      for (const [f, draft] of drafts) {
+        const key = decisionKey(f);
+        if (decisions[key]) continue;
+        decisions[key] = "approved";
+        frozen[key] = { subject: draft.subject, text: draft.text.includes(f.quote) ? draft.text : `${draft.text.trim()}\n\n${c.source}: "${f.quote}"`, channel: draft.channel };
+      }
+      return { ...k, decisions, frozen };
+    });
+    setBatch({ keys: fs.map(decisionKey), by });
+  };
+  const undoBatch = () => {
+    if (!batch) return;
+    update((k) => {
+      const decisions = { ...k.decisions };
+      const frozen = { ...k.frozen };
+      for (const key of batch.keys) if (decisions[key] === "approved") { delete decisions[key]; delete frozen[key]; }
+      return { ...k, decisions, frozen };
+    });
+    // Taken back by a person: Auto does not approve these again this visit.
+    batch.keys.forEach((key) => tried.current.add(key));
+    setBatch(null);
+  };
+
+  // Auto: drafts nobody is editing are approved by themselves after the same hold with Stop that Line up uses on Intake.
+  // Each draft is held once a visit, so a Stop or an Undo is never followed by a retry.
+  const autoList = ready && levelLoaded ? list.filter((f) => !kept.decisions[decisionKey(f)] && autoApproves(level, { edited: editedNow(f), reworded: rewordedNow(f) })) : [];
+  const autoRef = useRef({ autoList, approveMany });
+  useEffect(() => { autoRef.current = { autoList, approveMany }; });
+  const autoKey = autoList.map(decisionKey).join(",");
+  useEffect(() => {
+    const fresh = autoRef.current.autoList.map(decisionKey).filter((k) => !tried.current.has(k));
+    if (!fresh.length) return;
+    fresh.forEach((k) => tried.current.add(k));
+    queueMicrotask(() => setHold((h) => [...(h ?? []), ...fresh]));
+  }, [autoKey]);
+  useEffect(() => {
+    if (!hold?.length) return;
+    const t = setTimeout(() => {
+      // Read again when the hold ends: a draft a person started editing, or a dial moved off Auto, is left for them.
+      const go = autoRef.current.autoList.filter((f) => hold.includes(decisionKey(f)));
+      setHold(null);
+      autoRef.current.approveMany(go, "auto");
+    }, HOLD_MS);
+    return () => clearTimeout(t);
+  }, [hold]);
+  useEffect(() => {
+    if (level === "lineup") return;
+    queueMicrotask(() => setHold((h) => { h?.forEach((k) => tried.current.delete(k)); return null; }));
+  }, [level]);
+
   const canAi = desk.readers.some((r) => r !== "local") && !desk.outage;
   const rewrite = async () => {
     if (inFlight.current || !list.length) return;
@@ -192,10 +263,14 @@ export default function FollowupsPanel({ now }: { now: Date }) {
 
   if (!desk.loaded || !cards.length) return null;
   const pending = list.filter((f) => !kept.decisions[decisionKey(f)]);
-  // Rows still open come first, so finished ones never hide a waiting draft behind "Show all".
-  const rank = (f: FollowCard) => { const d = kept.decisions[decisionKey(f)]; return d === "sent" || d === "skipped" ? 1 : 0; };
-  const ordered = [...list].sort((a, b) => rank(a) - rank(b));
-  const shown = all ? ordered : ordered.slice(0, 4);
+  // Waiting drafts, grouped by owner and capped, so the queue reads as a few people to nudge rather than a pile.
+  const groups = groupByOwner(pending);
+  const { shown, hidden } = all ? { shown: groups, hidden: 0 } : capGroups(groups, CAP);
+  // Approved drafts fold into a short "ready for you to send" list; sent and skipped ones go to the bottom of it.
+  const readyRows = list.filter((f) => kept.decisions[decisionKey(f)] === "approved");
+  const doneRows = list.filter((f) => { const d = kept.decisions[decisionKey(f)]; return d === "sent" || d === "skipped"; });
+  const finished = [...readyRows, ...doneRows];
+  const finishedShown = allReady ? finished : finished.slice(0, 3);
   // Changes are checked again against the board as it is now: a card sealed or flagged since the pass shows nothing.
   const changes = kept.changes.filter((x) => cards.some((i) => i.id === x.id && !touchesSensitive(i)));
   const by = ai?.at === `${kept.tone}|${kept.channel}` ? ai.by : "local";
@@ -250,11 +325,47 @@ export default function FollowupsPanel({ now }: { now: Date }) {
               {ai && ai.at === `${kept.tone}|${kept.channel}` && ai.fellBack ? <span>{c.fellBack(ai.fellBack)}</span> : null}
               {note ? <span className="text-warn">{note}</span> : null}
             </p>
-            <ul className="flex flex-col gap-2.5" aria-label={c.title}>
-              {shown.map((f) => <FollowRow key={f.id} f={f} d={draftFor(f)} decision={kept.decisions[decisionKey(f)]} decide={(x, dr) => decide(f, x, dr)}
-                setText={(t) => setEdits((e) => ({ ...e, [`${decisionKey(f)}|${kept.tone}|${kept.channel}`]: t }))} open={() => desk.openItem(f.id)} />)}
-            </ul>
-            {list.length > 4 ? <Button size="sm" variant="ghost" className="mt-2" onClick={() => setAll((v) => !v)}>{all ? c.showFewer : c.showAll(list.length)}</Button> : null}
+            {level === "lineup" && hold?.length ? (
+              <div data-testid="followups-hold" role="status" className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ai-mark/60 bg-ai px-3 py-2">
+                <p className="text-sm text-ai-ink">{c.holding(hold.length, HOLD_MS / 1000)}</p>
+                <Button size="sm" onClick={() => setHold(null)}>{c.stop}</Button>
+              </div>
+            ) : null}
+            {batch ? (
+              <div data-testid="followups-batch" role="status" className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ok/40 bg-ok-soft px-3 py-2">
+                <p className="text-sm text-ok">{batch.by === "auto" ? c.autoApproved(batch.keys.length) : c.approvedMany(batch.keys.length)}</p>
+                <Button size="sm" variant="ghost" icon={RotateCcw} onClick={undoBatch}>{c.undoAll(batch.keys.length)}</Button>
+              </div>
+            ) : null}
+            {pending.length > 1 ? (
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm text-muted">{level === "lineup" ? c.autoNote : c.approveAllNote}</p>
+                <Button size="sm" variant="primary" icon={CheckCheck} data-testid="followups-approve-all" onClick={() => { setHold(null); approveMany(pending, "you"); }}>{c.approveAll(pending.length)}</Button>
+              </div>
+            ) : null}
+            {shown.length ? (
+              <div className="flex flex-col gap-3">
+                {shown.map((g) => (
+                  <section key={g.owner} aria-label={c.groupFor(g.owner)} data-testid="followup-group">
+                    {groups.length > 1 ? <h4 className="mb-1.5 text-sm font-semibold text-muted">{c.groupHead(g.owner, groups.find((x) => x.owner === g.owner)?.items.length ?? g.items.length)}</h4> : null}
+                    <ul className="flex flex-col gap-2.5" aria-label={c.groupFor(g.owner)}>
+                      {g.items.map((f) => <FollowRow key={f.id} f={f} d={draftFor(f)} decide={(x, dr) => decide(f, x, dr)}
+                        setText={(t) => setEdits((e) => ({ ...e, [`${decisionKey(f)}|${kept.tone}|${kept.channel}`]: t }))} open={() => desk.openItem(f.id)} />)}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            ) : <p className="rounded-lg border border-dashed border-line-strong bg-stone p-3 text-sm text-muted">{c.allDecided}</p>}
+            {hidden > 0 || all ? <Button size="sm" variant="ghost" className="mt-2" onClick={() => setAll((v) => !v)}>{all ? c.showFewer : c.showMore(hidden)}</Button> : null}
+            {finished.length ? (
+              <div className="mt-4" data-testid="followups-ready">
+                <h4 className="mb-1.5 text-sm font-semibold text-muted">{c.readyHead(readyRows.length)}</h4>
+                <ul className="flex flex-col gap-1.5" aria-label={c.readyHead(readyRows.length)}>
+                  {finishedShown.map((f) => <DoneRow key={f.id} f={f} d={draftFor(f)} decision={kept.decisions[decisionKey(f)]!} decide={(x) => decide(f, x)} open={() => desk.openItem(f.id)} />)}
+                </ul>
+                {finished.length > 3 ? <Button size="sm" variant="ghost" className="mt-1.5" onClick={() => setAllReady((v) => !v)}>{allReady ? c.showFewer : c.showAll(finished.length)}</Button> : null}
+              </div>
+            ) : null}
           </>
         ) : <p className="rounded-lg border border-dashed border-line-strong bg-stone p-4 text-sm text-muted">{c.empty}</p>}
         {held ? <p className="mt-3 text-xs text-muted">{c.held(held)}</p> : null}
@@ -264,54 +375,53 @@ export default function FollowupsPanel({ now }: { now: Date }) {
   );
 }
 
-function FollowRow({ f, d, decision, decide, setText, open }: { f: FollowCard; d: Draft; decision?: Decision; decide: (x: Decision | null, draft?: Draft) => void; setText: (t: string) => void; open: () => void }) {
-  const done = decision === "sent" || decision === "skipped";
-  // The pressed button goes away when the row changes state; keep keyboard and screen reader focus on this row's title.
-  const titleRef = useRef<HTMLParagraphElement>(null);
-  const moved = useRef(false);
-  const act = (x: Decision | null, draft?: Draft) => { moved.current = true; decide(x, draft); };
-  useEffect(() => { if (moved.current) { moved.current = false; titleRef.current?.focus(); } }, [decision]);
+function FollowRow({ f, d, decide, setText, open }: { f: FollowCard; d: Draft; decide: (x: Decision | null, draft?: Draft) => void; setText: (t: string) => void; open: () => void }) {
   return (
-    <li className="rounded-lg border border-line bg-raised p-3.5" data-testid="followup" data-state={decision ?? "waiting"}>
+    <li className="rounded-lg border border-line bg-raised p-3.5" data-testid="followup" data-state="waiting">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <p ref={titleRef} tabIndex={-1} className="font-semibold leading-snug text-ink">{f.title}</p>
+          <p className="font-semibold leading-snug text-ink">{f.title}</p>
           <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm text-muted">
             {dueChip(f)}<span>{c.to(f.owner)}</span>{f.project ? <span>{f.project}</span> : null}
           </div>
         </div>
         <Button variant="icon" size="sm" icon={ArrowRight} aria-label={c.openCard(f.title)} title={c.openCard(f.title)} onClick={open} />
       </div>
-      {done ? (
-        <div className="mt-2 flex items-center gap-2">
-          {decision === "sent" ? <Chip tone="ok" icon={Check}>{c.sent}</Chip> : <Chip icon={X}>{c.skipped}</Chip>}
-          <Button size="sm" variant="ghost" icon={RotateCcw} onClick={() => act(null)}>{c.undo}</Button>
+      {d.channel === "email" ? <p className="mt-2.5 text-sm text-ink-body"><span className="font-semibold text-muted">{c.subjectLabel}: </span>{d.subject}</p> : null}
+      <label className="mt-2 block">
+        <span className="sr-only">{c.draftLabel(f.owner)}</span>
+        <textarea value={d.text} onChange={(e) => setText(e.target.value)} rows={d.channel === "email" ? 5 : 3} maxLength={1500}
+          className="w-full resize-y rounded-lg border border-line-strong bg-raised px-3 py-2 text-[0.9375rem] leading-relaxed text-ink transition-colors hover:border-muted focus-visible:border-laurel" />
+      </label>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="primary" icon={Check} aria-label={c.approveFor(f.title)} onClick={() => decide("approved", d)}>{c.approve}</Button>
+        <Button size="sm" variant="ghost" icon={X} aria-label={c.skipFor(f.title)} onClick={() => decide("skipped")}>{c.skip}</Button>
+      </div>
+    </li>
+  );
+}
+
+/** An approved, sent or skipped draft: one line, so decided work stops taking the room of a full draft. */
+function DoneRow({ f, d, decision, decide, open }: { f: FollowCard; d: Draft; decision: Decision; decide: (x: Decision | null) => void; open: () => void }) {
+  const [words, setWords] = useState(false);
+  return (
+    <li className="rounded-lg border border-line bg-stone px-3 py-2" data-testid="followup" data-state={decision}>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={open} className="min-w-0 flex-1 cursor-pointer truncate text-left text-sm font-semibold text-ink underline decoration-transparent underline-offset-2 transition-colors hover:decoration-line-strong" title={c.openCard(f.title)}>{f.title}</button>
+        <span className="text-xs text-muted">{c.to(f.owner)}</span>
+        {decision === "approved" ? <Chip tone="ok" icon={Check}>{c.approvedShort}</Chip> : decision === "sent" ? <Chip tone="ok" icon={Check}>{c.sent}</Chip> : <Chip icon={X}>{c.skipped}</Chip>}
+      </div>
+      {decision === "approved" ? (
+        <div className="mt-1.5 flex flex-wrap items-center gap-2">
+          <SendButtons d={d} />
+          <Button size="sm" variant="ghost" aria-expanded={words} onClick={() => setWords((v) => !v)}>{words ? c.hideWords : c.showWords}</Button>
+          <Button size="sm" variant="ghost" icon={Check} onClick={() => decide("sent")}>{c.markSent}</Button>
+          <Button size="sm" variant="ghost" icon={RotateCcw} onClick={() => decide(null)}>{c.undo}</Button>
         </div>
       ) : (
-        <>
-          {d.channel === "email" ? <p className="mt-2.5 text-sm text-ink-body"><span className="font-semibold text-muted">{c.subjectLabel}: </span>{d.subject}</p> : null}
-          <label className="mt-2 block">
-            <span className="sr-only">{c.draftLabel(f.owner)}</span>
-            <textarea value={d.text} onChange={(e) => setText(e.target.value)} readOnly={decision === "approved"} rows={d.channel === "email" ? 6 : 3} maxLength={1500}
-              className="w-full resize-y rounded-lg border border-line-strong bg-raised px-3 py-2 text-[0.9375rem] leading-relaxed text-ink transition-colors hover:border-muted focus-visible:border-laurel read-only:bg-stone" />
-          </label>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            {decision === "approved" ? (
-              <>
-                <Chip tone="ok" icon={Check}>{c.approved}</Chip>
-                <SendButtons d={d} />
-                <Button size="sm" variant="ghost" icon={Check} onClick={() => act("sent")}>{c.markSent}</Button>
-                <Button size="sm" variant="ghost" icon={RotateCcw} onClick={() => act(null)}>{c.undo}</Button>
-              </>
-            ) : (
-              <>
-                <Button size="sm" variant="primary" icon={Check} aria-label={c.approveFor(f.title)} onClick={() => act("approved", d)}>{c.approve}</Button>
-                <Button size="sm" variant="ghost" icon={X} aria-label={c.skipFor(f.title)} onClick={() => act("skipped")}>{c.skip}</Button>
-              </>
-            )}
-          </div>
-        </>
+        <div className="mt-1"><Button size="sm" variant="ghost" icon={RotateCcw} onClick={() => decide(null)}>{c.undo}</Button></div>
       )}
+      {words && decision === "approved" ? <p className="mt-2 whitespace-pre-wrap rounded-md border border-line bg-raised px-3 py-2 text-sm text-ink-body">{d.channel === "email" ? `${c.subjectLabel}: ${d.subject}\n\n` : ""}{d.text}</p> : null}
     </li>
   );
 }

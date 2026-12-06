@@ -6,6 +6,8 @@ import { AccessDenied, Conflict, type ItemStatus } from "@/lib/data/types";
 import { postPass } from "@/lib/extraction/postpass";
 import { DEMO_GOALS, DEMO_MEETINGS, DEMO_PEOPLE, DEMO_PROFILES, type DemoMeeting } from "./script";
 import { cleanProfiles } from "@/lib/people/profiles";
+import { demoGoalsFor, demoMeetingsFor } from "./dates";
+import { localDay } from "@/lib/guide/tasks";
 import { withDemoTitles } from "./titles";
 
 export type DemoResult = { approved: number; waiting: number; sealed: number };
@@ -21,30 +23,32 @@ const PATH: Record<ItemStatus, ItemStatus[]> = { open: [], in_progress: ["in_pro
 const running = new Map<string, Promise<DemoResult>>();
 /** Where a load is, for the progress card: meetings done of the total, then the people and dates step. */
 export type DemoStep = { meetings: number; of: number; stage: "meetings" | "people" };
-export function loadDemo(repo: Repo, actor: string, workspaceId: string, onStep?: (s: DemoStep) => void): Promise<DemoResult> {
+/** `today` (YYYY-MM-DD, the loader's local day) sets every demo date, so nothing on a fresh demo desk is overdue. */
+export function loadDemo(repo: Repo, actor: string, workspaceId: string, onStep?: (s: DemoStep) => void, today: string = localDay()): Promise<DemoResult> {
   const key = `${actor}\u0000${workspaceId}`;
   const prior = running.get(key);
   if (prior) return prior;
-  const run = loadOnce(repo, actor, workspaceId, onStep).finally(() => running.delete(key));
+  const run = loadOnce(repo, actor, workspaceId, today, onStep).finally(() => running.delete(key));
   running.set(key, run);
   return run;
 }
 
-async function loadOnce(repo: Repo, actor: string, workspaceId: string, onStep?: (s: DemoStep) => void): Promise<DemoResult> {
+async function loadOnce(repo: Repo, actor: string, workspaceId: string, today: string, onStep?: (s: DemoStep) => void): Promise<DemoResult> {
   const out: DemoResult = { approved: 0, waiting: 0, sealed: 0 };
-  const of = DEMO_MEETINGS.length;
-  for (const [i, m] of DEMO_MEETINGS.entries()) { onStep?.({ meetings: i, of, stage: "meetings" }); await loadMeeting(repo, actor, workspaceId, m, out); }
+  const meetings = demoMeetingsFor(DEMO_MEETINGS, today);
+  const of = meetings.length;
+  for (const [i, m] of meetings.entries()) { onStep?.({ meetings: i, of, stage: "meetings" }); await loadMeeting(repo, actor, workspaceId, m, out); }
   onStep?.({ meetings: of, of, stage: "people" });
   await loadProfiles(repo, actor, workspaceId);
-  await loadGoals(repo, actor, workspaceId);
+  await loadGoals(repo, actor, workspaceId, today);
   return out;
 }
 
 /** Adds the demo goal dates a desk does not have yet; a goal someone already set is left as it is. Owners only (R22). */
-async function loadGoals(repo: Repo, actor: string, workspaceId: string) {
+async function loadGoals(repo: Repo, actor: string, workspaceId: string, today: string) {
   const have = await repo.listGoals(actor, workspaceId).catch(() => null);
   if (!have) return;
-  for (const g of DEMO_GOALS) {
+  for (const g of demoGoalsFor(DEMO_GOALS, today)) {
     if (have.some((h) => h.project.toLowerCase() === g.project.toLowerCase())) continue;
     try { await repo.setGoal(actor, workspaceId, g.project, g.date); }
     catch (e) { if (e instanceof AccessDenied) return; throw e; }

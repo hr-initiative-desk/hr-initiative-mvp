@@ -48,6 +48,9 @@ Plus two kinds of doubt:
 | Desk agent step: move one shared card or link what it waits on | 1 | 1 | 1 | Low | Yes: by itself at Auto, with Undo all under the plan (opening a card stays a press) |
 | Approve many cards at once | 2 | 1 | 1 | Medium | A person's press, as before |
 | Approve a card about one person | 1 | 1 | 2 | High | One at a time, as before |
+| Approve a follow-up draft (lines it up for the owner; nothing sends) | 1 | 1 | 1 | Low | Yes: by itself at Auto after the 8 second hold with Stop; Approve all is one press at Suggest and Fill in |
+| Approve a follow-up draft a person edited or the AI reworded | 1 | 1 | 1 + guess | Medium | Approve all (one press); never by itself while a person is editing it |
+| Draft a document from a card (a draft, never approved or sent) | 0 | 1 | 1 + guess | Medium | Yes: picking a card at Auto drafts the best fitting document; Suggest and Fill in preselect it for a press |
 | Connect another app (MCP key or sign-in) | 3 | 2 | 1 | High | Settings, one at a time |
 | Approve, share or invite on a sealed card | 1 to 2 | 1 to 2 | 3 | Critical | One at a time, as before |
 | Send an email, a Slack post or a nudge; turn on the Monday brief | 3 | 3 | 1 | Critical | A person turns it on; scheduled sends run under that yes |

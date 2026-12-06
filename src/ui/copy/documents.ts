@@ -6,19 +6,30 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` :
 export const documents = {
   title: "Documents",
   meta: (drafts: number, approved: number) => [drafts ? `${drafts} for your yes` : null, approved ? `${approved} approved` : null].filter(Boolean).join(", ") || "None yet",
-  intro: "The desk drafts an offer letter or a policy acknowledgment from a card, and a weekly status report from the board. Every value shows where it came from. Anything the card does not say stays blank for you to fill. Nothing is final until you approve it.",
+  intro: "Pick a card and the desk offers the documents that fit it: a policy update memo, an announcement, an offer letter, a one page brief. The weekly status report comes from the whole board. Every value shows where it came from, anything the card does not say stays blank, and nothing is final until you approve it.",
   empty: "No documents yet. Open a card and press Draft a document, or draft this week's status report.",
-  types: { offer_letter: "Offer letter", policy_ack: "Policy acknowledgment", status_report: "Weekly status report" } as Record<DocType, string>,
+  types: {
+    offer_letter: "Offer letter", policy_ack: "Policy acknowledgment", policy_update: "Policy update memo", announcement: "Team announcement",
+    work_brief: "One page brief", status_report: "Weekly status report",
+  } as Record<DocType, string>,
   typeHint: {
     offer_letter: "From a hiring card: candidate, role, start date, manager. Pay is always typed by you.",
-    policy_ack: "From a policy card: the policy name and dates. You write what changed.",
+    policy_ack: "For people to sign once a policy changed: the policy name and dates. You write what changed.",
+    policy_update: "A short memo on a policy or section that is changing: what changes, who it is for, from the card's owner.",
+    announcement: "A note to the team: the card's title as the headline, the details from its notes, questions to its owner.",
+    work_brief: "One page on the work: owner, project, due date and background, all from the card.",
     status_report: "From the whole shareable board, in code. No AI, nothing sealed, about the work only.",
   } as Record<DocType, string>,
+  fits: "Fits this card, best first",
+  others: "Other documents",
+  autoDraft: "Auto is on: picking a card drafts the best fit for you. It stays a draft until you approve it.",
+  autoDrafting: (name: string, card: string) => `Auto picked a ${name} for ${card}.`,
   draftReport: "Draft the status report",
   blanksLeft: (n: number) => (n === 1 ? "1 blank to fill" : `${n} blanks to fill`),
   draftFromCard: "Draft from a card",
   pickCard: "Card",
   pickCardNone: "Pick a card",
+  pickCardFirst: "Pick a card first",
   pickType: "Document",
   start: "Draft it",
   open: (name: string) => `Open ${name}`,
@@ -27,8 +38,8 @@ export const documents = {
 
   drawer: {
     title: "Documents",
-    offer: "Draft offer letter",
-    policy: "Draft policy acknowledgment",
+    draft: (name: string) => `Draft ${name.toLowerCase()}`,
+    more: "Other documents",
     none: "No documents from this card yet.",
     sealed: "Sealed cards are never used for documents.",
     sensitive: "This card's notes touch private matters, so it is not used for documents.",
@@ -79,5 +90,5 @@ export const documents = {
     footer: "Built from the shareable board by the desk. Sealed work is never included. This report is about the work, not about any person.",
   },
 
-  palette: { report: "Draft the weekly status report", reportHint: "A document built from the board", doc: "Draft a document from a card", docHint: "Offer letter or policy acknowledgment" },
+  palette: { report: "Draft the weekly status report", reportHint: "A document built from the board", doc: "Draft a document from a card", docHint: "A memo, announcement, brief or letter that fits the card" },
 } as const;
