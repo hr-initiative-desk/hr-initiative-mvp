@@ -72,3 +72,37 @@ describe("sample lines on the desk", () => {
     expect(notes).toBe("Jordan Kim (sample): I will order laptops.");
   });
 });
+
+describe("which invites show", () => {
+  const H = 3_600_000, now = 1_000 * H;
+  it("join now shows for two hours", async () => {
+    const { showing } = await import("./calls");
+    expect(showing({ id: "a", from: "X", at: now - H }, now)).toBe(true);
+    expect(showing({ id: "a", from: "X", at: now - 3 * H }, now)).toBe(false);
+  });
+  it("a scheduled one shows from a day before to an hour after", async () => {
+    const { showing } = await import("./calls");
+    const c = (startsAt: number) => ({ id: "s", from: "X", at: now - 40 * H, startsAt });
+    expect(showing(c(now + 23 * H), now)).toBe(true);
+    expect(showing(c(now + 25 * H), now)).toBe(false);
+    expect(showing(c(now - 30 * 60_000), now)).toBe(true);
+    expect(showing(c(now - 61 * 60_000), now)).toBe(false);
+  });
+  it("a failed answer lets the invite come back; answers wait for the server", async () => {
+    const { putCalls, dismissCall, getCalls, setAnswerer } = await import("./calls");
+    putCalls([{ id: "s1", from: "Dana", at: 10 }], "server");
+    dismissCall("s1");
+    const sent: string[] = [];
+    setAnswerer(async (id) => { sent.push(id); return false; });
+    expect(sent).toEqual(["s1"]);
+    await Promise.resolve(); await Promise.resolve();
+    putCalls([{ id: "s1", from: "Dana", at: 10 }], "server");
+    expect(getCalls().map((c) => c.id)).toEqual(["s1"]);
+  });
+  it("open-now invites come before ones scheduled later", async () => {
+    const { putCalls, getCalls } = await import("./calls");
+    const t = Date.now();
+    putCalls([{ id: "later", from: "A", at: t, startsAt: t + 5 * H }, { id: "now", from: "B", at: t - 1000 }], "server");
+    expect(getCalls().map((c) => c.id)).toEqual(["now", "later"]);
+  });
+});

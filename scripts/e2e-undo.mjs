@@ -66,7 +66,8 @@ async function run(browser, width) {
   // 3. Reset demo, then Undo.
   await page.getByRole("button", { name: "Reset demo" }).first().click();
   await toast.waitFor({ timeout: 5000 });
-  check(`${width}: reset clears the desk`, (await page.locator("[data-testid=proposal]").count()) === 0);
+  // Since PR 195, Reset demo clears the desk and loads the light demo again, so its proposals come back fresh, not zero.
+  check(`${width}: reset loads a fresh demo desk`, (await page.locator("[data-testid=proposal]").count()) > 0);
   await shot("reset-toast");
   await toast.getByRole("button", { name: /^Undo/ }).click();
   await page.waitForTimeout(1500);

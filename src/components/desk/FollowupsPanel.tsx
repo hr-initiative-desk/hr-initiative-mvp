@@ -1,5 +1,6 @@
 "use client";
 
+import { HelpTip } from "@/components/shell/HelpTip";
 // The follow-up agent: finds late and soon due commitments on the shareable board, drafts a kind nudge to each card's owner, and holds
 // every draft in a "for your yes" queue. Nothing is sent from here: a person approves a draft, then copies it or opens it in their own
 // mail app. The overnight desk runs the same pass once a day on the first visit and lists what changed. Rules: src/lib/followups/rules.ts.
@@ -276,7 +277,7 @@ export default function FollowupsPanel({ now }: { now: Date }) {
   const by = ai?.at === `${kept.tone}|${kept.channel}` ? ai.by : "local";
 
   return (
-    <Panel title={c.title} icon={MailCheck} meta={c.meta(pending.length)} id="followups">
+    <Panel title={c.title} icon={MailCheck} meta={c.meta(pending.length)} id="followups" tip={<HelpTip tip="followups" />}>
       <div ref={ref} tabIndex={-1} style={{ outline: "none" }}>
         <p className="mb-3 max-w-[68ch] text-sm text-muted">{c.intro}</p>
 

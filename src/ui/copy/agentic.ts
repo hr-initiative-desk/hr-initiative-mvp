@@ -5,6 +5,7 @@ export const agentic = {
   label: "AI help",
   risk: "AI can make mistakes",
   riskLong: "Auto acts without asking. AI can make mistakes. Be sure you understand the risk in this setting.",
+  riskGuide: "Read how Auto works.",
   groupLabel: "How much the desk fills in before you look",
   levels: {
     suggest: { name: "Suggest", hint: "The desk suggests an owner. You press Use, then approve every card." },

@@ -20,8 +20,11 @@ import { useAgentic } from "@/components/desk/useAgentic";
 import { handoff as hc } from "@/ui/copy/handoff";
 import { useDesk } from "@/components/desk/DeskProvider";
 import RoomInvite, { type Invitee } from "@/components/RoomInvite";
+import RoomSchedule from "@/components/RoomSchedule";
 import { roomInvite as ri } from "@/ui/copy/roomInvite";
 import { addSampleCall } from "@/lib/room/calls";
+import { convexClient } from "@/components/ConvexClerk";
+import { makeFunctionReference } from "convex/server";
 import { DEMO_PEOPLE } from "@/lib/demo/script";
 
 type SpeechRec = { continuous: boolean; interimResults: boolean; lang: string; start(): void; stop(): void; abort?(): void; onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
@@ -266,6 +269,13 @@ export default function Room({ liveReady, relay = null }: { liveReady: boolean; 
     if (speaker) sampleTimers.current.push(setTimeout(() => addLine({ id: newId(), who: speaker.id, name: speaker.name, text: ri.sampleLine, at: Date.now(), mine: false, typed: true, sample: true }), 4000));
   }
 
+  /** A real invite: the server checks each person is on the desk, then it shows in their app, Sprig pop-out and Sprig desktop app. */
+  async function sendInvite(ids: string[]): Promise<boolean | string> {
+    if (!convexClient) return false;
+    try { await convexClient.mutation(makeFunctionReference<"mutation">("room:invite"), { to: ids }); return true; }
+    catch (e) { return JSON.stringify((e as { data?: unknown })?.data ?? "").includes("RateLimited") ? ri.tooMany : false; }
+  }
+
   function previewIncoming() {
     if (previewTimer.current) clearTimeout(previewTimer.current);
     previewTimer.current = setTimeout(() => addSampleCall(ri.sampleIncomingFrom), 1200);
@@ -322,8 +332,10 @@ export default function Room({ liveReady, relay = null }: { liveReady: boolean; 
           <span aria-hidden className={`mt-1.5 size-2.5 shrink-0 rounded-full ${status === "live" ? "bg-ok motion-safe:animate-pulse" : status === "muted" ? "bg-porphyry" : status === "solo" ? "bg-ink" : "bg-line-strong"}`} />
           <span><strong className="font-semibold">{g.stateLabel[status]}.</strong> <span className="text-ink">{statusText}</span></span>
         </div>
-        <div className="mt-3 flex flex-wrap items-start gap-2">
-          {sample ? <RoomInvite people={invitees} sample onSend={sendSampleInvite} after={inside ? null : ri.sampleAfterConsent} /> : null}
+        <div className="relative mt-3 flex flex-wrap items-start gap-2">
+          {sample ? <RoomInvite people={invitees} sample onSend={sendSampleInvite} after={inside ? null : ri.sampleAfterConsent} />
+            : desk.mode === "live" ? <RoomInvite people={invitees} sample={false} onSend={sendInvite} /> : null}
+          {sample || desk.mode === "live" ? <RoomSchedule people={invitees} sample={sample} /> : null}
           {sample ? <Button variant="ghost" icon={Bell} onClick={previewIncoming} title={ri.previewHint} data-testid="room-preview-call">{ri.previewIncoming}</Button> : null}
         </div>
         {!inside ? (

@@ -10,6 +10,7 @@ import { readPrefs, writePref, type Prefs } from "@/lib/ai/modelPrefs";
 import { costOf } from "@/lib/ai/pricing";
 import { money } from "@/lib/ai/tokenomics";
 import { settingsHub } from "@/ui/copy/settingsHub";
+import { HelpTip } from "@/components/shell/HelpTip";
 
 const m = settingsHub.models;
 /** Typical tokens for one call of each job, from the sample month in tokenomics. Rounded; for the "about $x a call" hint only. */
@@ -28,7 +29,7 @@ export default function ModelPicker({ guest }: { guest: boolean }) {
     return () => window.removeEventListener("hrid-ai-models", sync);
   }, []);
   return (
-    <Panel title={m.title} icon={Cpu} id="ai-models">
+    <Panel title={m.title} icon={Cpu} id="ai-models" tip={<HelpTip tip="models" />}>
       <p className="text-sm text-muted">{guest ? m.guest : m.intro}</p>
       <ul className="mt-3 flex flex-col gap-3" data-testid="settings-models">
         {FEATURES.map((f) => {
