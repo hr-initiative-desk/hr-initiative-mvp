@@ -1055,6 +1055,42 @@
       "prs": [
         216
       ]
+    },
+    {
+      "n": 91,
+      "id": "guides-helper-tips",
+      "title": "Guides page with screenshots and helper tips (PR 214)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        214
+      ]
+    },
+    {
+      "n": 92,
+      "id": "schedule-room-ahead",
+      "title": "Schedule a room ahead (PR 218)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        218
+      ]
+    },
+    {
+      "n": 93,
+      "id": "google-calendar-idempotent",
+      "title": "Idempotent Google Calendar room events (PR 219)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        219
+      ]
     }
   ]
 }
