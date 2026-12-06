@@ -1281,7 +1281,8 @@
       "owners": [],
       "moscow": "Should",
       "prs": [
-        246
+        246,
+        250
       ]
     },
     {
@@ -1294,6 +1295,18 @@
       "moscow": "Could",
       "prs": [
         247
+      ]
+    },
+    {
+      "n": 111,
+      "id": "sprig-app-reminders",
+      "title": "Sprig app: reminders, scheduled room time and calendar (PR 249)",
+      "size": "S",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        249
       ]
     }
   ]

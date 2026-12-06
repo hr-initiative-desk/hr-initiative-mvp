@@ -59,7 +59,9 @@ export function useReminders() {
 }
 
 /* ---------- Engine: fires due reminders, seeds the demo's samples ---------- */
-export function ReminderEngine() {
+/** `sync` off in the Sprig desktop app: it fires reminders for Sprig's count bubble only, with no system notices (an open
+ *  browser desk would notify too) and no calendar sync (the desk owns it). */
+export function ReminderEngine({ sync = true }: { sync?: boolean } = {}) {
   const desk = useDesk();
   const { list, save, scope } = useReminders();
   const [tick, setTick] = useState(0);
@@ -92,15 +94,26 @@ export function ReminderEngine() {
     save((l) => l.map((r) => (due.some((d) => d.id === r.id) ? { ...r, firedAt: at } : r)));
     const first = inAppText(due[0], items, reminderText, now);
     if (first) say({ tone: "ok", text: c.toast(first.title) });
-    if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+    if (sync && typeof Notification !== "undefined" && Notification.permission === "granted") {
       for (const r of due.slice(0, 3)) {
         const t = outsideText(r, items, reminderText, now);
         if (t) { try { new Notification(t.title, { body: t.body, tag: r.id, icon: "/icon-192.png" }); } catch { /* some browsers only notify from a service worker */ } }
       }
     }
     // tick re-runs this every few seconds; list, items and goals re-run it when they change.
-  }, [tick, list, items, goals, desk.loaded, save, say, scope]);
-  return <GoogleAutoSync />;
+  }, [tick, list, items, goals, desk.loaded, save, say, scope, sync]);
+  return sync ? <GoogleAutoSync /> : null;
+}
+
+/** How many fired reminders this person has not read yet. A count only: Sprig never shows a reminder's title.
+ *  `markRead` is for the Sprig desktop app, whose storage is not the browser desk's, so opening the desk from her counts as reading. */
+export function useUnreadReminders(): { count: number; markRead: () => void } {
+  const desk = useDesk();
+  const { list, save } = useReminders();
+  const now = useNow() ?? new Date();
+  const count = list.filter((r) => r.firedAt && !r.readAt && inAppText(r, desk.items, reminderText, now)).length;
+  const markRead = useCallback(() => { const at = new Date().toISOString(); save((l) => l.map((r) => (r.firedAt && !r.readAt ? { ...r, readAt: at } : r))); }, [save]);
+  return { count, markRead };
 }
 
 /* ---------- Bell and inbox ---------- */
