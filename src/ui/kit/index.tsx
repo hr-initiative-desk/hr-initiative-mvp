@@ -229,8 +229,8 @@ export function Pending({ children, rows = 2 }: { children: ReactNode; rows?: nu
             <div key={i} className="flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2.5">
               <span className="size-7 shrink-0 rounded-full bg-stone-2 motion-safe:animate-pulse" />
               <span className="grid flex-1 gap-1.5">
-                <span className="h-3 rounded-[2px] bg-stone-2 motion-safe:animate-pulse" style={{ width: `${72 - i * 14}%` }} />
-                <span className="h-2.5 rounded-[2px] bg-stone-2 motion-safe:animate-pulse" style={{ width: `${44 - i * 8}%` }} />
+                <span className="h-3 rounded-[2px] bg-stone-2 motion-safe:animate-pulse" style={{ width: `${Math.max(30, 72 - i * 14)}%` }} />
+                <span className="h-2.5 rounded-[2px] bg-stone-2 motion-safe:animate-pulse" style={{ width: `${Math.max(20, 44 - i * 8)}%` }} />
               </span>
             </div>
           ))}

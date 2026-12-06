@@ -2,7 +2,7 @@
 // docs/CHANGELOG.md in plain words, newest day first. Add a line here when a change is worth a judge's eye. No dashes.
 export const whatsNew = {
   open: "What's new",
-  chip: "v0.1",
+  chip: "v0.1", // matches package.json 0.1.0; bump both together
   chipLabel: "What's new in HR Initiative Desk",
   title: "What's new",
   lede: "Built in 48 hours for the hackathon. These are the highlights, newest first.",
