@@ -1,0 +1,193 @@
+"use client";
+
+// Pop out Sprig (spike build plan step 4): the Sprig helper in its own small window that stays on top of other apps while
+// the desk tab is open. It uses Document Picture-in-Picture (Chrome and Edge 116+), so the button is hidden where that API is missing.
+// The window shows counts only (never a card or proposal title), a link to the Live Room, a note box that goes to Intake as
+// proposals a person approves (the same readNotes path Intake uses), and a manual Quiet mode. Listening is push to talk:
+// it starts on a press of Talk and ends on Stop, after 60 seconds, or when the window closes.
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { Bell, BellOff, CircleCheck, Inbox, Mic, PictureInPicture2, Radio, Send, Square, type LucideIcon } from "lucide-react";
+import { Sprig } from "@/components/desk/Sprig";
+import { useDesk } from "@/components/desk/DeskProvider";
+import { canListen, useListen } from "@/components/desk/useVoice";
+import { Button, Chip, fieldClass, type ChipTone } from "@/ui/kit";
+import { LISTEN_MAX_MS, QUIET_KEY, popStatus, statusLabel, waitingCounts, type PopKind } from "@/lib/sprig/pop";
+import { sprigPop as t } from "@/ui/copy/sprigPop";
+
+type DocPip = { requestWindow(o?: { width?: number; height?: number }): Promise<Window> };
+const pipApi = (): DocPip | undefined => (typeof window === "undefined" ? undefined : (window as unknown as { documentPictureInPicture?: DocPip }).documentPictureInPicture);
+
+/* ---------- The window itself: one module-level store, so the header buttons and the portal host agree ---------- */
+let pip: Window | null = null;
+let opening = false;
+const subs = new Set<() => void>();
+const emit = () => subs.forEach((f) => f());
+const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
+const noop = () => () => {};
+
+/** Copies the app's styles into the pop-out document, so Tailwind and the kit look the same there. */
+function copyStyles(from: Document, to: Document) {
+  for (const sheet of Array.from(from.styleSheets)) {
+    try {
+      const css = Array.from(sheet.cssRules).map((r) => r.cssText).join("\n");
+      const el = to.createElement("style");
+      el.textContent = css;
+      if (sheet.media.mediaText) el.media = sheet.media.mediaText;
+      to.head.appendChild(el);
+    } catch {
+      // A sheet the browser will not let us read: link it instead.
+      if (sheet.href) { const l = to.createElement("link"); l.rel = "stylesheet"; l.href = sheet.href; to.head.appendChild(l); }
+    }
+  }
+}
+
+/** Mirrors <html> (font variables, light or dark, tone, text size) and keeps it in step while the window is open. */
+function mirrorRoot(from: HTMLElement, to: HTMLElement): () => void {
+  const sync = () => {
+    to.className = from.className;
+    for (const a of Array.from(to.attributes)) if (a.name.startsWith("data-")) to.removeAttribute(a.name);
+    for (const a of Array.from(from.attributes)) if (a.name.startsWith("data-")) to.setAttribute(a.name, a.value);
+  };
+  sync();
+  const mo = new MutationObserver(sync);
+  mo.observe(from, { attributes: true });
+  return () => mo.disconnect();
+}
+
+async function openPop() {
+  const api = pipApi();
+  if (!api || pip || opening) return;
+  opening = true;
+  try {
+    const w = await api.requestWindow({ width: 280, height: 400 });
+    w.document.title = t.windowTitle;
+    copyStyles(document, w.document);
+    const stop = mirrorRoot(document.documentElement, w.document.documentElement);
+    w.document.documentElement.lang = document.documentElement.lang || "en";
+    pip = w;
+    w.addEventListener("pagehide", () => { stop(); if (pip === w) { pip = null; emit(); } }, { once: true });
+    emit();
+  } catch { /* refused (no user gesture, or the browser said no): the button stays, nothing breaks */ }
+  finally { opening = false; }
+}
+const closePop = () => { pip?.close(); };
+export const togglePop = () => { if (pip) closePop(); else void openPop(); };
+
+/** The header button. Not rendered at all where the browser has no Document Picture-in-Picture. */
+export function PopOutSprigButton({ className = "" }: { className?: string }) {
+  const supported = useSyncExternalStore(noop, () => pipApi() !== undefined, () => false);
+  const open = useSyncExternalStore(subscribe, () => pip !== null, () => false);
+  if (!supported) return null;
+  return (
+    <Button
+      data-testid="sprig-pop-button"
+      data-state={open ? "open" : "closed"}
+      icon={PictureInPicture2}
+      onClick={togglePop}
+      title={open ? t.closeHint : t.openHint}
+      className={`${open ? "border-laurel! bg-laurel-soft! text-laurel-ink!" : ""} ${className}`}
+    >
+      {open ? t.close : t.open}
+    </Button>
+  );
+}
+
+/** Renders Sprig into the pop-out window while it is open. Mounted once, inside the desk, so it reads the same data as every page. */
+export function SprigPopHost() {
+  const w = useSyncExternalStore(subscribe, () => pip, () => null);
+  // Leaving the desk (a full reload or a sign-out) closes the window with it.
+  useEffect(() => () => { pip?.close(); }, []);
+  return w ? createPortal(<PopContent />, w.document.body) : null;
+}
+
+/* ---------- What is inside ---------- */
+const TONE: Record<PopKind, { tone: ChipTone; icon: LucideIcon }> = {
+  clear: { tone: "laurel", icon: CircleCheck },
+  need: { tone: "seal", icon: Bell },
+  sealed: { tone: "seal", icon: Bell },
+  quiet: { tone: "warn", icon: BellOff },
+};
+const words = { clear: t.chipClear, quiet: t.chipQuiet, sealed: t.chipSealed, need: t.chipNeed, needOne: t.chipNeedOne };
+const row = "inline-flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-lg border border-line-strong bg-raised px-3 text-[0.9375rem] font-semibold text-ink no-underline transition-colors duration-150 hover:border-muted hover:bg-stone active:bg-stone-2";
+
+function LinkRow({ href, icon: Icon, children }: { href: string; icon: LucideIcon; children: ReactNode }) {
+  // Absolute, so it opens the desk even though this document is not the desk's own page.
+  const abs = new URL(href, window.location.origin).href;
+  return <a href={abs} target="_blank" rel="noopener" className={row}><Icon size={18} aria-hidden />{children}</a>;
+}
+
+function PopContent() {
+  const desk = useDesk();
+  const { shared, sealed } = waitingCounts(desk.proposals);
+  const [quiet, setQuietState] = useState(() => { try { return localStorage.getItem(QUIET_KEY) === "1"; } catch { return false; } });
+  const setQuiet = (q: boolean) => { setQuietState(q); try { localStorage.setItem(QUIET_KEY, q ? "1" : "0"); } catch { /* private mode: lasts for this window */ } };
+  const status = popStatus(shared, sealed, quiet);
+  const { tone, icon } = TONE[status.kind];
+
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [msg, setMsg] = useState<"sent" | "failed" | "empty" | null>(null);
+  const hear = (said: string) => { setText((cur) => (cur.trim() ? `${cur.trim()} ${said}` : said).slice(0, 4000)); setMsg(null); };
+  const listen = useListen(hear);
+  // Push to talk ends by itself: after a minute at most.
+  useEffect(() => {
+    if (!listen.listening) return;
+    const id = setTimeout(listen.stop, LISTEN_MAX_MS);
+    return () => clearTimeout(id);
+  }, [listen.listening, listen.stop]);
+
+  const send = async () => {
+    if (!text.trim()) { setMsg("empty"); return; }
+    if (listen.listening) listen.cancel();
+    setSending(true); setMsg(null);
+    // The same path as Intake's Read the notes: the reader, the sensitivity net and the grounding pass all apply, and the result
+    // is a proposal that waits for a person's yes. Nothing reaches the board from here.
+    const ok = await desk.readNotes({ notes: text.trim(), title: t.noteTitle, date: "", project: "" });
+    setSending(false);
+    if (ok) { setText(""); setMsg("sent"); } else setMsg("failed");
+  };
+
+  return (
+    <div data-testid="sprig-pop" role="region" aria-label={t.windowLabel} className="grid min-h-dvh content-start gap-2.5 bg-surface p-3 text-ink-body">
+      <div className="flex items-center gap-3">
+        <Sprig size={56} still />
+        <div className="grid gap-1">
+          <b className="font-display text-base text-ink">Sprig</b>
+          <span role="status" aria-live="polite"><Chip tone={tone} icon={icon} className="border border-current"><span data-testid="sprig-pop-chip">{statusLabel(status, words)}</span></Chip></span>
+        </div>
+      </div>
+
+      <LinkRow href="/room" icon={Radio}>{t.room}</LinkRow>
+
+      <section aria-labelledby="sp-note" className="grid gap-2 rounded-xl border border-line bg-raised p-2.5">
+        <label id="sp-note" htmlFor="sp-text" className="text-sm font-semibold text-ink">{t.noteLabel}</label>
+        {listen.listening ? <p role="alert" data-testid="sprig-pop-listening" className="inline-flex items-center gap-2 rounded-lg border border-porphyry-line bg-porphyry-soft px-2.5 py-1.5 text-sm font-semibold text-porphyry"><Mic size={16} aria-hidden />{t.listening}</p> : null}
+        <textarea id="sp-text" value={text} onChange={(e) => { setText(e.target.value); setMsg(null); }} placeholder={t.notePlaceholder} maxLength={4000} rows={2} className={`${fieldClass} min-h-[56px] resize-y py-1.5`} />
+        {listen.listening && listen.heard ? <p className="text-sm text-muted"><span className="font-semibold">{t.heardLabel}: </span>{listen.heard}</p> : null}
+        <p className="text-xs text-muted">{t.noteRule}</p>
+        <div className="flex flex-wrap gap-2">
+          {canListen() ? (
+            <Button size="sm" data-testid="sprig-pop-talk" icon={listen.listening ? Square : Mic} onClick={listen.listening ? listen.stop : listen.start} className={listen.listening ? "border-porphyry! bg-porphyry-soft! text-porphyry!" : ""}>{listen.listening ? t.talkStop : t.talk}</Button>
+          ) : null}
+          <Button size="sm" variant="ghost" disabled={!text} onClick={() => { setText(""); setMsg(null); }}>{t.clear}</Button>
+        </div>
+        <Button size="sm" variant="primary" data-testid="sprig-pop-send" icon={Send} disabled={sending} onClick={() => void send()} className="w-full">{sending ? t.sending : t.send}</Button>
+        <p role="status" aria-live="polite" data-testid="sprig-pop-msg" className="text-sm text-ink-body empty:hidden">
+          {msg === "sent" ? <>{t.sent} <a href={new URL("/intake", window.location.origin).href} target="_blank" rel="noopener" className="font-semibold text-laurel-ink underline underline-offset-2">{t.sentLink}</a></> : msg === "failed" ? t.notSent : msg === "empty" ? t.empty : listen.note ?? ""}
+        </p>
+      </section>
+
+      <a href={new URL("/intake", window.location.origin).href} target="_blank" rel="noopener" data-testid="sprig-pop-intake" className={row}>
+        <Inbox size={18} aria-hidden />{t.needsYes}
+        {!quiet && shared > 0 ? <Chip tone="seal" className="ml-auto border border-current"><span data-testid="sprig-pop-count">{shared}</span></Chip> : null}
+      </a>
+
+      <Button data-testid="sprig-pop-quiet" aria-pressed={quiet} icon={quiet ? BellOff : Bell} onClick={() => setQuiet(!quiet)} title={t.quietHint} className="w-full justify-start">
+        {t.quiet}
+        <span aria-hidden className={`ml-auto rounded-[2px] border px-1.5 text-xs leading-5 ${quiet ? "border-warn bg-warn-soft text-warn" : "border-line text-muted"}`}>{quiet ? t.quietState.on : t.quietState.off}</span>
+        <span className="sr-only">{quiet ? t.quietOn : t.quietOff}</span>
+      </Button>
+    </div>
+  );
+}

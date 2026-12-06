@@ -59,7 +59,7 @@ Capabilities declared: `desktop`, `dictation`, `mcp` (HR Initiative Desk: `whats
 1. Route A polish (artifact): move the tray icon to a drawn 18 pt template PNG; remember window position; handle `approval_required` on `propose_items` with a retry button; Tiny size shows the count as a 2 px chip on Sprig.
 2. Talking inside the installed window: the artifact cannot call our API directly (CSP), so add an MCP tool `transcribe_note` (audio base64 via `FileArgument`, OpenAI transcription with the existing key, returns text only, never stores audio) and record with `MediaRecorder` in Sprig. Needs Mo's OK because it spends on the OpenAI key.
 3. Sealed-aware nudge: add `sealed_waiting: number` (count only) to `whats_waiting_on_me` so Sprig can say a generic "Something needs you" when only sealed items wait. R-Tier 1 (sealed lane): tests first, fresh-context review.
-4. Route B: "Pop out Sprig" button in the desk header using `documentPictureInPicture.requestWindow`, reusing the Sprig component, room link, Intake dictation and the Convex counts already in DeskProvider. Hidden where the API is missing.
+4. **Done (2026-12-06, `claude/project-thread-mpot9a`):** Route B: "Pop out Sprig" button in the desk header using `documentPictureInPicture.requestWindow`, reusing the Sprig component, room link, Intake dictation and the Convex counts already in DeskProvider. Hidden where the API is missing. Built in `src/components/desk/SprigPop.tsx`; `npm run e2e:sprig-pop` checks it (38 checks); talking inside the window and the real Chrome pop-out are still for Mo's own browser.
 5. Checks: e2e for the pop-out button and counts-only copy; a11y:live; screenshots at 390, 1280, 27 in.
 
 ## What Mo needs to do (one step at a time)

@@ -133,6 +133,9 @@ const recCtor = (): (new () => Rec) | null => {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 };
 
+/** True where the browser has speech recognition (the same check useListen makes before it starts). */
+export const canListen = (): boolean => recCtor() !== null;
+
 export function useListen(onFinal: (text: string) => void) {
   const [listening, setListening] = useState(false);
   const [heard, setHeard] = useState("");
