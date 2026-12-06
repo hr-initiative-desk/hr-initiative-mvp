@@ -18,7 +18,7 @@ export const DEMO_PEOPLE = [
 ] as const;
 
 /** The demo desk's people profiles (R19): title, the areas each person owns, and a start date. All fictional.
- *  Noor is on the team but named in no meeting, so the demo shows a suggestion for work nobody took ("Book manager training"). */
+ *  Noor is on the team but named in no meeting, so the demo shows a suggestion for work nobody took ("Write the fair interviewing checklist for interviewers"). */
 export const DEMO_PROFILES: Profile[] = [
   { name: "Sam Okafor", title: "Head of People", areas: ["ER", "OPS"], startDate: "2019-03-04" },
   { name: "Dana Reyes", title: "Benefits partner", areas: ["TR"], startDate: "2021-08-16" },
@@ -48,22 +48,22 @@ export const DEMO_EXTRACTION: ExtractionT = {
   warnings: [],
   items: [
     {
-      temp_id: "faq", title: "Finish the benefits FAQ", detail: "Waits on the payroll deduction table from Priya.",
-      source_quote: "Dana will finish the benefits FAQ by Dec 16 once Priya sends the payroll deduction table.",
+      temp_id: "faq", title: "Finish the benefits FAQ", detail: "Waits on the payroll deduction procedure from Priya.",
+      source_quote: "Dana will finish the benefits FAQ by Dec 16 once Priya updates the payroll deduction procedure.",
       hr_function: "TR", owner: { name: "Dana Reyes", status: "stated", evidence: "Dana will finish" },
       due: { date: "2026-12-16", raw: "by Dec 16", status: "stated" }, sensitivity: standard,
       rasci: rasci({ responsible: "Dana Reyes", approve: "Sam Okafor", consult: ["Priya Shah"], inform: ["Jordan Kim"], basis: "inferred" }),
     },
     {
-      temp_id: "deductions", title: "Send the payroll deduction table", detail: "Dana needs it for the benefits FAQ.",
-      source_quote: "Priya will send the deduction table by Dec 4.",
-      hr_function: "PY", owner: { name: "Priya Shah", status: "stated", evidence: "Priya will send" },
+      temp_id: "deductions", title: "Update the payroll deduction procedure", detail: "Dana needs it for the benefits FAQ.",
+      source_quote: "Priya will update the payroll deduction procedure by Dec 4.",
+      hr_function: "PY", owner: { name: "Priya Shah", status: "stated", evidence: "Priya will update" },
       due: { date: "2026-12-04", raw: "by Dec 4", status: "stated" }, sensitivity: standard,
       rasci: rasci({ responsible: "Priya Shah", inform: ["Dana Reyes"], basis: "stated" }),
     },
     {
-      temp_id: "laptops", title: "Order laptops for the four January starts", detail: "No one was named in the meeting, so the owner stays blank.",
-      source_quote: "Jordan: four January starts. Laptops need to be ordered by Dec 15.",
+      temp_id: "laptops", title: "Write the equipment checklist for the four January starts", detail: "No one was named in the meeting, so the owner stays blank.",
+      source_quote: "Jordan: four January starts. The equipment checklist for them needs to be written by Dec 15.",
       hr_function: "ON", owner: { name: null, status: "missing", evidence: null },
       due: { date: "2026-12-15", raw: "by Dec 15", status: "stated" }, sensitivity: standard,
       rasci: rasci({ consult: ["Jordan Kim"], basis: "inferred" }),
@@ -77,15 +77,15 @@ export const DEMO_EXTRACTION: ExtractionT = {
       rasci: rasci({ responsible: "Jordan Kim", basis: "stated" }),
     },
     {
-      temp_id: "reminder", title: "Send the enrollment reminder to all managers", detail: null,
-      source_quote: "Sam will send the enrollment reminder email to all managers by Dec 8.",
-      hr_function: "TR", owner: { name: "Sam Okafor", status: "stated", evidence: "Sam will send" },
+      temp_id: "reminder", title: "Write the dependent eligibility policy", detail: null,
+      source_quote: "Sam will write the dependent eligibility policy for all employees by Dec 8.",
+      hr_function: "TR", owner: { name: "Sam Okafor", status: "stated", evidence: "Sam will write" },
       due: { date: "2026-12-08", raw: "by Dec 8", status: "stated" }, sensitivity: standard,
       rasci: rasci({ responsible: "Sam Okafor", support: ["Dana Reyes"], basis: "inferred" }),
     },
     {
-      temp_id: "cutover", title: "Find someone from IT for the payroll cutover test", detail: "The notes name no owner. Pick one before approving.",
-      source_quote: "The payroll cutover test is on Dec 18 and needs someone from IT.",
+      temp_id: "cutover", title: "Write the payroll cutover test checklist", detail: "The notes name no owner. Pick one before approving.",
+      source_quote: "The payroll cutover test is on Dec 18 and needs a written test checklist.",
       hr_function: "PY", owner: { name: null, status: "missing", evidence: null },
       due: { date: "2026-12-18", raw: "on Dec 18", status: "stated" }, sensitivity: standard,
       rasci: rasci({ consult: ["Priya Shah"], basis: "inferred" }),
@@ -98,12 +98,12 @@ export const DEMO_EXTRACTION: ExtractionT = {
 export const KICKOFF_NOTES = `Open enrollment kickoff, Dec 3
 Attendees: Sam Okafor, Dana Reyes, Priya Shah, Jordan Kim
 
-Dana will finish the benefits FAQ by Dec 16 once Priya sends the payroll deduction table.
-Priya will send the deduction table by Dec 4.
-Jordan: four January starts. Laptops need to be ordered by Dec 15.
+Dana will finish the benefits FAQ by Dec 16 once Priya updates the payroll deduction procedure.
+Priya will update the payroll deduction procedure by Dec 4.
+Jordan: four January starts. The equipment checklist for them needs to be written by Dec 15.
 Marcus is on medical leave until mid January, so his team needs a different onboarding buddy. Jordan will pick one by Dec 11.
-The payroll cutover test is on Dec 18 and needs someone from IT.
-Sam will send the enrollment reminder email to all managers by Dec 8.`;
+The payroll cutover test is on Dec 18 and needs a written test checklist.
+Sam will write the dependent eligibility policy for all employees by Dec 8.`;
 
 /** The board after loading: one card in each lane, a sealed card, and one proposal still waiting for a person. */
 export const DEMO_PLAN: DemoStep[] = [
@@ -135,15 +135,15 @@ Attendees: Sam Okafor, Maya Chen, Priya Shah
 Maya finished the legal read of the remote work policy on Dec 1.
 Priya will update the travel and expense section by Dec 18.
 Sam will log one employee's accommodation request and route it to Maya by Dec 10.
-We still need a date to publish the new handbook to everyone.
+We still need someone to write the handbook FAQ for employees.
 Sam will collect signed acknowledgments of the new handbook from all employees by Dec 23.`;
 
 const HIRING_NOTES = `Q1 hiring and onboarding, Dec 2
 Attendees: Sam Okafor, Elena Park, Jordan Kim, Ravi Patel, Maya Chen
 
-Elena will post the three Q1 support roles by Dec 9.
+Elena will write the interview process SOP for the Q1 support roles by Dec 9.
 Jordan will refresh the first week schedule for new starts by Dec 17.
-Ravi will set up accounts for the January starts by Dec 21.
+Ravi will write the IT access request SOP for the January starts by Dec 21.
 Elena will send the offer to Nina Alvarez for the Support Specialist role, starting January 12, reporting to Jordan Kim, by Dec 14.
 Jordan will write the new hire onboarding SOP by Dec 19, so every January start gets the same first month.
 Maya will draft the confidentiality agreement for the contract recruiters by Dec 16, before they see any candidate files.`;
@@ -151,9 +151,9 @@ Maya will draft the confidentiality agreement for the contract recruiters by Dec
 const CANDIDATE_NOTES = `Candidate experience check-in, Dec 4
 Attendees: Sam Okafor, Elena Park, Jordan Kim
 
-Elena will make sure new candidates are coming in from the careers page by Dec 15.
-Jordan will draft a short survey for candidates who finished interviews by Dec 18.
-Interviewer training on a fair candidate experience should be booked by Dec 22. Nobody took it yet.`;
+Elena will write the candidate data retention policy for the careers page by Dec 15.
+Jordan will write the candidate experience FAQ for candidates who finished interviews by Dec 18.
+A fair interviewing checklist for interviewers should be written by Dec 22. Nobody took it yet.`;
 
 /** Goal dates a desk owner would set (R22), so the Project page shows suggested deadlines worked back from them. */
 export const DEMO_GOALS = [{ project: "Handbook refresh", date: "2026-12-20" }, { project: "Q1 hiring and onboarding", date: "2026-12-23" }];
@@ -168,7 +168,7 @@ export const DEMO_MEETINGS: DemoMeeting[] = [
       item({ temp_id: "travel", title: "Update the travel and expense section", source_quote: "Priya will update the travel and expense section by Dec 18.", hr_function: "OPS", owner: owner("Priya Shah", "Priya will update"), due: due("2026-12-18", "by Dec 18"), rasci: rasci({ responsible: "Priya Shah", consult: ["Maya Chen"], basis: "inferred" }) }),
       item({ temp_id: "accommodation", title: "Log one employee's accommodation request for legal", source_quote: "Sam will log one employee's accommodation request and route it to Maya by Dec 10.", hr_function: "ER", owner: owner("Sam Okafor", "Sam will log"), due: due("2026-12-10", "by Dec 10"), sensitivity: { level: "sealed", categories: ["individual_employee", "medical"], reason: "About one employee's accommodation." }, rasci: rasci({ responsible: "Sam Okafor", consult: ["Maya Chen"], basis: "stated" }) }),
       item({ temp_id: "acks", title: "Collect signed acknowledgments of the new handbook", source_quote: "Sam will collect signed acknowledgments of the new handbook from all employees by Dec 23.", hr_function: "EX", owner: owner("Sam Okafor", "Sam will collect"), due: due("2026-12-23", "by Dec 23"), rasci: rasci({ responsible: "Sam Okafor", consult: ["Maya Chen"], basis: "inferred" }) }),
-      item({ temp_id: "publish", title: "Set a date to publish the new handbook", detail: "The notes give no owner and no date.", source_quote: "We still need a date to publish the new handbook to everyone.", hr_function: "EX", owner: owner(null), due: due(null, null), rasci: rasci({ basis: "inferred" }) }),
+      item({ temp_id: "publish", title: "Write the handbook FAQ for employees", detail: "The notes give no owner and no date.", source_quote: "We still need someone to write the handbook FAQ for employees.", hr_function: "EX", owner: owner(null), due: due(null, null), rasci: rasci({ basis: "inferred" }) }),
     ]),
     plan: [{ temp_id: "legalread", to: "done" }, { temp_id: "travel", to: "open" }, { temp_id: "accommodation", to: "open" }, { temp_id: "acks", to: "open" }, { temp_id: "publish", to: "review" }],
     links: [["travel", "legalread"], ["acks", "travel"]],
@@ -176,9 +176,9 @@ export const DEMO_MEETINGS: DemoMeeting[] = [
   {
     key: "hrid-demo-v2-hiring", project: "Q1 hiring and onboarding", title: "Q1 hiring and onboarding", meetingDate: "2026-12-02", notes: HIRING_NOTES,
     extraction: reading("Q1 hiring and onboarding", "Dec 2", [
-      item({ temp_id: "post", title: "Post the three Q1 support roles", source_quote: "Elena will post the three Q1 support roles by Dec 9.", hr_function: "TA", owner: owner("Elena Park", "Elena will post"), due: due("2026-12-09", "by Dec 9"), rasci: rasci({ responsible: "Elena Park", inform: ["Sam Okafor"], basis: "inferred" }) }),
+      item({ temp_id: "post", title: "Write the interview process SOP for the Q1 support roles", source_quote: "Elena will write the interview process SOP for the Q1 support roles by Dec 9.", hr_function: "TA", owner: owner("Elena Park", "Elena will write"), due: due("2026-12-09", "by Dec 9"), rasci: rasci({ responsible: "Elena Park", inform: ["Sam Okafor"], basis: "inferred" }) }),
       item({ temp_id: "firstweek", title: "Refresh the first week schedule for new starts", source_quote: "Jordan will refresh the first week schedule for new starts by Dec 17.", hr_function: "ON", owner: owner("Jordan Kim", "Jordan will refresh"), due: due("2026-12-17", "by Dec 17"), rasci: rasci({ responsible: "Jordan Kim", consult: ["Elena Park"], basis: "inferred" }) }),
-      item({ temp_id: "accounts", title: "Set up accounts for the January starts", source_quote: "Ravi will set up accounts for the January starts by Dec 21.", hr_function: "ON", owner: owner("Ravi Patel", "Ravi will set up"), due: due("2026-12-21", "by Dec 21"), rasci: rasci({ responsible: "Ravi Patel", inform: ["Jordan Kim"], basis: "inferred" }) }),
+      item({ temp_id: "accounts", title: "Write the IT access request SOP", source_quote: "Ravi will write the IT access request SOP for the January starts by Dec 21.", hr_function: "ON", owner: owner("Ravi Patel", "Ravi will write"), due: due("2026-12-21", "by Dec 21"), rasci: rasci({ responsible: "Ravi Patel", inform: ["Jordan Kim"], basis: "inferred" }) }),
       item({ temp_id: "sop", title: "Write the new hire onboarding SOP", detail: "So every January start gets the same first month.", source_quote: "Jordan will write the new hire onboarding SOP by Dec 19, so every January start gets the same first month.", hr_function: "ON", owner: owner("Jordan Kim", "Jordan will write"), due: due("2026-12-19", "by Dec 19"), rasci: rasci({ responsible: "Jordan Kim", consult: ["Ravi Patel", "Elena Park"], basis: "inferred" }) }),
       item({ temp_id: "nda", title: "Draft the confidentiality agreement for the contract recruiters", detail: "Before they see any candidate files.", source_quote: "Maya will draft the confidentiality agreement for the contract recruiters by Dec 16, before they see any candidate files.", hr_function: "TA", owner: owner("Maya Chen", "Maya will draft"), due: due("2026-12-16", "by Dec 16"), rasci: rasci({ responsible: "Maya Chen", consult: ["Elena Park"], basis: "inferred" }) }),
       item({ temp_id: "offer", title: "Send the offer to Nina Alvarez", source_quote: "Elena will send the offer to Nina Alvarez for the Support Specialist role, starting January 12, reporting to Jordan Kim, by Dec 14.", hr_function: "TA", owner: owner("Elena Park", "Elena will send"), due: due("2026-12-14", "by Dec 14"), rasci: rasci({ responsible: "Elena Park", inform: ["Jordan Kim"], basis: "stated" }) }),
@@ -188,9 +188,9 @@ export const DEMO_MEETINGS: DemoMeeting[] = [
   {
     key: "hrid-demo-v3-candidates", project: "Candidate experience", title: "Candidate experience check-in", meetingDate: "2026-12-04", notes: CANDIDATE_NOTES,
     extraction: reading("Candidate experience check-in", "Dec 4", [
-      item({ temp_id: "pipeline", title: "Make sure new candidates are coming in", detail: "From the careers page.", source_quote: "Elena will make sure new candidates are coming in from the careers page by Dec 15.", hr_function: "TA", owner: owner("Elena Park", "Elena will make sure"), due: due("2026-12-15", "by Dec 15"), rasci: rasci({ responsible: "Elena Park", inform: ["Sam Okafor"], basis: "inferred" }) }),
-      item({ temp_id: "survey", title: "Draft a short candidate survey", source_quote: "Jordan will draft a short survey for candidates who finished interviews by Dec 18.", hr_function: "TA", owner: owner("Jordan Kim", "Jordan will draft"), due: due("2026-12-18", "by Dec 18"), rasci: rasci({ responsible: "Jordan Kim", consult: ["Elena Park"], basis: "inferred" }) }),
-      item({ temp_id: "training", title: "Book interviewer training on a fair candidate experience", detail: "No one took this in the meeting.", source_quote: "Interviewer training on a fair candidate experience should be booked by Dec 22. Nobody took it yet.", hr_function: "PD", owner: owner(null), due: due("2026-12-22", "by Dec 22"), rasci: rasci({ consult: ["Elena Park"], basis: "inferred" }) }),
+      item({ temp_id: "pipeline", title: "Write the candidate data retention policy", detail: "For the careers page.", source_quote: "Elena will write the candidate data retention policy for the careers page by Dec 15.", hr_function: "TA", owner: owner("Elena Park", "Elena will write"), due: due("2026-12-15", "by Dec 15"), rasci: rasci({ responsible: "Elena Park", inform: ["Sam Okafor"], basis: "inferred" }) }),
+      item({ temp_id: "survey", title: "Write the candidate experience FAQ", source_quote: "Jordan will write the candidate experience FAQ for candidates who finished interviews by Dec 18.", hr_function: "TA", owner: owner("Jordan Kim", "Jordan will write"), due: due("2026-12-18", "by Dec 18"), rasci: rasci({ responsible: "Jordan Kim", consult: ["Elena Park"], basis: "inferred" }) }),
+      item({ temp_id: "training", title: "Write the fair interviewing checklist for interviewers", detail: "No one took this in the meeting.", source_quote: "A fair interviewing checklist for interviewers should be written by Dec 22. Nobody took it yet.", hr_function: "PD", owner: owner(null), due: due("2026-12-22", "by Dec 22"), rasci: rasci({ consult: ["Elena Park"], basis: "inferred" }) }),
     ]),
     plan: [{ temp_id: "pipeline", to: "in_progress" }, { temp_id: "survey", to: "open" }, { temp_id: "training", to: "review" }],
   },

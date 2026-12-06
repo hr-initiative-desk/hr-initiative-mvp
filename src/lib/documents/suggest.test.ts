@@ -2,7 +2,7 @@
 // message (Mo, Dec 6: irrelevant options in the dropdown confuse the app). Earlier bug: "Update the travel and expense section"
 // was offered only an offer letter and a policy acknowledgment.
 import { describe, expect, it } from "vitest";
-import { otherDocs, suggestDocs } from "./suggest";
+import { suggestDocs } from "./suggest";
 import { OFFERED } from "./templates";
 
 const card = (title: string, more: { detail?: string; quote?: string; project?: string } = {}) =>
@@ -58,7 +58,19 @@ describe("suggestDocs", () => {
     }
     expect(suggestDocs(card("Update the handbook"))).toEqual(["policy"]);
   });
-  it("keeps every real document one click away for a card the words miss", () => {
-    expect([...otherDocs([])].sort()).toEqual([...OFFERED].sort());
+  it("fits every retitled demo card (Mo, Dec 6: the demo is document work)", () => {
+    const want: [string, string][] = [
+      ["Update the payroll deduction procedure", "sop"],
+      ["Write the equipment checklist for the four January starts", "checklist"],
+      ["Write the dependent eligibility policy", "policy"],
+      ["Write the payroll cutover test checklist", "checklist"],
+      ["Write the handbook FAQ for employees", "faq"],
+      ["Write the interview process SOP for the Q1 support roles", "sop"],
+      ["Write the IT access request SOP", "sop"],
+      ["Write the candidate data retention policy", "policy"],
+      ["Write the candidate experience FAQ", "faq"],
+      ["Write the fair interviewing checklist for interviewers", "checklist"],
+    ];
+    for (const [t, d] of want) expect(suggestDocs(card(t))[0], t).toBe(d);
   });
 });

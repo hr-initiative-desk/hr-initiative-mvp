@@ -117,16 +117,28 @@ async function run(browser, width) {
   await shot(page, "doc-policy", width);
   await dlg.getByRole("button", { name: "Close document" }).click();
 
-  // Only real documents are offered (Mo, Dec 6): a policy section card gets a policy, never an offer letter; a message card gets none.
+  // Only real documents are offered (Mo, Dec 6): a policy section card gets a policy, never an offer letter.
   const travel = "Update the travel and expense section";
   await page.keyboard.press("Escape");
   await drawer.waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   const cardsNow = await page.locator("[data-testid=doc-card] option").allInnerTexts();
-  const reminder = cardsNow.find((t) => /^Send |^Book |^Post /.test(t));
-  if (reminder) {
-    await page.locator("[data-testid=doc-card]").selectOption({ label: reminder });
-    check(`${tag}: a message card is offered no document and says so`, await page.locator("[data-testid=doc-nofit]").isVisible() && await panel.getByRole("button", { name: "Draft it" }).isDisabled(), reminder);
-  }
+  // Only cards that make a document are listed, grouped by what they need; no fallback, no message work (Mo, Dec 6).
+  const groups = await page.locator("[data-testid=doc-card] optgroup").evaluateAll((gs) => gs.map((g) => g.getAttribute("label")));
+  check(`${tag}: the card list is grouped by document type`, groups.length >= 4 && groups.includes("Policies") && groups.includes("Procedures (SOPs)") && groups.includes("Checklists"), groups.join(", "));
+  const listed = cardsNow.filter((t) => t !== "Pick a card");
+  check(`${tag}: no listed card is a message, a booking or a chore`, listed.length >= 8 && !listed.filter((t) => !/^Send the offer to /.test(t)).some((t) => /^(Send|Book|Post|Order|Set up|Find|Make sure|Email|Remind|Schedule)\b/.test(t)), listed.join(" | "));
+  check(`${tag}: the fallback is gone`, (await page.locator("[data-testid=doc-nofit]").count()) === 0 && !(await panel.innerText()).includes("anyway"));
+  const access = "Write the IT access request SOP";
+  if (cardsNow.includes(access)) {
+    await page.locator("[data-testid=doc-card]").selectOption({ label: access });
+    check(`${tag}: an SOP card is offered an SOP first`, (await page.locator("[data-testid=doc-type] option").first().innerText()) === "Standard operating procedure");
+    await panel.getByRole("button", { name: "Draft it" }).click();
+    await paper.waitFor({ timeout: 40_000 });
+    await page.waitForTimeout(900);
+    check(`${tag}: the access SOP uses the system access template`, /system access template/i.test(await dlg.locator("[data-testid=doc-topic]").innerText()), await dlg.locator("[data-testid=doc-topic]").innerText());
+    await shot(page, "doc-access-sop", width);
+    await dlg.getByRole("button", { name: "Close document" }).click();
+  } else check(`${tag}: the access SOP card is on the demo board`, false);
   if (cardsNow.includes(travel)) {
     await page.locator("[data-testid=doc-card]").selectOption({ label: travel });
     const types = await page.locator("[data-testid=doc-type] option").allInnerTexts();

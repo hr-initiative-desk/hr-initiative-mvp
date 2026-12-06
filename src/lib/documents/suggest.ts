@@ -41,6 +41,3 @@ export function suggestDocs(card: Pick<CardIn, "title" | "detail" | "sourceQuote
   if (message && FITS[0][2].test(title)) scored[0].s = 3;
   return scored.filter((x) => x.s > 0).sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.t).slice(0, 3);
 }
-
-/** Every document a person may still pick by hand when the words miss ("Pick a document anyway"). */
-export const otherDocs = (fit: readonly OfferedDoc[]) => OFFERED.filter((t) => !fit.includes(t));

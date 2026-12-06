@@ -1,7 +1,7 @@
 "use client";
 
-// Document drafting: from one card, the documents that fit it (src/lib/documents/suggest.ts: a policy update memo, an announcement,
-// an offer letter, a policy acknowledgment, a one page brief), and a weekly status report from the board.
+// Document drafting: only cards whose work is a document are listed, each with the documents that fit it (src/lib/documents/suggest.ts:
+// policy, SOP, agreement, FAQ, checklist, offer letter, acknowledgment), and a weekly status report from the board.
 // The AI (or the built-in reader) only finds values for a fixed template's blanks; every value is checked word for word against
 // the card field it cites, and anything the card does not say stays blank and visible. A person fills the rest and approves.
 // Nothing is sent from here: the person downloads the .docx or prints it. Rules: src/lib/documents/fill.ts.
@@ -11,7 +11,7 @@
 import { aiHeaders } from "@/lib/ai/modelPrefs";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { Check, Download, FileSignature, FilePlus2, FileText, Lock, MessageSquare, Printer, RotateCcw, Stamp, Trash2, X } from "lucide-react";
+import { Check, Download, FileSignature, FilePlus2, FileText, Lock, Printer, RotateCcw, Stamp, Trash2, X } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { blanks, fieldsFor, grounded, refusal, sourcesOf, typed, type Fields } from "@/lib/documents/fill";
 import { buildReport } from "@/lib/documents/report";
@@ -19,10 +19,9 @@ import { fileName, pageCount, plain, render, type RBlock, type Run } from "@/lib
 import { pickTopic, topicOf } from "@/lib/documents/topics";
 import { EMPTY, parseKept, scrubReport, storeKey, upsert, visible, type DocRecord, type Kept } from "@/lib/documents/store";
 import { CARD_TYPES, OFFERED, TEMPLATES, type CardDocType, type DocType } from "@/lib/documents/templates";
-import { otherDocs, suggestDocs } from "@/lib/documents/suggest";
+import { suggestDocs } from "@/lib/documents/suggest";
 import { ACTIONS, band, gate } from "@/lib/agentic/risk";
 import { useAgentic } from "@/components/desk/useAgentic";
-import { ChevronDown } from "lucide-react";
 import type { Item } from "@/lib/data/types";
 import { Button, Chip, Panel, RunProgress, fieldClass, selectClass, useRun } from "@/ui/kit";
 import { runs } from "@/ui/copy/progress";
@@ -89,26 +88,29 @@ export default function DocumentsPanel() {
   const desk = useDesk();
   const { docs } = useDocs();
   const { level } = useAgentic();
-  const cards = useMemo(() => desk.shareableItems.filter((i) => i.sealed === false && i.status !== "done" && !refusal(i)), [desk.shareableItems]);
+  // Only cards whose work is a document make the list: each with the documents that fit it, best first, grouped by its best fit.
+  const cards = useMemo(() => desk.shareableItems
+    .filter((i) => i.sealed === false && i.status !== "done" && !refusal(i))
+    .map((item) => ({ item, fit: suggestDocs(item) }))
+    .filter((x) => x.fit.length > 0), [desk.shareableItems]);
+  const groups = useMemo(() => OFFERED.map((t) => ({ t, cards: cards.filter((x) => x.fit[0] === t) })).filter((g) => g.cards.length), [cards]);
   const [cardId, setCardId] = useState("");
   const [type, setType] = useState<CardDocType>("policy");
-  const [anyway, setAnyway] = useState(false);
-  const pick = cards.find((i) => i.id === cardId);
-  const fit = useMemo(() => (pick ? suggestDocs(pick) : []), [pick]);
-  const offered: CardDocType[] = anyway ? [...fit, ...otherDocs(fit)] : fit;
-  // The type shown is always one on offer for this card, whatever was picked for the last one.
-  const eff: CardDocType | null = offered.includes(type) ? type : offered[0] ?? null;
+  const chosen = cards.find((x) => x.item.id === cardId);
+  const pick = chosen?.item;
+  const fit: CardDocType[] = chosen?.fit ?? [];
+  // The type shown is always one that fits this card, whatever was picked for the last one.
+  const eff: CardDocType | null = fit.includes(type) ? type : fit[0] ?? null;
   // At Auto the desk drafts the best fit as soon as a card is picked; below Auto it preselects it for one press.
   const autoDraft = gate(level, band(ACTIONS.draftDocument)) === "auto";
   if (!desk.loaded || !desk.shareableItems.length) return null;
   const drafts = docs.filter((d) => d.status === "draft").length;
   const approved = docs.length - drafts;
   const choose = (id: string) => {
-    setCardId(id); setAnyway(false);
-    const card = cards.find((i) => i.id === id);
-    if (!card) return;
-    const best = suggestDocs(card)[0];
-    if (!best) return;
+    setCardId(id);
+    const x = cards.find((c2) => c2.item.id === id);
+    if (!x) return;
+    const card = x.item, best = x.fit[0];
     setType(best);
     if (autoDraft) { desk.say({ tone: "ok", text: c.autoDrafting(c.types[best].toLowerCase(), card.title) }); openDocument({ type: best, itemId: card.id }); }
   };
@@ -119,30 +121,23 @@ export default function DocumentsPanel() {
       <div className="mb-4 grid gap-3 rounded-lg border border-line bg-stone p-3.5">
         <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <label className="grid gap-1 text-sm font-medium text-muted">{c.pickCard}
-            <select className={selectClass} value={cardId} onChange={(e) => choose(e.target.value)} data-testid="doc-card">
-              <option value="">{c.pickCardNone}</option>
-              {cards.map((i) => <option key={i.id} value={i.id}>{i.title}</option>)}
+            <select className={selectClass} value={pick ? cardId : ""} onChange={(e) => choose(e.target.value)} data-testid="doc-card" disabled={!cards.length}>
+              <option value="">{cards.length ? c.pickCardNone : c.noCards}</option>
+              {groups.map((g) => (
+                <optgroup key={g.t} label={c.groups[g.t]}>
+                  {g.cards.map((x) => <option key={x.item.id} value={x.item.id}>{x.item.title}</option>)}
+                </optgroup>
+              ))}
             </select>
           </label>
           <label className="grid gap-1 text-sm font-medium text-muted">{c.pickType}
-            <select className={selectClass} value={pick && eff ? eff : ""} onChange={(e) => setType(e.target.value as CardDocType)} data-testid="doc-type" disabled={!pick || !offered.length}>
-              {pick && offered.length ? (
-                <>
-                  {fit.length ? <optgroup label={c.fits}>{fit.map((t) => <option key={t} value={t}>{c.types[t]}</option>)}</optgroup> : null}
-                  {anyway ? <optgroup label={c.others}>{otherDocs(fit).map((t) => <option key={t} value={t}>{c.types[t]}</option>)}</optgroup> : null}
-                </>
-              ) : <option value="">{pick ? c.noFitOption : c.pickCardFirst}</option>}
+            <select className={selectClass} value={pick && eff ? eff : ""} onChange={(e) => setType(e.target.value as CardDocType)} data-testid="doc-type" disabled={!pick}>
+              {pick ? fit.map((t) => <option key={t} value={t}>{c.types[t]}</option>) : <option value="">{c.pickCardFirst}</option>}
             </select>
           </label>
         </div>
-        {pick && !fit.length ? (
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-line bg-raised px-3 py-2 text-sm text-ink-body" data-testid="doc-nofit">
-            <MessageSquare size={15} aria-hidden className="shrink-0 text-muted" />{c.noFit}
-            {!anyway ? <button type="button" className="cursor-pointer font-semibold text-laurel-ink underline underline-offset-2" onClick={() => { setAnyway(true); setType(OFFERED[0]); }}>{c.anyway}</button> : null}
-          </p>
-        ) : null}
         <div className="flex flex-wrap items-end gap-2">
-          <Button icon={FilePlus2} disabled={!pick || !offered.length} onClick={() => pick && eff && openDocument({ type: eff, itemId: pick.id })}>{c.start}</Button>
+          <Button icon={FilePlus2} disabled={!pick || !eff} onClick={() => pick && eff && openDocument({ type: eff, itemId: pick.id })}>{c.start}</Button>
           <Button variant="primary" icon={FileText} onClick={() => openDocument({ type: "status_report" })}>{c.draftReport}</Button>
         </div>
         {autoDraft ? <p className="text-xs font-semibold text-ai-ink" data-testid="doc-auto">{c.autoDraft}</p> : null}
@@ -177,12 +172,15 @@ export function DrawerDocuments({ item }: { item: Item }) {
   const { docs } = useDocs();
   const no = refusal(item);
   const mine = docs.filter((d) => d.cardId === item.id);
+  const fit = suggestDocs(item);
+  // A card whose work is not a document has no Documents section at all, unless it already made one.
+  if (!no && !fit.length && !mine.length) return null;
   return (
     <section aria-labelledby="drawer-docs">
       <h3 id="drawer-docs" className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-muted"><FileText size={16} aria-hidden />{c.drawer.title}</h3>
       {no ? <p className="text-sm text-muted"><Lock size={14} aria-hidden className="mr-1 inline align-[-2px]" />{no === "sealed" ? c.drawer.sealed : c.drawer.sensitive}</p> : (
         <>
-          <DrawerDocButtons key={item.id} item={item} />
+          {fit.length ? <DrawerDocButtons fit={fit} item={item} /> : null}
           {mine.length ? (
             <ul className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-1.5">
               {mine.map((d) => (
@@ -200,22 +198,13 @@ export function DrawerDocuments({ item }: { item: Item }) {
   );
 }
 
-/** Only the documents that fit this card (the best fit as the main button). A card whose work is a message gets none, says so,
- *  and keeps a quiet way to pick one anyway for the rare card the words miss. */
-function DrawerDocButtons({ item }: { item: Item }) {
-  const [more, setMore] = useState(false);
-  const fit = suggestDocs(item);
+/** Only the documents that fit this card, the best fit as the main button. */
+function DrawerDocButtons({ fit, item }: { fit: CardDocType[]; item: Item }) {
   return (
-    <div className="grid gap-2" data-testid="drawer-doc-fits">
-      {!fit.length ? <p className="flex items-start gap-1.5 text-sm text-muted" data-testid="drawer-doc-nofit"><MessageSquare size={14} aria-hidden className="mt-[3px] shrink-0" />{c.drawer.noFit}</p> : null}
-      <div className="flex flex-wrap items-center gap-2">
-        {fit.map((t, i) => (
-          <Button key={t} size="sm" variant={i === 0 ? "primary" : "quiet"} icon={FilePlus2} data-doc={t} onClick={() => openDocument({ type: t, itemId: item.id })}>{c.drawer.draft(c.types[t])}</Button>
-        ))}
-        {!fit.length ? (more ? otherDocs(fit).map((t) => (
-          <Button key={t} size="sm" variant="ghost" icon={FilePlus2} data-doc={t} onClick={() => openDocument({ type: t, itemId: item.id })}>{c.drawer.draft(c.types[t])}</Button>
-        )) : <Button size="sm" variant="ghost" icon={ChevronDown} aria-expanded={false} onClick={() => setMore(true)}>{c.drawer.more}</Button>) : null}
-      </div>
+    <div className="flex flex-wrap items-center gap-2" data-testid="drawer-doc-fits">
+      {fit.map((t, i) => (
+        <Button key={t} size="sm" variant={i === 0 ? "primary" : "quiet"} icon={FilePlus2} data-doc={t} onClick={() => openDocument({ type: t, itemId: item.id })}>{c.drawer.draft(c.types[t])}</Button>
+      ))}
     </div>
   );
 }
