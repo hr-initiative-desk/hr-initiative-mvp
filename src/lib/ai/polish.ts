@@ -1,5 +1,6 @@
 // Server only. Tidies dictated lines with the reader the server picked. Same keys as extraction; same rule that the output is a proposal.
 import "server-only";
+import { recordAnthropic, recordOpenAi } from "./meter";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
@@ -23,6 +24,7 @@ async function ask(reader: Paid, system: string, user: string, env: Record<strin
       },
       { timeout: 30_000, maxRetries: 0 },
     );
+    recordAnthropic(msg.model ?? POLISH_MODEL, msg.usage);
     return msg.stop_reason === "refusal" ? { stop: "refusal", output: null } : { stop: "ok", output: msg.parsed_output };
   }
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -36,7 +38,8 @@ async function ask(reader: Paid, system: string, user: string, env: Record<strin
     }),
   });
   if (!res.ok) throw new Error(`OpenAI ${res.status}`);
-  const body = (await res.json()) as { choices?: { message?: { content?: string | null; refusal?: string | null } }[] };
+  const body = (await res.json()) as { choices?: { message?: { content?: string | null; refusal?: string | null } }[]; usage?: Parameters<typeof recordOpenAi>[1] };
+  recordOpenAi(env.OPENAI_MODEL, body.usage);
   const msg = body.choices?.[0]?.message;
   if (msg?.refusal) return { stop: "refusal", output: null };
   let output: unknown = null;

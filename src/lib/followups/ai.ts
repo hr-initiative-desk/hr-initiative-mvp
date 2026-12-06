@@ -2,6 +2,7 @@
 // rules in ./rules (quote kept, no judging or ranking, no other names, nothing sensitive). Anything that fails, or no AI at all, gets the
 // deterministic draft, so the queue is never empty because a model was down.
 import "server-only";
+import { recordAnthropic, recordOpenAi } from "@/lib/ai/meter";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
@@ -36,6 +37,7 @@ async function ask(reader: Exclude<Reader, "local">, system: string, user: strin
       { model: FOLLOWUP_MODEL, max_tokens: 6000, output_config: { format: betaZodOutputFormat(Written) }, system, messages: [{ role: "user", content: user }] },
       { timeout: TIMEOUT_MS, maxRetries: 0 },
     );
+    recordAnthropic(msg.model ?? FOLLOWUP_MODEL, msg.usage);
     return msg.stop_reason === "refusal" ? null : msg.parsed_output;
   }
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -49,7 +51,8 @@ async function ask(reader: Exclude<Reader, "local">, system: string, user: strin
     }),
   });
   if (!res.ok) throw new Error(`OpenAI ${res.status}`);
-  const body = (await res.json()) as { choices?: { message?: { content?: string | null; refusal?: string | null } }[] };
+  const body = (await res.json()) as { choices?: { message?: { content?: string | null; refusal?: string | null } }[]; usage?: Parameters<typeof recordOpenAi>[1] };
+  recordOpenAi(env.OPENAI_MODEL, body.usage);
   const m = body.choices?.[0]?.message;
   if (!m || m.refusal) return null;
   try { return JSON.parse(m.content ?? "null"); } catch { return null; }

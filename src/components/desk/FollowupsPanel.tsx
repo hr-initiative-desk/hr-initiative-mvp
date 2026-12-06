@@ -16,6 +16,7 @@ import type { Item } from "@/lib/data/types";
 import { Button, Chip, Panel, RunWhile } from "@/ui/kit";
 import { runs } from "@/ui/copy/progress";
 import { followups as c } from "@/ui/copy/followups";
+import { usageOf } from "@/lib/ai/usage";
 
 export const FOLLOWUPS_EVENT = "hrid:followups";
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -177,7 +178,7 @@ export default function FollowupsPanel({ now }: { now: Date }) {
       const j = await res.json().catch(() => null);
       const by = j?.by === "claude" || j?.by === "openai" || j?.by === "local" ? j.by : null;
       const ok = res.ok && j?.ok === true && Array.isArray(j.drafts);
-      desk.logAi({ kind: "followup", ok, ms: Date.now() - t0, by, fellBack: by === "local" && canAi, found: ok ? j.drafts.length : undefined, sealed: ok ? j.held : undefined });
+      desk.logAi({ kind: "followup", ok, ms: Date.now() - t0, by, fellBack: by === "local" && canAi, found: ok ? j.drafts.length : undefined, sealed: ok ? j.held : undefined, usage: usageOf(j) });
       if (!ok) { setNote(c.failed); return; }
       // Only drafts for cards still in the queue, still addressed to that card's owner.
       const drafts = new Map<string, Draft>();

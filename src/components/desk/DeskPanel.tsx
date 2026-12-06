@@ -20,6 +20,7 @@ import type { Item } from "@/lib/data/types";
 import { touchesSensitive } from "@/lib/followups/rules";
 import { proposalProject, NO_PROJECT } from "@/lib/projects/summary";
 import { copy } from "@/ui/copy";
+import { usageOf } from "@/lib/ai/usage";
 
 const LIVE = "border-ok! bg-ok-soft! text-ok! hover:brightness-95";
 const SPEAK_KEY = "hrid-speak-answers";
@@ -104,7 +105,7 @@ export default function DeskPanel({ now }: { now: Date }) {
       const j = await res.json().catch(() => null);
       if (ctl.signal.aborted) return;
       const by = j?.by === "claude" || j?.by === "openai" || j?.by === "local" ? j.by : null;
-      desk.logAi({ kind: "agent", ok: res.ok && j?.ok === true, ms: Date.now() - t0, by, fellBack: by === "local" && !desk.outage && desk.reader !== "local", steps: Array.isArray(j?.steps) ? j.steps.length : undefined });
+      desk.logAi({ kind: "agent", ok: res.ok && j?.ok === true, ms: Date.now() - t0, by, fellBack: by === "local" && !desk.outage && desk.reader !== "local", steps: Array.isArray(j?.steps) ? j.steps.length : undefined, usage: usageOf(j) });
       if (res.status === 422) { setTurn({ q: t, kind: "error", msg: copy.agent.sensitive }); return; }
       if (!res.ok || !j?.ok) { setTurn({ q: t, kind: "error", msg: copy.agent.failed }); return; }
       const r: Run = { goal: t, by: j.by, steps: j.steps, finish: j.finish, dropped: j.dropped, cards };

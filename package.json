@@ -36,7 +36,8 @@
     "e2e:runs": "node scripts/e2e-runs.mjs",
     "e2e:handoff": "node scripts/e2e-handoff.mjs",
     "test:board": "node --test scripts/lib/board.test.mjs",
-    "board:sync": "node scripts/sync-board.mjs"
+    "board:sync": "node scripts/sync-board.mjs",
+    "e2e:settings": "node scripts/e2e-settings.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

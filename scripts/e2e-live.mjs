@@ -117,11 +117,12 @@ async function run(browser, round, width) {
   check(`${tag}: hand item goes to review`, (await page.locator("[data-testid=proposal]").count()) === 1);
 
   const width0 = await page.evaluate(() => document.documentElement.scrollWidth);
-  // Settings: Connect Claude or ChatGPT. A guest sees the panel and is told to sign in; no key can be made without an account.
-  await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
+  // Settings: Connect Claude or ChatGPT. A guest sees a read-only preview with sample rows; every control is disabled, so no key can be made.
+  await page.goto(`${BASE}/settings#connections`, { waitUntil: "networkidle" });
   const connect = page.locator("section[aria-labelledby=connect-title]");
   check(`${tag}: connect panel shows`, await connect.getByRole("heading", { name: "Connect Claude or ChatGPT" }).isVisible());
-  check(`${tag}: guest is asked to sign in, no key button`, (await connect.getByText("Sign in to connect an assistant").count()) === 1 && (await connect.getByRole("button", { name: "Create connection" }).count()) === 0);
+  check(`${tag}: guest sees the read-only preview`, await page.getByTestId("settings-preview").getByText("Preview of the signed-in controls").isVisible());
+  check(`${tag}: guest cannot make a key`, await connect.getByRole("button", { name: "Create connection" }).isDisabled());
   const mcp = await page.request.post(`${BASE}/api/mcp`, { data: { jsonrpc: "2.0", id: 1, method: "tools/list" }, headers: { accept: "application/json, text/event-stream" } });
   check(`${tag}: MCP endpoint refuses a call with no key`, mcp.status() === 401, `${mcp.status()}`);
   check(`${tag}: MCP 401 points at sign-in metadata`, (mcp.headers()["www-authenticate"] ?? "").includes("/.well-known/oauth-protected-resource/api/mcp"));

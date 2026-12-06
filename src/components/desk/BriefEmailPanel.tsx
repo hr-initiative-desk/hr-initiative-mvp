@@ -5,7 +5,7 @@
 // (convex/briefMail.ts B1 to B7); this panel only shows the controls. The preview runs the same builder the server sends with.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BellOff, Eye, EyeOff, Mail, Send, TriangleAlert } from "lucide-react";
-import { useDesk, type BriefMailSetup } from "@/components/desk/DeskProvider";
+import { useDesk, type BriefMailSetup, type DeskBriefMail } from "@/components/desk/DeskProvider";
 import { Button, Chip, Empty, Field, fieldClass, Panel, RunWhile } from "@/ui/kit";
 import { runs } from "@/ui/copy/progress";
 import { clock } from "@/ui/format";
@@ -16,16 +16,17 @@ import { briefEmail as c } from "@/ui/copy/briefEmail";
 const browserZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; } };
 const dayLabel = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
 
-export default function BriefEmailPanel({ deskName }: { deskName: string }) {
+/** `api` lets Settings show a read-only preview with sample data to guests (src/lib/settings/preview.ts). */
+export default function BriefEmailPanel({ deskName, api: given }: { deskName: string; api?: DeskBriefMail | null }) {
   const desk = useDesk();
-  const api = desk.live?.briefMail ?? null;
+  const api = given ?? desk.live?.briefMail ?? null;
   const [data, setData] = useState<BriefMailSetup | null>(null);
   const [email, setEmail] = useState("");
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   // Why the last send failed, so its progress card ends failed instead of done.
   const [nowErr, setNowErr] = useState<string | null>(null);
-  const [preview, setPreview] = useState(false);
+  const [preview, setPreview] = useState(Boolean(given)); // the guest preview opens it, since its toggle is disabled
   const tz = useMemo(() => browserZone(), []);
   // The saved address fills the box until the owner starts typing; a background reload never overwrites their typing.
   const typing = useRef(false);
