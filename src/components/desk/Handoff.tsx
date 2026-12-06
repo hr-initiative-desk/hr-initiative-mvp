@@ -5,7 +5,7 @@
 //   At Suggest it waits for Use; at Fill in and Line up, notes handed over from the live room get both filled in, marked
 //   AI filled with an Undo. Nothing is applied without being shown.
 // - Notes from the room land the person on Sources (Suggest, Fill in). At Line up the desk reads them on its own, with a
-//   progress bar, and then lands on the first new card in Needs your yes. A person still approves every card.
+//   progress bar, and then lands on the first new card in Needs your yes. Low and medium risk cards then land after the hold with Stop (approval heat map, D-006).
 // Rules: src/lib/handoff/suggest.ts. Copy: src/ui/copy/handoff.ts.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, FolderPlus, Folder, Sparkles, Type, Undo2, X } from "lucide-react";

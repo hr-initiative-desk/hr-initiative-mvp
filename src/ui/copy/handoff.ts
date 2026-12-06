@@ -32,7 +32,7 @@ export const handoff = {
   before: ["Notes in from the room", "Project and title picked"] as const,
   showThem: "Show them",
   close: "Close",
-  stillApprove: "You still approve every card.",
+  stillApprove: "Routine cards go on the board after a short hold you can stop. Sealed, one person and flagged cards wait for you.",
 
   // Room hint beside Send
   roomHint: { suggest: "The desk opens Intake on your notes.", fill: "The desk opens Intake on your notes and fills a project and title.", lineup: "Line up is on: the desk opens Intake, reads the notes and lines up the cards for your yes." },

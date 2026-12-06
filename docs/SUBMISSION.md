@@ -25,7 +25,7 @@ Meeting notes in, approved HR action items out, with sensitive items sealed.
 
 ## Short description (about 50 words)
 
-HR meetings end with a dozen promises and nobody writing them down. HR Initiative Desk reads the meeting, drafts the action items, fills an owner or date only when someone said it, seals anything sensitive automatically, and lets a person approve every item before it reaches the team board.
+HR meetings end with a dozen promises and nobody writing them down. HR Initiative Desk reads the meeting, drafts the action items, fills an owner or date only when someone said it, seals anything sensitive automatically, and puts routine items on the team board at the AI help level you choose, while sensitive ones always wait for a person.
 
 ## The problem
 
@@ -51,7 +51,7 @@ Around that flow:
 
 - **Every owner and date the AI fills has a source sentence.** If nobody said it, the field stays blank and is flagged for a person.
 - **Proof that sealed stays sealed.** Switch "Viewing as" to a colleague and the sealed work disappears on every page. It is filtered where the data is read, not hidden on screen.
-- **Red lines built into the data model.** No field exists to score or rank an employee. Nothing reaches the board or is sent anywhere without a person saying yes.
+- **Red lines built into the data model.** No field exists to score or rank an employee. What lands by itself is set by the AI help level and a risk heat map: routine cards after a hold with Stop, while sealed, one person, flagged and outbound work always waits for a person, and nothing is sent without a yes.
 - **Built not to break.** If the AI fails, a built-in reader takes over, and nobody loses their notes.
 
 ## How we built it
