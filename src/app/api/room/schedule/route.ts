@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
   const who = await currentOwner();
   if (!allow(`room-sched:${who === "guest" ? ip : who}`, 20, 600_000)) return NextResponse.json({ ok: false, why: "busy" }, { status: 429 });
   const body = (await req.json().catch(() => null)) as { start?: unknown; minutes?: unknown; title?: unknown; people?: unknown } | null;
-  if (!body || typeof body.start !== "string" || typeof body.minutes !== "number" || typeof body.title !== "string") return NextResponse.json({ ok: false, why: "bad" }, { status: 400 });
+  if (!body || typeof body.start !== "string" || !/(Z|[+-]\d\d:\d\d)$/.test(body.start) || typeof body.minutes !== "number" || typeof body.title !== "string") return NextResponse.json({ ok: false, why: "bad" }, { status: 400 });
   const people = Array.isArray(body.people) ? body.people.filter((p): p is string => typeof p === "string").map((p) => p.slice(0, 120)).slice(0, 20) : [];
   const r = readSlot({ start: body.start, minutes: body.minutes, title: body.title });
   if (!r.ok) return NextResponse.json({ ok: false, why: "bad" }, { status: 400 });

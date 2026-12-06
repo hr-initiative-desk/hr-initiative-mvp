@@ -71,6 +71,8 @@ async function run(browser, width, query) {
 
   // Schedule ahead: the calendar file downloads with one event that opens the room; sample invites say they are samples.
   await page.getByTestId("room-schedule").click();
+  const box = await page.locator("#room-schedule").boundingBox();
+  check(`${tag}: schedule popover fits the screen`, Boolean(box) && box.x >= 0 && box.x + box.width <= width + 1, box ? `${Math.round(box.x)}..${Math.round(box.x + box.width)}` : "");
   const [dl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("room-schedule-ics").click()]);
   const ics = await (await dl.createReadStream()).toArray().then((b) => Buffer.concat(b).toString("utf8"));
   check(`${tag}: schedule downloads a calendar file for the room`, dl.suggestedFilename().endsWith(".ics") && ics.includes("BEGIN:VEVENT") && ics.replace(/\r\n /g, "").includes("/room"));

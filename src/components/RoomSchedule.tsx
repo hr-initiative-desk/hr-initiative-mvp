@@ -27,11 +27,15 @@ export default function RoomSchedule({ people, sample }: { people: Invitee[]; sa
   const [google, setGoogle] = useState(false);
   const box = useRef<HTMLDivElement>(null);
 
+  const close = () => { setOpen(false); box.current?.querySelector<HTMLButtonElement>("button")?.focus(); };
+
   useEffect(() => {
     if (!open) return;
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); box.current?.querySelector<HTMLButtonElement>("button")?.focus(); } };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    const down = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    window.addEventListener("keydown", key); window.addEventListener("pointerdown", down);
+    box.current?.querySelector<HTMLInputElement>("input")?.focus();
+    return () => { window.removeEventListener("keydown", key); window.removeEventListener("pointerdown", down); };
   }, [open]);
 
   // Google Calendar is offered only when it is switched on and this person has connected it.
@@ -42,9 +46,10 @@ export default function RoomSchedule({ people, sample }: { people: Invitee[]; sa
     return () => { on = false; };
   }, [open, sample]);
 
-  const names = () => people.filter((p) => picked.has(p.id)).map((p) => p.name);
+  const chosen = () => people.filter((p) => picked.has(p.id));
+  const names = () => chosen().map((p) => p.name);
   const slot = () => readSlot({ start, minutes, title });
-  const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const toggle = (id: string) => (setSaid(null), setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; }));
 
   function download() {
     const r = slot();
@@ -61,7 +66,7 @@ export default function RoomSchedule({ people, sample }: { people: Invitee[]; sa
     if (!convexClient) { setSaid({ ok: false, text: ri.failed }); return; }
     setBusy(true);
     try {
-      await convexClient.mutation(makeFunctionReference<"mutation">("room:invite"), { to: [...picked], startsAt: r.slot.start.getTime() });
+      await convexClient.mutation(makeFunctionReference<"mutation">("room:invite"), { to: chosen().map((p) => p.id), startsAt: r.slot.start.getTime() });
       setSaid({ ok: true, text: t.invited(who, r.slot.start.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })) });
     } catch (e) {
       setSaid({ ok: false, text: JSON.stringify((e as { data?: unknown })?.data ?? "").includes("RateLimited") ? ri.tooMany : ri.failed });
@@ -79,8 +84,8 @@ export default function RoomSchedule({ people, sample }: { people: Invitee[]; sa
   }
 
   return (
-    <div ref={box} className="relative">
-      <Button icon={CalendarClock} onClick={() => { if (!open && !start) setStart(defaultStart()); setOpen(!open); setSaid(null); }} aria-expanded={open} aria-controls="room-schedule" data-testid="room-schedule">{t.button}</Button>
+    <div ref={box}>
+      <Button icon={CalendarClock} onClick={() => { if (!open && (!start || new Date(start).getTime() < Date.now() + 5 * 60_000)) setStart(defaultStart()); setOpen(!open); setSaid(null); }} aria-expanded={open} aria-controls="room-schedule" data-testid="room-schedule">{t.button}</Button>
       {open ? (
         <div id="room-schedule" role="group" aria-labelledby="room-schedule-title" className="absolute left-0 top-12 z-30 grid w-[min(360px,calc(100vw-48px))] gap-3 rounded-xl border border-line-strong bg-raised p-3 shadow-2">
           <div className="flex items-start justify-between gap-2">
@@ -88,20 +93,20 @@ export default function RoomSchedule({ people, sample }: { people: Invitee[]; sa
               <p id="room-schedule-title" className="flex items-center gap-2 text-sm font-semibold text-ink">{t.title}{sample ? <Chip tone="warn">{ri.sampleTag}</Chip> : null}</p>
               <p className="mt-0.5 text-xs text-muted">{t.hint}</p>
             </div>
-            <Button variant="icon" size="sm" icon={X} aria-label={t.close} onClick={() => setOpen(false)} />
+            <Button variant="icon" size="sm" icon={X} aria-label={t.close} onClick={close} />
           </div>
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
             <label className="grid gap-1 text-xs font-semibold text-muted">{t.when}
-              <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} className={fieldClass} data-testid="room-schedule-start" />
+              <input type="datetime-local" value={start} onChange={(e) => { setStart(e.target.value); setSaid(null); }} className={fieldClass} data-testid="room-schedule-start" />
             </label>
             <label className="grid gap-1 text-xs font-semibold text-muted">{t.length}
-              <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className={selectClass}>
+              <select value={minutes} onChange={(e) => { setMinutes(Number(e.target.value)); setSaid(null); }} className={selectClass}>
                 {DURATIONS.map((d) => <option key={d} value={d}>{t.minutes(d)}</option>)}
               </select>
             </label>
           </div>
           <label className="grid gap-1 text-xs font-semibold text-muted">{t.name}
-            <input value={title} maxLength={120} placeholder={t.defaultTitle} onChange={(e) => setTitle(e.target.value)} className={fieldClass} />
+            <input value={title} maxLength={120} placeholder={t.defaultTitle} onChange={(e) => { setTitle(e.target.value); setSaid(null); }} className={fieldClass} />
           </label>
           {people.length ? (
             <fieldset className="grid gap-1">

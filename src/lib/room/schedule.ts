@@ -34,7 +34,7 @@ export function roomEvent(slot: Slot, origin: string, people: readonly string[] 
   const end = new Date(slot.start.getTime() + slot.minutes * 60_000);
   const url = `${origin.replace(/\/$/, "")}/room`;
   return {
-    uid: `room-${slot.start.getTime()}@hr-initiative-desk`,
+    uid: `room-${slot.start.getTime()}-${[...slot.title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36)}`,
     title: slot.title,
     start: slot.start.toISOString(),
     end: end.toISOString(),

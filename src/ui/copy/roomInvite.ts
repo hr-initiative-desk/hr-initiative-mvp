@@ -85,7 +85,7 @@ export const roomInvite = {
 export const schedule = {
   button: "Schedule a room",
   title: "Schedule a live room",
-  hint: "Pick a time. Everyone gets a calendar event that opens this room, and teammates get a join invite a day before.",
+  hint: "Pick a time. You get a calendar event that opens this room, and teammates you pick get a join invite from a day before.",
   when: "Starts",
   length: "Length",
   minutes: (n: number) => `${n} min`,
