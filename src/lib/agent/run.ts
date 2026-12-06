@@ -3,7 +3,8 @@
 // Bounded: at most MAX_TURNS model calls, one timeout per call, and the output passes Finish (Zod) and checkFinish before it is shown.
 import "server-only";
 import { recordAnthropic, recordOpenAi } from "@/lib/ai/meter";
-import { effortFor, modelFor } from "@/lib/ai/models";
+import { effortFor } from "@/lib/ai/models";
+import { pickModel } from "@/lib/ai/modelScope";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
@@ -23,7 +24,7 @@ export function shownArgs(a: unknown): Record<string, unknown> {
 export type AgentResult = { ok: true; by: Reader; steps: Step[]; finish: Finish; dropped: number };
 
 /** Sonnet by default; AI_MODEL_AGENT overrides it (see @/lib/ai/models). */
-export const AGENT_MODEL = () => modelFor("agent");
+export const AGENT_MODEL = () => pickModel("agent");
 const MAX_TURNS = 6;
 /** The whole run, every model call included. After this the built-in planner answers. */
 export const RUN_BUDGET_MS = 45_000;

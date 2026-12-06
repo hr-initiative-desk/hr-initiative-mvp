@@ -9,9 +9,9 @@ export type Feature = "extract" | "polish" | "agent" | "followup" | "document";
 export type Effort = "low" | "medium" | "high";
 
 export const MODEL_DEFAULTS: Record<Feature, { model: string; effort: Effort; why: string }> = {
-  // Reads notes into cards and decides the sealed lane. The eval's safety bar (0 failures) has only been run on Opus. Keep it until a
-  // paid eval on a cheaper model passes the same bar; then flip AI_MODEL_EXTRACT.
-  extract: { model: "claude-opus-5-5", effort: "medium", why: "sealed lane and owner/date safety; only model with a passing paid eval" },
+  // Reads notes into cards and decides the sealed lane. Mo's call (2026-12-06): Sonnet, never Opus, to keep spend down. The grounding pass,
+  // the sensitivity net and the sealed-lane rules run in code after the model, so a miss is caught there. Paid eval still to run.
+  extract: { model: "claude-sonnet-5-5", effort: "medium", why: "Mo's call: no Opus for reading; code-side net and grounding catch misses" },
   // Plans over the shareable board with tools; output passes Finish (Zod) and checkFinish, and the built-in planner backs it up.
   agent: { model: "claude-sonnet-5-5", effort: "low", why: "multi-step tool use; cheaper models miss tool calls more often" },
   // Short rewrites with a deterministic fallback, each held to rules (quote kept, no other names, nothing sensitive).
@@ -39,4 +39,19 @@ export const effortFor = (feature: Feature): Effort => MODEL_DEFAULTS[feature].e
  */
 export function fallbackFor(model: string): { betas: string[]; fallbacks: "default" } | Record<string, never> {
   return /^claude-(opus|sonnet|fable|mythos)-/.test(model) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" } : {};
+}
+
+/** The models a person may pick for a feature in Settings. Never anything pricier than Sonnet unless the server env says so. */
+export const PICKABLE = ["claude-haiku-5-5", "claude-sonnet-5-5"] as const;
+export const FEATURES: Feature[] = ["extract", "agent", "followup", "document", "polish"];
+
+/** A header or stored value to a clean per-feature map: known features, pickable models only, nothing else survives. */
+export function cleanPrefs(v: unknown): Partial<Record<Feature, string>> {
+  const out: Partial<Record<Feature, string>> = {};
+  if (!v || typeof v !== "object") return out;
+  for (const f of FEATURES) {
+    const m = (v as Record<string, unknown>)[f];
+    if (typeof m === "string" && (PICKABLE as readonly string[]).includes(m)) out[f] = m;
+  }
+  return out;
 }

@@ -3,7 +3,8 @@
 // deterministic draft, so the queue is never empty because a model was down.
 import "server-only";
 import { recordAnthropic, recordOpenAi } from "@/lib/ai/meter";
-import { effortFor, modelFor } from "@/lib/ai/models";
+import { effortFor } from "@/lib/ai/models";
+import { pickModel } from "@/lib/ai/modelScope";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
@@ -14,7 +15,7 @@ import type { Reader } from "@/lib/ai/select";
 import { acceptDraft, draftNudge, type Channel, type Draft, type FollowCard, type Tone } from "./rules";
 
 /** Haiku by default; AI_MODEL_FOLLOWUP overrides it (see @/lib/ai/models). */
-export const FOLLOWUP_MODEL = () => modelFor("followup");
+export const FOLLOWUP_MODEL = () => pickModel("followup");
 const TIMEOUT_MS = 30_000;
 export const Written = z.object({ drafts: z.array(z.object({ id: z.string().max(40), subject: z.string().max(200), text: z.string().max(2000) })).max(20) });
 type Env = Record<string, string | undefined>;

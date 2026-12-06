@@ -3,6 +3,7 @@
 // every card again (sealed words, the sensitivity net) before any model reads it, writes drafts, and holds each draft to the rules.
 // It never sends a message: the person approves, copies or opens each draft in their own mail app.
 import { NextResponse } from "next/server";
+import { enterModels } from "@/lib/ai/modelScope";
 import { metered } from "@/lib/ai/meter";
 import { z } from "zod";
 import { allow } from "@/lib/rateLimit";
@@ -49,6 +50,7 @@ export async function POST(req: Request) {
 
   let user: string | null = null;
   if (clerkOn) { const { auth } = await import("@clerk/nextjs/server"); user = (await auth()).userId ?? null; }
+  enterModels(req, Boolean(user));
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
   let reader = b.local ? "local" as const : pickReader({ signedIn: Boolean(user), env: process.env });
   if (reader !== "local") {

@@ -13,7 +13,7 @@ Which model each AI feature uses, why, and what it costs. Code: `src/lib/ai/mode
 | Tidy with AI (room dictation) | `src/lib/ai/polish.ts` | Sonnet 5.5 | not set (high) | checkPolished word for word, raw lines kept |
 | Sprig voice | `src/lib/voice/eleven.ts` | ElevenLabs, no LLM | | |
 
-Opus was used in one place only: reading notes. That is also the biggest route by volume, so it was most of the bill. When `OPENAI_MODEL` is the reader (D-004), none of these Claude models run.
+Before 2026-12-06 Opus was used in one place only: reading notes. That is also the biggest route by volume, so it was most of the bill. When `OPENAI_MODEL` is the reader (D-004), none of these Claude models run.
 
 The Usage and cost screen labelled "Sample data" is the guest demo month (`sampleLog`), not real spend. It now uses these defaults, so the sample matches what the app really calls.
 
@@ -21,7 +21,7 @@ The Usage and cost screen labelled "Sample data" is the guest demo month (`sampl
 
 | Feature | Model | Effort | Why |
 |---|---|---|---|
-| extract | Opus 5.5 | medium | Decides the sealed lane and must never invent an owner or date. Only Opus has a recorded passing paid eval. |
+| extract | Sonnet 5.5 | medium | Mo's call (2026-12-06): no Opus for reading. The sensitivity net, grounding pass and sealed-lane rules run in code after the model. Paid eval still to run. |
 | agent | Sonnet 5.5 | low | Multi-step tool use; tool_choice stays auto (Sonnet 5.5 and Opus 5.5 reject forced tool choice). |
 | followup | Haiku 5.5 | low | Short, rule-checked drafts with a built-in fallback. |
 | document | Haiku 5.5 | low | Fills a few fields from one card; schema-checked. |
@@ -40,17 +40,21 @@ Override any one on the server without a code change: `AI_MODEL_EXTRACT`, `AI_MO
 
 Thinking tokens bill as output, so setting effort to low on the three small features saves more than the table shows. For one busy desk (about 55 reads, 15 agent runs, 11 follow-up batches, 7 documents a month), reading notes is about 85% of the spend: roughly $4.40 a month on Opus, $2.20 on Sonnet, $0.11 on Haiku.
 
-## Reading notes on a cheaper model (next step, needs a paid eval)
+## Reading notes: paid eval still to run (Sonnet is the default now)
 
-Moving extract is the one change that matters for the bill, and the one that touches the safety promise. Run the paid eval with the override, and switch only on 0 safety failures:
+Mo chose Sonnet for reading, so extract is on Sonnet and Opus is not offered anywhere in the picker. Nothing has run the paid eval on it yet (no API key in cloud threads). Run it before relying on it, and try Haiku the same way:
 
 ```
-EVAL_READER=claude AI_MODEL_EXTRACT=claude-sonnet-5-5 npm run eval
+EVAL_READER=claude npm run eval
 EVAL_READER=claude AI_MODEL_EXTRACT=claude-haiku-5-5 npm run eval
 ```
 
-If Sonnet passes, set `AI_MODEL_EXTRACT=claude-sonnet-5-5` in Vercel. Haiku would cut reads by about 40 times but is the most likely to miss a sealed item with no keyword (fixtures 06 to 08).
+A paid reader passes only with 0 safety failures. Haiku is the likeliest to miss a sealed item with no keyword (fixtures 06 to 08).
+
+## Model picker
+
+Settings, AI and rules, "AI models": one dropdown per job (Haiku 5.5 or Sonnet 5.5, with an estimated cost per call). Picks are stored in this browser (`src/lib/ai/modelPrefs.ts`) and sent in the `x-ai-models` header. The server (`src/lib/ai/modelScope.ts`) cleans them against the pickable list, ignores them for guests, and applies them for that request only. Per desk or per account storage is not built; it would need a Convex field.
 
 ## OpenAI as an option (no code change needed)
 
-The OpenAI reader already exists (`OPENAI_MODEL`). Standard prices per million tokens, from developers.openai.com/api/docs/pricing on 2026-12-06: GPT-6.2 Sol $2 / $10 (same as Sonnet 5.5), GPT-6.1 Terra $0.50 / $2.50 (five times Haiku 5.5), GPT-6 Luna $0.05 / $0.25 (half of Haiku 5.5). The Terra and Luna rows sat in a table without a tier label. Haiku 5.5 is already cheaper than Terra, so switching vendors saves nothing unless Luna passes the eval. Run `EVAL_READER=openai OPENAI_MODEL=gpt-6-luna npm run eval` first.
+The OpenAI reader already exists (`OPENAI_MODEL`). Standard prices per million tokens, from developers.openai.com/api/docs/pricing on 2026-12-06: GPT-6.2 Sol $2 / $10 (same as Sonnet 5.5), GPT-6.1 Terra $0.50 / $2.50 (five times Haiku 5.5), GPT-6 Luna $0.05 / $0.25 (half of Haiku 5.5). The Terra and Luna rows sat in a table without a tier label. Mo's guess was right: Luna ($0.05 / $0.25) is half of Haiku 5.5 ($0.10 / $0.50), the like-for-like comparison. Terra is the closer match to Sonnet-lite work, not to Haiku. Luna is not wired in as a per-job pick: `OPENAI_MODEL` is one global OpenAI model for every job and the picker is Claude only. Adding Luna per job is a small change but sends HR notes to a second vendor, so it needs Mo's call and a paid eval first. Run `EVAL_READER=openai OPENAI_MODEL=gpt-6-luna npm run eval` first.

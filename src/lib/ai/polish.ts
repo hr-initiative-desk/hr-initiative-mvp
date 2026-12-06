@@ -1,7 +1,8 @@
 // Server only. Tidies dictated lines with the reader the server picked. Same keys as extraction; same rule that the output is a proposal.
 import "server-only";
 import { recordAnthropic, recordOpenAi } from "./meter";
-import { effortFor, modelFor } from "./models";
+import { effortFor } from "./models";
+import { pickModel } from "@/lib/ai/modelScope";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
@@ -10,7 +11,7 @@ import { z } from "zod";
 import { Polished, buildPolishMessage, checkPolished, type PolishRow } from "@/lib/room/polish";
 
 /** Haiku by default; AI_MODEL_POLISH overrides it (see @/lib/ai/models). */
-export const POLISH_MODEL = () => modelFor("polish");
+export const POLISH_MODEL = () => pickModel("polish");
 type Paid = "claude" | "openai";
 export type PolishOutcome = { ok: true; rows: PolishRow[] } | { ok: false; code: "refused" | "invalid" | "no_answer" };
 

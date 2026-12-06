@@ -1,4 +1,5 @@
 // POST /api/polish { lines } -> { ok, rows } | { ok:false, code, message }. Tidies the caller's own dictated lines; a proposal only.
+import { enterModels } from "@/lib/ai/modelScope";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { polishLines } from "@/lib/ai/polish";
@@ -23,6 +24,7 @@ export async function POST(req: Request) {
 
   let user: string | null = null;
   if (clerkOn) { const { auth } = await import("@clerk/nextjs/server"); user = (await auth()).userId ?? null; }
+  enterModels(req, Boolean(user));
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
   // Size is checked before a rate-limit slot is spent. Limits are per server instance; the vendor's monthly cap is the real ceiling.
   if (lines.join("").length > (user ? USER_CHARS_MAX : GUEST_CHARS_MAX)) return NextResponse.json({ ok: false, code: "too_long", message: copy.room.tidyTooBig }, { status: 413 });

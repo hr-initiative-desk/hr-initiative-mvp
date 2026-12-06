@@ -418,3 +418,8 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - The refusal fallback beta is sent only to models that support it (not Haiku).
 - Price list adds Sonnet 4.6, Haiku 4.5 and OpenAI Sol, Terra and Luna. The guest sample month uses the real defaults.
 - Audit, cost table and the eval commands for the next step: `docs/AI_MODELS.md`.
+
+## Model picker and no Opus (2026-12-06)
+- Settings, AI and rules: "AI models" picks Haiku 5.5 or Sonnet 5.5 for each AI job. Kept in this browser, sent as `x-ai-models`, cleaned on the server, ignored for guests.
+- Reading notes defaults to Sonnet 5.5 (was Opus 5.5). No default is Opus now; Opus is not pickable.
+- Docs: `docs/AI_MODELS.md` updated (picker, Luna vs Haiku).

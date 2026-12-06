@@ -5,6 +5,7 @@
 // here and again in the browser. Text alone, from anyone, can only ever fill blanks with words it already contains.
 // It writes nothing and sends nothing: the draft lives in the person's browser until they approve it.
 import { NextResponse } from "next/server";
+import { enterModels } from "@/lib/ai/modelScope";
 import { metered } from "@/lib/ai/meter";
 import { z } from "zod";
 import { allow } from "@/lib/rateLimit";
@@ -39,6 +40,7 @@ export async function POST(req: Request) {
 
   let user: string | null = null;
   if (clerkOn) { const { auth } = await import("@clerk/nextjs/server"); user = (await auth()).userId ?? null; }
+  enterModels(req, Boolean(user));
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
   let reader = body.data.local ? "local" as const : pickReader({ signedIn: Boolean(user), env: process.env });
   if (reader !== "local") {

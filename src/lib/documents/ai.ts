@@ -3,7 +3,8 @@
 // No AI, a refusal, a timeout or a broken answer all fall back to the built-in filler, so a draft is never empty because a model was down.
 import "server-only";
 import { recordAnthropic, recordOpenAi } from "@/lib/ai/meter";
-import { effortFor, modelFor } from "@/lib/ai/models";
+import { effortFor } from "@/lib/ai/models";
+import { pickModel } from "@/lib/ai/modelScope";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
@@ -15,7 +16,7 @@ import { acceptProposals, localFill, type Fields, type Sources } from "./fill";
 import { SOURCE_KEYS, TEMPLATES, aiFields, type CardDocType } from "./templates";
 
 /** Haiku by default; AI_MODEL_DOCUMENT overrides it (see @/lib/ai/models). */
-export const DOCUMENT_MODEL = () => modelFor("document");
+export const DOCUMENT_MODEL = () => pickModel("document");
 const TIMEOUT_MS = 30_000;
 export const Found = z.object({
   values: z.array(z.object({ key: z.string().max(40), value: z.string().max(400), source: z.enum(["title", "detail", "quote", "owner", "due", "project", "none"]) })).max(30),

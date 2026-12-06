@@ -6,6 +6,7 @@
 // Nothing is sent from here: the person downloads the .docx or prints it. Rules: src/lib/documents/fill.ts.
 // Any surface (the Desk, the palette, an agent step) opens the studio with: window.dispatchEvent(new CustomEvent(DOCUMENTS_EVENT, { detail }))
 // where detail is { type: "offer_letter" | "policy_ack", itemId } or { type: "status_report" } or { docId }.
+import { aiHeaders } from "@/lib/ai/modelPrefs";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Check, Download, FileSignature, FilePlus2, FileText, Lock, Printer, RotateCcw, Stamp, Trash2, X } from "lucide-react";
@@ -286,7 +287,7 @@ export function DocumentStudio() {
     if (my === token.current) draftApi.step(1, { expectMs: canAi ? 9000 : 800 });
     try {
       const res = await fetch("/api/documents", {
-        method: "POST", headers: { "content-type": "application/json" },
+        method: "POST", headers: aiHeaders(),
         body: JSON.stringify({ type, local: desk.outage || undefined, card: { id: item.id, title: item.title, detail: item.detail, owner: item.ownerName, due: item.dueDate, quote: item.sourceQuote, project: item.project ?? null, sealed: false } }),
       });
       const j = await res.json().catch(() => null);
