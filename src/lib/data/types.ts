@@ -1,13 +1,14 @@
 // Backend-agnostic domain types. Convex or Supabase adapters implement Repo with the same rules.
 import type { Proposal } from "@/lib/extraction/postpass";
 import type { Profile } from "@/lib/people/profiles";
-export type { Profile };
+import type { ProjectInfo } from "./projectInfo";
+export type { Profile, ProjectInfo };
 
 export type UserId = string;
 export type Role = "owner" | "member";
 export type ItemStatus = "open" | "in_progress" | "done";
 
-export type Workspace = { id: string; name: string; ownerId: UserId; areas?: string[]; profiles?: Profile[]; goals?: Goal[] };
+export type Workspace = { id: string; name: string; ownerId: UserId; areas?: string[]; profiles?: Profile[]; goals?: Goal[]; projectInfo?: ProjectInfo[] };
 /** R22: a project's goal date (the critical date a desk owner sets). Deadline suggestions are worked back from it. */
 export type Goal = { project: string; date: string };
 /** At most this many goal dates per desk. */
@@ -29,7 +30,7 @@ export type Item = {
   /** R17: id of the item this one waits on (same workspace). Reads return null when the actor may not see the link. */
   waitsOn?: string | null;
 };
-export type ItemEvent = { id: string; itemId: string; actor: UserId; action: "created" | "moved" | "sealed" | "unsealed" | "undo" | "invited" | "linked" | "area" | "due"; before: Partial<Item> | null; after: Partial<Item> | null; at: string; undoes?: string };
+export type ItemEvent = { id: string; itemId: string; actor: UserId; action: "created" | "moved" | "sealed" | "unsealed" | "undo" | "invited" | "linked" | "area" | "due" | "project" | "owner"; before: Partial<Item> | null; after: Partial<Item> | null; at: string; undoes?: string };
 
 export class AccessDenied extends Error { constructor(msg = "Not allowed") { super(msg); this.name = "AccessDenied"; } }
 export class NotFound extends Error { constructor(msg = "Not found") { super(msg); this.name = "NotFound"; } }
