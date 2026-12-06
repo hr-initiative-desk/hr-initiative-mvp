@@ -123,7 +123,9 @@
       "title": "Draft the 8-slide deck (task 9)",
       "size": "M",
       "status": "done",
-      "owners": [],
+      "owners": [
+        "rickg-art"
+      ],
       "moscow": "Must",
       "prs": [
         144
@@ -143,9 +145,14 @@
       "id": "judge-walkthrough",
       "title": "Judge's-eye walkthrough with a bug report (task 2)",
       "size": "S",
-      "status": "todo",
-      "owners": [],
-      "moscow": "Should"
+      "status": "doing",
+      "owners": [
+        "applications-akbari"
+      ],
+      "moscow": "Should",
+      "prs": [
+        94
+      ]
     },
     {
       "n": 15,
@@ -158,6 +165,7 @@
       ],
       "moscow": "Should",
       "prs": [
+        116,
         147
       ]
     },
@@ -175,9 +183,14 @@
       "id": "fixture-meetings",
       "title": "Write 5 fictional HR meetings with answer keys (task 1)",
       "size": "M",
-      "status": "todo",
-      "owners": [],
-      "moscow": "Should"
+      "status": "doing",
+      "owners": [
+        "applications-akbari"
+      ],
+      "moscow": "Should",
+      "prs": [
+        110
+      ]
     },
     {
       "n": 18,
@@ -190,6 +203,7 @@
       ],
       "moscow": "Should",
       "prs": [
+        116,
         119
       ]
     },
@@ -288,9 +302,14 @@
       "id": "code-eval-fixtures",
       "title": "Add your test meetings to the evals folder (C3)",
       "size": "S",
-      "status": "todo",
-      "owners": [],
-      "moscow": "Should"
+      "status": "doing",
+      "owners": [
+        "applications-akbari"
+      ],
+      "moscow": "Should",
+      "prs": [
+        110
+      ]
     },
     {
       "n": 30,

@@ -330,3 +330,9 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 ## Sprig sounds like a person (2026-12-06)
 - Mo: the voice was too fast and the script too dry. Voice settings: speed 0.92 to 0.86, stability 0.6 to 0.42, style 0 to 0.3 (same model, same credits per character). Browser fallback rate 0.88. A longer beat between lines in the Tour (2.2 s) and Sprig daily (2.2 s).
 - Every Tour and Sprig daily line rewritten: contractions, short sentences, warmth, small wins ("Nice!", "Ta-da!"). Sealed topics get a hushed "Shh..." that is fixed copy and never says a sealed card's words. Lines run about a third longer, so voice credits per tour rise about the same.
+
+## Team board workflow: pull requests keep flowing, section 2.1 stays current (2026-12-06)
+- Mo: ten pull requests sat open for hours and the board drifted, so teammates could not tell what was left. New `.github/workflows/team-board.yml` runs every 5 minutes and on every pull request event.
+- It merges docs-only pull requests (docs, root Markdown; never `docs/contracts/`, `CLAUDE.md`, `AGENTS.md`, `prompts/` or `.github/`) once `verify` is green and they have no conflicts, labels a conflicted one `needs-update` and tells its author once, and leaves code pull requests for a review. The label `hold` keeps any pull request out.
+- It rebuilds `docs/product/BOARD.md` (section 2.1 as Markdown: open to claim, claimed, open pull requests and what each waits for, merged in the last day, done), folds `[item:N]` tags into `ASSIGNMENTS.json`, refreshes the PRD snapshot, and posts the board to the issue "Progress board (live)".
+- Rules in `scripts/lib/board.mjs`, 10 tests in `scripts/lib/board.test.mjs` (now part of `npm run verify`). With the optional `BOARD_BOT_TOKEN` secret it can merge past the required review and commit the board to main; without it, it labels, posts the issue and merges wherever the default token is allowed.
