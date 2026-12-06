@@ -1308,6 +1308,18 @@
       "prs": [
         249
       ]
+    },
+    {
+      "n": 112,
+      "id": "reject-meetings-helptip",
+      "title": "Intake: reject-from-meetings button explained with a help tip (PR 257)",
+      "size": "S",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        257
+      ]
     }
   ]
 }
