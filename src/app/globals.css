@@ -174,6 +174,7 @@
   --color-danger-soft: var(--danger-soft);
   --color-rail: var(--rail);
   --color-rail-2: var(--rail-2);
+  --color-rail-hover: var(--rail-hover);
   --color-on-rail: var(--on-rail);
   --color-on-rail-muted: var(--on-rail-muted);
   --color-rail-sel: var(--rail-sel);
@@ -243,6 +244,27 @@ body {
 ::selection {
   background: var(--laurel-soft);
   color: var(--ink);
+}
+
+/* Dropdown lists (Mo, Dec 6: "not that dull gray"): where the browser lets a page style the open list (customizable select), its
+   rows hover in laurel on the card color, like every other list on the desk. Other browsers keep their own list. */
+@supports (appearance: base-select) {
+  select:not([multiple]), select:not([multiple])::picker(select) { appearance: base-select; }
+  select:not([multiple]) { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding-right: .75rem; white-space: nowrap; overflow: hidden; }
+  select:not([multiple]) selectedcontent { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  select:not([multiple])::picker-icon { color: var(--muted); transition: rotate .15s ease; }
+  select:not([multiple]):open::picker-icon { rotate: 180deg; }
+  select:not([multiple])::picker(select) {
+    margin-block: 4px; padding: 4px; max-height: min(60dvh, 420px);
+    border: 1px solid var(--line-strong); border-radius: .5rem; background: var(--raised); color: var(--ink); box-shadow: var(--sh-2);
+  }
+  select:not([multiple]) option { padding: .45rem .6rem; border-radius: .375rem; color: var(--ink); cursor: pointer; }
+  select:not([multiple]) option:hover, select:not([multiple]) option:focus-visible { background: var(--laurel-soft); color: var(--laurel-ink); outline: none; }
+  select:not([multiple]) option:checked { background: var(--stone); font-weight: 600; }
+  select:not([multiple]) option:checked:hover { background: var(--laurel-soft); }
+  select:not([multiple]) option::checkmark { color: var(--laurel); }
+  select:not([multiple]) optgroup { color: var(--muted); font-size: .8125rem; font-weight: 600; padding-top: .25rem; }
+  select:not([multiple]) optgroup option { font-size: .9375rem; font-weight: 400; }
 }
 
 :focus-visible {
@@ -710,4 +732,30 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
   [data-sprig-spot] { transition: box-shadow .25s ease; }
   @keyframes plant-sway { 0%, 100% { transform: rotate(0deg); } 30% { transform: rotate(1.8deg); } 70% { transform: rotate(-1.8deg); } }
   [data-testid="plant-rail"]:hover .plant-sway, [data-testid="plant-rail"]:focus-within .plant-sway { animation: plant-sway 2.4s ease-in-out infinite; }
+}
+
+/* SCROLLBARS AND RAIL HOVER (Mo, Dec 6: "they should fit right into the app", not the browser's dull gray). Thin, rounded, laurel-tinted thumb on a
+   clear track; full laurel while dragged or hovered (Safari path). The tokens follow light, dark and the Accessibility tones, since
+   they are built from the palette. Firefox and Chrome 121+ read scrollbar-color (inherited, so every scroll area gets it); Safari
+   reads the ::-webkit-scrollbar rules. Forced colors hands the scrollbar back to the system. */
+:root {
+  /* Hover on the dark rail: a warm step toward the selected tone, not a cool gray. */
+  --rail-hover: color-mix(in srgb, var(--rail-sel) 70%, var(--rail-2));
+  --scroll-thumb: color-mix(in srgb, var(--laurel) 42%, var(--surface));
+  --scroll-thumb-hover: var(--laurel);
+  --scroll-track: transparent;
+}
+:root[data-tone="contrast"] { --scroll-thumb: var(--ink-body); --scroll-thumb-hover: var(--ink); }
+html { scrollbar-color: var(--scroll-thumb) var(--scroll-track); scrollbar-width: thin; }
+/* The dark rail keeps its own tone, so the thumb stays visible against it. */
+[data-rail], .bg-rail { --scroll-thumb: color-mix(in srgb, var(--laurel) 55%, var(--rail)); }
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: var(--scroll-track); }
+  ::-webkit-scrollbar-thumb { background-color: var(--scroll-thumb); border: 3px solid transparent; border-radius: 999px; background-clip: padding-box; }
+  ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background-color: var(--scroll-thumb-hover); }
+}
+@media (forced-colors: active) {
+  html { scrollbar-color: auto; }
+  [data-rail], .bg-rail { scrollbar-color: auto; }
 }

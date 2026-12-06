@@ -9,7 +9,7 @@ import { makeFunctionReference } from "convex/server";
 import { convexClient } from "@/components/ConvexClerk";
 import { createConvexRepo, type Transport } from "@/lib/data/convex";
 import { backendMode } from "@/lib/config";
-import { DeskCore, type MyNameResult, type BriefMailSetup, type BriefSlackSetup, type DeskInfo, type DeskPerson, type LiveSource, type McpCall, type McpToken, type Notice } from "./DeskProvider";
+import { DeskCore, markDemoNext, type MyNameResult, type BriefMailSetup, type BriefSlackSetup, type DeskInfo, type DeskPerson, type LiveSource, type McpCall, type McpToken, type Notice } from "./DeskProvider";
 import { copy } from "@/ui/copy";
 import { invites as inviteCopy } from "@/ui/copy/invites";
 import { errorCode } from "@/lib/data/convex";
@@ -133,6 +133,8 @@ function LiveDeskProvider({ children }: { children: ReactNode }) {
         rename: async (n) => ((await transport.mutation("", "admin:renameDesk", { name: n })) as { name: string }).name,
         reset: async () => {
           const r = (await transport.mutation("", "demo:resetDesk", { expected: workspaceId })) as { workspaceId: string };
+          // The owner who pressed Reset loads the light demo onto the fresh desk (owners write the demo team and goal dates).
+          markDemoNext();
           setResetNotice({ tone: "ok", text: copy.settings.freshDone });
           setWorkspaceId(r.workspaceId);
         },

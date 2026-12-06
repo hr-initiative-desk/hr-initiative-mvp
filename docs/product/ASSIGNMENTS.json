@@ -850,6 +850,67 @@
       "prs": [
         170
       ]
+    },
+    {
+      "n": 74,
+      "id": "project-basics",
+      "title": "Project basics (status, due date, lead, rename, move cards) and demo team titles (PR 193)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        193
+      ]
+    },
+    {
+      "n": 75,
+      "id": "demo-proposals-wait-sprig-011",
+      "title": "Demo proposals wait at every AI help level; Sprig desktop 0.1.1 (PRs 191, 194)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        191,
+        194
+      ]
+    },
+    {
+      "n": 76,
+      "id": "lighter-dated-demo",
+      "title": "Lighter demo dated from today, Reset demo, warm scrollbars (PR 195)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        195
+      ]
+    },
+    {
+      "n": 77,
+      "id": "documents-fit-card-approve-all",
+      "title": "Documents that fit the card; Approve all and Auto for follow-ups (PR 197)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        197
+      ]
+    },
+    {
+      "n": 78,
+      "id": "ai-help-audit-sprig-walk",
+      "title": "AI help audit: Sprig walk follows Suggest, Fill in and Auto (PR 196)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        196
+      ]
     }
   ]
 }

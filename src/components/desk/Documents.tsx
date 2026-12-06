@@ -1,11 +1,13 @@
 "use client";
 
-// Document drafting: an offer letter or a policy acknowledgment from one card, and a weekly status report from the board.
+// Document drafting: from one card, the documents that fit it (src/lib/documents/suggest.ts: a policy update memo, an announcement,
+// an offer letter, a policy acknowledgment, a one page brief), and a weekly status report from the board.
 // The AI (or the built-in reader) only finds values for a fixed template's blanks; every value is checked word for word against
 // the card field it cites, and anything the card does not say stays blank and visible. A person fills the rest and approves.
 // Nothing is sent from here: the person downloads the .docx or prints it. Rules: src/lib/documents/fill.ts.
 // Any surface (the Desk, the palette, an agent step) opens the studio with: window.dispatchEvent(new CustomEvent(DOCUMENTS_EVENT, { detail }))
-// where detail is { type: "offer_letter" | "policy_ack", itemId } or { type: "status_report" } or { docId }.
+// where detail is { type: <a card type>, itemId } or { type: "status_report" } or { docId }.
+// At Auto (the AI help dial's top level) picking a card drafts its best fit straight away: a draft only, per the heat map's draftDocument.
 import { aiHeaders } from "@/lib/ai/modelPrefs";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -16,6 +18,10 @@ import { buildReport } from "@/lib/documents/report";
 import { fileName, plain, render, type RBlock, type Run } from "@/lib/documents/render";
 import { EMPTY, parseKept, scrubReport, storeKey, upsert, visible, type DocRecord, type Kept } from "@/lib/documents/store";
 import { CARD_TYPES, TEMPLATES, type CardDocType, type DocType } from "@/lib/documents/templates";
+import { otherDocs, suggestDocs } from "@/lib/documents/suggest";
+import { ACTIONS, band, gate } from "@/lib/agentic/risk";
+import { useAgentic } from "@/components/desk/useAgentic";
+import { ChevronDown } from "lucide-react";
 import type { Item } from "@/lib/data/types";
 import { Button, Chip, Panel, RunProgress, fieldClass, selectClass, useRun } from "@/ui/kit";
 import { runs } from "@/ui/copy/progress";
@@ -65,7 +71,7 @@ function useDocs() {
 
 /* ---------- Small pieces ---------- */
 const docTitle = (d: DocRecord) => {
-  const who = d.fields.candidate?.value || d.fields.policy?.value;
+  const who = d.fields.candidate?.value || d.fields.policy?.value || d.fields.section?.value || d.fields.headline?.value || d.fields.work?.value;
   return who ? `${c.types[d.type]}: ${who}` : c.types[d.type];
 };
 export function StatusChip({ d }: { d: Pick<DocRecord, "status"> }) {
@@ -80,28 +86,45 @@ const originTone = (origin: string, required: boolean) => (origin === "you" ? "o
 export default function DocumentsPanel() {
   const desk = useDesk();
   const { docs } = useDocs();
+  const { level } = useAgentic();
   const cards = useMemo(() => desk.shareableItems.filter((i) => i.sealed === false && i.status !== "done" && !refusal(i)), [desk.shareableItems]);
   const [cardId, setCardId] = useState("");
-  const [type, setType] = useState<CardDocType>("offer_letter");
+  const [type, setType] = useState<CardDocType>("work_brief");
+  const pick = cards.find((i) => i.id === cardId);
+  const fit = useMemo(() => (pick ? suggestDocs(pick) : []), [pick]);
+  // At Auto the desk drafts the best fit as soon as a card is picked; below Auto it preselects it for one press.
+  const autoDraft = gate(level, band(ACTIONS.draftDocument)) === "auto";
   if (!desk.loaded || !desk.shareableItems.length) return null;
   const drafts = docs.filter((d) => d.status === "draft").length;
   const approved = docs.length - drafts;
-  const pick = cards.find((i) => i.id === cardId);
+  const choose = (id: string) => {
+    setCardId(id);
+    const card = cards.find((i) => i.id === id);
+    if (!card) return;
+    const best = suggestDocs(card)[0];
+    setType(best);
+    if (autoDraft) { desk.say({ tone: "ok", text: c.autoDrafting(c.types[best].toLowerCase(), card.title) }); openDocument({ type: best, itemId: card.id }); }
+  };
   return (
     <div id="documents" className="scroll-mt-6">
     <Panel title={c.title} icon={FileText} meta={c.meta(drafts, approved)} id="docs">
       <p className="mb-3 max-w-[68ch] text-sm text-muted">{c.intro}</p>
-      <div className="mb-4 grid gap-3 rounded-lg border border-line bg-stone p-3.5 sm:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="mb-4 grid gap-3 rounded-lg border border-line bg-stone p-3.5">
         <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <label className="grid gap-1 text-sm font-medium text-muted">{c.pickCard}
-            <select className={selectClass} value={cardId} onChange={(e) => setCardId(e.target.value)} data-testid="doc-card">
+            <select className={selectClass} value={cardId} onChange={(e) => choose(e.target.value)} data-testid="doc-card">
               <option value="">{c.pickCardNone}</option>
               {cards.map((i) => <option key={i.id} value={i.id}>{i.title}</option>)}
             </select>
           </label>
           <label className="grid gap-1 text-sm font-medium text-muted">{c.pickType}
-            <select className={selectClass} value={type} onChange={(e) => setType(e.target.value as CardDocType)} data-testid="doc-type">
-              {CARD_TYPES.map((t) => <option key={t} value={t}>{c.types[t]}</option>)}
+            <select className={selectClass} value={type} onChange={(e) => setType(e.target.value as CardDocType)} data-testid="doc-type" disabled={!pick}>
+              {pick ? (
+                <>
+                  <optgroup label={c.fits}>{fit.map((t) => <option key={t} value={t}>{c.types[t]}</option>)}</optgroup>
+                  <optgroup label={c.others}>{otherDocs(fit).map((t) => <option key={t} value={t}>{c.types[t]}</option>)}</optgroup>
+                </>
+              ) : <option value={type}>{c.pickCardFirst}</option>}
             </select>
           </label>
         </div>
@@ -109,7 +132,8 @@ export default function DocumentsPanel() {
           <Button icon={FilePlus2} disabled={!pick} onClick={() => pick && openDocument({ type, itemId: pick.id })}>{c.start}</Button>
           <Button variant="primary" icon={FileText} onClick={() => openDocument({ type: "status_report" })}>{c.draftReport}</Button>
         </div>
-        <p className="text-xs text-muted sm:col-span-2">{c.typeHint[pick ? type : "status_report"]}</p>
+        {autoDraft ? <p className="text-xs font-semibold text-ai-ink" data-testid="doc-auto">{c.autoDraft}</p> : null}
+        <p className="text-xs text-muted">{c.typeHint[pick ? type : "status_report"]}</p>
       </div>
       {docs.length === 0 ? <p className="text-sm text-muted">{c.empty}</p> : (
         <ul className="grid gap-2" aria-label={c.title}>
@@ -145,10 +169,7 @@ export function DrawerDocuments({ item }: { item: Item }) {
       <h3 id="drawer-docs" className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-muted"><FileText size={16} aria-hidden />{c.drawer.title}</h3>
       {no ? <p className="text-sm text-muted"><Lock size={14} aria-hidden className="mr-1 inline align-[-2px]" />{no === "sealed" ? c.drawer.sealed : c.drawer.sensitive}</p> : (
         <>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" icon={FilePlus2} onClick={() => openDocument({ type: "offer_letter", itemId: item.id })}>{c.drawer.offer}</Button>
-            <Button size="sm" icon={FilePlus2} onClick={() => openDocument({ type: "policy_ack", itemId: item.id })}>{c.drawer.policy}</Button>
-          </div>
+          <DrawerDocButtons item={item} />
           {mine.length ? (
             <ul className="mt-2 grid gap-1.5">
               {mine.map((d) => (
@@ -163,6 +184,22 @@ export function DrawerDocuments({ item }: { item: Item }) {
         </>
       )}
     </section>
+  );
+}
+
+/** The documents that fit this card first (the best fit as the main button), the rest one click away. */
+function DrawerDocButtons({ item }: { item: Item }) {
+  const [more, setMore] = useState(false);
+  const fit = suggestDocs(item);
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-testid="drawer-doc-fits">
+      {fit.map((t, i) => (
+        <Button key={t} size="sm" variant={i === 0 ? "primary" : "quiet"} icon={FilePlus2} data-doc={t} onClick={() => openDocument({ type: t, itemId: item.id })}>{c.drawer.draft(c.types[t])}</Button>
+      ))}
+      {more ? otherDocs(fit).map((t) => (
+        <Button key={t} size="sm" variant="ghost" icon={FilePlus2} data-doc={t} onClick={() => openDocument({ type: t, itemId: item.id })}>{c.drawer.draft(c.types[t])}</Button>
+      )) : <Button size="sm" variant="ghost" icon={ChevronDown} aria-expanded={false} onClick={() => setMore(true)}>{c.drawer.more}</Button>}
+    </div>
   );
 }
 

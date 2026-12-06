@@ -56,11 +56,11 @@ function Toast({ text, ev, back }: { text: string; ev?: ItemEvent; back?: Back }
         onClick={run}
         disabled={busy}
         aria-label={toast.undoLabel(text)}
-        className="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[#D9B45E] px-3 font-semibold text-[#D9B45E] transition-colors duration-150 hover:bg-rail-2 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45"
+        className="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[#D9B45E] px-3 font-semibold text-[#D9B45E] transition-colors duration-150 hover:bg-rail-hover active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45"
       >
         <RotateCcw size={15} aria-hidden />{toast.undo}
       </button>
-      <button onClick={() => desk.say(null)} aria-label={toast.dismiss} className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-on-rail-muted transition-colors duration-150 hover:bg-rail-2 hover:text-on-rail active:bg-rail-sel">
+      <button onClick={() => desk.say(null)} aria-label={toast.dismiss} className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-on-rail-muted transition-colors duration-150 hover:bg-rail-hover hover:text-on-rail active:bg-rail-sel">
         <X size={16} aria-hidden />
       </button>
     </div>

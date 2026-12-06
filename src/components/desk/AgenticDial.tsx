@@ -40,7 +40,7 @@ export function AgenticDial({ compact = false }: { compact?: boolean }) {
               className={`min-h-8 cursor-pointer rounded-md border px-2.5 text-sm font-semibold transition-colors duration-150 ${hot
                 ? "border-danger bg-danger-soft text-danger"
                 : on ? "border-ai-mark bg-ai text-ai-ink"
-                : compact ? "border-transparent text-on-rail-muted hover:bg-rail-2 hover:text-on-rail active:bg-rail-sel" : "border-transparent text-muted hover:bg-raised hover:text-ink active:bg-stone-2"}`}>
+                : compact ? "border-transparent text-on-rail-muted hover:bg-rail-hover hover:text-on-rail active:bg-rail-sel" : "border-transparent text-muted hover:bg-raised hover:text-ink active:bg-stone-2"}`}>
               {a.levels[l].name}
             </button>
           );

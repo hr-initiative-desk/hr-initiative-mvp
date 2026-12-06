@@ -1,6 +1,6 @@
 // The demo desk judges use, against a running site (default: live): "Load the demo desk" at Suggest, Fill in and Line up
-// keeps the board and leaves six proposals in "Needs your yes" (Line up must not land them after its hold), /?demo=1 does
-// the same, and Reset demo empties the desk so a fresh load shows the six again.
+// keeps the board and leaves four proposals in "Needs your yes" (Line up must not land them after its hold), /?demo=1 does
+// the same, and Reset demo brings the light demo back with its four waiting.
 // Usage: node scripts/e2e-demo.mjs [url]
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
@@ -32,10 +32,10 @@ for (const level of ["suggest", "fill", "lineup"]) {
   await page.getByRole("button", { name: "Load the demo desk" }).first().click();
   await page.getByText(/Demo desk ready/).waitFor({ timeout: 30_000 });
   const banner = await page.getByText(/Demo desk ready/).first().innerText();
-  check(`${level}: banner says 16 cards and 6 waiting`, /16 cards/.test(banner) && /6 proposals waiting/.test(banner), banner.slice(0, 90));
-  check(`${level}: Needs your yes shows 6 right after loading`, (await waiting(page)) === 6);
+  check(`${level}: banner says 13 cards and 4 waiting`, /13 cards/.test(banner) && /4 proposals waiting/.test(banner), banner.slice(0, 90));
+  check(`${level}: Needs your yes shows 4 right after loading`, (await waiting(page)) === 4);
   await page.waitForTimeout(HOLD_PLUS);
-  check(`${level}: still 6 after Line up's hold would have ended`, (await waiting(page)) === 6, String(await waiting(page)));
+  check(`${level}: still 4 after Line up's hold would have ended`, (await waiting(page)) === 4, String(await waiting(page)));
   if (level === "lineup") check("lineup: says why demo proposals wait", await page.locator("[data-testid=demo-held]").isVisible());
   await page.goto(`${BASE}/work`, { waitUntil: "networkidle" });
   await page.waitForTimeout(1500);
@@ -53,20 +53,18 @@ for (const level of ["suggest", "fill", "lineup"]) {
   await page.getByText(/Demo desk ready/).first().waitFor({ timeout: 30_000 });
   await page.goto(`${BASE}/intake`, { waitUntil: "networkidle" });
   await page.waitForTimeout(1500);
-  check("?demo=1: Intake shows 6 waiting", (await waiting(page)) === 6);
+  check("?demo=1: Intake shows 4 waiting", (await waiting(page)) === 4);
 
-  // Loading again keeps the six (nothing was decided).
+  // Loading again keeps the four (nothing was decided).
   await page.getByRole("button", { name: "Load the demo desk" }).first().click();
-  await page.getByText(/6 proposals waiting/).first().waitFor({ timeout: 30_000 }).then(() => check("second load: still 6 waiting", true)).catch(() => check("second load: still 6 waiting", false));
+  await page.getByText(/4 proposals waiting/).first().waitFor({ timeout: 30_000 }).then(() => check("second load: still 4 waiting", true)).catch(() => check("second load: still 4 waiting", false));
 
-  // Reset demo empties the desk; a fresh load brings the six back.
+  // Reset demo empties the desk; a fresh load brings the four back.
   await page.getByRole("button", { name: "Reset demo" }).first().click();
-  await page.waitForTimeout(1500);
-  check("reset: Needs your yes is empty", (await waiting(page)) === 0);
-  await page.getByRole("button", { name: "Load the demo desk" }).first().click();
-  await page.getByText(/6 proposals waiting/).first().waitFor({ timeout: 30_000 }).catch(() => {});
+  // Reset demo reloads the light demo by itself (Mo, Dec 6), with Undo.
+  await page.getByText(/Demo reset/).first().waitFor({ timeout: 30_000 }).catch(() => {});
   await page.waitForTimeout(1000);
-  check("reset then load: 6 waiting again", (await waiting(page)) === 6);
+  check("reset: the light demo is back with 4 waiting", (await waiting(page)) === 4);
   await ctx.close();
 }
 await browser.close();
