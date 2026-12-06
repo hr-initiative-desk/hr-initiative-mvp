@@ -63,6 +63,7 @@ export const roomInvite = {
   sent: (names: string) => `Invite sent to ${names}.`,
   failed: "The invite did not go out. Try again.",
   sampleTag: "Sample",
+  sampleAlready: "Already invited. Pick someone else.",
   sampleAfterConsent: "They join once you are in the room. Pick how you want to join below.",
   sampleSent: (names: string) => `Sample invite sent to ${names}. On a real desk they get it in the app and in Sprig.`,
   sampleJoined: (name: string) => `${name} joined the room. Sample person.`,

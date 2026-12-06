@@ -33,7 +33,7 @@ export default function RoomInvite({ people, sample, onSend, after }: { people: 
     const names = people.filter((p) => picked.has(p.id)).map((p) => p.name).join(", ");
     const ok = await onSend(ids).catch(() => false);
     setBusy(false);
-    setSaid(ok ? { ok, text: `${sample ? t.sampleSent(names) : t.sent(names)}${after ? ` ${after}` : ""}` } : { ok, text: t.failed });
+    setSaid(ok ? { ok, text: sample ? t.sampleSent(names) : t.sent(names) } : { ok, text: sample ? t.sampleAlready : t.failed });
     if (ok) { setOpen(false); setPicked(new Set()); }
   }
 
@@ -60,7 +60,7 @@ export default function RoomInvite({ people, sample, onSend, after }: { people: 
           {!sample ? <p className="mt-2 text-xs text-muted">{t.emailOff}</p> : null}
         </div>
       ) : null}
-      {said ? <p role="status" className={`mt-2 text-sm ${said.ok ? "text-ok" : "text-porphyry"}`}>{said.text}</p> : null}
+      {said ? <p role="status" className={`mt-2 text-sm ${said.ok ? "text-ok" : "text-porphyry"}`}>{said.text}{said.ok && after ? ` ${after}` : ""}</p> : null}
     </div>
   );
 }

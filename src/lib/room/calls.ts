@@ -19,7 +19,7 @@ export function putCalls(next: RoomCall[], source: "server" | "sample") {
   const merged = [...next.filter((c) => !dismissed.has(c.id)), ...keep];
   const seen = new Set<string>();
   const out = merged.filter((c) => (seen.has(c.id) ? false : (seen.add(c.id), true))).sort((a, b) => b.at - a.at).slice(0, 5);
-  if (out.length === calls.length && out.every((c, i) => c === calls[i] || (c.id === calls[i].id && c.at === calls[i].at))) return;
+  if (out.length === calls.length && out.every((c, i) => c === calls[i] || (c.id === calls[i].id && c.at === calls[i].at && c.from === calls[i].from && c.startsAt === calls[i].startsAt))) return;
   calls = out;
   emit();
 }

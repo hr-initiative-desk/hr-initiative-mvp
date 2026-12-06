@@ -22,7 +22,7 @@ export const BEATS: Beat[] = [
   { ms: 5000, caption: w.captions[5], change: { a: { speaking: false }, b: { speaking: true }, line: { who: "b", text: w.lines[1] } } },
   { ms: 5500, caption: w.captions[6], change: { b: { speaking: false }, cards: [card(0, "waiting"), card(1, "waiting")] } },
   { ms: 5000, caption: w.captions[7], change: { cards: [card(0, "board"), card(1, "board")] } },
-  { ms: 6000, caption: w.captions[8], change: { a: { joined: false }, b: { joined: false, page: "work", boardNew: true }, people: [] } },
+  { ms: 6000, caption: w.captions[8], change: { a: { joined: false, page: "work", boardNew: true }, b: { joined: false, page: "work", boardNew: true }, people: [] } },
 ];
 
 const START: Scene = {

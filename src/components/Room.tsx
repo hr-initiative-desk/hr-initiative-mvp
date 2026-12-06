@@ -55,8 +55,12 @@ export default function Room({ liveReady, relay = null }: { liveReady: boolean; 
   const [samplePeers, setSamplePeers] = useState<Invitee[]>([]);
   // Sample invitees wait here until the person is inside the room (consent first), then join one by one.
   const sampleQueue = useRef<Invitee[]>([]);
+  // Refs, not render state, so two quick invites cannot both speak or both join the same person.
+  const sampleIds = useRef<Set<string>>(new Set());
+  const sampleSpoke = useRef(false);
+  const previewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sampleTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const clearSampleTimers = () => { sampleTimers.current.forEach(clearTimeout); sampleTimers.current = []; };
+  const clearSampleTimers = () => { sampleTimers.current.forEach(clearTimeout); if (previewTimer.current) clearTimeout(previewTimer.current); sampleTimers.current = []; };
   const invitees: Invitee[] = sample
     ? DEMO_PEOPLE.filter((p) => p.name !== desk.actor.name).map((p) => ({ id: `sample-${p.name}`, name: p.name }))
     : desk.members.filter((m) => m.userId !== desk.actor.id).map((m) => ({ id: m.userId, name: m.name }));
@@ -186,7 +190,7 @@ export default function Room({ liveReady, relay = null }: { liveReady: boolean; 
     roomRef.current = null; // first, so the disconnect this causes is not reported as a drop
     await room?.leave();
     mutedRef.current = false; setMuted(false);
-    clearSampleTimers(); sampleQueue.current = [];
+    clearSampleTimers(); sampleQueue.current = []; sampleIds.current = new Set(); sampleSpoke.current = false;
     setPeople([]); setPresence(""); setSamplePeers([]); setPhase("consent");
   }
 
@@ -238,10 +242,10 @@ export default function Room({ liveReady, relay = null }: { liveReady: boolean; 
 
   /** Demo invite: opens the notes room if needed, then the first invitee "joins" as a sample person and says one line. */
   async function sendSampleInvite(ids: string[]): Promise<boolean> {
-    const picked = invitees.filter((p) => ids.includes(p.id) && !samplePeers.some((x) => x.id === p.id));
-    if (!ids.length) return false;
-    const q = sampleQueue.current;
-    sampleQueue.current = [...q, ...picked.filter((p) => !q.some((x) => x.id === p.id))];
+    const picked = invitees.filter((p) => ids.includes(p.id) && !sampleIds.current.has(p.id));
+    if (!picked.length) return false;
+    picked.forEach((p) => sampleIds.current.add(p.id));
+    sampleQueue.current = [...sampleQueue.current, ...picked];
     if (phase === "in" || phase === "solo") flushSamples();
     return true;
   }
@@ -251,7 +255,8 @@ export default function Room({ liveReady, relay = null }: { liveReady: boolean; 
     const queue = sampleQueue.current;
     if (!queue.length) return;
     sampleQueue.current = [];
-    const speaker = samplePeers.length === 0 ? queue[0] : null;
+    const speaker = sampleSpoke.current ? null : queue[0];
+    sampleSpoke.current = true;
     queue.forEach((p, i) => {
       sampleTimers.current.push(setTimeout(() => {
         setSamplePeers((xs) => (xs.some((x) => x.id === p.id) ? xs : [...xs, p]));
@@ -262,7 +267,8 @@ export default function Room({ liveReady, relay = null }: { liveReady: boolean; 
   }
 
   function previewIncoming() {
-    sampleTimers.current.push(setTimeout(() => addSampleCall(ri.sampleIncomingFrom), 1200));
+    if (previewTimer.current) clearTimeout(previewTimer.current);
+    previewTimer.current = setTimeout(() => addSampleCall(ri.sampleIncomingFrom), 1200);
   }
 
   function sendToDesk() {
@@ -376,7 +382,7 @@ export default function Room({ liveReady, relay = null }: { liveReady: boolean; 
                     </li>
                   ))}
                 </ul>
-                <p className="mt-2 text-xs text-muted" aria-live="polite"><span key={presenceKey}>{presence}</span></p>
+                {phase === "solo" ? <p className="mt-2 text-xs text-muted" aria-live="polite"><span key={presenceKey}>{presence}</span></p> : null}
               </>
             ) : null}
             <form

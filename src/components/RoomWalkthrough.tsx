@@ -32,7 +32,7 @@ export default function RoomWalkthrough() {
 
   const beat = beatAt(Math.min(t, TOTAL - 1));
   const scene = sceneAt(beat);
-  const go = (i: number) => setT(startOf(Math.max(0, Math.min(BEATS.length - 1, i))));
+  const go = (i: number) => (setPlaying(false), setT(startOf(Math.max(0, Math.min(BEATS.length - 1, i)))));
   const done = t >= TOTAL;
 
   if (!open) {
@@ -76,11 +76,8 @@ export default function RoomWalkthrough() {
       </p>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        {done ? (
-          <Button variant="primary" icon={RotateCcw} onClick={() => { setT(0); setPlaying(true); }}>{w.restart}</Button>
-        ) : (
-          <Button variant="primary" icon={running ? Pause : Play} onClick={() => setPlaying(!running)} data-testid="walk-toggle">{running ? w.pause : w.resume}</Button>
-        )}
+        {/* One button that changes its words, so focus stays put when the walkthrough ends. */}
+        <Button variant="primary" icon={done ? RotateCcw : running ? Pause : Play} onClick={() => { if (done) { setT(0); setPlaying(true); } else setPlaying(!running); }} data-testid="walk-toggle">{done ? w.restart : running ? w.pause : w.resume}</Button>
         <Button variant="icon" icon={ChevronLeft} aria-label={w.prev} disabled={beat === 0} onClick={() => go(beat - 1)} />
         <Button variant="icon" icon={ChevronRight} aria-label={w.next} disabled={beat === BEATS.length - 1} onClick={() => go(beat + 1)} data-testid="walk-next" />
         {/* The bar is a picture of the time; the caption and the step count carry the same thing in words. */}
