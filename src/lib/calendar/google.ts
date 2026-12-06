@@ -177,7 +177,8 @@ export async function syncDueDates(cards: SyncCard[], origin: string): Promise<S
   return { ok: true, added, removed, failed };
 }
 
-export type NewEvent = { title: string; start: string; end?: string; description?: string; url?: string };
+/** uid: optional and stable per thing (a scheduled room); the same uid updates one event instead of adding another. */
+export type NewEvent = { title: string; start: string; end?: string; description?: string; url?: string; uid?: string };
 
 /** One timed event on the person's own calendar (the live room thread schedules rooms with this). Null when off or not connected. */
 export async function createCalendarEvent(e: NewEvent): Promise<{ id: string; htmlLink: string } | null> {
@@ -188,12 +189,19 @@ export async function createCalendarEvent(e: NewEvent): Promise<{ id: string; ht
   if (Number.isNaN(s.getTime())) return null;
   const en = e.end ? new Date(e.end) : new Date(s.getTime() + 30 * 60_000);
   const url = e.url && /^https:\/\//.test(e.url) ? e.url : undefined;
-  const res = await call(token, API, { method: "POST", body: JSON.stringify({
-    summary: e.title.slice(0, 200), description: [e.description, url].filter(Boolean).join("\n\n").slice(0, 2000),
+  const body = {
+    summary: e.title.slice(0, 200), description: [e.description, url && !(e.description ?? "").includes(url) ? url : ""].filter(Boolean).join("\n\n").slice(0, 2000),
     start: { dateTime: s.toISOString() }, end: { dateTime: (en > s ? en : new Date(s.getTime() + 30 * 60_000)).toISOString() },
     ...(url ? { source: { title: "HR Initiative Desk", url } } : {}),
     extendedProperties: { private: { [TAG]: "room" } }, status: "confirmed",
-  }) });
+  };
+  let res: Response;
+  if (e.uid) {
+    // Same uid, same event: update it (bringing back one the person deleted), or create it with that id the first time.
+    const id = await googleEventId(`room:${e.uid}`);
+    res = await call(token, `${API}/${id}`, { method: "PUT", body: JSON.stringify(body) });
+    if (res.status === 404) res = await call(token, API, { method: "POST", body: JSON.stringify({ ...body, id }) });
+  } else res = await call(token, API, { method: "POST", body: JSON.stringify(body) });
   if (!res.ok) return null;
   const j = (await res.json()) as { id: string; htmlLink: string };
   return { id: j.id, htmlLink: j.htmlLink };

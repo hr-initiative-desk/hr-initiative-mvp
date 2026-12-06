@@ -270,9 +270,9 @@ export default function Room({ liveReady, relay = null }: { liveReady: boolean; 
   }
 
   /** A real invite: the server checks each person is on the desk, then it shows in their app, Sprig pop-out and Sprig desktop app. */
-  async function sendInvite(ids: string[]): Promise<boolean | string> {
+  async function sendInvite(ids: string[], email: boolean): Promise<boolean | string> {
     if (!convexClient) return false;
-    try { await convexClient.mutation(makeFunctionReference<"mutation">("room:invite"), { to: ids }); return true; }
+    try { await convexClient.mutation(makeFunctionReference<"mutation">("room:invite"), { to: ids, email, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }); return true; }
     catch (e) { return JSON.stringify((e as { data?: unknown })?.data ?? "").includes("RateLimited") ? ri.tooMany : false; }
   }
 

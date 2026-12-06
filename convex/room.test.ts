@@ -172,3 +172,45 @@ describe("R4 and R5 reading and answering", () => {
     expect(await q(t, BEN, "room:mine")).toEqual([]);
   });
 });
+
+describe("R6 email", () => {
+  const BENV = { ...BEN, email: "ben@example.com", emailVerified: true };
+  const emails = (t: T) => t.run(async (ctx) => (await ctx.db.query("auditLog").collect()).filter((r) => r.action === "room.email"));
+
+  it("emails only people who signed in with a verified email, and only when asked", async () => {
+    const t = newT(); await desk(t);
+    await m(t, ANA, "room:invite", { to: ["ben"], email: true });
+    expect(await emails(t)).toHaveLength(0); // Ben never said hello: no address on file
+    const [first] = await q(t, BEN, "room:mine");
+    await m(t, BEN, "room:answer", { id: first.id });
+    await m(t, { ...BEN, email: "ben@example.com", emailVerified: false }, "room:hello");
+    expect(await t.run((ctx) => ctx.db.query("roomEmails").collect())).toEqual([]);
+    await m(t, BENV, "room:hello");
+    await m(t, ANA, "room:invite", { to: ["cy"], email: true });
+    await m(t, ANA, "room:invite", { to: ["ben"], startsAt: Date.now() + 3_600_000 });
+    expect(await emails(t)).toHaveLength(0); // Cy has no address; the second send did not ask for email
+    await m(t, ANA, "room:invite", { to: ["ben"], startsAt: Date.now() + 7_200_000, email: true });
+    const log = await emails(t);
+    expect(log.map((r) => [r.actor, r.ref])).toEqual([["ana", "queued"]]);
+  });
+
+  it("a resend refreshes without emailing again", async () => {
+    const t = newT(); await desk(t);
+    await m(t, BENV, "room:hello");
+    await m(t, ANA, "room:invite", { to: ["ben"], email: true });
+    await m(t, ANA, "room:invite", { to: ["ben"], email: true });
+    expect(await emails(t)).toHaveLength(1);
+  });
+
+  it("the link in the email turns it off, and only that", async () => {
+    const t = newT(); await desk(t);
+    await m(t, BENV, "room:hello");
+    const [row] = await t.run((ctx) => ctx.db.query("roomEmails").collect());
+    expect(await m(t, null, "room:unsubscribe", { token: "x" })).toEqual({ ok: false });
+    expect(await m(t, null, "room:unsubscribe", { token: row.token })).toEqual({ ok: true });
+    await m(t, BENV, "room:hello"); // same address: stays off
+    await m(t, ANA, "room:invite", { to: ["ben"], email: true });
+    expect(await emails(t)).toHaveLength(0);
+    expect(await q(t, BEN, "room:mine")).toHaveLength(1); // the in-app invite still arrives
+  });
+});
