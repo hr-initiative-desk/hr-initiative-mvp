@@ -16,7 +16,7 @@ export const MAX_GOALS = 200;
 export type Roles = { responsible: string | null; approve: string | null; consult: string[]; support: string[]; inform: string[] };
 /** Project names are free text (at most 80 characters). A reading with no project uses its meeting title. */
 export const MAX_PROJECT = 80;
-export type Meeting = { id: string; workspaceId: string; createdBy: UserId; title: string; notes: string; meetingDate: string | null; createdAt: string; project?: string | null; source?: "granola" | "tactiq" | null; sourceId?: string | null; /** Proposed by another app over MCP. */ fromApp?: boolean };
+export type Meeting = { id: string; workspaceId: string; createdBy: UserId; title: string; notes: string; meetingDate: string | null; createdAt: string; project?: string | null; source?: "granola" | "tactiq" | null; sourceId?: string | null; /** Proposed by another app over MCP. */ fromApp?: boolean; /** Loaded by the demo desk (key "hrid-demo-..."): its proposals wait for a person at every AI help level. */ demo?: boolean };
 export type StoredProposal = { id: string; meetingId: string; workspaceId: string; createdBy: UserId; status: "open" | "approved" | "rejected"; data: Proposal };
 export type Item = {
   id: string; workspaceId: string; createdBy: UserId; proposalId: string | null;
