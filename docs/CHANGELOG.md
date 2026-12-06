@@ -374,3 +374,10 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Profiles gain an optional `lead` mark (a "Team lead" checkbox on the profile dialog and a Lead chip on People). The proposal card shows the suggestion with Use buttons; nothing is assigned until a person approves.
 - Teams are not people elsewhere: follow-up drafts skip a card owned by a team, and "This is me" never offers a team name.
 - Not done: custom areas as teams, and a path for someone outside the desk to be named for a team.
+
+## Sprig voice: Jessica on Eleven v4 (2026-12-06)
+- Mo picked the voice from five samples (Sarah v4, Sarah v3, Jessica v4, Jessica v2, Jaclyn v4): Jessica (premade, playful and warm) on Eleven v4.
+- v4 reads tone cues. The server adds `[whispers]` to the fixed "Shh..." sealed copy and `[warmly]` to every other line, after the sensitivity net has passed it. Older models get the plain text (they would read brackets aloud).
+- v4 takes no speed setting and only stability steps 0, 0.5 or 1, so it gets 0.5 and the speed knob applies only to the older models.
+- Cost: same 1 credit per character as Multilingual v2 (measured); the cue adds about 10 characters per line.
+- `/api/speak` audio now carries `x-sprig-voice: <voice id>/<model>` so a live check can confirm the voice without listening.
