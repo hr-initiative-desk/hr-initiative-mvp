@@ -585,6 +585,10 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
 .sprig .sprig-mouth { opacity: 0; }
 .sprig[data-mood="talking"] .sprig-mouth { opacity: 1; }
 .sprig[data-mood="talking"] .sprig-smile { opacity: 0; }
+/* The laugh face (pop-out window): eyes and smile swap for closed-eye arcs and an open mouth. The swap itself is not motion. */
+.sprig .sprig-laugh-face { opacity: 0; }
+.sprig[data-laugh] .sprig-laugh-face { opacity: 1; }
+.sprig[data-laugh] .sprig-calm-face, .sprig[data-laugh] .sprig-smile { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .sprig-body { animation: sprig-pop .45s cubic-bezier(.2,.9,.3,1.3) 1; transform-origin: 50% 90%; }
   .sprig-bob { animation: sprig-bob 3.6s ease-in-out infinite; }
@@ -596,6 +600,14 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
   .sprig[data-mood="talking"] .sprig-leaf-r { animation-duration: 1.2s; }
   .sprig[data-still] .sprig-bob, .sprig[data-still] .sprig-leaf-l, .sprig[data-still] .sprig-leaf-r, .sprig[data-still] .sprig-eyes, .sprig[data-still] .sprig-badge { animation: none; }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .sprig[data-laugh] .sprig-bob { animation: sprig-laugh .9s ease-in-out 1; transform-box: view-box; transform-origin: 32px 58px; }
+}
+@keyframes sprig-laugh { 0% { transform: none; } 15% { transform: translateY(-4px) scale(1.04, .96); } 30% { transform: rotate(-4deg); } 45% { transform: rotate(4deg) translateY(-2px); } 60% { transform: rotate(-3deg); } 75% { transform: rotate(2deg); } 100% { transform: none; } }
+/* Pop-out window bubbles (src/components/desk/SprigPop.tsx): 12px cards with a tail toward Sprig, drawn as a rotated square so every side keeps the same 1px line. */
+.sprig-bubble::after { content: ""; position: absolute; right: 64px; bottom: -7px; width: 12px; height: 12px; background: var(--raised); border-right: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong); transform: rotate(45deg); }
+@media (prefers-reduced-motion: no-preference) { .sprig-bubble { animation: sprig-bubble-in .3s ease-out 1; transform-origin: 85% 100%; } }
+@keyframes sprig-bubble-in { from { transform: scale(.88); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes sprig-pop { 0% { transform: scale(.82) translateY(3px); } 70% { transform: scale(1.04); } 100% { transform: none; } }
 @keyframes sprig-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.2px); } }
 @keyframes sprig-sway-l { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-4deg); } }

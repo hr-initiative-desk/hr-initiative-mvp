@@ -1,4 +1,5 @@
-// Pop out Sprig: the small always-on-top window (Document Picture-in-Picture, Chrome and Edge 116+). Counts only, never a card title.
+// Pop out Sprig: the always-on-top window (Document Picture-in-Picture, Chrome and Edge 116+). Sprig himself is the interface:
+// a speech line above him and a menu bubble he opens. Counts only, never a card title.
 export const sprigPop = {
   open: "Pop out Sprig",
   close: "Close Sprig",
@@ -13,7 +14,12 @@ export const sprigPop = {
   chipQuiet: "Quiet mode, nudges paused",
   room: "Join the Live Room",
   roomHint: "Opens the room in your browser",
-  needsYes: "Open Needs your yes",
+  needsYes: "Needs your yes",
+  sayNeed: (n: number) => `${n} things need your yes.`,
+  saySome: "Something needs your yes.",
+  sprigButton: "Sprig. Press for the menu.",
+  menuLabel: "Sprig menu",
+  noteToggleHint: "Opens the note box",
   noteOpen: "Note to the desk",
   noteLabel: "Note to the desk",
   notePlaceholder: "Type or say what was agreed",

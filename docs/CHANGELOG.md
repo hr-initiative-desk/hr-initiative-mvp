@@ -380,3 +380,12 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Profiles gain an optional `lead` mark (a "Team lead" checkbox on the profile dialog and a Lead chip on People). The proposal card shows the suggestion with Use buttons; nothing is assigned until a person approves.
 - Teams are not people elsewhere: follow-up drafts skip a card owned by a team, and "This is me" never offers a team name.
 - Not done: custom areas as teams, and a path for someone outside the desk to be named for a team.
+
+## Pop out Sprig becomes the character (2026-12-06)
+- The pop-out window now looks and behaves like the installed Sprig (`desktop/sprig/index.html`): the window is paper, Sprig is large (150 px) at the bottom right and alive (bob, blink, leaf sway, paperclip swing), and he is the interface. Pressing him, or Enter or Space on him, makes him laugh for 0.9 seconds (closed-eye smile arcs and an open mouth) and opens or closes a menu bubble above him. Escape closes the menu.
+- A speech bubble (full-width card, 12px corners, a tail toward Sprig) says "N things need your yes." or "Something needs your yes.", and says nothing when nothing waits or Quiet mode is on. Counts only, never a title. A screen-reader status line still says the state in words.
+- The menu bubble holds Join the Live Room, Note to the desk (a button that opens the note box: type or Talk, Send as a proposal, same 60 second stop and Listening banner), Needs your yes with a count chip, Quiet mode (a switch with an On or Off text chip, `aria-checked`, remembered) and Close Sprig. The Listening banner now sits at the top of the window so it stays visible even if the menu is closed.
+- Window is 340 by 600. The menu scrolls inside its bubble if the window is made shorter.
+- Mo asked for a living character here, so the idle motion runs in this window. That bends the rule that motion only says what changed; it stays off under reduced motion, and the Tour and Sprig daily copies keep their `still` behaviour.
+- `Sprig` gets a `laugh` prop (the laugh face and its wobble live in `globals.css`, not a second SVG). New pure helper `speechLine` and constants in `src/lib/sprig/pop.ts` (8 tests). No new endpoint, no paid AI call, no Convex change, nothing under `supabase/`.
+- Check: `npm run e2e:sprig-pop [url] [shotDir]` is now 53 checks (large Sprig on paper, speech counts, laugh and calm, menu contents, switch, keyboard, Close Sprig, reduced motion).

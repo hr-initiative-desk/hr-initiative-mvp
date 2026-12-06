@@ -2,17 +2,18 @@
 
 // Pop out Sprig (spike build plan step 4): the Sprig helper in its own small window that stays on top of other apps while
 // the desk tab is open. It uses Document Picture-in-Picture (Chrome and Edge 116+), so the button is hidden where that API is missing.
-// The window shows counts only (never a card or proposal title), a link to the Live Room, a note box that goes to Intake as
+// The window is Sprig himself (like the installed app, desktop/sprig/index.html): a big living character on paper, a speech
+// line above him, and a menu bubble he opens when pressed. It shows counts only (never a card or proposal title), a link to the Live Room, a note box that goes to Intake as
 // proposals a person approves (the same readNotes path Intake uses), and a manual Quiet mode. Listening is push to talk:
 // it starts on a press of Talk and ends on Stop, after 60 seconds, or when the window closes.
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Bell, BellOff, CircleCheck, Inbox, Mic, PictureInPicture2, Radio, Send, Square, type LucideIcon } from "lucide-react";
+import { Bell, BellOff, Inbox, Mic, PenLine, PictureInPicture2, Radio, Send, Square, X, type LucideIcon } from "lucide-react";
 import { Sprig } from "@/components/desk/Sprig";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { canListen, useListen } from "@/components/desk/useVoice";
-import { Button, Chip, fieldClass, type ChipTone } from "@/ui/kit";
-import { LISTEN_MAX_MS, QUIET_KEY, popStatus, statusLabel, waitingCounts, type PopKind } from "@/lib/sprig/pop";
+import { Button, Chip, fieldClass } from "@/ui/kit";
+import { LAUGH_MS, LISTEN_MAX_MS, POP_SIZE, QUIET_KEY, SPRIG_PX, popStatus, speechLine, statusLabel, waitingCounts } from "@/lib/sprig/pop";
 import { sprigPop as t } from "@/ui/copy/sprigPop";
 
 type DocPip = { requestWindow(o?: { width?: number; height?: number }): Promise<Window> };
@@ -60,7 +61,7 @@ async function openPop() {
   if (!api || pip || opening) return;
   opening = true;
   try {
-    const w = await api.requestWindow({ width: 280, height: 400 });
+    const w = await api.requestWindow({ width: POP_SIZE.width, height: POP_SIZE.height });
     w.document.title = t.windowTitle;
     copyStyles(document, w.document);
     const stop = mirrorRoot(document.documentElement, w.document.documentElement);
@@ -102,19 +103,13 @@ export function SprigPopHost() {
 }
 
 /* ---------- What is inside ---------- */
-const TONE: Record<PopKind, { tone: ChipTone; icon: LucideIcon }> = {
-  clear: { tone: "laurel", icon: CircleCheck },
-  need: { tone: "seal", icon: Bell },
-  sealed: { tone: "seal", icon: Bell },
-  quiet: { tone: "warn", icon: BellOff },
-};
 const words = { clear: t.chipClear, quiet: t.chipQuiet, sealed: t.chipSealed, need: t.chipNeed, needOne: t.chipNeedOne };
-const row = "inline-flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-lg border border-line-strong bg-raised px-3 text-[0.9375rem] font-semibold text-ink no-underline transition-colors duration-150 hover:border-muted hover:bg-stone active:bg-stone-2";
+const item = "inline-flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-lg border border-line-strong bg-surface px-3 text-[0.9375rem] font-semibold text-ink no-underline transition-colors duration-150 hover:border-muted hover:bg-stone active:bg-stone-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laurel";
 
-function LinkRow({ href, icon: Icon, children }: { href: string; icon: LucideIcon; children: ReactNode }) {
+function LinkRow({ href, icon: Icon, testId, children }: { href: string; icon: LucideIcon; testId?: string; children: ReactNode }) {
   // Absolute, so it opens the desk even though this document is not the desk's own page.
   const abs = new URL(href, window.location.origin).href;
-  return <a href={abs} target="_blank" rel="noopener" className={row}><Icon size={18} aria-hidden />{children}</a>;
+  return <a href={abs} target="_blank" rel="noopener" data-testid={testId} className={item}><Icon size={18} aria-hidden />{children}</a>;
 }
 
 function PopContent() {
@@ -123,7 +118,21 @@ function PopContent() {
   const [quiet, setQuietState] = useState(() => { try { return localStorage.getItem(QUIET_KEY) === "1"; } catch { return false; } });
   const setQuiet = (q: boolean) => { setQuietState(q); try { localStorage.setItem(QUIET_KEY, q ? "1" : "0"); } catch { /* private mode: lasts for this window */ } };
   const status = popStatus(shared, sealed, quiet);
-  const { tone, icon } = TONE[status.kind];
+  const say = speechLine(status, { need: t.sayNeed, some: t.saySome });
+
+  // Sprig: pressing him (or Enter or Space on him) makes him laugh for 0.9 s and opens or closes the menu.
+  const [menu, setMenu] = useState(false);
+  const [laugh, setLaugh] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const laughTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (laughTimer.current) clearTimeout(laughTimer.current); }, []);
+  const poke = () => {
+    if (laughTimer.current) clearTimeout(laughTimer.current);
+    setLaugh(true);
+    laughTimer.current = setTimeout(() => setLaugh(false), LAUGH_MS);
+    setMenu((m) => !m);
+  };
+  const sprigRef = useRef<HTMLButtonElement>(null);
 
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -148,46 +157,81 @@ function PopContent() {
     if (ok) { setText(""); setMsg("sent"); } else setMsg("failed");
   };
 
+  const intakeHref = new URL("/intake", window.location.origin).href;
   return (
-    <div data-testid="sprig-pop" role="region" aria-label={t.windowLabel} className="grid min-h-dvh content-start gap-2.5 bg-surface p-3 text-ink-body">
-      <div className="flex items-center gap-3">
-        <Sprig size={56} still />
-        <div className="grid gap-1">
-          <b className="font-display text-base text-ink">Sprig</b>
-          <span role="status" aria-live="polite"><Chip tone={tone} icon={icon} className="border border-current"><span data-testid="sprig-pop-chip">{statusLabel(status, words)}</span></Chip></span>
+    <div
+      data-testid="sprig-pop" role="region" aria-label={t.windowLabel}
+      onKeyDown={(e) => { if (e.key === "Escape" && menu) { setMenu(false); sprigRef.current?.focus(); } }}
+      className="relative h-dvh min-h-[360px] overflow-hidden bg-surface text-ink-body"
+    >
+      {/* The state in words for a screen reader, whatever Sprig says out loud. */}
+      <p role="status" aria-live="polite" data-testid="sprig-pop-chip" className="sr-only">{statusLabel(status, words)}</p>
+
+      {/* Listening is shown whether or not the menu is open: Sprig never listens unseen. */}
+      {listen.listening ? (
+        <p role="alert" data-testid="sprig-pop-listening" className="absolute inset-x-3 top-3 z-20 inline-flex items-center gap-2 rounded-xl border border-porphyry-line bg-porphyry-soft px-3 py-2 text-sm font-semibold text-porphyry"><Mic size={16} aria-hidden />{t.listening}</p>
+      ) : null}
+
+      {/* Speech bubble: counts only. Hidden while the menu is open, and absent when quiet or when nothing waits. */}
+      {say && !menu ? (
+        <div data-testid="sprig-pop-say-bubble" className="sprig-bubble absolute inset-x-3 z-10 rounded-xl border border-line-strong bg-raised px-3.5 py-2.5 shadow-[0_6px_18px_rgba(22,24,44,.14)]" style={{ bottom: SPRIG_PX + 18 }}>
+          <span data-testid="sprig-pop-say" className="font-display text-base font-semibold text-porphyry">{say}</span>
         </div>
-      </div>
+      ) : null}
 
-      <LinkRow href="/room" icon={Radio}>{t.room}</LinkRow>
+      {/* Menu bubble. The wrapper keeps the tail; the inner box scrolls if the window is short. */}
+      {menu ? (
+        <div id="sp-menu" data-testid="sprig-pop-menu" role="region" aria-label={t.menuLabel} className="sprig-bubble absolute inset-x-3 z-10 rounded-xl border border-line-strong bg-raised shadow-[0_6px_18px_rgba(22,24,44,.14)]" style={{ bottom: SPRIG_PX + 18 }}>
+          <div className="grid gap-1.5 overflow-y-auto p-2" style={{ maxHeight: `calc(100dvh - ${SPRIG_PX + 18 + 12}px)` }}>
+            <LinkRow href="/room" icon={Radio} testId="sprig-pop-room">{t.room}</LinkRow>
 
-      <section aria-labelledby="sp-note" className="grid gap-2 rounded-xl border border-line bg-raised p-2.5">
-        <label id="sp-note" htmlFor="sp-text" className="text-sm font-semibold text-ink">{t.noteLabel}</label>
-        {listen.listening ? <p role="alert" data-testid="sprig-pop-listening" className="inline-flex items-center gap-2 rounded-lg border border-porphyry-line bg-porphyry-soft px-2.5 py-1.5 text-sm font-semibold text-porphyry"><Mic size={16} aria-hidden />{t.listening}</p> : null}
-        <textarea id="sp-text" value={text} onChange={(e) => { setText(e.target.value); setMsg(null); }} placeholder={t.notePlaceholder} maxLength={4000} rows={2} className={`${fieldClass} min-h-[56px] resize-y py-1.5`} />
-        {listen.listening && listen.heard ? <p className="text-sm text-muted"><span className="font-semibold">{t.heardLabel}: </span>{listen.heard}</p> : null}
-        <p className="text-xs text-muted">{t.noteRule}</p>
-        <div className="flex flex-wrap gap-2">
-          {canListen() ? (
-            <Button size="sm" data-testid="sprig-pop-talk" icon={listen.listening ? Square : Mic} onClick={listen.listening ? listen.stop : listen.start} className={listen.listening ? "border-porphyry! bg-porphyry-soft! text-porphyry!" : ""}>{listen.listening ? t.talkStop : t.talk}</Button>
-          ) : null}
-          <Button size="sm" variant="ghost" disabled={!text} onClick={() => { setText(""); setMsg(null); }}>{t.clear}</Button>
+            <button type="button" data-testid="sprig-pop-note-toggle" aria-expanded={noteOpen} aria-controls="sp-note" onClick={() => setNoteOpen((o) => !o)} title={t.noteToggleHint} className={item}>
+              <PenLine size={18} aria-hidden />{t.noteOpen}
+            </button>
+            {noteOpen ? (
+              <section id="sp-note" data-testid="sprig-pop-note" aria-label={t.noteLabel} className="grid gap-2 rounded-lg border border-line bg-surface p-2">
+                <label htmlFor="sp-text" className="sr-only">{t.noteLabel}</label>
+                <textarea id="sp-text" value={text} onChange={(e) => { setText(e.target.value); setMsg(null); }} placeholder={t.notePlaceholder} maxLength={4000} rows={2} className={`${fieldClass} min-h-[56px] resize-y py-1.5`} />
+                {listen.listening && listen.heard ? <p className="text-sm text-muted"><span className="font-semibold">{t.heardLabel}: </span>{listen.heard}</p> : null}
+                <p className="text-xs text-muted">{t.noteRule}</p>
+                <div className="flex flex-wrap gap-2">
+                  {canListen() ? (
+                    <Button size="sm" data-testid="sprig-pop-talk" icon={listen.listening ? Square : Mic} onClick={listen.listening ? listen.stop : listen.start} className={listen.listening ? "border-porphyry! bg-porphyry-soft! text-porphyry!" : ""}>{listen.listening ? t.talkStop : t.talk}</Button>
+                  ) : null}
+                  <Button size="sm" variant="ghost" disabled={!text} onClick={() => { setText(""); setMsg(null); }}>{t.clear}</Button>
+                </div>
+                <Button size="sm" variant="primary" data-testid="sprig-pop-send" icon={Send} disabled={sending} onClick={() => void send()} className="w-full">{sending ? t.sending : t.send}</Button>
+                <p role="status" aria-live="polite" data-testid="sprig-pop-msg" className="text-sm text-ink-body empty:hidden">
+                  {msg === "sent" ? <>{t.sent} <a href={intakeHref} target="_blank" rel="noopener" className="font-semibold text-laurel-ink underline underline-offset-2">{t.sentLink}</a></> : msg === "failed" ? t.notSent : msg === "empty" ? t.empty : listen.note ?? ""}
+                </p>
+              </section>
+            ) : null}
+
+            <LinkRow href="/intake" icon={Inbox} testId="sprig-pop-intake">
+              {t.needsYes}
+              {!quiet ? <Chip tone={shared > 0 ? "seal" : "neutral"} className="ml-auto border border-current"><span data-testid="sprig-pop-count">{shared}</span></Chip> : null}
+            </LinkRow>
+
+            <button type="button" role="switch" aria-checked={quiet} data-testid="sprig-pop-quiet" onClick={() => setQuiet(!quiet)} title={t.quietHint} className={item}>
+              {quiet ? <BellOff size={18} aria-hidden /> : <Bell size={18} aria-hidden />}
+              {t.quiet}
+              <span className={`ml-auto rounded-[2px] border px-1.5 text-xs leading-5 ${quiet ? "border-warn bg-warn-soft text-warn" : "border-line-strong text-muted"}`}>{quiet ? t.quietState.on : t.quietState.off}</span>
+            </button>
+
+            <button type="button" data-testid="sprig-pop-close" onClick={closePop} className={item}><X size={18} aria-hidden />{t.close}</button>
+          </div>
         </div>
-        <Button size="sm" variant="primary" data-testid="sprig-pop-send" icon={Send} disabled={sending} onClick={() => void send()} className="w-full">{sending ? t.sending : t.send}</Button>
-        <p role="status" aria-live="polite" data-testid="sprig-pop-msg" className="text-sm text-ink-body empty:hidden">
-          {msg === "sent" ? <>{t.sent} <a href={new URL("/intake", window.location.origin).href} target="_blank" rel="noopener" className="font-semibold text-laurel-ink underline underline-offset-2">{t.sentLink}</a></> : msg === "failed" ? t.notSent : msg === "empty" ? t.empty : listen.note ?? ""}
-        </p>
-      </section>
+      ) : null}
 
-      <a href={new URL("/intake", window.location.origin).href} target="_blank" rel="noopener" data-testid="sprig-pop-intake" className={row}>
-        <Inbox size={18} aria-hidden />{t.needsYes}
-        {!quiet && shared > 0 ? <Chip tone="seal" className="ml-auto border border-current"><span data-testid="sprig-pop-count">{shared}</span></Chip> : null}
-      </a>
-
-      <Button data-testid="sprig-pop-quiet" aria-pressed={quiet} icon={quiet ? BellOff : Bell} onClick={() => setQuiet(!quiet)} title={t.quietHint} className="w-full justify-start">
-        {t.quiet}
-        <span aria-hidden className={`ml-auto rounded-[2px] border px-1.5 text-xs leading-5 ${quiet ? "border-warn bg-warn-soft text-warn" : "border-line text-muted"}`}>{quiet ? t.quietState.on : t.quietState.off}</span>
-        <span className="sr-only">{quiet ? t.quietOn : t.quietOff}</span>
-      </Button>
+      {/* Sprig himself: the whole interface. Enter and Space work because he is a real button. */}
+      <button
+        ref={sprigRef} type="button" data-testid="sprig-pop-sprig" data-laugh={laugh ? "true" : "false"}
+        aria-label={t.sprigButton} aria-expanded={menu} aria-controls="sp-menu" onClick={poke}
+        className="absolute bottom-2 right-2 grid cursor-pointer place-items-center rounded-xl border-0 bg-transparent p-0 drop-shadow-[0_6px_8px_rgba(22,24,44,.22)] transition-colors duration-150 hover:bg-stone active:bg-stone-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laurel"
+        style={{ width: SPRIG_PX, height: SPRIG_PX }}
+      >
+        <Sprig size={SPRIG_PX} laugh={laugh} />
+      </button>
     </div>
   );
 }

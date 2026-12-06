@@ -1,9 +1,9 @@
-// Pop out Sprig, checked against a running site (default: live). Runs in Chromium, which has Document Picture-in-Picture.
+// Pop out Sprig (Sprig himself is the interface: big living character, speech bubble, menu bubble), checked against a running site (default: live). Runs in Chromium, which has Document Picture-in-Picture.
 // Proves: the header button shows where the API exists and is absent where it does not; the pop-out window shows a counts-only
-// status chip (never a proposal title); the Live Room and Intake links point at the right pages; Quiet mode flips the chip and
-// is remembered; push to talk shows its "Listening" banner only while listening and stops on Stop and after 60 seconds;
+// speech line and status (counts only, never a proposal title); pressing Sprig makes him laugh for 0.9 s and opens the menu; the
+// Live Room and Intake links point at the right pages; Quiet mode flips the status and is remembered; push to talk shows its "Listening" banner only while listening and stops on Stop and after 60 seconds;
 // a typed note sent from the window lands in Needs your yes as a proposal (the built-in reader, so no AI key is spent).
-// Chromium cannot screenshot the pop-out window itself, so shots clone its document into a 280 by 400 page.
+// Chromium cannot screenshot the pop-out window itself, so shots clone its document into a 340 by 600 page.
 // Usage: node scripts/e2e-sprig-pop.mjs [url] [shotDir]
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
@@ -34,6 +34,9 @@ const NO_PIP = () => { try { delete window.documentPictureInPicture; } catch { /
 /** Runs fn(pipWindow, arg) inside the main page, against the pop-out window. */
 const inPip = (page, fn, arg) => page.evaluate(([src, a]) => { const w = window.documentPictureInPicture.window; if (!w) return null; return new Function("w", "a", `return (${src})(w, a)`)(w, a); }, [fn.toString(), arg]);
 const pipText = (page) => inPip(page, (w) => w.document.body.innerText);
+const pipEl = (page, id) => inPip(page, (w, i) => !!w.document.querySelector(`[data-testid="${i}"]`), id);
+const openMenu = async (page) => { if (!(await pipEl(page, "sprig-pop-menu"))) await pipClick(page, '[data-testid="sprig-pop-sprig"]'); await until(page, (w) => !!w.document.querySelector('[data-testid="sprig-pop-menu"]')); };
+const openNote = async (page) => { await openMenu(page); if (!(await pipEl(page, "sprig-pop-note"))) await pipClick(page, '[data-testid="sprig-pop-note-toggle"]'); await until(page, (w) => !!w.document.querySelector("textarea")); };
 const pipClick = (page, sel, text) => inPip(page, (w, [s, t]) => { const el = [...w.document.querySelectorAll(s)].find((e) => !t || e.textContent.trim().startsWith(t)); if (!el) return false; el.click(); return true; }, [sel, text ?? null]);
 const pipType = (page, v) => inPip(page, (w, val) => { const ta = w.document.querySelector("textarea"); Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value").set.call(ta, val); ta.dispatchEvent(new w.Event("input", { bubbles: true })); return true; }, v);
 const until = async (page, fn, arg, ms = 8000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await inPip(page, fn, arg).catch(() => false)) return true; await page.waitForTimeout(100); } return false; };
@@ -51,11 +54,11 @@ async function demo(browser, { width = 1280, height = 800, dark = false, fake = 
 }
 const button = (page) => page.getByTestId("sprig-pop-button").locator("visible=true");
 
-/** Clones the pop-out document into a 280 by 400 page and screenshots it (Chromium cannot capture the real window). */
+/** Clones the pop-out document into a 340 by 600 page and screenshots it (Chromium cannot capture the real window). */
 async function shotPip(browser, page, name) {
   if (!SHOTS) return;
   const html = await inPip(page, (w) => "<!doctype html>" + w.document.documentElement.outerHTML);
-  const ctx = await browser.newContext({ viewport: { width: 280, height: 400 }, deviceScaleFactor: 2 });
+  const ctx = await browser.newContext({ viewport: { width: 340, height: 600 }, deviceScaleFactor: 2 });
   const p = await ctx.newPage();
   await p.route("**/__pip", (r) => r.fulfill({ contentType: "text/html", body: html.replace("<head>", `<head><base href="${BASE}/">`) }));
   await p.goto(`${BASE}/__pip`, { waitUntil: "networkidle" }).catch(() => {});
@@ -89,6 +92,21 @@ try {
     check("the button now says Close Sprig", (await btn.innerText()).trim() === "Close Sprig");
     await until(page, (w) => !!w.document.querySelector('[data-testid="sprig-pop"]'));
     const chip = (await inPip(page, (w) => w.document.querySelector('[data-testid="sprig-pop-chip"]')?.textContent ?? "")) ?? "";
+    const sayLine = (await inPip(page, (w) => w.document.querySelector('[data-testid="sprig-pop-say"]')?.textContent ?? "")) ?? "";
+    const sayFor = (n) => (n === 0 ? "" : n === 1 ? "Something needs your yes." : `${n} things need your yes.`);
+    check("Sprig is large and sits bottom right on paper", await inPip(page, (w) => { const b = w.document.querySelector('[data-testid="sprig-pop-sprig"]').getBoundingClientRect(); const bg = w.getComputedStyle(w.document.querySelector('[data-testid="sprig-pop"]')).backgroundColor; return b.width >= 140 && b.width <= 160 && w.innerWidth - b.right <= 16 && w.innerHeight - b.bottom <= 16 && bg !== "rgba(0, 0, 0, 0)"; }));
+    check("the speech bubble says N things need your yes (counts only) and matches the Intake badge", sayLine === sayFor(waitingBadge), `"${sayLine}" vs badge ${waitingBadge}`);
+    check("the speech bubble is a full-width 12px card with a tail", await inPip(page, (w) => { const b = w.document.querySelector('[data-testid="sprig-pop-say-bubble"]'); if (!b) return false; return b.offsetWidth >= w.innerWidth - 30 && w.getComputedStyle(b, "::after").content !== "none" && w.getComputedStyle(b).borderRadius === "12px"; }));
+    check("Sprig idles: bob, blink, leaf sway and paperclip swing are running", await inPip(page, (w) => ["sprig-bob", "sprig-eyes", "sprig-leaf-l", "sprig-badge"].every((c) => { const el = w.document.querySelector("." + c); return !!el && w.getComputedStyle(el).animationName !== "none"; })));
+    check("the menu is closed until Sprig is pressed", !(await pipEl(page, "sprig-pop-menu")) && (await inPip(page, (w) => w.document.querySelector('[data-testid="sprig-pop-sprig"]').getAttribute("aria-expanded"))) === "false");
+    await shotPip(browser, page, "idle-bubble-light");
+    await openMenu(page);
+    check("pressing Sprig opens the menu and makes him laugh (closed-eye arcs, open mouth)", await inPip(page, (w) => w.document.querySelector('[data-testid="sprig-pop-sprig"]').getAttribute("data-laugh") === "true" && w.getComputedStyle(w.document.querySelector(".sprig-laugh-face")).opacity === "1" && w.getComputedStyle(w.document.querySelector(".sprig-calm-face")).opacity === "0"));
+    await shotPip(browser, page, "laugh-menu-light");
+    await page.clock.fastForward(950);
+    check("the laugh lasts 0.9 s, then he calms", await until(page, (w) => w.document.querySelector('[data-testid="sprig-pop-sprig"]').getAttribute("data-laugh") === "false" && w.getComputedStyle(w.document.querySelector(".sprig-laugh-face")).opacity === "0"));
+    check("the speech bubble steps aside while the menu is open", !(await pipEl(page, "sprig-pop-say-bubble")));
+    await openNote(page);
     check("the chip reads All clear, N things need you or Something needs you", /^(All clear|\d+ things? needs? you|Something needs you)$/.test(chip), chip);
     check("the chip count matches the Intake badge", chip === (waitingBadge === 1 ? "1 thing needs you" : `${waitingBadge} things need you`), `${chip} vs badge ${waitingBadge}`);
     const text = await pipText(page);
@@ -96,20 +114,26 @@ try {
     check("no proposal or card title appears in the pop-out window", leaked.length === 0, leaked[0] ?? `${titles.length} titles checked`);
     check("the window carries the app's styles (the kit's rounded buttons)", await inPip(page, (w) => { const b = w.document.querySelector('[data-testid="sprig-pop-send"]'); return !!b && w.getComputedStyle(b).borderRadius === "8px" && w.getComputedStyle(b).minHeight !== "0px"; }));
     const links = await inPip(page, (w) => [...w.document.querySelectorAll("a")].map((a) => [a.textContent.trim().replace(/\s*\d+$/, ""), a.href, a.target, a.rel]));
-    const room = links.find((l) => l[0] === "Join the Live Room"), intake = links.find((l) => l[0] === "Open Needs your yes");
+    const room = links.find((l) => l[0] === "Join the Live Room"), intake = links.find((l) => l[0] === "Needs your yes");
     check("Join the Live Room links to /room in a new tab", !!room && new URL(room[1]).pathname === "/room" && room[2] === "_blank" && /noopener/.test(room[3]), room?.[1]);
-    check("Open Needs your yes links to /intake and shows the count", !!intake && new URL(intake[1]).pathname === "/intake" && (await pipText(page)).includes(`Open Needs your yes\n${waitingBadge}`), intake?.[1]);
-    await shotPip(browser, page, "need-light");
+    check("Needs your yes links to /intake and shows the count chip", !!intake && new URL(intake[1]).pathname === "/intake" && (await inPip(page, (w) => w.document.querySelector('[data-testid="sprig-pop-count"]').textContent)) === String(waitingBadge), intake?.[1]);
+    check("menu holds Live Room, Note to the desk, Needs your yes, Quiet mode (switch) and Close Sprig", await inPip(page, (w) => { const m = w.document.querySelector('[data-testid="sprig-pop-menu"]'); const t = m.innerText; return ["Join the Live Room", "Note to the desk", "Needs your yes", "Quiet mode", "Close Sprig"].every((x) => t.includes(x)) && m.querySelector('[data-testid="sprig-pop-quiet"]').getAttribute("role") === "switch"; }));
+    await shotPip(browser, page, "menu-note-light");
 
     // Quiet mode.
     await pipClick(page, '[data-testid="sprig-pop-quiet"]');
     await until(page, (w) => w.document.querySelector('[data-testid="sprig-pop-chip"]')?.textContent === "Quiet mode, nudges paused");
-    check("Quiet mode pauses the chip's nudge", (await pipText(page)).includes("Quiet mode, nudges paused") && !(await pipText(page)).includes(`${waitingBadge} things need you`));
-    check("Quiet mode is remembered", (await page.evaluate(() => localStorage.getItem("hrid-sprig-quiet"))) === "1");
-    check("Quiet mode shows as text, not colour alone", await inPip(page, (w) => w.document.querySelector('[data-testid="sprig-pop-quiet"]').getAttribute("aria-pressed") === "true" && /On/.test(w.document.querySelector('[data-testid="sprig-pop-quiet"]').innerText)));
+    check("Quiet mode pauses the nudge (status says so, no count chip)", (await inPip(page, (w) => w.document.querySelector('[data-testid="sprig-pop-chip"]').textContent)) === "Quiet mode, nudges paused" && !(await pipEl(page, "sprig-pop-count")));
+    await pipClick(page, '[data-testid="sprig-pop-sprig"]');
+    await until(page, (w) => !w.document.querySelector('[data-testid="sprig-pop-menu"]'));
+    check("while quiet, Sprig says nothing (no speech bubble)", !(await pipEl(page, "sprig-pop-say-bubble")));
     await shotPip(browser, page, "quiet-light");
+    await openMenu(page);
+    check("Quiet mode is remembered", (await page.evaluate(() => localStorage.getItem("hrid-sprig-quiet"))) === "1");
+    check("Quiet mode shows as text, not colour alone, and as aria-checked", await inPip(page, (w) => w.document.querySelector('[data-testid="sprig-pop-quiet"]').getAttribute("aria-checked") === "true" && /On/.test(w.document.querySelector('[data-testid="sprig-pop-quiet"]').innerText)));
     await pipClick(page, '[data-testid="sprig-pop-quiet"]');
-    check("turning Quiet mode off brings the count back", await until(page, (w, n) => w.document.querySelector('[data-testid="sprig-pop-chip"]')?.textContent === (n === 1 ? "1 thing needs you" : `${n} things need you`), waitingBadge));
+    check("turning Quiet mode off brings the count back", await until(page, (w, n) => w.document.querySelector('[data-testid="sprig-pop-chip"]')?.textContent === (n === 1 ? "1 thing needs you" : `${n} things need you`) && w.document.querySelector('[data-testid="sprig-pop-count"]')?.textContent === String(n), waitingBadge));
+    await openNote(page);
 
     // Push to talk.
     check("Talk shows where speech recognition exists", await inPip(page, (w) => !!w.document.querySelector('[data-testid="sprig-pop-talk"]')));
@@ -117,6 +141,9 @@ try {
     await pipClick(page, '[data-testid="sprig-pop-talk"]');
     check("pressing Talk shows the Listening banner and starts one recogniser", await until(page, (w) => !!w.document.querySelector('[data-testid="sprig-pop-listening"]')) && (await page.evaluate(() => window.__starts)) === 1 && (await pipText(page)).includes("Listening. Only while this is lit."));
     await shotPip(browser, page, "listening-light");
+    await pipClick(page, '[data-testid="sprig-pop-sprig"]');
+    check("the Listening banner stays visible even with the menu closed", await until(page, (w) => !w.document.querySelector('[data-testid="sprig-pop-menu"]') && !!w.document.querySelector('[data-testid="sprig-pop-listening"]')));
+    await openNote(page);
     await pipClick(page, '[data-testid="sprig-pop-talk"]');
     check("pressing Stop ends listening and puts what was heard in the note", await until(page, (w) => !w.document.querySelector('[data-testid="sprig-pop-listening"]') && w.document.querySelector("textarea").value === "Order the badges by Monday"));
     await inPip(page, (w) => { [...w.document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Clear")?.click(); });
@@ -127,6 +154,7 @@ try {
     await inPip(page, (w) => { [...w.document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Clear")?.click(); });
 
     // Send a typed note as a proposal.
+    await openNote(page);
     await pipClick(page, '[data-testid="sprig-pop-send"]');
     check("sending an empty note says to write one first", await until(page, (w) => w.document.querySelector('[data-testid="sprig-pop-msg"]').textContent.startsWith("Write or say a note first")));
     await pipType(page, "Dana will update the onboarding checklist by Friday.");
@@ -157,8 +185,34 @@ try {
     await page.evaluate(() => { delete window.SpeechRecognition; delete window.webkitSpeechRecognition; });
     await button(page).click();
     await until(page, (w) => !!w.document.querySelector('[data-testid="sprig-pop"]'));
+    await openNote(page);
     check("without speech recognition the Talk button is hidden and the note box stays", await inPip(page, (w) => !w.document.querySelector('[data-testid="sprig-pop-talk"]') && !!w.document.querySelector("textarea")));
     await ctx.close();
+  }
+
+  // 2b. Keyboard, Close Sprig item, and reduced motion.
+  {
+    const { ctx, page } = await demo(browser);
+    await button(page).click();
+    await until(page, (w) => !!w.document.querySelector('[data-testid="sprig-pop-sprig"]'));
+    await inPip(page, (w) => w.document.querySelector('[data-testid="sprig-pop-sprig"]').focus());
+    await inPip(page, (w) => { const b = w.document.querySelector('[data-testid="sprig-pop-sprig"]'); b.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true })); return true; });
+    check("Sprig is a real button: focusable, labelled, aria-expanded", await inPip(page, (w) => { const b = w.document.querySelector('[data-testid="sprig-pop-sprig"]'); return b.tagName === "BUTTON" && !!b.getAttribute("aria-label") && b.hasAttribute("aria-expanded"); }));
+    await openMenu(page);
+    await inPip(page, (w) => { const el = w.document.querySelector('[data-testid="sprig-pop"]'); el.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return true; });
+    check("Escape closes the menu", await until(page, (w) => !w.document.querySelector('[data-testid="sprig-pop-menu"]')));
+    await openMenu(page);
+    await pipClick(page, '[data-testid="sprig-pop-close"]');
+    check("the Close Sprig item closes the window", await page.waitForFunction(() => !window.documentPictureInPicture.window, null, { timeout: 5000 }).then(() => true, () => false));
+    await ctx.close();
+    const rm = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" });
+    const rp = await rm.newPage();
+    await rp.goto(`${BASE}/?demo=1`, { waitUntil: "networkidle" });
+    await rp.getByRole("link", { name: /^Intake/ }).locator("visible=true").first().waitFor({ timeout: 20_000 });
+    await button(rp).click();
+    await until(rp, (w) => !!w.document.querySelector('[data-testid="sprig-pop-sprig"]'));
+    check("under reduced motion the idle motion is off", await inPip(rp, (w) => ["sprig-bob", "sprig-eyes", "sprig-leaf-l", "sprig-badge"].every((c) => w.getComputedStyle(w.document.querySelector("." + c)).animationName === "none")));
+    await rm.close();
   }
 
   // 3. Dark mode, and the button at phone and 27 inch widths.
@@ -171,9 +225,13 @@ try {
       if (width === 390) {
         await btn.click();
         await until(page, (w) => !!w.document.querySelector('[data-testid="sprig-pop"]'));
+        await openMenu(page);
         check(`${width} px ${dark ? "dark" : "light"}: it opens from the phone header`, (await pipText(page)).includes("Join the Live Room"));
         check(`${width} px ${dark ? "dark" : "light"}: the window follows the app's light or dark mode`, (await inPip(page, (w) => w.document.documentElement.getAttribute("data-mode"))) === (dark ? "dark" : null));
-        await shotPip(browser, page, `need-${dark ? "dark" : "light"}-from-390`);
+        await shotPip(browser, page, `menu-${dark ? "dark" : "light"}-from-390`);
+        await pipClick(page, '[data-testid="sprig-pop-sprig"]');
+        await until(page, (w) => !w.document.querySelector('[data-testid="sprig-pop-menu"]'));
+        await shotPip(browser, page, `idle-${dark ? "dark" : "light"}-from-390`);
       }
       await ctx.close();
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { popStatus, statusLabel, waitingCounts, type PopWords } from "./pop";
+import { popStatus, speechLine, statusLabel, waitingCounts, type PopWords } from "./pop";
 import { sprigPop as t } from "@/ui/copy/sprigPop";
 import type { StoredProposal } from "@/lib/data/types";
 
@@ -29,6 +29,15 @@ describe("Sprig pop-out status", () => {
     const ps = [prop("standard", "Fire the vendor"), prop("sealed", "Jo performance plan")];
     const { shared, sealed } = waitingCounts(ps);
     for (const q of [true, false]) expect(label(shared, sealed, q)).not.toMatch(/Fire|Jo|vendor|plan/);
+  });
+  it("speaks a count, a generic line for sealed, and nothing when quiet or clear", () => {
+    const say = { need: t.sayNeed, some: t.saySome };
+    const line = (shared: number, sealed: number, quiet: boolean) => speechLine(popStatus(shared, sealed, quiet), say);
+    expect(line(3, 0, false)).toBe("3 things need your yes.");
+    expect(line(1, 0, false)).toBe("Something needs your yes.");
+    expect(line(0, 2, false)).toBe("Something needs your yes.");
+    expect(line(0, 0, false)).toBeNull();
+    expect(line(4, 1, true)).toBeNull();
   });
   it("has no em or en dashes in its copy", () => {
     expect(JSON.stringify(t, (_k, v) => (typeof v === "function" ? v(2) : v))).not.toMatch(new RegExp("[" + String.fromCharCode(0x2013, 0x2014) + "]"));

@@ -28,6 +28,19 @@ export function statusLabel(s: PopStatus, w: PopWords): string {
   return w.clear;
 }
 
+/** What Sprig says out loud in his speech bubble: nothing when quiet or when nothing waits. Counts only, never a title. */
+export function speechLine(s: PopStatus, say: { need: (n: number) => string; some: string }): string | null {
+  if (s.kind === "need") return s.count === 1 ? say.some : say.need(s.count);
+  if (s.kind === "sealed") return say.some;
+  return null;
+}
+
+/** The laugh lasts this long. */
+export const LAUGH_MS = 900;
+/** The pop-out window's size, in CSS pixels. */
+export const POP_SIZE = { width: 340, height: 600 } as const;
+export const SPRIG_PX = 150;
+
 /** Push to talk stops by itself after this long. */
 export const LISTEN_MAX_MS = 60_000;
 export const QUIET_KEY = "hrid-sprig-quiet";
