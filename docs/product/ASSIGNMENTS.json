@@ -911,6 +911,18 @@
       "prs": [
         196
       ]
+    },
+    {
+      "n": 79,
+      "id": "sprig-at-work",
+      "title": "Sprig at work: Today stops act by AI help level; quick or full tour (PR 200)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        200
+      ]
     }
   ]
 }
