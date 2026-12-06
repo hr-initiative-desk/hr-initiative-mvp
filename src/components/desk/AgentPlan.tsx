@@ -78,8 +78,11 @@ export default function AgentPlan({ run }: { run: Run }) {
   };
   // Line up: apply the waiting moves and links once, when the run arrives and the person's level is known.
   useEffect(() => {
-    if (autoStarted.current || !loaded || gate(level, band(ACTIONS.agentStep)) !== "auto" || !waiting.length) return;
+    // Decided once, at the first render with the person's level: a plan shown at Suggest or Fill in never applies later
+    // because the dial moved, and nothing the person already approved by hand is redone.
+    if (autoStarted.current || !loaded) return;
     autoStarted.current = true;
+    if (gate(level, band(ACTIONS.agentStep)) !== "auto" || !waiting.length) return;
     queueMicrotask(() => { setAuto(true); void approveAll(); });
   });
   const undoAll = async () => {

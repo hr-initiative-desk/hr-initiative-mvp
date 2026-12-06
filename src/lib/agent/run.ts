@@ -42,6 +42,7 @@ async function claudeLoop(goal: string, board: AgentCard[], today: string, steps
   const client = new Anthropic();
   const tools = TOOLS.map((t) => ({ name: t.name, description: t.description, input_schema: jsonSchema(t.schema) as Anthropic.Tool.InputSchema }));
   const messages: Anthropic.MessageParam[] = [{ role: "user", content: `Goal: ${goal}\nThe board has ${board.length} cards.` }];
+  let nudged = false;
   for (let turn = 0; turn < MAX_TURNS && Date.now() < deadline; turn++) {
     // Claude Sonnet 5.5 rejects a forced tool_choice ("any" or one named tool) with a 400, so every turn is "auto" and the
     // prompt steers: on the last turn a system message (after the tool results, as the API requires) says to call finish.
@@ -53,7 +54,9 @@ async function claudeLoop(goal: string, board: AgentCard[], today: string, steps
     const uses = res.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
     if (!uses.length) {
       // Text with no tool call: ask once more for a tool, keeping the history append-only (thinking blocks stay as sent).
-      if (last) return null;
+      // A second miss, an empty turn (it cannot be replayed) or the last turn hands over to the built-in planner.
+      if (last || nudged || !res.content.length) return null;
+      nudged = true;
       messages.push({ role: "assistant", content: res.content });
       messages.push({ role: "user", content: "Use the tools to look at the board, then call finish. Reply only with tool calls." });
       continue;
