@@ -330,3 +330,10 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 ## Sprig sounds like a person (2026-12-06)
 - Mo: the voice was too fast and the script too dry. Voice settings: speed 0.92 to 0.86, stability 0.6 to 0.42, style 0 to 0.3 (same model, same credits per character). Browser fallback rate 0.88. A longer beat between lines in the Tour (2.2 s) and Sprig daily (2.2 s).
 - Every Tour and Sprig daily line rewritten: contractions, short sentences, warmth, small wins ("Nice!", "Ta-da!"). Sealed topics get a hushed "Shh..." that is fixed copy and never says a sealed card's words. Lines run about a third longer, so voice credits per tour rise about the same.
+
+## Approval heat map and AI help levels (2026-12-06)
+- Mo's call (D-006): what waits for a person is decided by risk, not a blanket rule. New `src/lib/agentic/risk.ts` scores each action on reach, reversibility and sensitivity (plus unsure) into five bands, and maps each AI help level to what runs by itself.
+- Line up now puts complete standard cards (owner and date stated by the notes or filled by the desk, nothing flagged or ambiguous, not from another app) on the board by itself after an 8 second hold with a Stop button, then says how many. Stopped cards stay Ready for one press. Sealed, one-person, flagged and other-app cards wait for a person at every level.
+- Line up shows in danger red with "AI can make mistakes" beside the dial (Mo, Dec 6); the long form says to understand the risk. A link to guidelines comes later.
+- Meetings proposed over MCP carry `fromApp`, so another app's proposals never land by themselves.
+- Dial hints, the dial's rule, the welcome page and the privacy page say the new policy. Docs: `docs/product/approval-heat-map.md`, CLAUDE.md law, product brief v2.9, handoff red lines.
