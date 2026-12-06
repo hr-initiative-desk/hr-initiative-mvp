@@ -26,7 +26,7 @@ import { cleanProfile, cleanProfiles, upsertProfile as upsertInto } from "../src
 import { claimInto, cleanDisplayName, nameTaken, normName } from "../src/lib/people/mine";
 import { MAX_PROJECT } from "../src/lib/data/types";
 import { applyInvite, inviteForEmail, nameFromInvite } from "./team";
-import { canRead, fail, isMember, load, loadMaybe, memberWorkspace, readableItem, who, whoMaybe } from "./lib/access";
+import { canRead, deskMemberRows, fail, isMember, load, loadMaybe, memberRow, memberWorkspace, readableItem, who, whoMaybe } from "./lib/access";
 
 const status = v.union(v.literal("open"), v.literal("in_progress"), v.literal("done"));
 const proposalStatus = v.union(v.literal("open"), v.literal("approved"), v.literal("rejected"));
@@ -161,8 +161,13 @@ export const addMember = mutation({
     const me = await who(ctx);
     const ws = await loadMaybe(ctx, "workspaces", workspaceId);
     // Owner power comes from the members role (admin:setRole), not from who opened the desk.
-    const mine = ws ? await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", ws._id).eq("userId", me)).first() : null;
+    const mine = ws ? await memberRow(ctx, me, ws._id) : null;
     if (!ws || mine?.role !== "owner" || tooLong(userId, MAX.userId)) return fail("AccessDenied");
+    // F1 AC7: a company desk only takes people who are already in that company.
+    if (ws.accountId !== undefined) {
+      const inCompany = await ctx.db.query("accountMembers").withIndex("by_account_user", (q) => q.eq("accountId", ws.accountId!).eq("userId", userId)).first();
+      if (!inCompany) return fail("AccessDenied");
+    }
     if (!(await isMember(ctx, userId, ws._id))) await ctx.db.insert("members", { workspaceId: ws._id, userId, role: "member" });
     return null;
   },
@@ -174,7 +179,7 @@ export const listMembers = query({
     const me = await whoMaybe(ctx);
     const ws = me ? await loadMaybe(ctx, "workspaces", workspaceId) : null;
     if (!me || !ws || !(await isMember(ctx, me, ws._id))) return [];
-    const rows = await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", ws._id)).collect();
+    const rows = await deskMemberRows(ctx, ws._id);
     return Promise.all(rows.map(async (m) => {
       const u = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", m.userId)).first();
       return { userId: m.userId, name: u?.name ?? m.userId };
@@ -376,7 +381,7 @@ export const setWaitsOn = mutation({
 });
 // R18 Areas: see src/lib/data/repo.ts.
 async function roleIn(ctx: MutationCtx, me: string, wsId: Id<"workspaces">) {
-  return (await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", wsId).eq("userId", me)).first())?.role ?? null;
+  return (await memberRow(ctx, me, wsId))?.role ?? null;
 }
 
 export const myRole = query({
@@ -385,7 +390,7 @@ export const myRole = query({
     const me = await whoMaybe(ctx);
     const ws = me ? await loadMaybe(ctx, "workspaces", workspaceId) : null;
     if (!me || !ws) return null;
-    return (await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", ws._id).eq("userId", me)).first())?.role ?? null;
+    return (await memberRow(ctx, me, ws._id))?.role ?? null;
   },
 });
 export const setArea = mutation({
@@ -629,7 +634,7 @@ export const setMyName = mutation({
     const previousChosen = u?.chosen === true;
     if (previous !== null && previous === clean) return { name: clean, previous, previousChosen, linked: null };
     const others: string[] = [];
-    for (const m of await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", ws._id)).collect()) {
+    for (const m of await deskMemberRows(ctx, ws._id)) {
       if (m.userId === me) continue;
       const o = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", m.userId)).first();
       if (o) others.push(o.name);
@@ -664,7 +669,7 @@ export const undoMyName = mutation({
     const back = previous === me ? me : cleanDisplayName(previous);
     if (!back) return fail("AccessDenied");
     const others: string[] = [];
-    for (const m of await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", ws._id)).collect()) {
+    for (const m of await deskMemberRows(ctx, ws._id)) {
       if (m.userId === me) continue;
       const o = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", m.userId)).first();
       if (o) others.push(o.name);
@@ -845,7 +850,7 @@ export const meetingStats = query({
   handler: async (ctx, { workspaceId }) => {
     const me = await who(ctx);
     const ws = await memberWorkspace(ctx, me, workspaceId);
-    const role = (await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", ws._id).eq("userId", me)).first())?.role;
+    const role = (await memberRow(ctx, me, ws._id))?.role;
     if (role !== "owner") return fail("AccessDenied");
     const meetings = await ctx.db.query("meetings").withIndex("by_ws_creator", (q) => q.eq("workspaceId", ws._id)).collect();
     const out: { at: string; firstApprovedAt: string | null }[] = [];

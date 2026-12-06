@@ -26,7 +26,7 @@
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { fail, isMember, loadMaybe, who, whoMaybe } from "./lib/access";
+import { deskMemberRows, fail, isMember, loadMaybe, who, whoMaybe } from "./lib/access";
 import { serverNet } from "./desk";
 import { projectName } from "../src/lib/data/projects";
 import { postPass } from "../src/lib/extraction/postpass";
@@ -185,7 +185,7 @@ export const begin = mutation({
     const linked = (ws.profiles ?? []).find((p) => p.userId === t.userId)?.name;
     const base = { ok: true as const, callId: callId as string, me: linked ?? person?.name ?? null, desk: ws.name, scope: t.scope };
     if (name === "propose_items") {
-      const people = await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", ws._id)).collect();
+      const people = await deskMemberRows(ctx, ws._id);
       const names: string[] = [];
       for (const m of people.slice(0, 200)) { const u = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", m.userId)).first(); if (u) names.push(u.name); }
       // A repeat (same clientKey) skips the paid reading: propose returns what the first call stored.
@@ -213,7 +213,7 @@ async function runPostPass(ctx: QueryCtx, wsId: Id<"workspaces">, a: PostIn) {
     items.push(ItemSchema.parse(item));
   }
   const people: string[] = [];
-  for (const m of await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", wsId)).take(200)) {
+  for (const m of await deskMemberRows(ctx, wsId, 200)) {
     const u = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", m.userId)).first();
     if (u) people.push(u.name);
   }

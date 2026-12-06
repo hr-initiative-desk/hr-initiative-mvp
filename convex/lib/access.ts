@@ -33,9 +33,40 @@ export async function loadMaybe<T extends TableNames>(ctx: QueryCtx, table: T, r
   return (await ctx.db.get(id)) as Doc<T> | null;
 }
 
-export async function isMember(ctx: QueryCtx, userId: string, workspaceId: Id<"workspaces">): Promise<boolean> {
+/** F1 AC5: on a desk that belongs to a company account, a members row counts only while the user is also in that account. */
+async function inAccountOf(ctx: QueryCtx, userId: string, workspaceId: Id<"workspaces">): Promise<boolean> {
+  const ws = await ctx.db.get(workspaceId);
+  if (!ws) return false;
+  if (ws.accountId === undefined) return true;
+  const am = await ctx.db.query("accountMembers").withIndex("by_account_user", (q) => q.eq("accountId", ws.accountId!).eq("userId", userId)).first();
+  return am !== null;
+}
+
+/** The caller's members row for a desk, or null. Every role check goes through here so the company rule (AC5) cannot be skipped. */
+export async function memberRow(ctx: QueryCtx, userId: string, workspaceId: Id<"workspaces">): Promise<Doc<"members"> | null> {
   const m = await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", workspaceId).eq("userId", userId)).first();
-  return m !== null;
+  if (!m || !(await inAccountOf(ctx, userId, workspaceId))) return null;
+  return m;
+}
+
+export async function isMember(ctx: QueryCtx, userId: string, workspaceId: Id<"workspaces">): Promise<boolean> {
+  return (await memberRow(ctx, userId, workspaceId)) !== null;
+}
+
+/** Every members row of a desk that counts (AC5): on a company desk, only people who are also in the company. */
+export async function deskMemberRows(ctx: QueryCtx, workspaceId: Id<"workspaces">, limit?: number): Promise<Doc<"members">[]> {
+  const q = ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", workspaceId));
+  const rows = limit === undefined ? await q.collect() : await q.take(limit);
+  const ws = await ctx.db.get(workspaceId);
+  if (!ws) return [];
+  const accountId = ws.accountId;
+  if (accountId === undefined) return rows;
+  const out: Doc<"members">[] = [];
+  for (const m of rows) {
+    const am = await ctx.db.query("accountMembers").withIndex("by_account_user", (q) => q.eq("accountId", accountId).eq("userId", m.userId)).first();
+    if (am) out.push(m);
+  }
+  return out;
 }
 
 /** The workspace, if the caller is a member. Unknown workspace or non-member: AccessDenied (R1). */

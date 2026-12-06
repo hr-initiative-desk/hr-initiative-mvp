@@ -3,9 +3,17 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 export default defineSchema({
+  // F1 company accounts (convex/accounts.ts). A company sits above desks; region is set once at creation (us or eu).
+  accounts: defineTable({ name: v.string(), ownerId: v.string(), region: v.union(v.literal("us"), v.literal("eu")), createdAt: v.string() }).index("by_owner", ["ownerId"]),
+  // Who belongs to a company. Role only: never an email, a score or a note.
+  accountMembers: defineTable({ accountId: v.id("accounts"), userId: v.string(), role: v.union(v.literal("owner"), v.literal("admin"), v.literal("member")) })
+    .index("by_account_user", ["accountId", "userId"])
+    .index("by_user", ["userId"]),
   // `chosen`: the person set this name themself in Settings (desk:setMyName), so a later sign-in never puts the provider's name back.
   users: defineTable({ subject: v.string(), name: v.string(), chosen: v.optional(v.boolean()) }).index("by_subject", ["subject"]),
   workspaces: defineTable({ name: v.string(), ownerId: v.string(), demo: v.optional(v.boolean()), archivedAt: v.optional(v.string()), replacedBy: v.optional(v.id("workspaces")), generation: v.optional(v.number()), areas: v.optional(v.array(v.string())),
+    // F1: the company this desk belongs to. Absent on the demo desk and on desks made before accounts.
+    accountId: v.optional(v.id("accounts")),
     // R19 profiles: a role description per name (title, owned areas, start date). Never a score or a note.
     profiles: v.optional(v.array(v.object({ name: v.string(), title: v.union(v.string(), v.null()), areas: v.array(v.string()), startDate: v.union(v.string(), v.null()), userId: v.optional(v.union(v.string(), v.null())), lead: v.optional(v.boolean()) }))),
     // R22 goal dates: one critical date per named project, set by an owner. About a project, never a person.
@@ -13,7 +21,7 @@ export default defineSchema({
     // The company the desk works for (Mo, Dec 6), printed on every document. Set by an owner.
     company: v.optional(v.string()),
     // R27 project basics: status, a short note and a lead per named project, set by an owner. About a project, never a score of a person.
-    projectInfo: v.optional(v.array(v.object({ project: v.string(), status: v.union(v.literal("not_started"), v.literal("active"), v.literal("at_risk"), v.literal("on_hold"), v.literal("done")), note: v.union(v.string(), v.null()), lead: v.union(v.string(), v.null()) }))) }).index("by_demo", ["demo"]),
+    projectInfo: v.optional(v.array(v.object({ project: v.string(), status: v.union(v.literal("not_started"), v.literal("active"), v.literal("at_risk"), v.literal("on_hold"), v.literal("done")), note: v.union(v.string(), v.null()), lead: v.union(v.string(), v.null()) }))) }).index("by_demo", ["demo"]).index("by_account", ["accountId"]),
   members: defineTable({ workspaceId: v.id("workspaces"), userId: v.string(), role: v.union(v.literal("owner"), v.literal("member")) })
     .index("by_ws_user", ["workspaceId", "userId"])
     .index("by_user", ["userId"]),
