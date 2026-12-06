@@ -50,7 +50,7 @@ It is **not** for scoring or evaluating employees. Ever.
 
 1. **No judging people.** The AI never scores, ranks or recommends action on an individual employee. The data model has no field to hold one.
 2. **Sealed stays sealed.** Sealed items are visible only to their creator and the people they invite. AI summaries never read them.
-3. **Humans approve.** Nothing reaches the board, and nothing is sent anywhere, without a person saying yes.
+3. **Approval by risk.** The AI help level and the approval heat map decide what runs by itself (D-006, `docs/product/approval-heat-map.md`). At Line up, routine low and medium risk cards land after an 8 second hold with Stop. Sealed, one person, flagged and outbound work always waits for a person, and nothing is sent anywhere without a yes.
 4. **Fictional data only.** Every name in this repo and the demo is made up.
 
 ## Try it in 3 minutes

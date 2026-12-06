@@ -31,7 +31,7 @@ Mohales (Mo) owns the repo and decides. Submission: Sunday Dec 6, 9:30 AM ET. Li
 - Checks: `e2e:tour`, `e2e:guide`, `a11y:live`.
 
 ## Voice
-- `POST /api/speak` uses ElevenLabs, voice Sarah (`EXAVITQu4vr4xnSDxMaL`), model `eleven_multilingual_v2` (Mo's pick), speed 0.92, stability 0.6, style 0. Browser speech is the fallback. Spoken text passes `speakable()` in `src/lib/voice/script.ts` on the client and the server.
+- `POST /api/speak` uses ElevenLabs, voice Jessica (`cgSgspJ2msm6clMCkdW9`), model `eleven_v4` (Mo picked from samples, Dec 6; samples in project files `hrid-build/dec6/voice-picks/`). v4 reads tone cues: the server adds `[whispers]` to the fixed "Shh..." sealed copy and `[warmly]` to everything else. No speed setting on v4. Responses carry `x-sprig-voice: <voice>/<model>` for live checks. Browser speech is the fallback. Spoken text passes `speakable()` in `src/lib/voice/script.ts` on the client and the server.
 - Mo wants it more expressive and natural, with personality. Levers: lower stability (about 0.4), raise style (0.2 to 0.4), short fixed lines with punctuation for inflection. A hushed "shh" cue around sealed topics is welcome, but it must be fixed copy that never says the sealed item's words, title, owner or count. Check `e2e:voice` after any change. Key cap is about 22,000 credits a month; Multilingual v2 costs about double Flash per character.
 
 ## Next brief from Mo: consumer feel and a landing page
