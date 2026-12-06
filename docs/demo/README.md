@@ -1,6 +1,6 @@
 # Live demo files
 
-Everything Mo needs to show the desk live, with fictional names only (they match the guest demo's team).
+Everything Mo needs to show the desk live, The transcript and the MCP sheet use fictional names that match the guest demo's team. The live meeting script uses the real team and their titles (Theo, Ravi Patel and Maya Chen in it are made up).
 
 | File | Use it for |
 |---|---|
