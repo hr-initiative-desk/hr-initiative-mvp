@@ -61,8 +61,9 @@ async function openPop() {
   const api = pipApi();
   if (!api || pip || opening) return;
   opening = true;
+  let w: Window | null = null;
   try {
-    const w = await api.requestWindow({ width: POP_SIZE.width, height: POP_SIZE.height });
+    w = await api.requestWindow({ width: POP_SIZE.width, height: POP_SIZE.height });
     w.document.title = t.windowTitle;
     copyStyles(document, w.document);
     const stop = mirrorRoot(document.documentElement, w.document.documentElement);
@@ -70,8 +71,9 @@ async function openPop() {
     pip = w;
     w.addEventListener("pagehide", () => { stop(); if (pip === w) { pip = null; emit(); } }, { once: true });
     emit();
-  } catch { /* refused (no user gesture, or the browser said no): the button stays, nothing breaks */ }
-  finally { opening = false; }
+  } catch { /* refused (no user gesture, or the browser said no): the button stays, nothing breaks */
+    if (w && pip !== w) { try { w.close(); } catch { /* already gone */ } } // never leave an orphan window behind
+  } finally { opening = false; }
 }
 const closePop = () => { pip?.close(); };
 export const togglePop = () => {
@@ -191,7 +193,7 @@ function PopContent() {
 
       {/* Listening is shown whether or not the menu is open: Sprig never listens unseen. */}
       {listen.listening ? (
-        <p role="alert" data-testid="sprig-pop-listening" className="absolute inset-x-3 top-3 z-20 inline-flex items-center gap-2 rounded-xl border border-porphyry-line bg-porphyry-soft px-3 py-2 text-sm font-semibold text-porphyry"><Mic size={16} aria-hidden />{t.listening}</p>
+        <p role="alert" data-testid="sprig-pop-listening" className="absolute inset-x-3 top-3 z-20 inline-flex items-center gap-2 rounded-xl border border-porphyry-line bg-porphyry-soft px-3 py-2 text-sm font-semibold text-porphyry"><Mic size={16} aria-hidden /><span className="min-w-0 flex-1">{t.listening}</span><button type="button" data-testid="sprig-pop-listening-stop" onClick={listen.stop} className="shrink-0 rounded-lg border border-porphyry-line bg-surface px-2 py-1 text-xs font-semibold text-porphyry hover:bg-porphyry-soft focus-visible:outline-2 focus-visible:outline-offset-2">{t.talkStop}</button></p>
       ) : null}
 
       {/* Speech bubble: counts only. Hidden while the menu is open, and absent when quiet or when nothing waits. */}
