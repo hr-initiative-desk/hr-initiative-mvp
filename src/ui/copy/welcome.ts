@@ -117,7 +117,7 @@ export const welcome = {
   // Beyond the board: where the desk reaches people, with a Slack post that lands as the section comes into view.
   more: {
     title: "It works where your team already works",
-    lede: "The board is the middle. Around it, the desk posts the Monday brief, answers in Claude, runs the meeting room and shows what the AI cost.",
+    lede: "The board is the middle. Around it, the desk posts the Monday brief, answers in Claude or ChatGPT, runs the meeting room and shows what the AI cost.",
     brief: {
       head: "The Monday brief posts itself",
       body: "Every Monday at 8 AM, by email or in a Slack channel a desk owner connects. Shared cards only, sealed work never read.",
@@ -129,9 +129,9 @@ export const welcome = {
       again: "Post it again", sample: "Sample post",
     },
     mcp: {
-      head: "Ask your desk from Claude",
+      head: "Ask your desk from Claude or ChatGPT",
       body: "Connect the desk over MCP and ask in plain words. Apps only see shared cards, and anything they propose waits for a person.",
-      app: "Claude", sample: "Sample",
+      app: "Claude or ChatGPT", sample: "Sample",
       ask: "What is waiting on me this week?",
       tool: "whats_waiting_on_me",
       answer: "Needs your yes: 2 proposals. Send the updated benefits FAQ, Priya, due Fri.",
