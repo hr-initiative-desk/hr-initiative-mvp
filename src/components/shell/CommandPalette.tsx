@@ -4,7 +4,7 @@
 // colleague can never find a sealed card here: `desk.items` holds only cards the viewer may read.
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowRight, CheckCheck, Compass, Keyboard, Lock, MailCheck, Moon, NotebookPen, Sparkles, Search, Sun, UserRound, Bot, FileText, RotateCcw } from "lucide-react";
+import { ArrowRight, CheckCheck, Compass, Keyboard, Lock, MailCheck, Moon, NotebookPen, Sparkles, Search, Sun, UserRound, Bot, FileText, RotateCcw, Map as MapIcon } from "lucide-react";
 import { FOLLOWUPS_EVENT } from "@/components/desk/FollowupsPanel";
 import { followups as fu } from "@/ui/copy/followups";
 import { openDocument } from "@/components/desk/Documents";
@@ -15,6 +15,7 @@ import { askTour } from "@/components/desk/Tour";
 import { useMode } from "@/components/shell/useMode";
 import { chordTarget, CHORDS, isEditable, isPaletteKey, rankCommands, type Command } from "@/lib/palette/rank";
 import { palette as c } from "@/ui/copy/palette";
+import { sitemap as sm } from "@/ui/copy/sitemap";
 import { landOn } from "@/lib/land/land";
 
 type Runnable = Command & { icon: LucideIcon; run: () => void };
@@ -61,6 +62,7 @@ export default function CommandPalette() {
     }
     out.push({ id: "do-ai", group: "do", label: c.actions.aiLog, hint: c.actions.aiLogHint, keywords: ["ai", "activity", "audit", "log", "model"], icon: Bot, run: go("/settings#ai-activity-title") });
     for (const href of Object.values(CHORDS)) out.push({ id: `go-${href}`, group: "go", label: c.pages[href], hint: c.pageHint, icon: ArrowRight, run: go(href) });
+    out.push({ id: "go-map", group: "go", label: sm.palette, hint: sm.paletteHint, keywords: ["sitemap", "pages", "map", "everything", "where"], icon: MapIcon, run: go("/map") });
     for (const i of desk.items) {
       out.push({
         id: `item-${i.id}`, group: "item", label: i.title,

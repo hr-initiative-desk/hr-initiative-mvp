@@ -4,8 +4,10 @@
 // and the viewer controls. On a phone the rail becomes a top bar. Pages render inside <main>.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { legal } from "@/ui/copy/legal";
+import { sitemap as sitemapCopy } from "@/ui/copy/sitemap";
+import { roadmap as roadmapCopy } from "@/ui/copy/roadmap";
 import FeedbackDialog, { openFeedback } from "@/components/legal/FeedbackDialog";
 import { Compass, Inbox, KanbanSquare, LayoutGrid, LayoutList, Radio, RotateCcw, Search, Settings, Sparkles, SunMedium, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -25,6 +27,8 @@ import { backendMode } from "@/lib/config";
 import { copy } from "@/ui/copy";
 import CommandPalette, { openPalette } from "@/components/shell/CommandPalette";
 import UndoToast from "@/components/shell/UndoToast";
+import RoomCallToast from "@/components/shell/RoomCallToast";
+import RoomCallsSync from "@/components/shell/RoomCallsSync";
 import Landing from "@/components/shell/Landing";
 import A11yMenu from "@/components/shell/A11yMenu";
 import OfflinePill from "@/components/shell/OfflinePill";
@@ -33,7 +37,8 @@ import { whatsNew } from "@/ui/copy/whatsNew";
 import { useView } from "@/components/shell/useView";
 import { view as viewCopy } from "@/ui/copy/view";
 import { palette } from "@/ui/copy/palette";
-import { RunProgress } from "@/ui/kit";
+import { DrawnCheck, RunProgress } from "@/ui/kit";
+import { ReminderBell, ReminderEngine } from "@/components/desk/Reminders";
 
 type NavKey = "today" | "intake" | "work" | "people" | "room";
 const NAV: { key: NavKey; href: string; icon: LucideIcon }[] = [
@@ -51,6 +56,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const desk = useDesk();
   const [view, setView] = useView();
+  // The page a visit started on: it is already painted, so only pages moved to afterwards fade in.
+  const [firstPath] = useState(path);
   // Motion is for changes, not for the first paint: arm it once the desk has settled.
   useEffect(() => { const t = setTimeout(() => document.documentElement.setAttribute("data-ready", ""), 1200); return () => clearTimeout(t); }, []);
   const current = NAV.find((n) => (n.href === "/" ? path === "/" : path.startsWith(n.href)))?.key;
@@ -134,7 +141,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
   const footer = (
     <footer aria-label={legal.nav.label} className="mt-12 flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-4 text-sm">
-      {([["/welcome", legal.nav.about], ["/privacy", legal.nav.privacy], ["/terms", legal.nav.terms]] as const).map(([href, label]) => (
+      {([["/welcome", legal.nav.about], ["/map", sitemapCopy.footer], ["/roadmap", roadmapCopy.footer], ["/privacy", legal.nav.privacy], ["/terms", legal.nav.terms]] as const).map(([href, label]) => (
         <Link key={href} href={href} aria-current={path.startsWith(href) ? "page" : undefined} className="font-semibold text-muted underline-offset-2 hover:text-ink hover:underline">{label}</Link>
       ))}
       {/* Feedback opens a dialog over the page rather than leaving it. */}
@@ -146,7 +153,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   );
 
   // Sprig as her own app (/sprig, the installed app and the desktop app's window): just Sprig, no rail or bars.
-  if (path === "/sprig" || path.startsWith("/sprig/")) return <>{children}<SprigPopHost /></>;
+  if (path === "/sprig" || path.startsWith("/sprig/")) return <>{children}<SprigPopHost /><RoomCallsSync /></>;
 
   // The landing page stands on its own, without the rail.
   if (path === "/welcome" || path.startsWith("/oauth/")) {
@@ -202,6 +209,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <p className="font-display text-base font-bold text-[#D9B45E]">{copy.appName}</p>
             <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
               <A11yMenu compact />
+              <ReminderBell compact />
               <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel" onClick={openPalette} aria-label={palette.open}><Search size={16} aria-hidden /></button>
               <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel" onClick={() => setView(view === "full" ? "simple" : "full")} aria-label={viewCopy.fullToggle} aria-pressed={view === "full"}>{view === "full" ? <LayoutList size={16} aria-hidden /> : <LayoutGrid size={16} aria-hidden />}</button>
               <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45" onClick={askTour} data-tour-start aria-label={copy.tour.buttonLabel}><Compass size={16} aria-hidden /></button>
@@ -224,11 +232,14 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
         <div className="min-w-0">
           {/* Top bar (desktop): the AI help dial and the Guide switch live here, always in reach. */}
-          <section aria-label={guideCopy.barLabel} className="sticky top-0 z-[60] hidden items-center justify-end border-b border-line bg-surface px-[max(3vw,16px)] py-2.5 lg:flex lg:gap-5"><span className="mr-auto"><OfflinePill /></span><AgenticDial /><GuideSwitch /><PopOutSprigButton /></section>
+          <section aria-label={guideCopy.barLabel} className="sticky top-0 z-[60] hidden items-center justify-end border-b border-line bg-surface px-[max(3vw,16px)] py-2.5 lg:flex lg:gap-5"><span className="mr-auto"><OfflinePill /></span><AgenticDial /><GuideSwitch /><PopOutSprigButton /><ReminderBell /></section>
           <main id="main" className="mx-auto w-full max-w-[1800px] px-[max(3vw,16px)] pb-16 pt-[clamp(20px,3vw,40px)]">
             <p role="status" aria-live="polite" className="empty:hidden">
               {desk.notice && !desk.notice.undo && !desk.notice.back ? (
-                <span className={`mb-4 block rounded-lg border px-3 py-2 text-sm text-ink ${desk.notice.tone === "ok" ? "border-laurel/40 bg-laurel-soft" : "border-porphyry-line bg-porphyry-soft"}`}>{desk.notice.text}</span>
+                <span key={desk.notice.text} className={`notice-in mb-4 flex items-start gap-2 rounded-lg border px-3 py-2 text-sm text-ink ${desk.notice.tone === "ok" ? "border-laurel/40 bg-laurel-soft" : "border-porphyry-line bg-porphyry-soft"}`}>
+                  {desk.notice.tone === "ok" ? <span aria-hidden className="mt-px grid size-5 shrink-0 place-items-center rounded-full bg-laurel text-surface"><DrawnCheck className="size-3" delay={100} /></span> : null}
+                  <span className="min-w-0">{desk.notice.text}</span>
+                </span>
               ) : null}
               {/* An undoable change speaks here too, so screen readers hear it once; the toast below carries the button. */}
               {desk.notice?.undo || desk.notice?.back ? <span className="sr-only">{desk.notice.text}</span> : null}
@@ -237,7 +248,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
               {viewCopy.hint}
               <button onClick={() => setView("full")} className="cursor-pointer font-semibold text-ink underline underline-offset-2 hover:text-laurel-ink">{viewCopy.hintAction}</button>
             </p> : null}
-            {children}
+            {/* Keyed by page, so moving between pages fades the new one in (opacity only: a transform here would trap fixed dialogs). */}
+            <div key={path} className={path !== firstPath ? "page-in" : undefined}>{children}</div>
             {footer}
           </main>
           <ItemDrawer />
@@ -249,6 +261,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <GuideOverlay />
           <CommandPalette />
           <UndoToast />
+          <ReminderEngine />
+          <RoomCallToast />
+          <RoomCallsSync />
           <SprigPopHost />
           <Landing />
         </div>

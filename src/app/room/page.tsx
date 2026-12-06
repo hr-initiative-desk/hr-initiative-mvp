@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Room from "@/components/Room";
 import RoomGate from "@/components/RoomGate";
+import RoomWalkthrough from "@/components/RoomWalkthrough";
 import { PageHeader } from "@/ui/kit";
 import { LIVEKIT_URL, backendMode } from "@/lib/config";
 import { testRelay } from "@/lib/room/link";
@@ -18,7 +19,11 @@ export default function RoomPage() {
     <>
       <PageHeader title={copy.room.title} subtitle={live ? roomGuide.purpose : roomGuide.purposeSolo} />
       {/* LiveKit needs sign-in (backend mode) and its URL; without them, or for guests, the room runs notes only, so guests can still try it. */}
-      {relay ? <Room liveReady relay={relay} /> : live ? <RoomGate liveConfigured /> : <Room liveReady={false} />}
+      {/* Mo (Dec 6): a play button with a two-screen walkthrough, so people who cannot sign in twice still see the room with two people. */}
+      <div className="grid gap-5">
+        <RoomWalkthrough />
+        {relay ? <Room liveReady relay={relay} /> : live ? <RoomGate liveConfigured /> : <Room liveReady={false} />}
+      </div>
     </>
   );
 }

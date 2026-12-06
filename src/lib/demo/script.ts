@@ -135,15 +135,18 @@ Attendees: Sam Okafor, Maya Chen, Priya Shah
 Maya finished the legal read of the remote work policy on Dec 1.
 Priya will update the travel and expense section by Dec 18.
 Sam will log one employee's accommodation request and route it to Maya by Dec 10.
-We still need a date to publish the new handbook to everyone.`;
+We still need a date to publish the new handbook to everyone.
+Sam will collect signed acknowledgments of the new handbook from all employees by Dec 23.`;
 
 const HIRING_NOTES = `Q1 hiring and onboarding, Dec 2
-Attendees: Sam Okafor, Elena Park, Jordan Kim, Ravi Patel
+Attendees: Sam Okafor, Elena Park, Jordan Kim, Ravi Patel, Maya Chen
 
 Elena will post the three Q1 support roles by Dec 9.
 Jordan will refresh the first week schedule for new starts by Dec 17.
 Ravi will set up accounts for the January starts by Dec 21.
-Elena will send the offer to Nina Alvarez for the Support Specialist role, starting January 12, reporting to Jordan Kim, by Dec 14.`;
+Elena will send the offer to Nina Alvarez for the Support Specialist role, starting January 12, reporting to Jordan Kim, by Dec 14.
+Jordan will write the new hire onboarding SOP by Dec 19, so every January start gets the same first month.
+Maya will draft the confidentiality agreement for the contract recruiters by Dec 16, before they see any candidate files.`;
 
 const CANDIDATE_NOTES = `Candidate experience check-in, Dec 4
 Attendees: Sam Okafor, Elena Park, Jordan Kim
@@ -164,10 +167,11 @@ export const DEMO_MEETINGS: DemoMeeting[] = [
       item({ temp_id: "legalread", title: "Finish the legal read of the remote work policy", source_quote: "Maya finished the legal read of the remote work policy on Dec 1.", hr_function: "OPS", owner: owner("Maya Chen", "Maya finished"), due: due("2026-12-01", "on Dec 1"), rasci: rasci({ responsible: "Maya Chen", approve: "Sam Okafor", basis: "inferred" }) }),
       item({ temp_id: "travel", title: "Update the travel and expense section", source_quote: "Priya will update the travel and expense section by Dec 18.", hr_function: "OPS", owner: owner("Priya Shah", "Priya will update"), due: due("2026-12-18", "by Dec 18"), rasci: rasci({ responsible: "Priya Shah", consult: ["Maya Chen"], basis: "inferred" }) }),
       item({ temp_id: "accommodation", title: "Log one employee's accommodation request for legal", source_quote: "Sam will log one employee's accommodation request and route it to Maya by Dec 10.", hr_function: "ER", owner: owner("Sam Okafor", "Sam will log"), due: due("2026-12-10", "by Dec 10"), sensitivity: { level: "sealed", categories: ["individual_employee", "medical"], reason: "About one employee's accommodation." }, rasci: rasci({ responsible: "Sam Okafor", consult: ["Maya Chen"], basis: "stated" }) }),
+      item({ temp_id: "acks", title: "Collect signed acknowledgments of the new handbook", source_quote: "Sam will collect signed acknowledgments of the new handbook from all employees by Dec 23.", hr_function: "EX", owner: owner("Sam Okafor", "Sam will collect"), due: due("2026-12-23", "by Dec 23"), rasci: rasci({ responsible: "Sam Okafor", consult: ["Maya Chen"], basis: "inferred" }) }),
       item({ temp_id: "publish", title: "Set a date to publish the new handbook", detail: "The notes give no owner and no date.", source_quote: "We still need a date to publish the new handbook to everyone.", hr_function: "EX", owner: owner(null), due: due(null, null), rasci: rasci({ basis: "inferred" }) }),
     ]),
-    plan: [{ temp_id: "legalread", to: "done" }, { temp_id: "travel", to: "open" }, { temp_id: "accommodation", to: "open" }, { temp_id: "publish", to: "review" }],
-    links: [["travel", "legalread"]],
+    plan: [{ temp_id: "legalread", to: "done" }, { temp_id: "travel", to: "open" }, { temp_id: "accommodation", to: "open" }, { temp_id: "acks", to: "open" }, { temp_id: "publish", to: "review" }],
+    links: [["travel", "legalread"], ["acks", "travel"]],
   },
   {
     key: "hrid-demo-v2-hiring", project: "Q1 hiring and onboarding", title: "Q1 hiring and onboarding", meetingDate: "2026-12-02", notes: HIRING_NOTES,
@@ -175,9 +179,11 @@ export const DEMO_MEETINGS: DemoMeeting[] = [
       item({ temp_id: "post", title: "Post the three Q1 support roles", source_quote: "Elena will post the three Q1 support roles by Dec 9.", hr_function: "TA", owner: owner("Elena Park", "Elena will post"), due: due("2026-12-09", "by Dec 9"), rasci: rasci({ responsible: "Elena Park", inform: ["Sam Okafor"], basis: "inferred" }) }),
       item({ temp_id: "firstweek", title: "Refresh the first week schedule for new starts", source_quote: "Jordan will refresh the first week schedule for new starts by Dec 17.", hr_function: "ON", owner: owner("Jordan Kim", "Jordan will refresh"), due: due("2026-12-17", "by Dec 17"), rasci: rasci({ responsible: "Jordan Kim", consult: ["Elena Park"], basis: "inferred" }) }),
       item({ temp_id: "accounts", title: "Set up accounts for the January starts", source_quote: "Ravi will set up accounts for the January starts by Dec 21.", hr_function: "ON", owner: owner("Ravi Patel", "Ravi will set up"), due: due("2026-12-21", "by Dec 21"), rasci: rasci({ responsible: "Ravi Patel", inform: ["Jordan Kim"], basis: "inferred" }) }),
+      item({ temp_id: "sop", title: "Write the new hire onboarding SOP", detail: "So every January start gets the same first month.", source_quote: "Jordan will write the new hire onboarding SOP by Dec 19, so every January start gets the same first month.", hr_function: "ON", owner: owner("Jordan Kim", "Jordan will write"), due: due("2026-12-19", "by Dec 19"), rasci: rasci({ responsible: "Jordan Kim", consult: ["Ravi Patel", "Elena Park"], basis: "inferred" }) }),
+      item({ temp_id: "nda", title: "Draft the confidentiality agreement for the contract recruiters", detail: "Before they see any candidate files.", source_quote: "Maya will draft the confidentiality agreement for the contract recruiters by Dec 16, before they see any candidate files.", hr_function: "TA", owner: owner("Maya Chen", "Maya will draft"), due: due("2026-12-16", "by Dec 16"), rasci: rasci({ responsible: "Maya Chen", consult: ["Elena Park"], basis: "inferred" }) }),
       item({ temp_id: "offer", title: "Send the offer to Nina Alvarez", source_quote: "Elena will send the offer to Nina Alvarez for the Support Specialist role, starting January 12, reporting to Jordan Kim, by Dec 14.", hr_function: "TA", owner: owner("Elena Park", "Elena will send"), due: due("2026-12-14", "by Dec 14"), rasci: rasci({ responsible: "Elena Park", inform: ["Jordan Kim"], basis: "stated" }) }),
     ]),
-    plan: [{ temp_id: "post", to: "in_progress" }, { temp_id: "firstweek", to: "open" }, { temp_id: "accounts", to: "open" }, { temp_id: "offer", to: "review" }],
+    plan: [{ temp_id: "post", to: "in_progress" }, { temp_id: "firstweek", to: "open" }, { temp_id: "accounts", to: "open" }, { temp_id: "sop", to: "in_progress" }, { temp_id: "nda", to: "open" }, { temp_id: "offer", to: "review" }],
   },
   {
     key: "hrid-demo-v3-candidates", project: "Candidate experience", title: "Candidate experience check-in", meetingDate: "2026-12-04", notes: CANDIDATE_NOTES,

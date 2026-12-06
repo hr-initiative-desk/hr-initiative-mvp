@@ -13,10 +13,10 @@ export function demoSuite(label: string, make: () => Promise<{ repo: Repo; ws: s
     it("fills every lane across four projects, seals two cards and leaves one proposal per project for review", async () => {
       const { repo, ws } = await make();
       const r = await loadDemo(repo, ME, ws);
-      expect(r).toEqual({ approved: 13, waiting: 4, sealed: 2 });
+      expect(r).toEqual({ approved: 16, waiting: 4, sealed: 2 });
       const items = await repo.listItems(ME, ws);
       const lanes = items.reduce<Record<string, number>>((a, i) => { const k = i.sealed ? "sealed" : i.status; a[k] = (a[k] ?? 0) + 1; return a; }, {});
-      expect(lanes).toEqual({ open: 6, in_progress: 3, done: 2, sealed: 2 });
+      expect(lanes).toEqual({ open: 8, in_progress: 4, done: 2, sealed: 2 });
       expect((await repo.listProposals(ME, ws, { status: "open" })).length).toBe(4);
       expect(new Set(items.map((i) => i.project))).toEqual(new Set(["Open enrollment 2027", "Handbook refresh", "Q1 hiring and onboarding", "Candidate experience"]));
       expect(items.every((i) => i.roles)).toBe(true);
@@ -47,7 +47,7 @@ export function demoSuite(label: string, make: () => Promise<{ repo: Repo; ws: s
       const { repo, ws } = await make();
       const [a, b] = await Promise.all([loadDemo(repo, ME, ws), loadDemo(repo, ME, ws)]);
       expect(a).toEqual(b);
-      expect((await repo.listItems(ME, ws)).length).toBe(13);
+      expect((await repo.listItems(ME, ws)).length).toBe(16);
     });
 
     it("never moves a card someone moved after the first load", async () => {

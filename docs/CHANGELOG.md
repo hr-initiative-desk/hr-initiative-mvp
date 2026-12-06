@@ -529,3 +529,20 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - A version chip at the foot of the rail and a "What's new" link in the footer open a dialog of dated highlights, newest day first, with a link to this changelog. Ported from Builder Journal's version badge and release history. Highlights live in `src/ui/copy/whatsNew.ts`; add a line when a change is worth a judge's eye.
 - Loading panels now show ghost rows shaped like the cards that are coming (`Pending` in `src/ui/kit`), so a panel keeps its size while the desk loads. From Builder Journal's skeletons.
 - An Offline pill sits at the left of the top bar (and in the phone bar) while the browser has no connection, then says "Back online" for three seconds (only after a real drop). From Builder Journal's offline indicator. It listens to the browser's online and offline events and never polls.
+
+## Sitemap page (2026-12-06)
+- New `/map` page, after Talent Brand Studio's sitemap: every page and section of the desk in five groups (the desk, On Today, Settings, Sprig, About), each with its path and one line on what it is for. A search narrows it as you type; "/" jumps to the search. Rows arrive one at a time and their arrows lean toward where they go, both off under reduced motion.
+- Linked from the footer on every page, from the command palette ("Open the sitemap"), and from the page not found screen, which now also shows the path that was asked for.
+- `/sitemap.xml` (for search engines) lists `/map` too. Copy in `src/ui/copy/sitemap.ts`; a new page or Settings section gets a row there in the same PR.
+- Fix (found while testing the sitemap): a link to a part of Today (`/#projects-title` and the like) scrolled there, then the page settled and pulled the view back to the top. Landing now checks again after 1.6 s and puts the target back in view, unless the person has scrolled, typed or tapped since; a newer landing or leaving the page cancels the check (`src/components/shell/Landing.tsx`).
+
+## Motion that confirms (2026-12-06)
+- After Talent Brand Studio's motion pass. A done change now reads as done before its words do: the Undo toast rises in with a gold check that draws itself, and the inline notice ("Added to the board.") slides in with a laurel drawn check (`DrawnCheck` in `src/ui/kit`).
+- Moving between pages fades the new page in (opacity only, so fixed dialogs are never trapped). The page a visit starts on does not fade, so a hard load stays still.
+- An arrow in any button or link leans 3 px toward where it goes on hover or keyboard focus.
+- All of it is off under reduced motion; the check then shows whole.
+
+## Roadmap page (2026-12-06)
+- New `/roadmap` page, after Talent Brand Studio's: one meeting's path through the desk as a route of six steps (Bring in, Read, Decide, Work, Follow through, Learn), each marked live or building, with lanes below for Live, Building, Next and Later. Picking a step narrows the lanes in place and keeps the pick in `?step=` so a link can share it. "See what shipped each day" opens What's new.
+- Honest by rule: an item is live only when it is on main. Copy in `src/ui/copy/roadmap.ts`; a shipped item moves to Live in the PR that ships it. Linked from the footer and the sitemap, and listed in `/sitemap.xml`.
+- `scripts/e2e-undo.mjs`: "reset clears the desk" now checks that Reset demo loads a fresh demo desk, which it has done since PR 195.

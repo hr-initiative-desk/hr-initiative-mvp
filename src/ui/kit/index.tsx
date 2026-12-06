@@ -8,6 +8,7 @@ import { CountUp } from "./CountUp";
 
 export { CountUp };
 export { ProgressRing } from "./ProgressRing";
+export { DrawnCheck } from "./DrawnCheck";
 export { RunProgress, RunWhile, useRun, type RunView, type RunState } from "./RunProgress";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
