@@ -414,3 +414,10 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 
 ## Sprig is a she (2026-12-06)
 - Pronouns for Sprig are she and her everywhere: the Pop out Sprig promo ("Pop her out and she floats over your other windows."), the pop-out window copy and comments, the installed-app prototype, AGENTIC.md and the e2e checks. The Tour and Sprig daily speak as "I", so they needed no change. Earlier entries above keep their original wording (append-only).
+
+## Sprig on the desktop: her own app and a desktop app (2026-12-06)
+- `/sprig` is Sprig on her own page: no rail, just Sprig, her counts-only speech line and her menu. It has its own manifest (`public/sprig.webmanifest`, scope `/sprig`, Sprig icons), so Chrome and Edge offer **Install Sprig** as an app separate from the desk. The installed window opens small, like a desk buddy, and grows for the menu.
+- **Float on top** (and Pop out Sprig in the header) now opens a compact window, just Sprig and her bubble (300 by 270), that grows to the menu size when she is pressed and shrinks back when the menu closes.
+- The menu shows the **AI help** level (Suggest, Fill in, Line up). A note sent from Sprig becomes proposals that follow the same heat map.
+- **Sprig desktop app** (`desktop/sprig-app`, Tauri 2): a see-through, frameless, always-on-top window that shows `/sprig/desktop` (a page with no background). She opens in the bottom right corner, a press and drag moves her, the window grows for the menu with its bottom right corner pinned and never off screen, and links open in the person's own browser. The page may call only window size, place, drag and close, and open links to this site. `.github/workflows/sprig-desktop.yml` builds Windows, Mac (universal) and Linux installers into the public release `sprig-v0.1.0`. Unsigned: Mac asks once in Privacy and Security, Windows SmartScreen asks once.
+- Today's Sprig card has a second button, Sprig as an app, to `/sprig`.

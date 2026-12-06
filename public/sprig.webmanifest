@@ -1,0 +1,17 @@
+{
+  "id": "/sprig",
+  "name": "Sprig, your HR desk buddy",
+  "short_name": "Sprig",
+  "description": "Sprig from HR Initiative Desk: how many things need your yes (counts only, never titles), a note to the desk, and the Live Room in one click.",
+  "start_url": "/sprig?demo=1",
+  "scope": "/sprig",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "background_color": "#F7F4EE",
+  "theme_color": "#F7F4EE",
+  "icons": [
+    { "src": "/sprig-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/sprig-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/sprig-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

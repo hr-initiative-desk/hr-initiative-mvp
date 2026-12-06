@@ -8,14 +8,17 @@
 // it starts on a press of Talk and ends on Stop, after 60 seconds, or when the window closes.
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Bell, BellOff, Inbox, Mic, PenLine, PictureInPicture2, Radio, Send, Square, X, type LucideIcon } from "lucide-react";
+import { Bell, BellOff, Gauge, Inbox, Mic, PenLine, PictureInPicture2, Radio, Send, Square, X, type LucideIcon } from "lucide-react";
 import { Sprig } from "@/components/desk/Sprig";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { canListen, useListen } from "@/components/desk/useVoice";
 import { Button, Chip, fieldClass } from "@/ui/kit";
-import { LAUGH_MS, LISTEN_MAX_MS, POP_SIZE, QUIET_KEY, SPRIG_PX, popStatus, speechLine, statusLabel, waitingCounts } from "@/lib/sprig/pop";
+import { LAUGH_MS, LISTEN_MAX_MS, QUIET_KEY, SPRIG_PX, popStatus, speechLine, statusLabel, waitingCounts } from "@/lib/sprig/pop";
 import { POP_SEEN_KEY, attentionOn } from "@/lib/sprig/promo";
 import { sprigPop as t } from "@/ui/copy/sprigPop";
+import { COMPACT, sizeFor, type SprigHost } from "@/lib/sprig/shell";
+import { useAgentic } from "@/components/desk/useAgentic";
+import { agentic } from "@/ui/copy/agentic";
 
 type DocPip = { requestWindow(o?: { width?: number; height?: number }): Promise<Window> };
 const pipApi = (): DocPip | undefined => (typeof window === "undefined" ? undefined : (window as unknown as { documentPictureInPicture?: DocPip }).documentPictureInPicture);
@@ -63,7 +66,7 @@ async function openPop() {
   opening = true;
   let w: Window | null = null;
   try {
-    w = await api.requestWindow({ width: POP_SIZE.width, height: POP_SIZE.height });
+    w = await api.requestWindow({ width: COMPACT.width, height: COMPACT.height });
     w.document.title = t.windowTitle;
     copyStyles(document, w.document);
     const stop = mirrorRoot(document.documentElement, w.document.documentElement);
@@ -123,21 +126,38 @@ export function SprigPopHost() {
   const w = useSyncExternalStore(subscribe, () => pip, () => null);
   // Leaving the desk (a full reload or a sign-out) closes the window with it.
   useEffect(() => () => { pip?.close(); }, []);
-  return w ? createPortal(<PopContent />, w.document.body) : null;
+  // The window starts small (Sprig and her speech line) and grows for the menu. Chrome allows resizeTo in the pop-out
+  // only on a press, which opening the menu always is; where it refuses, the menu scrolls inside the small window.
+  const fit = (open: boolean) => { const s = sizeFor(open); try { w?.resizeTo(s.width, s.height); } catch { /* refused: scroll */ } };
+  return w ? createPortal(<SprigFace host="pip" onClose={closePop} onMenu={fit} />, w.document.body) : null;
 }
 
 /* ---------- What is inside ---------- */
 const words = { clear: t.chipClear, quiet: t.chipQuiet, sealed: t.chipSealed, need: t.chipNeed, needOne: t.chipNeedOne };
 const item = "inline-flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-lg border border-line-strong bg-surface px-3 text-[0.9375rem] font-semibold text-ink no-underline transition-colors duration-150 hover:border-muted hover:bg-stone active:bg-stone-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laurel";
 
-function LinkRow({ href, icon: Icon, testId, children }: { href: string; icon: LucideIcon; testId?: string; children: ReactNode }) {
+type OpenLink = (url: string) => void;
+function LinkRow({ href, icon: Icon, testId, title, openLink, children }: { href: string; icon: LucideIcon; testId?: string; title?: string; openLink?: OpenLink; children: ReactNode }) {
   // Absolute, so it opens the desk even though this document is not the desk's own page.
-  const abs = new URL(href, window.location.origin).href;
-  return <a href={abs} target="_blank" rel="noopener" data-testid={testId} className={item}><Icon size={18} aria-hidden />{children}</a>;
+  const abs = typeof window === "undefined" ? href : new URL(href, window.location.origin).href;
+  // The desktop app opens links in the person's own browser (where their sign-in is), not inside Sprig's window.
+  const onClick = openLink ? (e: React.MouseEvent) => { e.preventDefault(); openLink(abs); } : undefined;
+  return <a href={abs} target="_blank" rel="noopener" data-testid={testId} title={title} onClick={onClick} className={item}><Icon size={18} aria-hidden />{children}</a>;
 }
 
-function PopContent() {
+/** Sprig herself: the speech line, the menu and the note box. The same face in the pop-out window, on /sprig and in the
+ *  desktop app; `host` changes only the frame around her (see src/lib/sprig/shell.ts). */
+export function SprigFace({ host, onClose, onMenu, openLink, onGrab }: {
+  host: SprigHost;
+  onClose: () => void;
+  /** Called on every press that opens or closes the menu, so the window can grow or shrink. */
+  onMenu?: (open: boolean) => void;
+  openLink?: OpenLink;
+  /** Desktop app: a press and drag on Sprig moves the window. */
+  onGrab?: (e: React.PointerEvent) => void;
+}) {
   const desk = useDesk();
+  const { level } = useAgentic();
   const { shared, sealed } = waitingCounts(desk.proposals);
   const [quiet, setQuietState] = useState(() => { try { return localStorage.getItem(QUIET_KEY) === "1"; } catch { return false; } });
   const setQuiet = (q: boolean) => { setQuietState(q); try { localStorage.setItem(QUIET_KEY, q ? "1" : "0"); } catch { /* private mode: lasts for this window */ } };
@@ -154,7 +174,9 @@ function PopContent() {
     if (laughTimer.current) clearTimeout(laughTimer.current);
     setLaugh(true);
     laughTimer.current = setTimeout(() => setLaugh(false), LAUGH_MS);
-    setMenu((m) => !m);
+    const next = !menu;
+    setMenu(next);
+    onMenu?.(next);
   };
   const sprigRef = useRef<HTMLButtonElement>(null);
 
@@ -181,12 +203,13 @@ function PopContent() {
     if (ok) { setText(""); setMsg("sent"); } else setMsg("failed");
   };
 
-  const intakeHref = new URL("/intake", window.location.origin).href;
+  const intakeHref = typeof window === "undefined" ? "/intake" : new URL("/intake", window.location.origin).href;
   return (
     <div
       data-testid="sprig-pop" role="region" aria-label={t.windowLabel}
-      onKeyDown={(e) => { if (e.key === "Escape" && menu) { setMenu(false); sprigRef.current?.focus(); } }}
-      className="relative h-dvh min-h-[360px] overflow-hidden bg-surface text-ink-body"
+      data-host={host}
+      onKeyDown={(e) => { if (e.key === "Escape" && menu) { setMenu(false); onMenu?.(false); sprigRef.current?.focus(); } }}
+      className={`relative h-dvh overflow-hidden text-ink-body ${host === "desktop" ? "bg-transparent" : "bg-surface"}`}
     >
       {/* The state in words for a screen reader, whatever Sprig says out loud. */}
       <p role="status" aria-live="polite" data-testid="sprig-pop-chip" className="sr-only">{statusLabel(status, words)}</p>
@@ -207,7 +230,7 @@ function PopContent() {
       {menu ? (
         <div id="sp-menu" data-testid="sprig-pop-menu" role="region" aria-label={t.menuLabel} className="sprig-bubble absolute inset-x-3 z-10 rounded-xl border border-line-strong bg-raised shadow-[0_6px_18px_rgba(22,24,44,.14)]" style={{ bottom: SPRIG_PX + 18 }}>
           <div className="grid gap-1.5 overflow-y-auto p-2" style={{ maxHeight: `calc(100dvh - ${SPRIG_PX + 18 + 12}px)` }}>
-            <LinkRow href="/room" icon={Radio} testId="sprig-pop-room">{t.room}</LinkRow>
+            <LinkRow href="/room" icon={Radio} testId="sprig-pop-room" openLink={openLink}>{t.room}</LinkRow>
 
             <button type="button" data-testid="sprig-pop-note-toggle" aria-expanded={noteOpen} aria-controls="sp-note" onClick={() => setNoteOpen((o) => !o)} title={t.noteToggleHint} className={item}>
               <PenLine size={18} aria-hidden />{t.noteOpen}
@@ -231,9 +254,15 @@ function PopContent() {
               </section>
             ) : null}
 
-            <LinkRow href="/intake" icon={Inbox} testId="sprig-pop-intake">
+            <LinkRow href="/intake" icon={Inbox} testId="sprig-pop-intake" openLink={openLink}>
               {t.needsYes}
               {!quiet ? <Chip tone={shared > 0 ? "seal" : "neutral"} className="ml-auto border border-current"><span data-testid="sprig-pop-count">{shared}</span></Chip> : null}
+            </LinkRow>
+
+            {/* The AI help level she works under: a note sent from here becomes proposals that follow the same heat map. */}
+            <LinkRow href="/" icon={Gauge} testId="sprig-pop-level" title={t.app.aiHelpHint} openLink={openLink}>
+              {t.app.aiHelp}
+              <span data-testid="sprig-pop-level-name" data-level={level} className={`ml-auto rounded-[2px] border px-1.5 text-xs leading-5 ${level === "lineup" ? "border-porphyry-line bg-porphyry-soft text-porphyry" : "border-line-strong text-muted"}`}>{agentic.levels[level].name}</span>
             </LinkRow>
 
             <button type="button" role="switch" aria-checked={quiet} data-testid="sprig-pop-quiet" onClick={() => setQuiet(!quiet)} title={t.quietHint} className={item}>
@@ -242,7 +271,7 @@ function PopContent() {
               <span className={`ml-auto rounded-[2px] border px-1.5 text-xs leading-5 ${quiet ? "border-warn bg-warn-soft text-warn" : "border-line-strong text-muted"}`}>{quiet ? t.quietState.on : t.quietState.off}</span>
             </button>
 
-            <button type="button" data-testid="sprig-pop-close" onClick={closePop} className={item}><X size={18} aria-hidden />{t.close}</button>
+            <button type="button" data-testid="sprig-pop-close" onClick={onClose} className={item}><X size={18} aria-hidden />{t.close}</button>
           </div>
         </div>
       ) : null}
@@ -250,8 +279,8 @@ function PopContent() {
       {/* Sprig herself: the whole interface. Enter and Space work because she is a real button. */}
       <button
         ref={sprigRef} type="button" data-testid="sprig-pop-sprig" data-laugh={laugh ? "true" : "false"}
-        aria-label={t.sprigButton} aria-expanded={menu} aria-controls="sp-menu" onClick={poke}
-        className="absolute bottom-2 right-2 grid cursor-pointer place-items-center rounded-xl border-0 bg-transparent p-0 drop-shadow-[0_6px_8px_rgba(22,24,44,.22)] transition-colors duration-150 hover:bg-stone active:bg-stone-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laurel"
+        aria-label={t.sprigButton} aria-expanded={menu} aria-controls="sp-menu" onClick={poke} onPointerDown={onGrab}
+        className={`absolute bottom-2 right-2 grid cursor-pointer place-items-center rounded-xl border-0 bg-transparent p-0 drop-shadow-[0_6px_8px_rgba(22,24,44,.22)] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laurel ${host === "desktop" ? "" : "hover:bg-stone active:bg-stone-2"}`}
         style={{ width: SPRIG_PX, height: SPRIG_PX }}
       >
         <Sprig size={SPRIG_PX} laugh={laugh} />
