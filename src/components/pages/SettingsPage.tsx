@@ -13,6 +13,7 @@ import AiActivity from "@/components/desk/AiActivity";
 import InsightsPanel from "@/components/desk/InsightsPanel";
 import ConnectApps from "@/components/desk/ConnectApps";
 import BriefEmailPanel from "@/components/desk/BriefEmailPanel";
+import BriefSlackPanel from "@/components/desk/BriefSlackPanel";
 import InvitePanel from "@/components/desk/InvitePanel";
 import { guestInvites } from "@/lib/team/client";
 import { errorCode } from "@/lib/data/convex";
@@ -71,6 +72,7 @@ export default function SettingsPage() {
           <MeetingSources />
           <ConnectApps />
           <BriefEmailPanel deskName={info?.name ?? ""} />
+          <BriefSlackPanel deskName={info?.name ?? ""} />
           <AreasPanel />
           <Panel title={c.demoTitle} icon={Sparkles} id="demo" meta={info ? c.generation(info.generation) : undefined}>
             <p className="max-w-[62ch] text-ink-body">{c.demoBody}</p>

@@ -23,6 +23,14 @@ Without `RESEND_API_KEY` on the Convex deployment every send is a dry run: the e
    To send to anyone else, verify a domain in Resend and set `BRIEF_FROM` on Convex, for example `HR Initiative Desk <brief@yourdomain.com>`.
 Optional: `SITE_URL` on Convex if the app moves off https://hr-initiative-mvp.vercel.app (used for the desk and unsubscribe links).
 
+## Slack
+Settings, panel "Post the Monday brief to Slack" (`src/components/desk/BriefSlackPanel.tsx`). Rules: `convex/briefSlack.ts` (K1 to K7); the message: `src/lib/brief/slack.ts` (S1 to S3).
+- An owner makes a Slack app with an incoming webhook for one channel (steps are in the panel) and pastes the link. Only `https://hooks.slack.com/services/...` links are accepted.
+- The link is a secret: kept in Convex, never sent back to the browser (the panel shows the last 4 characters).
+- Same cards, same schedule (Monday 8 to 11 AM owner time, hourly cron at minute 3), Post one now (3 an hour), Turn off, history.
+- Card text is escaped for Slack, so a title can never become a link or an @channel mention.
+- If Slack says the link was removed (404 or 410), the desk turns the Slack post off.
+
 ## Why email, and not Slack or WhatsApp first
 - Email: one key, works from the Convex cron, no app review. Done here.
 - Slack: an incoming webhook URL per channel is easy, but a webhook URL is a secret per workspace; the next step would be a "Post to Slack" field next to the address.
