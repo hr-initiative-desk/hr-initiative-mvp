@@ -105,7 +105,7 @@ export default function WelcomePage() {
           </div>
           </div>
         </section>
-        <p className="mb-10 text-center text-sm text-muted" data-testid="welcome-credit">{w.credit}</p>
+        {/* Originator credit hidden until after Dec 7 (Mo). Restore: docs/product/landing-credit.md */}
       </main>
     </div>
     </div>
