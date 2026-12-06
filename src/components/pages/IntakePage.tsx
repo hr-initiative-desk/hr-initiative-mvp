@@ -89,7 +89,7 @@ export default function IntakePage() {
     const filled = !p.data.owner.name || !p.data.due.date;
     const m = desk.meetings.find((x) => x.id === p.meetingId);
     // The demo's waiting proposals are the demo of this list: they wait for a person at every level (src/lib/data/projects.ts).
-    if (m?.demo) return false;
+    if (m?.demo) return "high";
     const outside = !m || !!m.source || !!m.fromApp;
     return band(approveRisk(p.data, { owner: v.owner, due: v.due, filled, outside }));
   };
