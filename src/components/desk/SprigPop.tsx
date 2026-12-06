@@ -8,7 +8,7 @@
 // it starts on a press of Talk and ends on Stop, after 60 seconds, or when the window closes.
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Bell, BellOff, Gauge, Inbox, LogIn, Mic, PenLine, PictureInPicture2, Radio, Send, Square, X, type LucideIcon } from "lucide-react";
+import { Bell, BellOff, BellRing, CalendarPlus, Gauge, Inbox, LogIn, Mic, PenLine, PictureInPicture2, Radio, Send, Square, X, type LucideIcon } from "lucide-react";
 import { Sprig } from "@/components/desk/Sprig";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { canListen, useListen } from "@/components/desk/useVoice";
@@ -21,7 +21,8 @@ import { useAgentic } from "@/components/desk/useAgentic";
 import { agentic } from "@/ui/copy/agentic";
 import { SignInButton } from "@clerk/nextjs";
 import { backendMode } from "@/lib/config";
-import { useRoomCalls } from "@/components/shell/RoomCallToast";
+import { useRoomCalls, whenText } from "@/components/shell/RoomCallToast";
+import { useUnreadReminders } from "@/components/desk/Reminders";
 import { dismissCall } from "@/lib/room/calls";
 import { roomInvite as ri } from "@/ui/copy/roomInvite";
 
@@ -178,7 +179,11 @@ export function SprigFace({ host, onClose, onMenu, openLink, onGrab, onSignIn }:
   // The desktop app keeps its own demo desk. Its links open the person's browser, which has a different (often empty) guest
   // desk, so they carry ?demo=1 and the browser opens the same fictional demo, with the same counts.
   const guest = desk.mode === "guest";
-  const href = (path: string) => (host === "desktop" && guest ? `${path}?demo=1` : path);
+  const href = (path: string) => {
+    if (host !== "desktop" || !guest) return path;
+    const [p, hash] = path.split("#");
+    return `${p}?demo=1${hash ? `#${hash}` : ""}`;
+  };
   const { level } = useAgentic();
   const { shared, sealed } = waitingCounts(desk.proposals);
   const [quiet, setQuietState] = useState(() => { try { return localStorage.getItem(QUIET_KEY) === "1"; } catch { return false; } });
@@ -187,6 +192,8 @@ export function SprigFace({ host, onClose, onMenu, openLink, onGrab, onSignIn }:
   const say = speechLine(status, { need: t.sayNeed, some: t.saySome });
   // A live room invite outranks the counts: Sprig says who is calling and offers Join (it shows even in Quiet, because a person asked).
   const call = useRoomCalls()[0];
+  // Reminders that went off and are not read yet: a count only, so a sealed card never shows here (read them in the desk's bell).
+  const { count: reminders, markRead: readReminders } = useUnreadReminders();
 
   // Sprig: pressing her (or Enter or Space on her) makes her laugh for 0.9 s and opens or closes the menu.
   const [menu, setMenu] = useState(false);
@@ -247,10 +254,16 @@ export function SprigFace({ host, onClose, onMenu, openLink, onGrab, onSignIn }:
       {call && !menu ? (
         <div data-testid="sprig-pop-call" className="sprig-bubble absolute inset-x-3 z-10 grid gap-1.5 rounded-xl border border-line-strong bg-raised px-3 py-2.5 shadow-[0_6px_18px_rgba(22,24,44,.14)]" style={{ bottom: SPRIG_PX + 18 }}>
           <span className="font-display text-base font-semibold text-porphyry">{ri.incoming(call.from)}{call.sample ? <span className="ml-1 text-xs font-normal text-muted">({ri.sampleTag})</span> : null}</span>
+          <span data-testid="sprig-pop-call-when" className="text-sm text-ink-body">{whenText(call)}</span>
           <div className="flex items-center gap-1.5">
             <span className="min-w-0 flex-1"><LinkRow href={href("/room")} icon={Radio} testId="sprig-pop-call-join" openLink={openLink} onBefore={() => dismissCall(call.id)}>{ri.join}</LinkRow></span>
             <button type="button" onClick={() => dismissCall(call.id)} aria-label={ri.dismissLabel} className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted hover:bg-stone hover:text-ink"><X size={16} aria-hidden /></button>
           </div>
+        </div>
+      ) : reminders > 0 && !quiet && !menu ? (
+        <div data-testid="sprig-pop-reminder-bubble" className="sprig-bubble absolute inset-x-3 z-10 grid gap-1.5 rounded-xl border border-line-strong bg-raised px-3 py-2.5 shadow-[0_6px_18px_rgba(22,24,44,.14)]" style={{ bottom: SPRIG_PX + 18 }}>
+          <span data-testid="sprig-pop-reminder-say" className="font-display text-base font-semibold text-porphyry">{t.reminderSay(reminders)}</span>
+          <LinkRow href={href("/")} icon={BellRing} testId="sprig-pop-reminder-open" openLink={openLink} onBefore={host === "desktop" ? readReminders : undefined}>{t.remindersOpen}</LinkRow>
         </div>
       ) : say && !menu ? (
         <div data-testid="sprig-pop-say-bubble" className="sprig-bubble absolute inset-x-3 z-10 rounded-xl border border-line-strong bg-raised px-3.5 py-2.5 shadow-[0_6px_18px_rgba(22,24,44,.14)]" style={{ bottom: SPRIG_PX + 18 }}>
@@ -270,7 +283,14 @@ export function SprigFace({ host, onClose, onMenu, openLink, onGrab, onSignIn }:
               </section>
             ) : null}
 
-            <LinkRow href={href("/room")} icon={Radio} testId="sprig-pop-room" openLink={openLink}>{t.room}</LinkRow>
+            <LinkRow href={href("/room")} icon={Radio} testId="sprig-pop-room" title={t.roomHint} openLink={openLink}>{t.room}</LinkRow>
+
+            <LinkRow href={href("/")} icon={reminders ? BellRing : Bell} testId="sprig-pop-reminders" title={t.remindersHint} openLink={openLink} onBefore={host === "desktop" ? readReminders : undefined}>
+              {t.reminders}
+              {reminders ? <Chip tone="seal" className="ml-auto border border-current"><span data-testid="sprig-pop-reminders-count">{reminders}</span></Chip> : null}
+            </LinkRow>
+
+            <LinkRow href={href("/settings#connections")} icon={CalendarPlus} testId="sprig-pop-calendar" title={t.calendarHint} openLink={openLink}>{t.calendar}</LinkRow>
 
             <button type="button" data-testid="sprig-pop-note-toggle" aria-expanded={noteOpen} aria-controls="sp-note" onClick={() => setNoteOpen((o) => !o)} title={t.noteToggleHint} className={item}>
               <PenLine size={18} aria-hidden />{t.noteOpen}

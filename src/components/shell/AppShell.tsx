@@ -161,7 +161,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
   );
 
   // Sprig as her own app (/sprig, the installed app and the desktop app's window): just Sprig, no rail or bars.
-  if (path === "/sprig" || path.startsWith("/sprig/")) return <>{children}<SprigPopHost /><RoomCallsSync /></>;
+  if (path === "/sprig" || path.startsWith("/sprig/")) // The desktop app keeps its own storage, so it runs its own reminder engine (count only, no system notices, no calendar sync).
+  // /sprig in a browser shares the desk's storage and reads what the desk's engine fires.
+  if (path === "/sprig" || path.startsWith("/sprig/")) return <>{children}<SprigPopHost /><RoomCallsSync />{path === "/sprig/desktop" ? <ReminderEngine sync={false} /> : null}</>;
 
   // The landing page stands on its own, without the rail.
   if (path === "/welcome" || path === "/features" || path.startsWith("/oauth/")) {
