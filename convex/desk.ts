@@ -17,7 +17,7 @@ import { z } from "zod";
 import type { Doc, Id } from "./_generated/dataModel";
 import { Item as ItemSchema } from "../src/lib/extraction/schema";
 import { scanSensitivity } from "../src/lib/sensitivity";
-import { projectName, rolesOf, sourceIdOf, sourceOf } from "../src/lib/data/projects";
+import { isDemoKey, projectName, rolesOf, sourceIdOf, sourceOf } from "../src/lib/data/projects";
 import { cleanAreas, isArea } from "../src/lib/data/areas";
 import { isDay, withGoal } from "../src/lib/data/goals";
 import { PROJECT_STATUSES, checkedProject, ownerName as cleanOwner, renameIn, takenBy, withInfo } from "../src/lib/data/projectInfo";
@@ -42,7 +42,7 @@ const tooLong = (s: string | null | undefined, n: number) => typeof s === "strin
 
 // Domain shapes (id, not _id), matching src/lib/data/types.ts.
 const wsOut = (w: Doc<"workspaces">) => ({ id: w._id as string, name: w.name, ownerId: w.ownerId });
-const meetingOut = (m: Doc<"meetings">) => ({ id: m._id as string, workspaceId: m.workspaceId as string, createdBy: m.createdBy, title: m.title, notes: m.notes, meetingDate: m.meetingDate, createdAt: m.createdAt, project: m.project ?? null, source: sourceOf(m.clientKey), sourceId: sourceIdOf(m.clientKey), ...(m.clientKey?.startsWith("mcp:") ? { fromApp: true } : {}) });
+const meetingOut = (m: Doc<"meetings">) => ({ id: m._id as string, workspaceId: m.workspaceId as string, createdBy: m.createdBy, title: m.title, notes: m.notes, meetingDate: m.meetingDate, createdAt: m.createdAt, project: m.project ?? null, source: sourceOf(m.clientKey), sourceId: sourceIdOf(m.clientKey), ...(m.clientKey?.startsWith("mcp:") ? { fromApp: true } : {}), ...(isDemoKey(m.clientKey) ? { demo: true } : {}) });
 const proposalOut = (p: Doc<"proposals">) => ({ id: p._id as string, meetingId: p.meetingId as string, workspaceId: p.workspaceId as string, createdBy: p.createdBy, status: p.status, data: p.data });
 const itemOut = (i: Doc<"items">) => ({
   id: i._id as string, workspaceId: i.workspaceId as string, createdBy: i.createdBy, proposalId: i.proposalId as string | null,

@@ -1,9 +1,11 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Sprig",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "identifier": "app.hrinitiativedesk.sprig",
-  "build": { "frontendDist": "../dist" },
+  "build": {
+    "frontendDist": "../dist"
+  },
   "app": {
     "withGlobalTauri": true,
     "macOSPrivateApi": true,
@@ -27,7 +29,9 @@
     ],
     "security": {
       "csp": null,
-      "capabilities": ["main"]
+      "capabilities": [
+        "main"
+      ]
     }
   },
   "bundle": {
@@ -35,7 +39,20 @@
     "targets": "all",
     "category": "Productivity",
     "shortDescription": "Sprig, your HR desk buddy",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
-    "macOS": { "signingIdentity": "-", "minimumSystemVersion": "11.0" }
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "signingIdentity": "-",
+      "minimumSystemVersion": "11.0"
+    },
+    "publisher": "HR Initiative Desk",
+    "copyright": "HR Initiative Desk",
+    "homepage": "https://hr-initiative-mvp.vercel.app/sprig",
+    "longDescription": "Sprig, the HR Initiative Desk buddy, floating on your desktop. Counts only, never titles."
   }
 }

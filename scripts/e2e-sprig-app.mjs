@@ -128,7 +128,7 @@ try {
     check("its bottom right corner stays where Sprig stands", pos && pos[1] + 680 === 1000 + 600 && pos[2] + 1200 === 700 + 540, JSON.stringify(pos));
     await page.click('[data-testid="sprig-pop-room"]');
     const opened = await page.evaluate(() => window.__tlog.filter((l) => l[0] === "open").map((l) => l[1]));
-    check("Join the Live Room opens in the person's browser", opened.length === 1 && opened[0].endsWith("/room"), opened.join(","));
+    check("Join the Live Room opens the same demo desk in the person's browser", opened.length === 1 && opened[0].endsWith("/room?demo=1"), opened.join(","));
     check("the desktop window did not navigate away", page.url().includes("/sprig/desktop"));
     await page.click('[data-testid="sprig-pop-close"]');
     check("Close Sprig closes the desktop window", await page.evaluate(() => window.__tlog.some((l) => l[0] === "close")));
