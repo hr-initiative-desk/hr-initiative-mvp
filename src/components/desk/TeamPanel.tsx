@@ -72,7 +72,7 @@ export default function TeamPanel({ items }: { items: Item[] }) {
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate font-semibold leading-snug text-ink">{name}</p>
+                      <p className="truncate font-semibold leading-snug text-ink">{name}{p?.lead ? <span data-chip className="ml-2 rounded-[2px] border border-laurel bg-laurel-soft px-1.5 py-0.5 align-middle text-xs font-bold text-laurel-ink">{c.leadChip}</span> : null}</p>
                       {p || owner ? <TitleEdit name={name} title={p?.title ?? null} /> : <p className="truncate text-sm text-muted">{c.noProfile}</p>}
                     </div>
                     {owner ? (
@@ -107,6 +107,7 @@ function ProfileDialog({ start, onClose }: { start: Profile | null; onClose: () 
   const [title, setTitle] = useState(start?.title ?? "");
   const [areas, setAreas] = useState<string[]>(start?.areas ?? []);
   const [date, setDate] = useState(start?.startDate ?? "");
+  const [lead, setLead] = useState(start?.lead === true);
   const [linkTo, setLinkTo] = useState(start?.userId ?? "");
   const [bad, setBad] = useState(false);
   const busy = desk.pending.has("profiles");
@@ -116,9 +117,9 @@ function ProfileDialog({ start, onClose }: { start: Profile | null; onClose: () 
   const toggle = (a: string) => setAreas((xs) => (xs.includes(a) ? xs.filter((x) => x !== a) : [...xs, a]));
   const save = async () => {
     // The link is sent only when the owner changed it (null unlinks); left out, the server keeps whatever link is stored now.
-    const base = cleanProfile({ ...start, name, title: title || null, areas, startDate: date || null, userId: null });
+    const base = cleanProfile({ ...start, name, title: title || null, areas, startDate: date || null, userId: null, lead });
     const changed = linkTo !== (start?.userId ?? "");
-    const p = base ? (changed ? { ...base, userId: linkTo || null } : { name: base.name, title: base.title, areas: base.areas, startDate: base.startDate }) : null;
+    const p = base ? (changed ? { ...base, userId: linkTo || null } : { name: base.name, title: base.title, areas: base.areas, startDate: base.startDate, ...(base.lead ? { lead: true } : {}) }) : null;
     if (!p) { setBad(true); return; }
     if (await desk.saveProfile(p)) onClose();
   };
@@ -152,6 +153,10 @@ function ProfileDialog({ start, onClose }: { start: Profile | null; onClose: () 
             })}
           </div>
         </fieldset>
+        <label className="flex items-start gap-2 text-sm text-ink-body">
+          <input type="checkbox" data-testid="profile-lead" checked={lead} onChange={(e) => setLead(e.target.checked)} className="mt-0.5 size-4 cursor-pointer accent-laurel" />
+          <span><b className="text-ink">{c.lead}</b><span className="block text-xs text-muted">{c.leadHint}</span></span>
+        </label>
         <Field label={c.start} hint={c.startHint}><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={fieldClass} /></Field>
         {desk.live ? (
           <Field label={mineCopy.linked} hint={mineCopy.linkedHint}>

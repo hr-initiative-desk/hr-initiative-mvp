@@ -242,9 +242,11 @@ describe("built-in reader on meeting-tool summaries (Dec 5 failures)", () => {
     expect(ps.map((p) => p.owner.name)).toEqual(["Jasmine Ito", "Chidi Okonkwo", "Jasmine Ito"]);
     expect(ps[2].title).toBe("Print the banner");
   });
-  it("leaves a team as no owner", async () => {
-    const ps = await read("Attendees: Hugo Brandt\n- Payroll will send the codes by Wednesday.\n- IT owns the laptop refresh.", "2026-12-07");
-    expect(ps.every((p) => p.owner.name === null)).toBe(true);
+  it("gives a card the notes hand to a team to that team, flagged, never to a pronoun", async () => {
+    const ps = await read("Attendees: Hugo Brandt\n- Payroll will send the codes by Wednesday.\n- Finance needs to approve the budget by 12/15.\n- It needs to be updated before January.", "2026-12-07");
+    expect(ps.map((p) => p.owner.name)).toEqual(["Payroll", "Finance", null]);
+    expect(ps[0].flags).toContain("owner_is_team");
+    expect(ps[0].flags).not.toContain("rasci_dropped");
   });
 });
 

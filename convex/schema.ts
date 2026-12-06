@@ -7,7 +7,7 @@ export default defineSchema({
   users: defineTable({ subject: v.string(), name: v.string(), chosen: v.optional(v.boolean()) }).index("by_subject", ["subject"]),
   workspaces: defineTable({ name: v.string(), ownerId: v.string(), demo: v.optional(v.boolean()), archivedAt: v.optional(v.string()), replacedBy: v.optional(v.id("workspaces")), generation: v.optional(v.number()), areas: v.optional(v.array(v.string())),
     // R19 profiles: a role description per name (title, owned areas, start date). Never a score or a note.
-    profiles: v.optional(v.array(v.object({ name: v.string(), title: v.union(v.string(), v.null()), areas: v.array(v.string()), startDate: v.union(v.string(), v.null()), userId: v.optional(v.union(v.string(), v.null())) }))),
+    profiles: v.optional(v.array(v.object({ name: v.string(), title: v.union(v.string(), v.null()), areas: v.array(v.string()), startDate: v.union(v.string(), v.null()), userId: v.optional(v.union(v.string(), v.null())), lead: v.optional(v.boolean()) }))),
     // R22 goal dates: one critical date per named project, set by an owner. About a project, never a person.
     goals: v.optional(v.array(v.object({ project: v.string(), date: v.string() }))) }).index("by_demo", ["demo"]),
   members: defineTable({ workspaceId: v.id("workspaces"), userId: v.string(), role: v.union(v.literal("owner"), v.literal("member")) })
