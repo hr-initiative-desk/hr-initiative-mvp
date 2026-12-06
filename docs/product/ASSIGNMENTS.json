@@ -1187,6 +1187,18 @@
       "prs": [
         227
       ]
+    },
+    {
+      "n": 102,
+      "id": "guides-features-link",
+      "title": "Guides link the Features page; brief, MCP and cost lines (PR 231)",
+      "size": "S",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        231
+      ]
     }
   ]
 }
