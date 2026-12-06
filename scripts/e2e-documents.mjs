@@ -109,6 +109,22 @@ async function run(browser, width) {
   await shot(page, "doc-policy", width);
   await dlg.getByRole("button", { name: "Close document" }).click();
 
+  // A policy section card is offered a policy update memo first, never an offer letter (Mo, Dec 6).
+  const travel = "Update the travel and expense section";
+  await page.keyboard.press("Escape");
+  await drawer.waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  if ((await page.locator("[data-testid=doc-card] option").allInnerTexts()).includes(travel)) {
+    await page.locator("[data-testid=doc-card]").selectOption({ label: travel });
+    const types = await page.locator("[data-testid=doc-type] optgroup").first().locator("option").allInnerTexts();
+    check(`${tag}: a policy section card is offered a policy update memo first`, types[0] === "Policy update memo" && !types.some((t) => /Offer letter/.test(t)), types.join(", "));
+    await panel.getByRole("button", { name: "Draft it" }).click();
+    await paper.waitFor({ timeout: 40_000 });
+    await page.waitForTimeout(900);
+    check(`${tag}: the memo names the section and its owner from the card`, /travel and expense section/i.test(await val("section")) && (await val("owner")) === "Priya Shah", `${await val("section")} | ${await val("owner")}`);
+    await shot(page, "doc-update-memo", width);
+    await dlg.getByRole("button", { name: "Close document" }).click();
+  } else check(`${tag}: the travel card is on the demo board`, false);
+
   check(`${tag}: no page errors`, errors.length === 0, errors.join(" | "));
   await ctx.close();
 }

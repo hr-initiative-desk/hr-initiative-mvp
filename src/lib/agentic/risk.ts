@@ -86,6 +86,14 @@ export const ACTIONS = {
   approveSealedCard: { reach: 1, reversibility: 1, sensitivity: 3 },
   shareSealed: { reach: 2, reversibility: 2, sensitivity: 3 },
   draftFollowUp: { reach: 0, reversibility: 1, sensitivity: 1 },
+  /** Approving a follow-up draft: its words are lined up in the owner's queue for a person to copy or open in mail. Nothing is
+   *  sent (sending is sendMessage, high). One message to one owner, about the work; Bring back undoes it. */
+  approveFollowUp: { reach: 1, reversibility: 1, sensitivity: 1 },
+  /** The same, on a draft a person edited or the AI reworded: their own words or the model's, so it is checked on a list first. */
+  approveEditedFollowUp: { reach: 1, reversibility: 1, sensitivity: 1, guess: true },
+  /** Drafting a document from a card: a draft in this browser, never approved or sent. The AI fills blanks (a guess, checked
+   *  word for word) and spends a model call, so it runs by itself only at Auto. */
+  draftDocument: { reach: 0, reversibility: 1, sensitivity: 1, guess: true },
   /** A desk agent step on one shared card: move it to another lane or link what it waits on. Undo puts it back. */
   agentStep: { reach: 1, reversibility: 1, sensitivity: 1 },
   sendMessage: { reach: 3, reversibility: 3, sensitivity: 1 },

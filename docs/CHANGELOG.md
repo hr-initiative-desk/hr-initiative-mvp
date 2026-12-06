@@ -473,3 +473,10 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - On a phone, a tall panel near the end of a page gets its top ringed and the card docked below it, so the card never covers what is ringed.
 - The Accessibility menu opens above everything on the page: the rail now sits above page content, so the Sprig cards no longer float over the menu.
 - Checks: `src/lib/tour/steps.test.ts`, `src/lib/presenter/place.test.ts`, `npm run e2e:tour` (both lengths at 1280 and 390, quick at 2560, ring on target at every stop, Accessibility menu on top), `npm run e2e:guide` (ring on the card it marks).
+
+## Documents that fit the card, Approve all for follow-ups (2026-12-06)
+- Documents: picking a card offers the documents that fit it, best first. "Update the travel and expense section" now gets a policy update memo, not an offer letter. Three new card documents: policy update memo, team announcement, one page brief (every card gets the brief). The rest stay under Other documents. At Auto, picking a card drafts the best fit by itself (a draft only); the card drawer shows the fitting documents with the best fit as the main button. Prompt `documents.md` is now documents-v3 (long blanks copy one passage word for word).
+- Follow-ups: Approve all approves every waiting draft in one press, with Undo all. At Auto, drafts nobody is editing are approved by themselves after the 8 second hold with Stop. Approving still sends nothing. Waiting drafts are grouped by owner and capped at 4 with Show more; approved, sent and skipped ones fold into one line each under "Ready for you to send".
+- Heat map: three new rows (approve a follow-up draft: low; an edited or reworded one: medium; draft a document: medium).
+- Dropdown lists hover and select in laurel on the card color in browsers that support a styled select (Chrome 135 and later); other browsers keep their own list.
+- Checks: `src/lib/documents/suggest.test.ts`, `src/lib/documents/cardDocs.test.ts`, `src/lib/agentic/risk.test.ts`, `npm run e2e:documents` (58/58 locally), `npm run e2e:followups` (48/48 locally).

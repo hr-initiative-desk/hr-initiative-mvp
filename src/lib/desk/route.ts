@@ -21,10 +21,13 @@ export function routeOf(text: string, opts: { intent: Intent; hits: number }): R
   return "answer";
 }
 
-/** The three documents the studio drafts. Kept here as a plain union so routing stays pure; it matches src/lib/documents/templates.ts. */
-export type DeskDoc = "offer_letter" | "policy_ack" | "status_report";
+/** The documents the studio drafts. Kept here as a plain union so routing stays pure; it matches src/lib/documents/templates.ts. */
+export type DeskDoc = "offer_letter" | "policy_ack" | "policy_update" | "announcement" | "work_brief" | "status_report";
 const DOCS: [DeskDoc, RegExp][] = [
   ["offer_letter", /\boffer(?: letter)?s?\b/],
+  ["policy_update", /\b(policy|section) (update|change) memos?\b|\bupdate memos?\b|\bmemos?\b/],
+  ["announcement", /\bannouncements?\b/],
+  ["work_brief", /\b(one page|project|work) briefs?\b/],
   ["policy_ack", /\b(policy )?acknowledg(e?ment|e)s?\b|\bpolicy ack\b|\bsign-?off on (the )?policy\b/],
   ["status_report", /\b(status|weekly|progress) (report|update)s?\b/],
 ];

@@ -245,6 +245,27 @@ body {
   color: var(--ink);
 }
 
+/* Dropdown lists (Mo, Dec 6: "not that dull gray"): where the browser lets a page style the open list (customizable select), its
+   rows hover in laurel on the card color, like every other list on the desk. Other browsers keep their own list. */
+@supports (appearance: base-select) {
+  select:not([multiple]), select:not([multiple])::picker(select) { appearance: base-select; }
+  select:not([multiple]) { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding-right: .75rem; white-space: nowrap; overflow: hidden; }
+  select:not([multiple]) selectedcontent { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  select:not([multiple])::picker-icon { color: var(--muted); transition: rotate .15s ease; }
+  select:not([multiple]):open::picker-icon { rotate: 180deg; }
+  select:not([multiple])::picker(select) {
+    margin-block: 4px; padding: 4px; max-height: min(60dvh, 420px);
+    border: 1px solid var(--line-strong); border-radius: .5rem; background: var(--raised); color: var(--ink); box-shadow: var(--sh-2);
+  }
+  select:not([multiple]) option { padding: .45rem .6rem; border-radius: .375rem; color: var(--ink); cursor: pointer; }
+  select:not([multiple]) option:hover, select:not([multiple]) option:focus-visible { background: var(--laurel-soft); color: var(--laurel-ink); outline: none; }
+  select:not([multiple]) option:checked { background: var(--stone); font-weight: 600; }
+  select:not([multiple]) option:checked:hover { background: var(--laurel-soft); }
+  select:not([multiple]) option::checkmark { color: var(--laurel); }
+  select:not([multiple]) optgroup { color: var(--muted); font-size: .8125rem; font-weight: 600; padding-top: .25rem; }
+  select:not([multiple]) optgroup option { font-size: .9375rem; font-weight: 400; }
+}
+
 :focus-visible {
   outline: 2px solid var(--laurel);
   outline-offset: 2px;
