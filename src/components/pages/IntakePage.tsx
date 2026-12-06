@@ -19,7 +19,7 @@ import ProposalCard, { type Picks } from "@/components/desk/ProposalCard";
 import { useAgentic } from "@/components/desk/useAgentic";
 import { useNow } from "@/components/desk/useNow";
 import { canFill, fillFor, ready as isReady, type Fill } from "@/lib/agentic/level";
-import { approveRisk, band, gate } from "@/lib/agentic/risk";
+import { approveRisk, band, gate, type Band } from "@/lib/agentic/risk";
 import { agentic as ac } from "@/ui/copy/agentic";
 import type { Edits } from "@/components/desk/DeskProvider";
 import { goalFor } from "@/lib/deadlines/suggest";
@@ -61,8 +61,10 @@ export default function IntakePage() {
   const today = now ? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}` : null;
   const meetingDate = new Map(desk.meetings.map((m) => [m.id, m.meetingDate]));
   const fills = new Map<string, Fill>(proposals.map((p) => [p.id, today ? fillFor({ ...p.data, hr_function: (picks[p.id]?.area ?? p.data.hr_function) as typeof p.data.hr_function }, { level, profiles: desk.profiles, meetingDate: meetingDate.get(p.meetingId), today, goal: goalFor(desk.goals, proposalProject(p, desk.meetings)) }) : {}]));
-  const shown = (p: (typeof proposals)[number]) => {
-    const f = fills.get(p.id) ?? {}, k = picks[p.id] ?? {};
+  // The same fills as at Auto, for the walk's "Auto would press this" offer at Suggest (Fill in and Auto fill the same).
+  const fillsAuto = level === "suggest" ? new Map<string, Fill>(proposals.map((p) => [p.id, today ? fillFor({ ...p.data, hr_function: (picks[p.id]?.area ?? p.data.hr_function) as typeof p.data.hr_function }, { level: "lineup", profiles: desk.profiles, meetingDate: meetingDate.get(p.meetingId), today, goal: goalFor(desk.goals, proposalProject(p, desk.meetings)) }) : {}])) : fills;
+  const shown = (p: (typeof proposals)[number], fm: Map<string, Fill> = fills) => {
+    const f = fm.get(p.id) ?? {}, k = picks[p.id] ?? {};
     return { owner: k.owner ?? p.data.owner.name ?? f.owner?.name ?? "", due: k.due ?? p.data.due.date ?? f.due?.date ?? "" };
   };
   const editsFor = (p: (typeof proposals)[number]): Edits | undefined => {
@@ -79,16 +81,19 @@ export default function IntakePage() {
   // The heat map (src/lib/agentic/risk.ts): at Line up, low and medium risk cards (standard, complete, nothing flagged
   // or ambiguous, owner and date stated or AI filled) go to the board on their own after a hold the person can stop.
   // High and critical still wait for a person one at a time: blanks, flags, other apps' notes, one-person, sealed.
-  const autoList = today && desk.loaded && !desk.viewerIsColleague ? proposals.filter((p) => {
-    const v = shown(p), k = picks[p.id];
-    if (k && Object.keys(k).length) return false; // a person is working on this card: it is theirs to approve
+  // One place decides each card's band, so the Intake hold and the Sprig walk (which reads data-risk on the card) agree.
+  const riskOf = (p: (typeof proposals)[number], fm: Map<string, Fill> = fills): Band | undefined => {
+    if (!today || !desk.loaded || desk.viewerIsColleague) return undefined;
+    const v = shown(p, fm), k = picks[p.id];
+    if (k && Object.keys(k).length) return "high"; // a person is working on this card: it is theirs to approve
     const filled = !p.data.owner.name || !p.data.due.date;
     const m = desk.meetings.find((x) => x.id === p.meetingId);
     // The demo's waiting proposals are the demo of this list: they wait for a person at every level (src/lib/data/projects.ts).
     if (m?.demo) return false;
     const outside = !m || !!m.source || !!m.fromApp;
-    return gate(level, band(approveRisk(p.data, { owner: v.owner, due: v.due, filled, outside }))) === "auto";
-  }) : [];
+    return band(approveRisk(p.data, { owner: v.owner, due: v.due, filled, outside }));
+  };
+  const autoList = proposals.filter((p) => { const b = riskOf(p); return !!b && gate(level, b) === "auto"; });
   const autoRef = useRef({ list: autoList, editsFor, desk });
   useEffect(() => { autoRef.current = { list: autoList, editsFor, desk }; });
   // A hold before anything lands: the cards wait HOLD_MS with a Stop button, so the person can always say no first.
@@ -331,6 +336,8 @@ export default function IntakePage() {
                   picks={picks[p.id]}
                   onPick={(field, value) => setPicks((x) => ({ ...x, [p.id]: { ...x[p.id], [field]: value } }))}
                   ready={readyIds.has(p.id)}
+                  risk={riskOf(p)}
+                  riskAuto={riskOf(p, fillsAuto)}
                   fresh={desk.fresh.has(p.id)}
                   onApprove={(edits) => { forget(p.id); return decided(p, desk.approve(p, edits), edits ? "edited" : "clean"); }}
                   onReject={() => { forget(p.id); return decided(p, desk.reject(p), "rejected"); }}

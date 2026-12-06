@@ -26,7 +26,8 @@ import { Presenter } from "@/components/desk/Presenter";
 import { Sprig } from "@/components/desk/Sprig";
 import { SprigHand } from "@/components/desk/SprigHand";
 import { useAgentic } from "@/components/desk/useAgentic";
-import { approveRisk, band, gate, type Gate } from "@/lib/agentic/risk";
+import { BANDS, gate, type Band, type Gate } from "@/lib/agentic/risk";
+const isBand = (v: unknown): v is Band => typeof v === "string" && (BANDS as readonly string[]).includes(v);
 import type { Level } from "@/lib/agentic/level";
 import { agentic as agenticCopy } from "@/ui/copy/agentic";
 import { WIDE, fitRing, placeCard } from "@/lib/presenter/place";
@@ -289,6 +290,8 @@ export function GuideOverlay() {
   const spoke = useRef<string | null>(null);
   const pend = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const deskRef = useRef(desk);
+  /** What the card says for this step at this level; the voice reads the same words. */
+  const sayRef = useRef("");
   const voiceRef = useRef(voice);
   useEffect(() => { deskRef.current = desk; voiceRef.current = voice; });
 
@@ -435,7 +438,7 @@ export function GuideOverlay() {
         // Focus stays on Next: a person pressing Enter through the steps must never land on "Press it for me".
         frame = requestAnimationFrame(() => card.current?.querySelector<HTMLButtonElement>("[data-guide-next]")?.focus({ preventScroll: true }));
         // The hand lands first, then the voice starts. Meanwhile the next line warms up, so it starts without a gap.
-        wait(PACE.talkAfterLand, () => { if (alive && state.voice && !state.paused && spoke.current !== stepId) { spoke.current = stepId; voiceRef.current.speak(step.say); } });
+        wait(PACE.talkAfterLand, () => { if (alive && state.voice && !state.paused && spoke.current !== stepId) { spoke.current = stepId; voiceRef.current.speak(sayRef.current || step.say); } });
         const next = steps[k + 1]?.say ?? g.finished;
         if (state.voice) void preloadVoice(next);
         if (step.kind === "do" && step.act && el) wait(PACE.act, () => { if (alive && !state.paused) act(el, stepId, step.act!, () => alive); });
@@ -509,15 +512,27 @@ export function GuideOverlay() {
     if (step.after === "proposals") return gate(lvl, "medium");
     if (step.after === "moved") return gate(lvl, "low");
     if (step.after === "items") {
-      const id = el.closest<HTMLElement>("[data-proposal]")?.dataset.proposal;
-      const p = deskRef.current.proposals.find((x) => x.id === id);
-      if (!p) return "one";
-      const m = deskRef.current.meetings.find((x) => x.id === p.meetingId);
-      return gate(lvl, band(approveRisk(p.data, { owner: p.data.owner.name ?? "", due: p.data.due.date ?? "", filled: false, outside: !m || !!m.source })));
+      // Intake has already scored the card the same way its own hold does (filled owners and dates, other apps' notes,
+      // a person's edits): read that, so the walk never calls a card "yours" that Intake would land by itself, or the
+      // other way round. No score (a teammate's view, still loading) means it waits.
+      const li = el.closest<HTMLElement>("[data-proposal]");
+      const b = lvl === "lineup" ? li?.dataset.riskAuto : li?.dataset.risk;
+      return isBand(b) ? gate(lvl, b) : "one";
     }
     return "one";
   }, [step]);
-  const mayNow = placed && !missing && !waiting && gateFor(level) === "auto";
+  /** The level allows this step by itself here (Auto, low or medium risk): the words say Sprig presses it, not the person. */
+  const autoHere = placed && !missing && gateFor(level) === "auto";
+  const mayNow = autoHere && !waiting;
+  // The words follow the level too: a step Sprig presses at Auto never tells the person to press it, and a line about
+  // what Auto does is only said at Auto (Mo, 2026-12-06: the walk asked him to press while he was already at Auto).
+  // At Auto the Intake hold may already have put every complete, safe proposal on the board before the walk reaches
+  // Approve: then there is nothing left to press, so Sprig says so and moves on instead of "Your turn, press Approve".
+  const landedByAuto = !!step && step.kind === "yours" && step.after === "items" && level === "lineup"
+    && (missing || (placed && !!target.current && !target.current.isConnected));
+  const said = !step ? "" : landedByAuto ? g.auto.landed
+    : step.sayAuto && (step.kind === "yours" ? autoHere : level === "lineup") ? step.sayAuto : step.say;
+  useEffect(() => { sayRef.current = said; });
   const mayAtAuto = placed && !missing && gateFor("lineup") === "auto";
   const [stopped, setStopped] = useState<string | null>(null);
   const [left, setLeft] = useState(0);
@@ -539,14 +554,14 @@ export function GuideOverlay() {
   // stops everything.
   useEffect(() => { if (voice.state !== "idle") heard.current = true; }, [voice.state]);
   useEffect(() => {
-    if (!placed || !step || s.paused || step.kind === "yours" || last) return;
+    if (!placed || !step || s.paused || (step.kind === "yours" && !landedByAuto) || last) return;
     if (step.kind === "do" && step.act && target.current && actedAt !== stepId) return; // let the hand finish its move first
     const read = Math.max(4000, Math.min(9000, step.say.length * 75));
     const ms = !s.voice ? read : voice.state !== "idle" ? null : heard.current ? PACE.afterLine : read + PACE.talkAfterLand + 1500;
     if (ms === null) return;
     const t = setTimeout(advance, reduced() ? Math.max(ms, 2500) : ms);
     return () => clearTimeout(t);
-  }, [placed, step, stepId, last, s.paused, s.voice, voice.state, actedAt, advance]);
+  }, [placed, step, stepId, last, s.paused, s.voice, voice.state, actedAt, advance, landedByAuto]);
 
   // Keys, like the tour: Escape ends the task (unless a dialog wants it), arrows step. Typing, radio groups, tab lists
   // and any other open dialog keep their keys.
@@ -572,7 +587,7 @@ export function GuideOverlay() {
   const pausePlay = () => {
     if (!s.paused) { voice.stop(); emit({ paused: true }); return; }
     emit({ paused: false });
-    if (s.voice) { spoke.current = stepId; voice.speak(step.say); }
+    if (s.voice) { spoke.current = stepId; voice.speak(said); }
     if (step.kind === "do" && step.act && stepId && acted.current !== stepId && target.current) { const id = stepId; act(target.current, id, step.act, () => !!state.task && `${state.run}:${state.task}:${state.k}` === id); }
   };
   const toggleVoice = () => { if (s.voice) voice.stop(); emit({ voice: !s.voice }); };
@@ -596,14 +611,15 @@ export function GuideOverlay() {
         style={cardPos && placed ? cardPos : { left: 12, bottom: 12, visibility: "hidden" }}>
         <p className="flex flex-wrap items-center gap-2 text-[0.8125rem] font-semibold text-muted">
           <span>{taskName}</span><span aria-hidden>{g.sep}</span><span data-testid="guide-step">{g.stepOf(k + 1, steps.length)}</span>
-          {step.kind === "yours" && autoRun ? <span className="rounded-[2px] border border-ai-mark bg-ai px-1.5 text-xs leading-5 text-ai-ink">{g.auto.chip}</span>
+          {landedByAuto ? <span className="rounded-[2px] border border-ai-mark bg-ai px-1.5 text-xs leading-5 text-ai-ink">{g.auto.chip}</span>
+            : step.kind === "yours" && autoRun ? <span className="rounded-[2px] border border-ai-mark bg-ai px-1.5 text-xs leading-5 text-ai-ink">{g.auto.chip}</span>
             : step.kind === "yours" ? <span className="rounded-[2px] border border-laurel bg-laurel-soft px-1.5 text-xs leading-5 text-laurel-ink">{g.yourTurn}</span> : null}
           {step.kind === "do" ? <span className="rounded-[2px] border border-ok bg-ok-soft px-1.5 text-xs leading-5 text-ok">{g.didIt}</span> : null}
         </p>
-        <p id="guide-title" aria-live="polite" className="mt-1.5 text-[1rem] leading-relaxed text-ink">{step.say}</p>
-        {missing ? <p className="mt-2 text-sm text-muted">{g.missing}</p> : null}
+        <p id="guide-title" aria-live="polite" className="mt-1.5 text-[1rem] leading-relaxed text-ink" data-guide-landed={landedByAuto ? "" : undefined}>{said}</p>
+        {missing && !landedByAuto ? <p className="mt-2 text-sm text-muted">{g.missing}</p> : null}
         {waiting ? <p role="status" className="mt-2 rounded-lg border border-laurel/40 bg-laurel-soft px-3 py-2 text-sm text-ink">{g.working}</p> : null}
-        {step.kind === "yours" && step.offer && !missing && !waiting ? (
+        {step.kind === "yours" && step.offer && placed && !missing && !waiting && !landedByAuto ? (
           autoRun ? (
             <div data-guide-auto className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-ai-mark bg-ai px-3 py-2">
               <span className="min-w-0 flex-1 text-sm text-ai-ink">{g.auto.doing(left)}</span>
@@ -611,7 +627,9 @@ export function GuideOverlay() {
             </div>
           ) : (
             <div data-guide-yours className="mt-3">
-              <p className="text-sm text-ink-body">{mayAtAuto ? g.auto.yours(levelName) : g.auto.always}</p>
+              <p className="text-sm text-ink-body" data-guide-why={autoHere ? (s.paused ? "paused" : "stopped") : mayAtAuto ? "switch" : "always"}>
+                {autoHere ? (s.paused ? g.auto.paused : g.auto.stopped) : mayAtAuto ? g.auto.yours(levelName) : g.auto.always}
+              </p>
               {mayAtAuto && level !== "lineup" ? <Button size="sm" icon={Hand} className="mt-2" data-guide-auto-switch onClick={() => { setStopped(null); setLevel("lineup"); }}>{g.auto.switch}</Button> : null}
             </div>
           )

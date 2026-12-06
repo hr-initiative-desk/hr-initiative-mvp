@@ -24,6 +24,7 @@
     "e2e:voice": "node scripts/e2e-voice.mjs",
     "e2e:agent": "node scripts/e2e-agent.mjs",
     "e2e:guide": "node scripts/e2e-guide.mjs",
+    "e2e:guide-auto": "node scripts/e2e-guide-auto.mjs",
     "e2e:followups": "node scripts/e2e-followups.mjs",
     "e2e:documents": "node scripts/e2e-documents.mjs",
     "e2e:desk": "node scripts/e2e-desk.mjs",

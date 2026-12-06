@@ -6,7 +6,7 @@ Source: Deus Labs design system, applied to this product. Tokens live in `src/ap
 ## Principles (from docs/PLAN.md)
 1. **Easy.** One screen, three steps: paste notes, review proposals, see the board. No setup, no sign-in for the demo.
 2. **Confidential by default.** Sensitive items go to a sealed lane the database enforces. The sealed lane is visibly different (porphyry) so nobody mistakes it for the open board.
-3. **AI drafts, risk decides who presses.** The AI help level and the approval heat map (D-006) decide what lands by itself: routine cards after a hold with Stop at Line up, sensitive and flagged work always with a person. Blanks stay blank and are flagged; the interface never fills an owner or a date the notes did not state.
+3. **AI drafts, risk decides who presses.** The AI help level and the approval heat map (D-006) decide what lands by itself: routine cards after a hold with Stop at Auto, sensitive and flagged work always with a person. Blanks stay blank and are flagged; the interface never fills an owner or a date the notes did not state.
 4. **Tone-aware.** HR notes carry people's names, leave and pay. Copy is calm, plain and respectful. No scoring, no judgment of a person, no alarm colors for people.
 
 ## Tokens

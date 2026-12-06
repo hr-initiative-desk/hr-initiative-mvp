@@ -21,6 +21,7 @@ import { useTour } from "@/components/desk/Tour";
 import { Sprig } from "@/components/desk/Sprig";
 import { closeGuidePicker, guideOn, openGuidePicker, runDay, runTask, setGuideQuiet, useGuide } from "@/components/desk/Guide";
 import { actsAlone, HOLD_MS, sprigMay, type Verdict } from "@/lib/sprig/autonomy";
+import { gate } from "@/lib/agentic/risk";
 import { BLAST, readPage, sprigSnap, type SprigAct, type SprigSnap, type Suggestion } from "@/lib/sprig/read";
 import { changeNudge, timeNudge, WATCH, type Nudge, type NudgeKind } from "@/lib/sprig/triggers";
 import { planDay } from "@/lib/guide/day";
@@ -151,9 +152,9 @@ export function SprigWatch() {
       if (list.length && await d.setDues(list)) emit({ said: c.did.fillDates(list.length) });
     } else if (act === "readNotes") {
       if (path !== "/intake") router.push("/intake");
-      emit({ said: (await d.readNotes()) ? c.did.readNotes : c.did.readFailed });
+      emit({ said: (await d.readNotes()) ? (gate(level, "medium") === "auto" ? c.did.readNotesAuto : c.did.readNotes) : c.did.readFailed });
     }
-  }, [desk, picks, router, path]);
+  }, [desk, picks, router, path, level]);
 
   // Watching: a change on the desk, time passing, or the person coming back can bring up one nudge.
   const prev = useRef<SprigSnap | null>(null);
@@ -258,8 +259,9 @@ export function SprigWatch() {
   // On Today, Sprig already sits by the greeting, so the corner stays clear: one Sprig on screen at a time.
   const buddy = tour.on || g.task || path === "/" ? null : <SprigBuddyButton open={s.panel} nudge={!!s.nudge} talking={g.talking} />;
   const line = (x: Suggestion) => {
+    if (x.key === "approve") return c.line.approve(x.n, gate(level, "medium") === "auto");
     const l = c.line[x.key as keyof typeof c.line];
-    return typeof l === "function" ? l(x.n) : l;
+    return typeof l === "function" ? (l as (n: number) => string)(x.n) : l;
   };
 
   if (s.panel) {

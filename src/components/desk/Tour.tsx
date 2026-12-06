@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { useAgentic } from "@/components/desk/useAgentic";
 import { preloadVoice, useVoice } from "@/components/desk/useVoice";
 import { popSupported } from "@/components/desk/SprigPop";
 import { useDesk } from "@/components/desk/DeskProvider";
@@ -114,7 +115,12 @@ export function TourOverlay() {
   const steps = useMemo(() => TOUR_STEPS[t.kind].filter((s) => (s.key !== "try" || desk.mode === "guest") && (s.key !== "popout" || popSupported())), [t.kind, desk.mode]);
   const k = Math.min(t.k, steps.length - 1);
   const step = steps[k];
-  const words = step ? copy.tour.steps[step.key as keyof typeof copy.tour.steps] : null;
+  // A stop about the AI help dial says what the current level does: never "set it to Auto" to someone already at Auto.
+  const { level } = useAgentic();
+  const words = useMemo(() => {
+    const w: { h: string; b: string; bAuto?: string } | null = step ? copy.tour.steps[step.key as keyof typeof copy.tour.steps] : null;
+    return w && level === "lineup" && w.bAuto ? { h: w.h, b: w.bAuto } : w;
+  }, [step, level]);
   const last = k === steps.length - 1;
   const placed = !!step && placedKey === `${k}:${step.key}`;
 

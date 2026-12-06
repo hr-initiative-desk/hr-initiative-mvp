@@ -21,6 +21,7 @@ import { deadlines as dl } from "@/ui/copy/deadlines";
 import { agentic as ac } from "@/ui/copy/agentic";
 import { handoff as hc } from "@/ui/copy/handoff";
 import type { Fill } from "@/lib/agentic/level";
+import type { Band } from "@/lib/agentic/risk";
 
 /** What a person has set by hand on owner or date. undefined = nothing yet, so the notes (or an AI fill) show. "" = left blank on purpose. */
 export type Picks = { owner?: string; due?: string; title?: string; area?: string };
@@ -45,7 +46,7 @@ export function namedInQuote(quote: string, people: readonly string[]): string[]
   return out.slice(0, 3);
 }
 
-export default function ProposalCard({ p, n, busy, onApprove, onReject, onApproveShared, areas = [], stack, profiles = [], fill = {}, picks = {}, onPick, ready = false, fresh = false, people = [], goal = null }: {
+export default function ProposalCard({ p, n, busy, onApprove, onReject, onApproveShared, areas = [], stack, profiles = [], fill = {}, picks = {}, onPick, ready = false, risk, riskAuto, fresh = false, people = [], goal = null }: {
   p: StoredProposal; n?: number; stack?: "current" | "hidden"; busy: boolean; onApprove: (edits?: Edits) => void; onReject: () => void; onApproveShared?: (edits?: Edits) => void; areas?: readonly string[];
   /** R19 people profiles: when the notes name no owner, the card suggests one from these (a person still has to use it and approve). */
   profiles?: readonly Profile[];
@@ -60,6 +61,9 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
   onPick?: (field: keyof Picks, value: string) => void;
   /** Lined up at the "Line up" level: complete, safe, nothing flagged. Still waits for a person's yes. */
   ready?: boolean;
+  /** The heat map band of approving this card now, and at Auto (src/lib/agentic/risk.ts). The Sprig walk reads them. */
+  risk?: Band;
+  riskAuto?: Band;
   /** Arrived just now (any source): a sage surface inside a full hairline and a post-it "New" tag, until the person leaves Intake or decides. */
   fresh?: boolean;
 }) {
@@ -119,7 +123,7 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
   const topics = d.sensitivity.categories.map((c) => TOPIC[c] ?? c).join(", ");
 
   return (
-    <li data-testid="proposal" data-guide="proposal" data-proposal={p.id} data-land={p.id} data-land-name={d.title} data-fresh={fresh ? "" : undefined} className={`grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 gap-y-1 ${sealed ? "my-2 rounded-xl border border-porphyry-line bg-porphyry-soft p-4" : fresh ? "my-2 rounded-xl border border-ok/45 bg-ok-soft p-4 first:mt-0" : "border-line py-4 [&+li]:border-t first:pt-1"} ${fresh && stack === "current" ? STACK.boxed : STACK[stack ?? "none"]}`}>
+    <li data-testid="proposal" data-guide="proposal" data-proposal={p.id} data-risk={risk} data-risk-auto={riskAuto} data-land={p.id} data-land-name={d.title} data-fresh={fresh ? "" : undefined} className={`grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 gap-y-1 ${sealed ? "my-2 rounded-xl border border-porphyry-line bg-porphyry-soft p-4" : fresh ? "my-2 rounded-xl border border-ok/45 bg-ok-soft p-4 first:mt-0" : "border-line py-4 [&+li]:border-t first:pt-1"} ${fresh && stack === "current" ? STACK.boxed : STACK[stack ?? "none"]}`}>
       <span aria-hidden className="font-display text-lg font-bold leading-snug text-laurel">{n ?? ""}</span>
       <div className="flex min-w-0 flex-col gap-2.5">
         {editing ? (
