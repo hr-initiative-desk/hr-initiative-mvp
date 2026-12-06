@@ -4,7 +4,7 @@
 // and the viewer controls. On a phone the rail becomes a top bar. Pages render inside <main>.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { legal } from "@/ui/copy/legal";
 import { sitemap as sitemapCopy } from "@/ui/copy/sitemap";
 import FeedbackDialog, { openFeedback } from "@/components/legal/FeedbackDialog";
@@ -34,7 +34,7 @@ import { whatsNew } from "@/ui/copy/whatsNew";
 import { useView } from "@/components/shell/useView";
 import { view as viewCopy } from "@/ui/copy/view";
 import { palette } from "@/ui/copy/palette";
-import { RunProgress } from "@/ui/kit";
+import { DrawnCheck, RunProgress } from "@/ui/kit";
 
 type NavKey = "today" | "intake" | "work" | "people" | "room";
 const NAV: { key: NavKey; href: string; icon: LucideIcon }[] = [
@@ -52,6 +52,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const desk = useDesk();
   const [view, setView] = useView();
+  // The page a visit started on: it is already painted, so only pages moved to afterwards fade in.
+  const [firstPath] = useState(path);
   // Motion is for changes, not for the first paint: arm it once the desk has settled.
   useEffect(() => { const t = setTimeout(() => document.documentElement.setAttribute("data-ready", ""), 1200); return () => clearTimeout(t); }, []);
   const current = NAV.find((n) => (n.href === "/" ? path === "/" : path.startsWith(n.href)))?.key;
@@ -229,7 +231,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <main id="main" className="mx-auto w-full max-w-[1800px] px-[max(3vw,16px)] pb-16 pt-[clamp(20px,3vw,40px)]">
             <p role="status" aria-live="polite" className="empty:hidden">
               {desk.notice && !desk.notice.undo && !desk.notice.back ? (
-                <span className={`mb-4 block rounded-lg border px-3 py-2 text-sm text-ink ${desk.notice.tone === "ok" ? "border-laurel/40 bg-laurel-soft" : "border-porphyry-line bg-porphyry-soft"}`}>{desk.notice.text}</span>
+                <span key={desk.notice.text} className={`notice-in mb-4 flex items-start gap-2 rounded-lg border px-3 py-2 text-sm text-ink ${desk.notice.tone === "ok" ? "border-laurel/40 bg-laurel-soft" : "border-porphyry-line bg-porphyry-soft"}`}>
+                  {desk.notice.tone === "ok" ? <span aria-hidden className="mt-px grid size-5 shrink-0 place-items-center rounded-full bg-laurel text-surface"><DrawnCheck className="size-3" delay={100} /></span> : null}
+                  <span className="min-w-0">{desk.notice.text}</span>
+                </span>
               ) : null}
               {/* An undoable change speaks here too, so screen readers hear it once; the toast below carries the button. */}
               {desk.notice?.undo || desk.notice?.back ? <span className="sr-only">{desk.notice.text}</span> : null}
@@ -238,7 +243,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
               {viewCopy.hint}
               <button onClick={() => setView("full")} className="cursor-pointer font-semibold text-ink underline underline-offset-2 hover:text-laurel-ink">{viewCopy.hintAction}</button>
             </p> : null}
-            {children}
+            {/* Keyed by page, so moving between pages fades the new one in (opacity only: a transform here would trap fixed dialogs). */}
+            <div key={path} className={path !== firstPath ? "page-in" : undefined}>{children}</div>
             {footer}
           </main>
           <ItemDrawer />
