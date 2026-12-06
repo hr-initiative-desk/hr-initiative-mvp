@@ -9,19 +9,17 @@ const real: Profile = { name: "Fakhruddin Akbari", title: "Head of Employee Expe
 
 describe("demo titles", () => {
   it("gives every demo person on the desk a title and areas, and nobody else", () => {
-    const out = withDemoTitles([real, { name: "Ricky Garrard", title: null, areas: [], startDate: null }], ["Dana Reyes", "Jordan Kim", "Someone Real"]);
+    const out = withDemoTitles([real, { name: "Ricky Garrard", title: null, areas: [], startDate: null }], ["Dana Reyes", "Jordan Kim", "Elena Park", "Someone Real"]);
     expect(out.find((p) => p.name === "Dana Reyes")).toMatchObject({ title: "Benefits partner", areas: ["TR"] });
     expect(out.find((p) => p.name === "Jordan Kim")).toMatchObject({ title: "Onboarding coordinator", areas: ["ON"] });
-    // With two demo names it is not yet a demo desk: no one else is added.
-    expect(out.some((p) => p.name === "Sam Okafor")).toBe(false);
+    // With two demo names or fewer it is not a demo desk: nothing is filled at all.
+    expect(withDemoTitles([real], ["Dana Reyes", "Jordan Kim"])).toEqual([real]);
     // Three or more: the whole fictional team joins, including Noor, who no meeting names.
     expect(withDemoTitles([], ["Dana Reyes", "Jordan Kim", "Sam Okafor"]).map((p) => p.name)).toEqual(DEMO_PROFILES.map((p) => p.name).sort((a, b) => a.localeCompare(b)));
     // Real people keep exactly what the desk says, even when blank.
     expect(out.find((p) => p.name === "Fakhruddin Akbari")).toEqual(real);
     expect(out.find((p) => p.name === "Ricky Garrard")?.title).toBeNull();
     expect(out.some((p) => p.name === "Someone Real")).toBe(false);
-    // Demo people not on the desk are not added.
-    expect(out.some((p) => p.name === "Maya Chen")).toBe(false);
   });
 
   it("never overwrites a title or area someone set, and fills a bare claimed profile keeping its link", () => {
@@ -32,7 +30,8 @@ describe("demo titles", () => {
     ], []);
     expect(out.find((p) => p.name === "Dana Reyes")?.title).toBe("Total rewards lead");
     expect(out.find((p) => p.name === "Priya Shah")).toMatchObject({ title: null, areas: ["PY", "TR"] });
-    expect(out.find((p) => p.name === "Jordan Kim")).toMatchObject({ title: "Onboarding coordinator", areas: ["ON"], userId: "user_1" });
+    // Claimed by a real account: left as it is.
+    expect(out.find((p) => p.name === "Jordan Kim")).toMatchObject({ title: null, areas: [], userId: "user_1" });
   });
 
   it("is deterministic and leaves an untouched list as it was", () => {
@@ -42,7 +41,7 @@ describe("demo titles", () => {
   });
 
   it("marks filled profiles so the page can say where a title came from", () => {
-    const out = withDemoTitles([real], ["Dana Reyes"]);
+    const out = withDemoTitles([real], ["Dana Reyes", "Sam Okafor", "Priya Shah"]);
     expect(isDemoFill([real], out.find((p) => p.name === "Dana Reyes")!)).toBe(true);
     expect(isDemoFill([real], real)).toBe(false);
   });

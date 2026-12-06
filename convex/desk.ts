@@ -498,6 +498,8 @@ export const undoEvent = mutation({
     const restore = e.before as Record<string, unknown>;
     const fields = Object.keys(restore).filter((f): f is ItemField => (UNDO_FIELDS as readonly string[]).includes(f));
     if (fields.includes("sealed") && i.createdBy !== me) return fail("AccessDenied");
+    // R27: a card's project and owner are changed (and so put back) only by its creator or a desk owner.
+    if ((fields.includes("project") || fields.includes("ownerName")) && i.createdBy !== me && (await roleIn(ctx, me, i.workspaceId)) !== "owner") return fail("AccessDenied");
     // R15: never undo twice, and never undo over a newer change.
     if (await ctx.db.query("events").withIndex("by_undoes", (q) => q.eq("undoes", e._id)).first()) return fail("Conflict");
     const changed = (e.after ?? {}) as Record<string, unknown>;
@@ -791,7 +793,11 @@ export const renameProject = mutation({
     try { a = checkedProject(from); b = checkedProject(to); } catch { return fail("AccessDenied"); }
     const cards = await ctx.db.query("items").withIndex("by_ws", (q) => q.eq("workspaceId", ws._id)).collect();
     const meets = await ctx.db.query("meetings").withIndex("by_ws_creator", (q) => q.eq("workspaceId", ws._id)).collect();
-    const names = [...cards.map((i) => i.project), ...meets.map((m) => m.project), ...(ws.goals ?? []).map((g) => g.project), ...(ws.projectInfo ?? []).map((x) => x.project)];
+    // The taken-name check counts only names this owner can see (readable cards, own meetings), so a Conflict never reveals
+    // a sealed card or someone else's meeting. Hidden rows with the old name are still renamed below.
+    const seen: (string | null | undefined)[] = [];
+    for (const i of cards) if (await canRead(ctx, me, i)) seen.push(i.project);
+    const names = [...seen, ...meets.filter((m) => m.createdBy === me).map((m) => m.project), ...(ws.goals ?? []).map((g) => g.project), ...(ws.projectInfo ?? []).map((x) => x.project)];
     if (takenBy(names, a, b)) return fail("Conflict");
     const hit = (p: string | null | undefined) => !!p && p.toLowerCase() === a.toLowerCase();
     // Every card that changes writes its own "project" event (the law: every change to a card is in its history).

@@ -1469,6 +1469,8 @@ export function repoContract(label: string, make: () => Repo): void {
       const ev = (await w.repo.listEvents(OWNER, w.standard.id)).pop()!;
       expect(ev.action).toBe("owner");
       expect(ev.before).toEqual({ ownerName: was });
+      // Undo follows the same rule as the change: a member who is not the creator cannot put the owner back.
+      await rejects(w.repo.undoEvent(COLLEAGUE, ev.id), AccessDenied);
       expect((await w.repo.undoEvent(OWNER, ev.id)).ownerName).toBe(was);
       expect((await w.repo.setOwner(OWNER, w.standard.id, null)).ownerName).toBeNull();
     });
@@ -1499,6 +1501,12 @@ export function repoContract(label: string, make: () => Repo): void {
       await rejects(w.repo.renameProject(STRANGER, w.ws.id, "Open enrollment", "OE 2027"), AccessDenied, NotFound);
       await rejects(w.repo.renameProject(OWNER, w.ws.id, "Open enrollment", "benefits"), Conflict);
       await rejects(w.repo.renameProject(OWNER, w.ws.id, "Open enrollment", "  "), AccessDenied);
+      // A name only on a card the owner cannot read does not count as taken (no Conflict that would reveal it).
+      const m2 = await w.repo.saveMeeting(COLLEAGUE, w.ws.id, { title: "Private", notes: "n", project: "Hidden plan" });
+      const [p2] = await w.repo.saveProposals(COLLEAGUE, m2.id, [sealedProposal()]);
+      await w.repo.acceptProposal(COLLEAGUE, p2.id);
+      expect(await w.repo.renameProject(OWNER, w.ws.id, "Benefits", "Hidden plan")).toBe("Hidden plan");
+      expect(await w.repo.renameProject(OWNER, w.ws.id, "Hidden plan", "Benefits")).toBe("Benefits");
       expect((await w.repo.getItem(OWNER, w.standard.id)).project).toBe("Open enrollment");
       expect(await w.repo.renameProject(OWNER, w.ws.id, "Open enrollment", " OE 2027 ")).toBe("OE 2027");
       expect((await w.repo.getItem(OWNER, w.standard.id)).project).toBe("OE 2027");

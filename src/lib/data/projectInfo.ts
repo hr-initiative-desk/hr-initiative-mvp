@@ -47,7 +47,7 @@ export function withInfo(list: readonly ProjectInfo[], project: string, info: Pr
   const lead = tidy(info.lead, MAX_LEAD);
   if (note === false || lead === false) throw new Error("bad");
   if (note && scanSensitivity(note).categories.length) throw new Error("bad");
-  if (lead && !/[\p{L}]/u.test(lead)) throw new Error("bad");
+  if (lead && (!/[\p{L}]/u.test(lead) || scanSensitivity(lead).categories.length)) throw new Error("bad");
   if (rest.length >= MAX_PROJECT_INFO) throw new Error("full");
   return sortInfo([...rest, { project: name, status: info.status, note, lead }]);
 }

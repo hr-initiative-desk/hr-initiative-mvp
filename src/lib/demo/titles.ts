@@ -16,7 +16,9 @@ export function withDemoTitles(profiles: readonly Profile[], namesOnDesk: Iterab
   for (const p of profiles) present.add(key(p.name));
   // A desk with three or more of the demo team on it holds the demo, so the whole demo team joins (Noor is named in no
   // meeting on purpose: she is who the desk suggests for work nobody took). Below that, only names on the desk are filled.
-  if (DEMO_PROFILES.filter((d) => present.has(key(d.name))).length >= 3) for (const d of DEMO_PROFILES) present.add(key(d.name));
+  // Below three, it is not a demo desk, so nothing is filled: a real teammate who happens to share one demo name keeps a blank.
+  if (DEMO_PROFILES.filter((d) => present.has(key(d.name))).length < 3) return [...profiles];
+  for (const d of DEMO_PROFILES) present.add(key(d.name));
   const byName = new Map(profiles.map((p) => [key(p.name), p]));
   let changed = false;
   const out = [...profiles];
@@ -25,7 +27,8 @@ export function withDemoTitles(profiles: readonly Profile[], namesOnDesk: Iterab
     if (!present.has(k)) continue;
     const had = byName.get(k);
     if (!had) { out.push({ ...d }); changed = true; continue; }
-    if (had.title || had.areas.length) continue;
+    // A profile someone claimed ("This is me") belongs to a real account: never give it a demo title.
+    if (had.title || had.areas.length || had.userId) continue;
     out[out.indexOf(had)] = { ...had, title: d.title, areas: [...d.areas], startDate: had.startDate ?? d.startDate };
     changed = true;
   }

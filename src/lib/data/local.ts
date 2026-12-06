@@ -247,6 +247,7 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
       if (!e.before || e.action === "created" || e.action === "invited") throw new AccessDenied("This change cannot be undone");
       const fields = Object.keys(e.before) as (keyof Item)[];
       if (fields.includes("sealed") && i.createdBy !== actor) throw new AccessDenied("Only the creator can change sealing");
+      if ((fields.includes("project") || fields.includes("ownerName")) && i.createdBy !== actor && roleOf(actor, i.workspaceId) !== "owner") throw new AccessDenied("Only the creator or an owner can change this");
       if (s.events.some((x) => x.undoes === e.id)) throw new Conflict("Already undone");
       const after = (e.after ?? {}) as Record<string, unknown>;
       if (fields.some((f) => ((i as Record<string, unknown>)[f] ?? null) !== (after[f] ?? null))) throw new Conflict();
@@ -396,7 +397,8 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
       const ws = s.workspaces.find((w) => w.id === workspaceId)!;
       const cards = s.items.filter((i) => i.workspaceId === workspaceId);
       const meets = s.meetings.filter((m) => m.workspaceId === workspaceId);
-      const names = [...cards.map((i) => i.project), ...meets.map((m) => m.project), ...(ws.goals ?? []).map((g) => g.project), ...(ws.projectInfo ?? []).map((x) => x.project)];
+      // Only names this owner can see count, so a Conflict never reveals a sealed card or someone else's meeting.
+      const names = [...cards.filter((i) => canRead(actor, i)).map((i) => i.project), ...meets.filter((m) => m.createdBy === actor).map((m) => m.project), ...(ws.goals ?? []).map((g) => g.project), ...(ws.projectInfo ?? []).map((x) => x.project)];
       if (takenBy(names, a, b)) throw new Conflict("That name is another project already");
       const hit = (p: string | null | undefined) => !!p && p.toLowerCase() === a.toLowerCase();
       // Every card that changes writes its own "project" event, so the law (every change to a card is in its history) holds.
