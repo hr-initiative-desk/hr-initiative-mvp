@@ -86,6 +86,8 @@ export const ACTIONS = {
   approveSealedCard: { reach: 1, reversibility: 1, sensitivity: 3 },
   shareSealed: { reach: 2, reversibility: 2, sensitivity: 3 },
   draftFollowUp: { reach: 0, reversibility: 1, sensitivity: 1 },
+  /** A desk agent step on one shared card: move it to another lane or link what it waits on. Undo puts it back. */
+  agentStep: { reach: 1, reversibility: 1, sensitivity: 1 },
   sendMessage: { reach: 3, reversibility: 3, sensitivity: 1 },
   scheduleBrief: { reach: 3, reversibility: 3, sensitivity: 1 },
   connectApp: { reach: 3, reversibility: 2, sensitivity: 1 },

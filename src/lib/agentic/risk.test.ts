@@ -14,7 +14,7 @@ describe("the approval heat map", () => {
   it("bands each known action as the docs say", () => {
     const want: Record<Action, Band> = {
       fillField: "minimal", draftFollowUp: "minimal",
-      approveStatedCard: "low",
+      approveStatedCard: "low", agentStep: "low",
       approveFilledCard: "medium", approveMany: "medium",
       approvePersonCard: "high", approveDoubtfulCard: "high", connectApp: "high",
       approveSealedCard: "critical", shareSealed: "critical", sendMessage: "critical", scheduleBrief: "critical",
@@ -28,6 +28,13 @@ describe("the approval heat map", () => {
     expect(band({ reach: 3, reversibility: 1, sensitivity: 1 })).toBe("high");
     expect(band({ reach: 0, reversibility: 1, sensitivity: 1, guess: true })).toBe("medium");
     expect(band({ reach: 0, reversibility: 1, sensitivity: 1, doubt: true })).toBe("high");
+  });
+
+  it("lets the desk agent apply its steps by itself only at Line up", () => {
+    const b = band(ACTIONS.agentStep);
+    expect(gate("lineup", b)).toBe("auto");
+    expect(gate("fill", b)).toBe("batch");
+    expect(gate("suggest", b)).toBe("batch");
   });
 
   it("runs nothing by itself at Suggest", () => {

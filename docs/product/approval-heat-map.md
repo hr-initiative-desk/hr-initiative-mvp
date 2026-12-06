@@ -45,6 +45,7 @@ Plus two kinds of doubt:
 | Approve a card the notes stated in full | 1 | 1 | 1 | Low | Yes: by itself at Line up |
 | Approve a card the desk filled | 1 | 1 | 1 + guess | Medium | Yes: by itself at Line up |
 | Approve a flagged, ambiguous or blank card, or one from another app | 1 | 1 | 1 + doubt | High | One at a time |
+| Desk agent step: move one shared card or link what it waits on | 1 | 1 | 1 | Low | Yes: by itself at Line up, with Undo all under the plan (opening a card stays a press) |
 | Approve many cards at once | 2 | 1 | 1 | Medium | A person's press, as before |
 | Approve a card about one person | 1 | 1 | 2 | High | One at a time, as before |
 | Connect another app (MCP key or sign-in) | 3 | 2 | 1 | High | Settings, one at a time |
