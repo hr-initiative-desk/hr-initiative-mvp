@@ -298,7 +298,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       if (now?.autoRead) {
         // Only meetings that look like HR read on their own; the rest stay on the pick list, and the person hears how many.
         auto = fresh.filter((f) => !f.note && autoReadable(f.title)).slice(0, AUTO_READ_MAX).map((f) => f.externalId);
-        const held = fresh.length - auto.length;
+        // Held means "did not look like HR", not "over the per-check cap": capped HR meetings read on the next check.
+        const held = fresh.filter((f) => !f.note && !autoReadable(f.title)).length;
         if (held > 0) deskRef.current.say({ tone: "ok", text: c.heldForPick(name, held) });
       } else if (fresh.length) deskRef.current.say({ tone: "ok", text: c.listed(name, fresh.length) });
       else if (!quiet) deskRef.current.say({ tone: "ok", text: c.upToDate(name) });

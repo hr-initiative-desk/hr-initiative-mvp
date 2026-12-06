@@ -8,7 +8,7 @@ export function sampleMeetings(id: ConnectorId): SyncedMeeting[] {
   if (id === "granola") {
     return [
       {
-        externalId: "sample-granola-1", kind: "summary", url: null, date: daysAgo(1), title: "Q1 onboarding refresh",
+        externalId: "sample-granola-1", kind: "summary", url: null, date: daysAgo(1), title: "Q1 new hire onboarding refresh",
         text: `Attendees: Sam Okafor, Priya Shah, Marcus Lee\n\n### Onboarding refresh\n\n- New hire welcome kit is out of date; Priya Shah will update the kit and the first-week checklist by January 9.\n- Managers skip the 30-day check-in. Marcus Lee will add an automatic calendar reminder for every manager by next Friday.\n- IT laptop setup still takes three days. Someone should ask IT for a same-day setup plan (no owner agreed).\n\n### Decisions\n\n- Buddy program stays, but buddies get a one-page guide. Priya Shah owns the guide, due January 16.`,
       },
       {
