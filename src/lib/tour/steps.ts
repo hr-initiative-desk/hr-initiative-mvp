@@ -11,6 +11,7 @@ const mark = (id: string) => `[data-tour="${id}"]`;
 export const TOUR_STEPS: TourStep[] = [
   { key: "hello", path: "/", target: null },
   { key: "flow", path: "/", target: mark("nav") },
+  { key: "popout", path: "/", target: mark("sprig-pop") },
   { key: "ask", path: "/", target: panel("ask") },
   { key: "yours", path: "/", target: panel("yours") },
   { key: "sources", path: "/intake", target: panel("sources") },

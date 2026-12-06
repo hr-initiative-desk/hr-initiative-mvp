@@ -47,12 +47,17 @@ async function run(browser, width, height) {
   check(`${tag}: with the voice on, the tour plays itself`, /^Step [3-9]/.test(await page.getByTestId("tour-step").innerText()));
   await card.getByRole("button", { name: "Pause" }).click();
   const total = Number((await page.getByTestId("tour-step").innerText()).match(/of (\d+)/)[1]);
-  let covered = [], shots = 0, manual = false;
+  let covered = [], shots = 0, manual = false, popStop = { n: 0, ok: false, pressedNothing: false };
   for (let i = 0; i < total; i++) {
     const n = Number((await page.getByTestId("tour-step").innerText()).match(/Step (\d+)/)[1]);
     await page.waitForTimeout(900);
     const o = await page.evaluate(overlap);
     if (/Pick Suggest/.test(await card.innerText())) manual = true;
+    if (/Pop Sprig out/.test(await card.innerText())) {
+      const hit = await page.evaluate(() => { const r = document.querySelector('[data-testid="tour-ring"]')?.getBoundingClientRect(); const b = [...document.querySelectorAll('[data-tour="sprig-pop"]')].find((e) => e.getClientRects().length)?.getBoundingClientRect(); return { ok: !!r && !!b && r.left <= b.left && r.right >= b.right && r.top <= b.top && r.bottom >= b.bottom, pip: !!window.documentPictureInPicture?.window }; });
+      popStop = { n, ok: hit.ok, pressedNothing: !hit.pip };
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/tour-popout-${width}.png` });
+    }
     if (o.ring && o.area > 0 && !o.big) covered.push(`${n}:${Math.round(o.area)}`);
     if (SHOTS && [1, 4, 6, total - 1, total].includes(n) && shots++ < 6) await page.screenshot({ path: `${SHOTS}/tour-${n}-${width}.png` });
     if (n === total) break;
@@ -62,6 +67,7 @@ async function run(browser, width, height) {
   check(`${tag}: the card never covers what Sprig points at`, covered.length === 0, covered.join(", "));
   const ringOn = await page.evaluate(() => { const r = document.querySelector('[data-testid="tour-ring"]')?.getBoundingClientRect(); const s = [...document.querySelectorAll("[data-guide-switch]")].find((e) => e.getClientRects().length)?.getBoundingClientRect(); return !!r && !!s && r.left <= s.left && r.right >= s.right; });
   check(`${tag}: the last stop points at Sprig daily`, ringOn && /Meet Sprig daily/.test(await card.innerText()));
+  check(`${tag}: the Pop out Sprig stop is within the first four, rings the header button and presses nothing`, popStop.n >= 1 && popStop.n <= 4 && popStop.ok && popStop.pressedNothing, `stop ${popStop.n}`);
   check(`${tag}: the tour explains how to go manual (the dial's Suggest)`, manual);
   check(`${tag}: Sprig read the stops out loud`, await page.evaluate(() => window.__spoken.length >= 2));
   check(`${tag}: the tour pressed nothing on the desk`, (await page.evaluate(() => document.querySelectorAll('[data-guide="proposal"]').length)) === proposals || proposals === 0);
