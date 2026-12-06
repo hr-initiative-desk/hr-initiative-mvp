@@ -9,7 +9,7 @@ import { makeFunctionReference } from "convex/server";
 import { convexClient } from "@/components/ConvexClerk";
 import { createConvexRepo, type Transport } from "@/lib/data/convex";
 import { backendMode } from "@/lib/config";
-import { DeskCore, type BriefMailSetup, type DeskInfo, type DeskPerson, type LiveSource, type McpCall, type McpToken, type Notice } from "./DeskProvider";
+import { DeskCore, type BriefMailSetup, type BriefSlackSetup, type DeskInfo, type DeskPerson, type LiveSource, type McpCall, type McpToken, type Notice } from "./DeskProvider";
 import { copy } from "@/ui/copy";
 import { invites as inviteCopy } from "@/ui/copy/invites";
 import { errorCode } from "@/lib/data/convex";
@@ -99,6 +99,12 @@ function LiveDeskProvider({ children }: { children: ReactNode }) {
         save: async (email, tz, offsetMinutes) => { await transport.mutation("", "briefMail:save", { email, tz, offsetMinutes }); },
         turnOff: async () => { await transport.mutation("", "briefMail:turnOff", {}); },
         sendNow: () => convexClient!.action(makeFunctionReference<"action">("briefMail:sendNow"), {}) as Promise<{ status: "sent" | "dry_run" | "failed"; cards: number }>,
+      },
+      briefSlack: {
+        get: () => transport.query("", "briefSlack:mySlack", {}) as Promise<BriefSlackSetup>,
+        save: async (webhook, label, tz, offsetMinutes) => { await transport.mutation("", "briefSlack:save", { webhook, label, tz, offsetMinutes }); },
+        turnOff: async () => { await transport.mutation("", "briefSlack:turnOff", {}); },
+        postNow: () => convexClient!.action(makeFunctionReference<"action">("briefSlack:postNow"), {}) as Promise<{ status: "sent" | "failed"; cards: number }>,
       },
       admin: {
         currentDesk: () => transport.query("", "demo:currentDesk", {}) as Promise<DeskInfo | null>,

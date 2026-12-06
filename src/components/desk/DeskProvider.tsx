@@ -62,6 +62,21 @@ export type LiveSource = {
   connect?: DeskConnect;
   /** The weekly Monday brief email (convex/briefMail.ts). The server checks the owner role on every call. */
   briefMail?: DeskBriefMail;
+  /** The weekly Monday brief in Slack (convex/briefSlack.ts). The server checks the owner role on every call. */
+  briefSlack?: DeskBriefSlack;
+};
+
+export type BriefSlackLog = { id: string; kind: "scheduled" | "now" | "off"; status: "pending" | "sent" | "dry_run" | "failed" | "off"; label: string; cards: number; held: number; at: string };
+export type BriefSlackSetup = { owner: false } | {
+  owner: true;
+  setup: { label: string; last4: string; enabled: boolean; tz: string; next: string | null } | null;
+  history: BriefSlackLog[];
+};
+export type DeskBriefSlack = {
+  get(): Promise<BriefSlackSetup>;
+  save(webhook: string, label: string, tz: string, offsetMinutes: number): Promise<void>;
+  turnOff(): Promise<void>;
+  postNow(): Promise<{ status: "sent" | "failed"; cards: number }>;
 };
 
 export type BriefMailLog = { id: string; kind: "scheduled" | "now" | "off"; status: "pending" | "sent" | "dry_run" | "failed" | "off"; email: string; cards: number; held: number; at: string };

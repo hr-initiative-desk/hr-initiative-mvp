@@ -371,7 +371,7 @@ export const copy = {
   },
   brief: {
     title: "Monday brief",
-    note: "Built only from items that can be shared. Sealed items are never read. Nothing is sent unless a desk owner turns on the Monday email in Settings.",
+    note: "Built only from items that can be shared. Sealed items are never read. Nothing is sent unless a desk owner turns on the Monday email or Slack post in Settings.",
     overdue: "Overdue",
     dueThisWeek: "Due in the next 7 days",
     inProgress: "In progress",
@@ -420,7 +420,7 @@ export const copy = {
       inProject: (p: string) => `Part of ${p}.`,
       cards: (n: number) => `${n} ${n === 1 ? "card" : "cards"}`,
       quiet: "A quiet week. Nothing else is waiting.",
-      footer: "Built only from cards anyone on the desk can see. Sealed work is never read, and nothing here rates a person. Nothing is sent unless a desk owner turns on the Monday email in Settings.",
+      footer: "Built only from cards anyone on the desk can see. Sealed work is never read, and nothing here rates a person. Nothing is sent unless a desk owner turns on the Monday email or Slack post in Settings.",
     },
   },
   rasci: {
