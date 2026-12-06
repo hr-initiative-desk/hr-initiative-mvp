@@ -226,7 +226,7 @@ const aim = (r: DOMRect): Pt => (r.width > 260 || r.height > 140 ? { x: r.left +
 const HAND = 36;
 /** Pacing, in ms. The hand's glide is 700 ms, so the voice waits for it to land; a finished line gets a pause before
  * the next step, long enough to look at what was shown. */
-const PACE = { talkAfterLand: 650, afterLine: 1800, navAim: 900, navGo: 380, act: 1100, pressAfter: 450, moveAfterChange: 1200, waitMax: 45_000 };
+const PACE = { talkAfterLand: 650, afterLine: 2200, navAim: 900, navGo: 380, act: 1100, pressAfter: 450, moveAfterChange: 1200, waitMax: 45_000 };
 /** Where a step points: the thing that just changed, else its fallback. */
 const targetsOf = (step: GuideStep, changed: Changed | null): string[] =>
   step.target === CHANGED ? [changed ? changedSelector(changed) : "", step.fallback ?? ""].filter(Boolean) : [step.target, step.fallback ?? ""].filter(Boolean);

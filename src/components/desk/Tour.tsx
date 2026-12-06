@@ -84,7 +84,7 @@ const visible = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 type Box = { ring: { left: number; top: number; width: number; height: number } | null; card: { left: number; top: number } };
 /** Pacing, in ms: Sprig starts talking once the card has landed, and moves on a beat after the line ends. */
-const PACE = { talkAfterLand: 450, afterLine: 1600 };
+const PACE = { talkAfterLand: 500, afterLine: 2200 };
 
 /** The overlay: rendered once in the app frame. */
 export function TourOverlay() {
