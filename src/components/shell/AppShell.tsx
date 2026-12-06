@@ -27,6 +27,9 @@ import CommandPalette, { openPalette } from "@/components/shell/CommandPalette";
 import UndoToast from "@/components/shell/UndoToast";
 import Landing from "@/components/shell/Landing";
 import A11yMenu from "@/components/shell/A11yMenu";
+import OfflinePill from "@/components/shell/OfflinePill";
+import WhatsNew, { openWhatsNew } from "@/components/shell/WhatsNew";
+import { whatsNew } from "@/ui/copy/whatsNew";
 import { useView } from "@/components/shell/useView";
 import { view as viewCopy } from "@/ui/copy/view";
 import { palette } from "@/ui/copy/palette";
@@ -137,7 +140,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
       ))}
       {/* Feedback opens a dialog over the page rather than leaving it. */}
       <button type="button" onClick={openFeedback} aria-haspopup="dialog" className="cursor-pointer font-semibold text-muted underline-offset-2 hover:text-ink hover:underline">{legal.nav.feedback}</button>
+      <button type="button" onClick={openWhatsNew} aria-haspopup="dialog" className="cursor-pointer font-semibold text-muted underline-offset-2 hover:text-ink hover:underline">{whatsNew.open}</button>
       <FeedbackDialog />
+      <WhatsNew />
     </footer>
   );
 
@@ -184,6 +189,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
               <span data-testid="mode-badge" className={`rounded-[2px] border px-1.5 py-0.5 text-xs font-semibold ${desk.mode === "live" ? "border-[#D9B45E] text-[#D9B45E]" : desk.mode === "guest" ? "border-[#F0A0A0] bg-[#5A1F1F] text-[#FFD9D9]" : "border-[#3A3D44] text-on-rail-muted"}`}>
                 {desk.mode === "live" ? copy.auth.liveBadge : desk.mode === "guest" ? copy.auth.demoBadge : copy.auth.loadingBadge}
               </span>
+              {/* The version chip opens What's new (a Builder Journal port): how much shipped, one press away. */}
+              <button type="button" onClick={openWhatsNew} aria-haspopup="dialog" aria-label={whatsNew.chipLabel} title={whatsNew.chipLabel} className="mr-auto cursor-pointer rounded-[2px] border border-[#3A3D44] px-1.5 py-0.5 font-mono text-xs text-on-rail-muted transition-colors duration-150 hover:border-[#D9B45E] hover:text-on-rail">{whatsNew.chip}</button>
               {backendMode ? <AuthControls /> : null}
             </div>
           </div>
@@ -205,7 +212,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
           <div className="mt-2">{nav(true)}</div>
-          <div className="mt-2 flex flex-wrap items-center justify-end gap-x-4 gap-y-2"><AgenticDial compact /><GuideSwitch /><PopOutSprigButton /></div>
+          <div className="mt-2 flex flex-wrap items-center justify-end gap-x-4 gap-y-2"><OfflinePill compact /><AgenticDial compact /><GuideSwitch /><PopOutSprigButton /></div>
           {guest ? (
             <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
               {viewer}
@@ -219,7 +226,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
         <div className="min-w-0">
           {/* Top bar (desktop): the AI help dial and the Guide switch live here, always in reach. */}
-          <section aria-label={guideCopy.barLabel} className="sticky top-0 z-[60] hidden items-center justify-end border-b border-line bg-surface px-[max(3vw,16px)] py-2.5 lg:flex lg:gap-5"><AgenticDial /><GuideSwitch /><PopOutSprigButton /><ReminderBell /></section>
+          <section aria-label={guideCopy.barLabel} className="sticky top-0 z-[60] hidden items-center justify-end border-b border-line bg-surface px-[max(3vw,16px)] py-2.5 lg:flex lg:gap-5"><span className="mr-auto"><OfflinePill /></span><AgenticDial /><GuideSwitch /><PopOutSprigButton /><ReminderBell /></section>
           <main id="main" className="mx-auto w-full max-w-[1800px] px-[max(3vw,16px)] pb-16 pt-[clamp(20px,3vw,40px)]">
             <p role="status" aria-live="polite" className="empty:hidden">
               {desk.notice && !desk.notice.undo && !desk.notice.back ? (
