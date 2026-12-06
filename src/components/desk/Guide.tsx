@@ -14,6 +14,7 @@
 //
 // Pacing: the hand travels first, the voice starts once it lands, and a step only moves on after the line has finished
 // plus a short pause, so nothing talks over itself.
+import { HelpTip } from "@/components/shell/HelpTip";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
@@ -103,6 +104,7 @@ export function GuideSwitch() {
         </span>
         <span aria-hidden className={`rounded-[2px] border px-1.5 text-xs leading-5 ${chip}`}>{word}</span>
       </button>
+      <HelpTip tip="sprigDaily" />
       {s.on ? (
         <Button size="sm" icon={ListChecks} aria-expanded={s.picker} onClick={() => emit({ picker: !s.picker, note: null })} aria-label={g.tasksLabel} title={g.tasksHint}>
           <span className="hidden sm:inline">{g.tasks}</span>

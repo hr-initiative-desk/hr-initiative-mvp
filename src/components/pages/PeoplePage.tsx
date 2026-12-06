@@ -1,5 +1,6 @@
 "use client";
 
+import { HelpTip } from "@/components/shell/HelpTip";
 // People and access: the team (profiles that drive owner suggestions), who carries what (a count, never a rating), and who can read sealed work.
 import { DeskEmpty } from "@/components/desk/DeskEmpty";
 import { Eye, EyeOff, Lock, Users } from "lucide-react";
@@ -47,7 +48,7 @@ export default function PeoplePage() {
           )}
         </Panel>
         </div>
-        <Panel title={copy.people.sealedWork} icon={Lock} id="sealed">
+        <Panel title={copy.people.sealedWork} icon={Lock} id="sealed" tip={<HelpTip tip="sealed" />}>
           <p className="mb-3 text-sm text-ink-body">{copy.people.sealedBody}</p>
           {sealed.length === 0 ? <DeskEmpty>{desk.viewerIsColleague ? copy.desk.sealedHiddenNote : copy.people.sealedEmpty}</DeskEmpty> : (
             <ul className="flex flex-col gap-2.5">

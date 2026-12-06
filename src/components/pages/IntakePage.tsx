@@ -1,5 +1,6 @@
 "use client";
 
+import { HelpTip } from "@/components/shell/HelpTip";
 // Intake: bring in a meeting, read it, and approve what belongs on the board.
 import { DeskEmpty } from "@/components/desk/DeskEmpty";
 import { ArrowUp, CheckCheck, ChevronLeft, ChevronRight, Eye, FileText, ListChecks } from "lucide-react";
@@ -268,6 +269,7 @@ export default function IntakePage() {
           icon={CheckCheck}
           id="needs-yes"
           domId="needs-yes"
+          tip={<HelpTip tip="needsYes" />}
           meta={proposals.length ? copy.intake.waiting(proposals.length) : undefined}
           className="flex flex-col sm:max-h-[max(34rem,calc(100dvh-7rem))] sm:min-h-[min(36rem,calc(100dvh-7rem))] xl:sticky xl:top-[76px] xl:self-start"
         >

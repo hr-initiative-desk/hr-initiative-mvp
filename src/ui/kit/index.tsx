@@ -65,8 +65,9 @@ export function IconTile({ icon: Icon, hue = "leaf", size = "md", className }: {
 
 /* ---------- Panel: the card every region sits in ---------- */
 /** id names the heading (`<id>-title`); domId, when set, is the panel's own element id, so a landing (src/lib/land) can find it. */
-export function Panel({ title, icon: Icon, meta, children, tone, className, id, domId, hue, as: As = "section" }: {
-  title?: ReactNode; icon?: LucideIcon; meta?: ReactNode; children: ReactNode; tone?: "sealed"; className?: string; id?: string; domId?: string; hue?: Hue; as?: "section" | "div";
+/** tip, when set, sits after the heading (outside it, so the heading's name stays the title): a HelpTip. */
+export function Panel({ title, icon: Icon, meta, children, tone, className, id, domId, hue, tip, as: As = "section" }: {
+  title?: ReactNode; icon?: LucideIcon; meta?: ReactNode; children: ReactNode; tone?: "sealed"; className?: string; id?: string; domId?: string; hue?: Hue; tip?: ReactNode; as?: "section" | "div";
 }) {
   const tileHue: Hue = hue ?? (tone === "sealed" ? "rose" : (id && PANEL_HUE[id]) || "leaf");
   return (
@@ -75,13 +76,16 @@ export function Panel({ title, icon: Icon, meta, children, tone, className, id, 
       tone === "sealed" ? "border-porphyry-line bg-porphyry-soft" : "border-line bg-raised",
       className,
     )}>
-      {title ? (
-        <h2 id={id ? `${id}-title` : undefined} className="mb-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[1.0625rem] font-bold text-ink">
-          {Icon ? <IconTile icon={Icon} hue={tileHue} /> : null}
-          <span className="min-w-0 break-words">{title}</span>
-          {meta ? <small className="ml-auto min-w-0 text-right text-sm font-medium text-muted">{meta}</small> : null}
-        </h2>
-      ) : null}
+      {title ? (() => {
+        const h = (
+          <h2 id={id ? `${id}-title` : undefined} className={cx("flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[1.0625rem] font-bold text-ink", tip ? "min-w-0 flex-1" : "mb-3")}>
+            {Icon ? <IconTile icon={Icon} hue={tileHue} /> : null}
+            <span className="min-w-0 break-words">{title}</span>
+            {meta ? <small className="ml-auto min-w-0 text-right text-sm font-medium text-muted">{meta}</small> : null}
+          </h2>
+        );
+        return tip ? <div className="mb-3 flex items-center gap-2">{h}{tip}</div> : h;
+      })() : null}
       {children}
     </As>
   );

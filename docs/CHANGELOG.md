@@ -546,3 +546,8 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - New `/roadmap` page, after Talent Brand Studio's: one meeting's path through the desk as a route of six steps (Bring in, Read, Decide, Work, Follow through, Learn), each marked live or building, with lanes below for Live, Building, Next and Later. Picking a step narrows the lanes in place and keeps the pick in `?step=` so a link can share it. "See what shipped each day" opens What's new.
 - Honest by rule: an item is live only when it is on main. Copy in `src/ui/copy/roadmap.ts`; a shipped item moves to Live in the PR that ships it. Linked from the footer and the sitemap, and listed in `/sitemap.xml`.
 - `scripts/e2e-undo.mjs`: "reset clears the desk" now checks that Reset demo loads a fresh demo desk, which it has done since PR 195.
+
+## Live demo files (2026-12-06)
+- `docs/demo/`: a fictional transcript to import on stage (Markdown, plus a Word reading copy the importer does not take), a three minute script to read aloud while Granola or Tactiq records, and an MCP sheet with what to type in Claude and the three lines for the Loom's MCP beat.
+- `src/lib/demo/assets.test.ts` reads all three with the built-in reader and checks owners, dates, the sealed split and the documents offered, that the live script's title passes the HR meeting gate and is long enough for the Tactiq cutoff, and that the MCP sheet names every real tool and workflow and nothing else.
+- Independent adversarial review and code review: fixed an extra junk proposal in the script, the sealed line made concrete so a meeting summary keeps it, the sheet no longer claims a real propose echoes the sealed count (only a dry run does), retake and owner caveats added, button names corrected.

@@ -9,10 +9,11 @@ import { roomInvite as t } from "@/ui/copy/roomInvite";
 
 export type Invitee = { id: string; name: string };
 
-export default function RoomInvite({ people, sample, onSend, after }: { people: Invitee[]; sample: boolean; onSend: (ids: string[]) => Promise<boolean | string>; after?: string | null }) {
+export default function RoomInvite({ people, sample, onSend, after }: { people: Invitee[]; sample: boolean; onSend: (ids: string[], email: boolean) => Promise<boolean | string | number>; after?: string | null }) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [email, setEmail] = useState(true);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
   const box = useRef<HTMLDivElement>(null);
 
@@ -31,10 +32,11 @@ export default function RoomInvite({ people, sample, onSend, after }: { people: 
     if (!ids.length || busy) return;
     setBusy(true);
     const names = people.filter((p) => picked.has(p.id)).map((p) => p.name).join(", ");
-    const res = await onSend(ids).catch(() => false);
-    const ok = res === true;
+    const res = await onSend(ids, !sample && email).catch(() => false);
+    // true or a number is success; a number also says how many were emailed. A string is a reason it failed.
+    const ok = res === true || typeof res === "number";
     setBusy(false);
-    setSaid(ok ? { ok, text: sample ? t.sampleSent(names) : t.sent(names) } : { ok, text: typeof res === "string" ? res : sample ? t.sampleAlready : t.failed });
+    setSaid(ok ? { ok, text: sample ? t.sampleSent(names) : `${t.sent(names)}${typeof res === "number" && email ? ` ${t.emailed(res, ids.length)}` : ""}` } : { ok, text: typeof res === "string" ? res : sample ? t.sampleAlready : t.failed });
     if (ok) { setOpen(false); setPicked(new Set()); }
   }
 
@@ -58,7 +60,12 @@ export default function RoomInvite({ people, sample, onSend, after }: { people: 
             </ul>
           ) : <p className="mt-2 text-sm text-muted">{t.none}</p>}
           <Button variant="primary" icon={Send} className="mt-2 w-full" disabled={!picked.size || busy} onClick={send} data-testid="room-invite-send">{t.send(picked.size || 1)}</Button>
-          {!sample ? <p className="mt-2 text-xs text-muted">{t.emailOff}</p> : null}
+          {!sample ? (
+            <label className="mt-2 flex cursor-pointer items-start gap-2.5 rounded-lg px-2 py-1 text-sm text-ink">
+              <input type="checkbox" className="mt-0.5 size-4 accent-[var(--color-laurel)]" checked={email} onChange={(e) => setEmail(e.target.checked)} data-testid="room-invite-email" />
+              <span>{t.email}<span className="block text-xs text-muted">{t.emailHint}</span></span>
+            </label>
+          ) : null}
         </div>
       ) : null}
       {said ? <p role="status" className={`mt-2 text-sm ${said.ok ? "text-ok" : "text-porphyry"}`}>{said.text}{said.ok && after ? ` ${after}` : ""}</p> : null}
