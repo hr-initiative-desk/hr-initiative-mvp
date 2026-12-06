@@ -45,6 +45,8 @@
   --w-off: #efe5de; --w-off-ink: #5a3a28; --w-off-mark: #8a5e44;
   /* Accountability roles (R, A, S, C, I): one hue each, plus a line pattern and a letter, so color is never the only cue. */
   --role-r: #e1ecf5; --role-r-ink: #164a6c; --role-r-mark: #1d6fa5;
+  /* AI-filled fields on proposals: a blue apart from laurel, so a fill never reads as something the notes said. Follows role-r in every theme. */
+  --ai: var(--role-r); --ai-ink: var(--role-r-ink); --ai-mark: var(--role-r-mark);
   --role-a: #f7e4d9; --role-a-ink: #6e2e0e; --role-a-mark: #b04f1c;
   --role-s: #e0efe5; --role-s-ink: #1f5a3a; --role-s-mark: #2d7a4f;
   --role-c: #ede3f3; --role-c-ink: #4e2a6b; --role-c-mark: #7b4ba3;
@@ -203,6 +205,9 @@
   --color-w-off: var(--w-off);
   --color-w-off-ink: var(--w-off-ink);
   --color-w-off-mark: var(--w-off-mark);
+  --color-ai: var(--ai);
+  --color-ai-ink: var(--ai-ink);
+  --color-ai-mark: var(--ai-mark);
   --color-role-r: var(--role-r);
   --color-role-r-ink: var(--role-r-ink);
   --color-role-r-mark: var(--role-r-mark);
@@ -314,8 +319,36 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
 @keyframes guide-press { 0%, 100% { transform: scale(1); } 45% { transform: scale(.86); } }
 .guide-tap { animation: guide-tap .5s ease-out forwards; }
 .guide-hand { animation: guide-press .32s ease-out; transform-origin: 36% 8%; }
-@media (prefers-reduced-motion: reduce) { .guide-tap, .guide-hand { animation: none; } .guide-tap { opacity: 0; } }
+/* A changed thing flashes twice under its ring, then the ring and its label stay. */
+@keyframes guide-flash { 0%, 50%, 100% { opacity: 0; } 25%, 75% { opacity: .55; } }
+.guide-flash { opacity: 0; animation: guide-flash 1.6s ease-in-out .3s 1; }
+@media (prefers-reduced-motion: reduce) { .guide-tap, .guide-hand, .guide-flash { animation: none; } .guide-tap { opacity: 0; } }
 
+/* Document studio (src/components/desk/Documents.tsx): fields arrive one by one, the paper's parts land in reading order, the
+   approval stamp presses down, and the skeleton breathes while the card is read. All off under reduced motion. */
+@keyframes doc-stamp { 0% { opacity: 0; transform: rotate(-8deg) scale(1.8); } 60% { opacity: 1; transform: rotate(-8deg) scale(.94); } 100% { transform: rotate(-8deg) scale(1); } }
+@keyframes doc-breathe { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  dialog.docstudio[open] { animation: fadein .2s ease-out; }
+  dialog.docstudio .doc-field, #documents .doc-row { animation: fadein .32s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 45ms); }
+  dialog.docstudio .doc-paper [data-part] { animation: paper-in .38s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 55ms); }
+  dialog.docstudio .doc-stamp { animation: doc-stamp .5s cubic-bezier(.2,.7,.2,1) both; }
+  dialog.docstudio .doc-skel { animation: doc-breathe 1.2s ease-in-out infinite; animation-delay: calc(var(--i, 0) * 90ms); }
+  #documents .doc-row button:hover .doc-thumb { transform: rotate(-4deg); }
+  #documents .doc-thumb { transition: transform 200ms ease-out; }
+}
+/* Print: with the studio open, only the paper prints. Blanks keep their [Label] so nothing reads as filled. */
+@media print {
+  body:has(dialog.docstudio[open]) > :not(dialog.docstudio) { display: none !important; }
+  dialog.docstudio[open] { position: static; display: block; width: auto; height: auto; max-height: none; overflow: visible; border: 0; box-shadow: none; background: #fff; }
+  dialog.docstudio::backdrop { display: none; }
+  dialog.docstudio [data-noprint] { display: none !important; }
+  dialog.docstudio .doc-desk { padding: 0; background: #fff; overflow: visible; }
+  dialog.docstudio .doc-desk, dialog.docstudio .doc-desk * { animation: none !important; }
+  dialog.docstudio > div > .grid { display: block; overflow: visible; }
+  dialog.docstudio .doc-paper { max-width: none; border: 0; box-shadow: none; padding: 0; }
+  dialog.docstudio .doc-fill { background: none; text-decoration: none; }
+}
 /* Landing (src/components/shell/Landing.tsx): the thing a click was about gets a post-it fill and a full hairline
    that fade after a few seconds. No side stripe, no lift. Under reduced motion it stays still and simply clears. */
 @keyframes land-glow {
@@ -334,3 +367,239 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
 :root[data-text="150"] { font-size: 150%; }
 /* With bigger text a long chip may wrap onto a second line instead of running past the edge of its card. */
 :root[data-text] [data-chip] { white-space: normal; }
+
+/* The Desk: a chip or number pops once when it lands; three bars move while the desk is talking. Off under reduced motion. */
+@keyframes desk-pop { 0% { transform: scale(.85); opacity: .4; } 60% { transform: scale(1.06); opacity: 1; } 100% { transform: none; } }
+@keyframes desk-talk { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
+.desk-pop { animation: desk-pop .32s ease-out both; }
+.desk-talk { animation: desk-talk .8s ease-in-out infinite; transform-origin: bottom; }
+@media (prefers-reduced-motion: reduce) { .desk-pop, .desk-talk { animation: none; } .desk-talk { transform: scaleY(.7); } }
+
+/* TONES: the Accessibility menu's color choices. Set on <html data-tone>; they sit after the light and dark palettes so they win, and compose with either. Warm trims the blue (amber-tinted surfaces and inks); High contrast pushes text to near-black on white or white on black with stronger lines. */
+/* TONE warm light */
+:root[data-tone="warm"] {
+  --surface: #f8efdc;
+  --raised: #fffaf0;
+  --stone: #f2e6cd;
+  --stone-2: #eadbbb;
+  --ink: #1f1a12;
+  --ink-body: #3b3326;
+  --muted: #5c513f;
+  --line: #e0cfab;
+  --line-strong: #c9b389;
+  --rail: #1f1a12;
+  --rail-2: #2a231a;
+  --on-rail: #f8efdc;
+  --on-rail-muted: #b4a78d;
+}
+/* TONE warm dark */
+@media (prefers-color-scheme: dark) {
+  :root[data-tone="warm"]:not([data-mode="light"]) {
+    --surface: #1a1610;
+    --raised: #221d15;
+    --stone: #1d1912;
+    --stone-2: #2d261b;
+    --ink: #f4e8d2;
+    --ink-body: #dccfb8;
+    --muted: #b2a58d;
+    --line: #3a3123;
+    --line-strong: #55482f;
+    --rail: #130f0a;
+    --rail-2: #1d1810;
+    --on-rail: #f4e8d2;
+    --on-rail-muted: #b2a58d;
+  }
+}
+:root[data-tone="warm"][data-mode="dark"] {
+  --surface: #1a1610;
+  --raised: #221d15;
+  --stone: #1d1912;
+  --stone-2: #2d261b;
+  --ink: #f4e8d2;
+  --ink-body: #dccfb8;
+  --muted: #b2a58d;
+  --line: #3a3123;
+  --line-strong: #55482f;
+  --rail: #130f0a;
+  --rail-2: #1d1810;
+  --on-rail: #f4e8d2;
+  --on-rail-muted: #b2a58d;
+}
+/* TONE contrast light */
+:root[data-tone="contrast"] {
+  --surface: #ffffff;
+  --raised: #ffffff;
+  --stone: #f1f1f1;
+  --stone-2: #dedede;
+  --ink: #000000;
+  --ink-body: #0a0a0a;
+  --muted: #333333;
+  --line: #595959;
+  --line-strong: #262626;
+  --laurel: #6b4900;
+  --laurel-ink: #3f2b00;
+  --laurel-soft: #f6e8c4;
+  --porphyry: #4a1020;
+  --porphyry-soft: #f3e8ea;
+  --porphyry-line: #8a4a5c;
+  --warn: #5c3a00;
+  --warn-soft: #fbe6b8;
+  --ok: #0f4020;
+  --ok-soft: #d5ecdc;
+  --danger: #7d1409;
+  --danger-soft: #fad9d3;
+  --rail: #000000;
+  --rail-2: #141414;
+  --on-rail: #ffffff;
+  --on-rail-muted: #d4d4d4;
+  --rail-sel: #2a1f00;
+  --rail-line: #8a8a8a;
+  --w-ta-ink: #2d0f45;
+  --w-on-ink: #2c2e08;
+  --w-tr-ink: #3f2b00;
+  --w-py-ink: #0f3d24;
+  --w-pd-ink: #1a1c63;
+  --w-er-ink: #561f08;
+  --w-ex-ink: #08364a;
+  --w-ops-ink: #1a2433;
+  --w-off-ink: #3d2314;
+  --role-r-ink: #08344f;
+  --role-a-ink: #521f06;
+  --role-s-ink: #0f3d24;
+  --role-c-ink: #2d0f45;
+  --role-i-ink: #1f2125;
+}
+/* TONE contrast dark */
+@media (prefers-color-scheme: dark) {
+  :root[data-tone="contrast"]:not([data-mode="light"]) {
+    --surface: #000000;
+    --raised: #0a0a0a;
+    --stone: #000000;
+    --stone-2: #1a1a1a;
+    --ink: #ffffff;
+    --ink-body: #ffffff;
+    --muted: #d4d4d4;
+    --line: #8a8a8a;
+    --line-strong: #c0c0c0;
+    --laurel: #ffd45e;
+    --laurel-ink: #ffe49a;
+    --laurel-soft: #2a2000;
+    --porphyry: #ffb3c6;
+    --porphyry-soft: #2a0f18;
+    --porphyry-line: #b05a72;
+    --warn: #ffd27a;
+    --warn-soft: #2a1f00;
+    --ok: #9af0b8;
+    --ok-soft: #0b2a17;
+    --danger: #ffb0a3;
+    --danger-soft: #330f0b;
+    --rail: #000000;
+    --rail-2: #0d0d0d;
+    --on-rail: #ffffff;
+    --on-rail-muted: #d4d4d4;
+    --rail-sel: #2a2000;
+    --rail-line: #8a8a8a;
+    --w-ta-ink: #ecd9ff;
+    --w-on-ink: #f0f2b8;
+    --w-tr-ink: #ffe49a;
+    --w-py-ink: #b9f5cf;
+    --w-pd-ink: #d8daff;
+    --w-er-ink: #ffd2bc;
+    --w-ex-ink: #c4ecfb;
+    --w-ops-ink: #d8e2f0;
+    --w-off-ink: #f2d9c6;
+    --role-r-ink: #cbe6fa;
+    --role-a-ink: #ffd2bc;
+    --role-s-ink: #b9f5cf;
+    --role-c-ink: #ecd9ff;
+    --role-i-ink: #e6e6e6;
+  }
+}
+:root[data-tone="contrast"][data-mode="dark"] {
+  --surface: #000000;
+  --raised: #0a0a0a;
+  --stone: #000000;
+  --stone-2: #1a1a1a;
+  --ink: #ffffff;
+  --ink-body: #ffffff;
+  --muted: #d4d4d4;
+  --line: #8a8a8a;
+  --line-strong: #c0c0c0;
+  --laurel: #ffd45e;
+  --laurel-ink: #ffe49a;
+  --laurel-soft: #2a2000;
+  --porphyry: #ffb3c6;
+  --porphyry-soft: #2a0f18;
+  --porphyry-line: #b05a72;
+  --warn: #ffd27a;
+  --warn-soft: #2a1f00;
+  --ok: #9af0b8;
+  --ok-soft: #0b2a17;
+  --danger: #ffb0a3;
+  --danger-soft: #330f0b;
+  --rail: #000000;
+  --rail-2: #0d0d0d;
+  --on-rail: #ffffff;
+  --on-rail-muted: #d4d4d4;
+  --rail-sel: #2a2000;
+  --rail-line: #8a8a8a;
+  --w-ta-ink: #ecd9ff;
+  --w-on-ink: #f0f2b8;
+  --w-tr-ink: #ffe49a;
+  --w-py-ink: #b9f5cf;
+  --w-pd-ink: #d8daff;
+  --w-er-ink: #ffd2bc;
+  --w-ex-ink: #c4ecfb;
+  --w-ops-ink: #d8e2f0;
+  --w-off-ink: #f2d9c6;
+  --role-r-ink: #cbe6fa;
+  --role-a-ink: #ffd2bc;
+  --role-s-ink: #b9f5cf;
+  --role-c-ink: #ecd9ff;
+  --role-i-ink: #e6e6e6;
+}
+
+/* Thumb targets: on a touch screen or a phone-width window, every button, select, text field, summary and standalone link
+   is at least 44 x 44 px (a mouse keeps the denser 36 to 40 px sizes). Unlayered on purpose, so it wins over the size utilities.
+   Links inside a sentence are inline boxes, where a minimum height has no effect, so they stay as they are. The visually hidden
+   skip link and check boxes (their label is the target) are left alone. */
+@media (pointer: coarse), (max-width: 640px) {
+  button,
+  [role="button"],
+  select,
+  summary,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+  a {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  a.sr-only:not(:focus) { min-width: 0; min-height: 0; }
+  footer a, a[class*="inline-flex"], a[class*="size-"] { display: inline-flex; align-items: center; }
+  footer a { padding-inline: 4px; }
+  input[type="checkbox"], input[type="radio"] { min-width: 24px; min-height: 24px; }
+}
+
+/* Sprig, the helper (src/components/desk/Sprig.tsx). Motion here tells the person what Sprig is doing: a pop when a
+   new step starts, the mouth while it talks. The idle sway and blink stay small and slow so they never pull focus.
+   All of it is off under reduced motion. */
+.sprig .sprig-mouth { opacity: 0; }
+.sprig[data-mood="talking"] .sprig-mouth { opacity: 1; }
+.sprig[data-mood="talking"] .sprig-smile { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .sprig-body { animation: sprig-pop .45s cubic-bezier(.2,.9,.3,1.3) 1; transform-origin: 50% 90%; }
+  .sprig-bob { animation: sprig-bob 3.6s ease-in-out infinite; }
+  .sprig-leaf-l { animation: sprig-sway-l 3.2s ease-in-out infinite; transform-box: view-box; transform-origin: 20px 20px; }
+  .sprig-leaf-r { animation: sprig-sway-r 3.2s ease-in-out infinite; transform-box: view-box; transform-origin: 20px 20px; }
+  .sprig-eyes { animation: sprig-blink 5s infinite; transform-box: fill-box; transform-origin: center; }
+  .sprig-badge { animation: sprig-swing 3.6s ease-in-out infinite; transform-box: view-box; transform-origin: 51.5px 15px; }
+  .sprig[data-mood="talking"] .sprig-mouth { animation: sprig-talk .28s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+  .sprig[data-mood="talking"] .sprig-leaf-r { animation-duration: 1.2s; }
+  .sprig[data-still] .sprig-bob, .sprig[data-still] .sprig-leaf-l, .sprig[data-still] .sprig-leaf-r, .sprig[data-still] .sprig-eyes, .sprig[data-still] .sprig-badge { animation: none; }
+}
+@keyframes sprig-pop { 0% { transform: scale(.82) translateY(3px); } 70% { transform: scale(1.04); } 100% { transform: none; } }
+@keyframes sprig-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.2px); } }
+@keyframes sprig-sway-l { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-4deg); } }
+@keyframes sprig-sway-r { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(6deg); } }
+@keyframes sprig-blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+@keyframes sprig-swing { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(3deg); } }
+@keyframes sprig-talk { from { transform: scaleY(.45); } to { transform: scaleY(1.1); } }

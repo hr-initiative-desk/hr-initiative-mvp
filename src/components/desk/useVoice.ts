@@ -18,6 +18,34 @@ const cloudProbe = () =>
 
 let stopCurrent: (() => void) | null = null;
 
+/* Cloud audio kept per line for this visit: the guide's captions are fixed copy, so a line said twice costs one call and
+   plays at once. Small, and in memory only. */
+const CACHE_MAX = 40;
+const clips = new Map<string, Blob>();
+const loading = new Map<string, Promise<Blob | null | "refused">>();
+const keep = (text: string, b: Blob) => { clips.delete(text); clips.set(text, b); while (clips.size > CACHE_MAX) clips.delete(clips.keys().next().value!); };
+/** Fetches one line of cloud audio (shared by speak and preload). Null on any failure; a 422 refusal is reported as "refused". */
+const rawFetch = (text: string, signal?: AbortSignal): Promise<Blob | null | "refused"> =>
+  fetch("/api/speak", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }), signal })
+    .then(async (res) => { if (res.status === 422) return "refused" as const; if (!res.ok) return null; const b = await res.blob(); keep(text, b); return b; })
+    .catch(() => null);
+/** Cache first, then a fetch in flight for the same line, then a new fetch (a speak's own, so a Stop can abort it). */
+function fetchClip(text: string, signal?: AbortSignal): Promise<Blob | null | "refused"> {
+  const hit = clips.get(text);
+  if (hit) { keep(text, hit); return Promise.resolve(hit); }
+  return loading.get(text) ?? rawFetch(text, signal);
+}
+
+/** Warms the cloud voice for a line that is about to be said (the next guide step), so it starts without a gap. */
+export function preloadVoice(text: string): Promise<unknown> {
+  const said = speakable(text);
+  if (!said.ok || clips.has(said.text) || loading.has(said.text)) return Promise.resolve();
+  // Registered at once, before the probe, so a speak of the same line waits for this fetch instead of starting a second.
+  const p = cloudProbe().then((v) => (v === "cloud" ? rawFetch(said.text) : null)).finally(() => { if (loading.get(said.text) === p) loading.delete(said.text); });
+  loading.set(said.text, p);
+  return p;
+}
+
 /** A clear English voice if the browser has one; otherwise the default. */
 function pickVoice(): SpeechSynthesisVoice | undefined {
   const all = window.speechSynthesis?.getVoices?.() ?? [];
@@ -47,7 +75,7 @@ export function useVoice() {
     if (!synth || typeof SpeechSynthesisUtterance === "undefined") { setState("idle"); setNote(copy.voice.noVoice); return; }
     const u = new SpeechSynthesisUtterance(text);
     const v = pickVoice(); if (v) u.voice = v;
-    u.rate = 1.02; u.pitch = 1;
+    u.rate = 0.88; u.pitch = 1.05; // a touch slower than normal, so each line is easy to follow
     // A halt that already finished is released, so it can never cancel speech that started after it.
     const halt = () => { const live = mine.current === halt || stopCurrent === halt; release(halt); if (live) synth.cancel(); if (run.current === id) setState("idle"); };
     u.onend = u.onerror = () => { release(halt); if (run.current === id) setState("idle"); };
@@ -69,11 +97,12 @@ export function useVoice() {
     mine.current = halt; stopCurrent = halt;
     if ((await cloudProbe()) === "cloud") {
       try {
-        const res = await fetch("/api/speak", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: said.text }), signal: ctl.signal });
+        // A line being preloaded is awaited rather than fetched twice.
+        const clip = await fetchClip(said.text, ctl.signal);
         if (aborted || run.current !== id) return;
-        if (res.status === 422) { setState("idle"); setNote(copy.voice.refused); return; }
-        if (res.ok) {
-          const url = URL.createObjectURL(await res.blob());
+        if (clip === "refused") { setState("idle"); setNote(copy.voice.refused); return; }
+        if (clip) {
+          const url = URL.createObjectURL(clip);
           if (aborted || run.current !== id) { URL.revokeObjectURL(url); return; }
           const audio = new Audio(url);
           let stopped = false;
@@ -113,7 +142,19 @@ export function useListen(onFinal: (text: string) => void) {
   useEffect(() => { finalRef.current = onFinal; }, [onFinal]);
   useEffect(() => () => { const r = rec.current; if (r) { r.onresult = r.onend = r.onerror = null; r.abort?.(); } }, []);
 
+  const heardRef = useRef("");
+  useEffect(() => { heardRef.current = heard; }, [heard]);
   const stop = useCallback(() => { rec.current?.stop(); }, []);
+  /** Stops listening without asking anything, and hands back what was heard so far (so a half-said question can be finished by hand). */
+  const cancel = useCallback((): string => {
+    const r = rec.current;
+    const said = heardRef.current;
+    if (!r) return "";
+    r.onresult = r.onend = r.onerror = null;
+    if (r.abort) r.abort(); else r.stop();
+    rec.current = null; setListening(false); setHeard("");
+    return said;
+  }, []);
   const start = useCallback(() => {
     if (rec.current) return; // already listening: a double click never starts a second recognizer
     const Ctor = recCtor();
@@ -144,5 +185,5 @@ export function useListen(onFinal: (text: string) => void) {
     try { r.start(); setListening(true); } catch { rec.current = null; setNote(copy.voice.noMic); }
   }, []);
 
-  return { listening, heard, note, start, stop };
+  return { listening, heard, note, start, stop, cancel };
 }

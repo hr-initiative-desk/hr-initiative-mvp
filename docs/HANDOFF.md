@@ -27,7 +27,7 @@ Updated Sat Dec 5, 2026, 9 AM ET (corrected after the PR 36 refresh).
 - Guest path: `/api/extract` never asks for sign-in; signed-out users get the free built-in reader, Claude runs only for signed-in users inside a rate limit.
 - Review (fresh context): no high findings. Fixed with tests first: display names only from the verified Clerk claim; caps on free text, ISO due dates, owner name scanned by the net; LiveKit room picked by the server (`desk:roomAccess`), members only.
 - Known gaps: the rate limit is per server instance (use a shared store or a spend cap before a key goes live); restrict Clerk sign-up or the demo workspace is open to any account; invites cannot be revoked; live masking in the room is display only.
-- Keys: Convex `CONVEX_DEPLOYMENT`, `NEXT_PUBLIC_CONVEX_URL`, and `CLERK_JWT_ISSUER_DOMAIN` in the Convex dashboard; Clerk `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, JWT template named `convex` (keep the `name` claim); LiveKit `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `NEXT_PUBLIC_LIVEKIT_URL`; Anthropic `ANTHROPIC_API_KEY` only after Mo approves spend.
+- Keys: Convex `CONVEX_DEPLOYMENT`, `NEXT_PUBLIC_CONVEX_URL`, and `CLERK_JWT_ISSUER_DOMAIN` in the Convex dashboard; Clerk `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, JWT template named `convex` (keep the `name`, `email` and `email_verified` claims: invites need the email to bind a link to its person); LiveKit `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `NEXT_PUBLIC_LIVEKIT_URL`; Anthropic `ANTHROPIC_API_KEY` only after Mo approves spend.
 - NOT RUN: anything against real Clerk, Convex cloud or LiveKit (no keys yet); Vercel preview; Claude against the real API.
 - Look at first: `convex/desk.ts` header (C1 to C7), `convex/desk.test.ts`.
 

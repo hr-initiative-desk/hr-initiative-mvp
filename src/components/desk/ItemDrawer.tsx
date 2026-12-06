@@ -8,6 +8,8 @@ import { Clock, Link2, Lock, User, X } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import ItemHistory from "@/components/desk/ItemHistory";
 import { DrawerFollowup } from "@/components/desk/FollowupsPanel";
+import { DrawerDocuments } from "@/components/desk/Documents";
+import { DrawerDeadline } from "@/components/desk/Deadlines";
 import { useNow } from "@/components/desk/useNow";
 import { ProjectDot, projectLabel } from "@/components/desk/Projects";
 import { AreaSelect, Button, Chip, Field, Quote } from "@/ui/kit";
@@ -66,6 +68,7 @@ export default function ItemDrawer() {
             {item.ownerName ? <Chip icon={User}>{item.ownerName}</Chip> : <Chip tone="warn" icon={User}>{copy.desk.ownerBlank}</Chip>}
             {item.dueDate ? <Chip icon={Clock}>{copy.desk.dueOn(shortDate(item.dueDate)!)}</Chip> : <Chip tone="warn" icon={Clock}>{copy.desk.dueBlank}</Chip>}
           </div>
+          {!item.sealed && item.status !== "done" ? <DrawerDeadline key={item.id} item={item} /> : null}
           <Field label={copy.areas.label} hint={item.createdBy === desk.actor.id || desk.role === "owner" ? undefined : copy.areas.whoCanChange}>
             <AreaSelect id="drawer-area" value={item.hrFunction} custom={desk.areas} disabled={desk.pending.has(`i:${item.id}`) || (item.createdBy !== desk.actor.id && desk.role !== "owner")} onChange={(v) => { void desk.setArea(item, v); }} />
           </Field>
@@ -77,6 +80,7 @@ export default function ItemDrawer() {
             <p className="mt-1.5 text-xs text-muted">{copy.drawer.sourceNote}</p>
           </section>
           {!item.sealed ? <DrawerFollowup item={item} now={now} /> : null}
+          {!item.sealed ? <DrawerDocuments item={item} /> : null}
           {named.length ? (
             <section aria-labelledby="drawer-roles">
               <h3 id="drawer-roles" className="mb-1.5 text-sm font-semibold text-muted">{copy.drawer.roles}</h3>

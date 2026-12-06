@@ -63,6 +63,32 @@ describe("Ask the desk (board data only)", () => {
   });
 });
 
+describe("questions about people become questions about work", () => {
+  const items = [
+    it_({ title: "Late memo", ownerName: "Dana Reyes", dueDate: "2026-12-01" }),
+    it_({ title: "Fine card", ownerName: "Jordan Kim", dueDate: "2026-12-20" }),
+    it_({ title: "Orphan", ownerName: null, dueDate: "2026-12-20" }),
+  ];
+  it("answers 'who needs the most help' with the work that needs a hand, never a tally per person", () => {
+    for (const q of ["who needs the most help", "Who is struggling?", "who is overloaded", "who's busiest"]) {
+      const a = answer(q, { items, waiting: [], now });
+      expect(a.intent).toBe("help");
+      expect(a.lines.map((l) => l.text)).toEqual(["Late memo", "Orphan"]);
+      expect(a.lines.some((l) => /open card/.test(l.text))).toBe(false);
+      expect(a.note).toBeTruthy();
+    }
+  });
+  it("leaves role words like support to the title search", () => {
+    expect(intentOf("benefits support rollout")).toBe("search");
+  });
+  it("keeps the 'not a judgment' wording on screen, out of the lead that gets spoken", () => {
+    const a = answer("who owns what", { items, waiting: [], now });
+    expect(a.intent).toBe("owners");
+    expect(a.lead).not.toMatch(/judgment/i);
+    expect(a.note).toMatch(/judgment/i);
+  });
+});
+
 describe("top three this week", () => {
   it("picks open, unsealed work by nearest date, then the most people involved", () => {
     const roles = (k: number) => ({ responsible: "A", approve: null, consult: Array.from({ length: k }, (_, j) => `C${j}`), support: [], inform: [] });

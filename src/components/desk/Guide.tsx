@@ -1,28 +1,42 @@
 "use client";
 
-// Guide mode: a pointing hand that walks a person through a whole task, with a voice-over. Turned on and off with the
-// switch at the top of the app. The plans live in src/lib/guide/tasks.ts; this file runs them on the live screen.
+// Sprig daily (called Guide mode until Dec 5): Sprig brings up today's most important things for the signed-in person
+// and walks through them with a pointing hand and a voice, getting as close to done as it safely can. Turned on and off
+// with the switch at the top of the app. Today's list lives in src/lib/guide/day.ts and the task library in
+// src/lib/guide/tasks.ts; this file runs them on the live screen. The Tour (Tour.tsx) is the separate, one time
+// walkthrough of how the app works; both use the same Sprig character and voice.
 //
 // The human stays in charge. By itself the hand only makes safe screen moves (go to a page, show every panel, open a
-// card). For anything that changes the desk (approve, seal, read notes) it points and waits for the person's own click.
+// card, fill a sample, switch a view, ask the desk a question). For anything that changes the desk (approve, seal, read
+// notes) it points and waits: the person clicks the real button, or taps "Press it for me" and the hand presses it. Then
+// it waits for the change to land, walks to where it shows (the board, the proposal list) and rings it.
 // Captions are fixed copy, never a card's words, and every spoken line still passes the sealed-work net in useVoice.
+//
+// Pacing: the hand travels first, the voice starts once it lands, and a step only moves on after the line has finished
+// plus a short pause, so nothing talks over itself.
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Hand, ListChecks, Mic, Pause, Play, Pointer, Sparkles, Square, Volume2, VolumeX, X } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
-import { useListen, useVoice } from "@/components/desk/useVoice";
+import { preloadVoice, useListen, useVoice } from "@/components/desk/useVoice";
 import { useNow } from "@/components/desk/useNow";
 import { stopTour, useTour } from "@/components/desk/Tour";
+import { Presenter } from "@/components/desk/Presenter";
+import { Sprig } from "@/components/desk/Sprig";
+import { WIDE, fitRing, placeCard } from "@/lib/presenter/place";
+import { daySteps, planDay, type DayPick } from "@/lib/guide/day";
+import { isMine } from "@/lib/people/mine";
 import { setView } from "@/components/shell/useView";
 import { Button, fieldClass } from "@/ui/kit";
 import { guide as g } from "@/ui/copy/guide";
-import { GUIDE_TASKS, TASK_ORDER, asksNext, countDesk, localDay, nextTask, planTask, type SafeAction as GuideStepAct, type TaskKey } from "@/lib/guide/tasks";
+import { CHANGED, GUIDE_TASKS, TASK_ORDER, asksNext, changedSelector, countDesk, findChange, localDay, nextTask, planTask, snapDesk, type ChangeHint, type Changed, type DeskSnap, type GuideStep, type SafeAction as GuideStepAct, type TaskKey } from "@/lib/guide/tasks";
 
 /* ---------- A small store, so the switch, the picker and the overlay share one state without a context ---------- */
-type State = { on: boolean; picker: boolean; task: TaskKey | null; run: number; k: number; paused: boolean; voice: boolean; talking: boolean; note: string | null };
+type RunKey = TaskKey | "day";
+type State = { on: boolean; picker: boolean; task: RunKey | null; day: GuideStep[]; run: number; k: number; paused: boolean; voice: boolean; talking: boolean; note: string | null; changed: Changed | null; waiting: string | null };
 const KEY = "hrid-guide";
-const SERVER: State = { on: false, picker: false, task: null, run: 0, k: 0, paused: false, voice: true, talking: false, note: null };
+const SERVER: State = { on: false, picker: false, task: null, day: [], run: 0, k: 0, paused: false, voice: true, talking: false, note: null, changed: null, waiting: null };
 let state: State = SERVER;
 let booted = false;
 const subs = new Set<() => void>();
@@ -43,9 +57,15 @@ const subscribe = (f: () => void) => {
 };
 export function useGuide() { return useSyncExternalStore(subscribe, () => state, () => SERVER); }
 
-export const setGuide = (on: boolean) => emit(on ? { on, picker: true, note: null } : { on, picker: false, task: null, k: 0, paused: false, talking: false });
-const runTask = (task: TaskKey, note: string | null = null) => { stopTour(); setView("full"); emit({ on: true, picker: false, task, run: state.run + 1, k: 0, paused: false, note }); };
-const endTask = (note: string | null = null) => emit({ task: null, k: 0, paused: false, talking: false, picker: !!note, note });
+/** The tour closes the list so the two never stack. */
+export const closeGuidePicker = () => { if (state.picker) emit({ picker: false }); };
+export const setGuide = (on: boolean) => emit(on ? { on, picker: true, note: null } : { on, picker: false, task: null, k: 0, paused: false, talking: false, changed: null, waiting: null });
+const runTask = (task: TaskKey, note: string | null = null) => { stopTour(); setView("full"); emit({ on: true, picker: false, task, run: state.run + 1, k: 0, paused: false, note, changed: null, waiting: null }); };
+/** Today's walk: built from the list when it starts, so it points at the person's own cards by id. */
+const runDay = (picks: DayPick[], one = false) => { stopTour(); setView("full"); emit({ on: true, picker: false, task: "day", day: daySteps(picks, one), run: state.run + 1, k: 0, paused: false, note: null, changed: null, waiting: null }); };
+/** Sprig daily opens its list once on a person's first visit of each local day (only while the switch is on). */
+const DAY_KEY = "hrid-sprig-daily-day";
+const endTask = (note: string | null = null) => emit({ task: null, k: 0, paused: false, talking: false, picker: !!note, note, changed: null, waiting: null });
 
 /* ---------- The switch at the top: state in colour and in words ---------- */
 export function GuideSwitch() {
@@ -65,7 +85,7 @@ export function GuideSwitch() {
         data-state={tone}
         className="group inline-flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg border border-line-strong bg-raised py-1 pl-2 pr-2.5 text-[0.9375rem] font-semibold text-ink transition-colors duration-150 hover:border-muted hover:bg-stone active:bg-stone-2"
       >
-        <Hand size={18} aria-hidden className={s.on ? "text-laurel-ink" : "text-muted"} />
+        <Sprig size={24} still mood={s.talking ? "talking" : "idle"} className={s.on ? "" : "opacity-60 grayscale"} />
         {g.switchLabel}
         <span aria-hidden className={`relative inline-block h-[22px] w-10 rounded-full border transition-colors duration-200 ${track}`}>
           <span className={`absolute top-[2px] size-4 rounded-full bg-raised shadow-1 transition-[left] duration-200 ${s.on ? "left-[20px]" : "left-[2px]"}`} />
@@ -81,7 +101,10 @@ export function GuideSwitch() {
   );
 }
 
-/* ---------- The picker: what next, ask in your own words, or pick a task ---------- */
+/** One line of today's list: kinds and counts only, never a card's words. */
+const dayLine = (p: DayPick) => p.kind === "yes" ? g.day.pick.yes(p.n) : g.day.pick[p.kind];
+
+/* ---------- The picker: today's list first, then ask in your own words, or pick a task ---------- */
 export function GuidePicker() {
   const s = useGuide();
   const desk = useDesk();
@@ -92,6 +115,8 @@ export function GuidePicker() {
   // Late cards are judged on the local day, read after mount (never while prerendering).
   const counts = useMemo(() => countDesk(desk.proposals.length, desk.items, now ? localDay(now) : "0000-00-00"), [desk.proposals.length, desk.items, now]);
   const next = nextTask(counts);
+  const today = now ? localDay(now) : null;
+  const picks = useMemo(() => today ? planDay({ proposals: desk.proposals.length, items: desk.items, mine: (o) => isMine(o, desk.myNames), today }) : [], [today, desk.proposals.length, desk.items, desk.myNames]);
   const ask = useCallback((text: string) => {
     if (!text.trim()) return;
     if (asksNext(text)) { runTask(next.task, next.why); setQ(""); return; }
@@ -102,6 +127,18 @@ export function GuidePicker() {
   useEffect(() => { askRef.current = ask; }, [ask]);
   const onHeard = useCallback((t: string) => { setQ(t); askRef.current(t); }, []);
   const listen = useListen(onHeard);
+
+  // On arrival: the first visit of each local day opens today's list (only while Sprig daily is on, never mid-task).
+  const tour = useTour();
+  useEffect(() => {
+    if (!s.on || !today) return;
+    let last: string | null = null;
+    try { last = localStorage.getItem(DAY_KEY); localStorage.setItem(DAY_KEY, today); } catch { /* blocked storage: no arrival list */ return; }
+    // Seen today already, or switched on just now (the switch opens the list itself): nothing to do.
+    if (last === today || last === null) return;
+    // Never over a running task, the tour or an open card (the page behind a card is inert).
+    if (!state.task && !state.picker && !tour.on && !desk.openId) emit({ picker: true, note: g.day.newDay });
+  }, [s.on, today, tour.on, desk.openId]);
 
   useEffect(() => {
     if (!s.picker) return;
@@ -115,18 +152,44 @@ export function GuidePicker() {
   return (
     <div ref={box} role="dialog" aria-modal="false" aria-labelledby="guide-picker-title" data-testid="guide-picker"
       className="fixed inset-x-3 bottom-3 z-[90] max-h-[80dvh] overflow-y-auto rounded-xl border border-line bg-raised p-[18px] shadow-2 sm:inset-x-auto sm:bottom-auto sm:right-[max(3vw,16px)] sm:top-[64px] sm:w-[400px]">
-      <div className="flex items-start justify-between gap-3">
-        <h2 id="guide-picker-title" className="font-display text-xl font-bold text-ink">{g.pickerTitle}</h2>
+      <div className="grid grid-cols-[52px_minmax(0,1fr)_auto] items-start gap-3">
+        <Sprig size={52} step={s.picker ? "open" : "closed"} />
+        <div className="min-w-0">
+          <h2 id="guide-picker-title" className="font-display text-xl font-bold text-ink">{g.pickerTitle}</h2>
+          <p className="mt-0.5 text-sm text-ink-body">{s.note ?? g.pickerBody}</p>
+        </div>
         <Button variant="icon" size="sm" icon={X} aria-label={g.close} onClick={() => emit({ picker: false })} />
       </div>
-      {s.note ? <p className="mt-2 rounded-lg border border-laurel/40 bg-laurel-soft px-3 py-2 text-sm text-ink">{s.note}</p> : null}
-      <p className="mt-1 text-[0.9375rem] text-ink-body">{g.pickerBody}</p>
 
-      <button type="button" data-guide-first onClick={() => runTask(next.task, next.why)}
-        className="mt-4 grid w-full cursor-pointer grid-cols-[40px_minmax(0,1fr)] items-center gap-3 rounded-xl border border-laurel/50 bg-laurel-soft p-3 text-left transition-colors duration-150 hover:border-laurel active:bg-stone-2">
-        <span aria-hidden className="grid size-10 place-items-center rounded-lg border border-line bg-raised text-laurel-ink"><Sparkles size={18} /></span>
-        <span className="min-w-0"><b className="block text-ink">{g.nextTitle}</b><span className="text-sm text-ink-body">{next.why} {g.task[next.task].name}.</span></span>
-      </button>
+      <section aria-labelledby="sprig-day-title" data-testid="sprig-day" className="mt-4 rounded-xl border border-laurel/45 bg-laurel-soft p-3">
+        <h3 id="sprig-day-title" className="text-sm font-semibold text-laurel-ink">{g.day.title}</h3>
+        {picks.length ? (
+          <>
+            <ol className="mt-2 flex flex-col gap-1.5">
+              {picks.map((p, i) => (
+                <li key={`${p.kind}:${p.id ?? i}`}>
+                  <button type="button" data-day-pick={p.kind} onClick={() => runDay([p], true)}
+                    className="grid w-full cursor-pointer grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-line bg-raised px-2.5 py-2 text-left text-[0.9375rem] text-ink transition-colors duration-150 hover:border-muted hover:bg-stone active:bg-stone-2">
+                    <span aria-hidden className="grid size-[22px] place-items-center rounded-[2px] border border-laurel/50 text-xs font-semibold text-laurel-ink">{i + 1}</span>
+                    <span className="min-w-0">{dayLine(p)}</span>
+                    <span className="text-xs font-semibold text-muted">{g.day.startOne}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <Button variant="primary" icon={Play} className="mt-3 w-full justify-center" data-guide-first data-day-start onClick={() => runDay(picks)}>{g.day.start}</Button>
+          </>
+        ) : (
+          <>
+            <p className="mt-1 text-sm text-ink-body">{g.day.none}</p>
+            <button type="button" data-guide-first onClick={() => runTask(next.task, next.why)}
+              className="mt-2 grid w-full cursor-pointer grid-cols-[32px_minmax(0,1fr)] items-center gap-2.5 rounded-lg border border-line bg-raised p-2.5 text-left transition-colors duration-150 hover:border-muted hover:bg-stone active:bg-stone-2">
+              <span aria-hidden className="grid size-8 place-items-center rounded-lg border border-line text-laurel-ink"><Sparkles size={16} /></span>
+              <span className="min-w-0"><b className="block text-sm text-ink">{g.nextTitle}</b><span className="text-sm text-ink-body">{next.why} {g.task[next.task].name}.</span></span>
+            </button>
+          </>
+        )}
+      </section>
 
       <form className="mt-4 flex gap-2" onSubmit={(e: FormEvent) => { e.preventDefault(); ask(q); }}>
         <label htmlFor="guide-ask" className="sr-only">{g.askLabel}</label>
@@ -138,7 +201,8 @@ export function GuidePicker() {
       </form>
       {unsure || listen.note ? <p role="status" className="mt-2 text-sm text-porphyry">{unsure ? g.notSure : listen.note}</p> : null}
 
-      <ul className="mt-4 flex flex-col gap-2" aria-label={g.tasks}>
+      <h3 className="mt-4 text-sm font-semibold text-muted">{g.day.otherTasks}</h3>
+      <ul className="mt-2 flex flex-col gap-2" aria-label={g.tasks}>
         {TASK_ORDER.map((k) => (
           <li key={k}>
             <button type="button" onClick={() => runTask(k)} className="w-full cursor-pointer rounded-lg border border-line bg-raised px-3 py-2.5 text-left transition-colors duration-150 hover:border-muted hover:bg-stone active:bg-stone-2">
@@ -160,6 +224,27 @@ type Ring = { left: number; top: number; width: number; height: number };
 /** Where the fingertip goes: the middle of a small control, or just inside the top left of a big panel. */
 const aim = (r: DOMRect): Pt => (r.width > 260 || r.height > 140 ? { x: r.left + 56, y: r.top + 26 } : { x: r.left + r.width / 2, y: r.top + r.height / 2 });
 const HAND = 36;
+/** Pacing, in ms. The hand's glide is 700 ms, so the voice waits for it to land; a finished line gets a pause before
+ * the next step, long enough to look at what was shown. */
+const PACE = { talkAfterLand: 650, afterLine: 2200, navAim: 900, navGo: 380, act: 1100, pressAfter: 450, moveAfterChange: 1200, waitMax: 45_000 };
+/** Where a step points: the thing that just changed, else its fallback. */
+const targetsOf = (step: GuideStep, changed: Changed | null): string[] =>
+  step.target === CHANGED ? [changed ? changedSelector(changed) : "", step.fallback ?? ""].filter(Boolean) : [step.target, step.fallback ?? ""].filter(Boolean);
+/** Types into a React-controlled field the way a person would, one letter at a time, then submits its form. */
+function typeInto(el: HTMLInputElement, text: string, alive: () => boolean, done: () => void) {
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+  el.focus({ preventScroll: true });
+  let n = 0;
+  const tick = () => {
+    if (!alive()) return;
+    n += 1;
+    set?.call(el, text.slice(0, n));
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    if (n < text.length) setTimeout(tick, reduced() ? 0 : 45);
+    else setTimeout(() => { if (alive()) { el.form?.requestSubmit(); done(); } }, reduced() ? 0 : 350);
+  };
+  tick();
+}
 
 export function GuideOverlay() {
   const s = useGuide();
@@ -171,7 +256,7 @@ export function GuideOverlay() {
   const card = useRef<HTMLDivElement>(null);
   const [hand, setHand] = useState<Pt | null>(null);
   const [ring, setRing] = useState<Ring | null>(null);
-  const [cardPos, setCardPos] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
+  const [cardPos, setCardPos] = useState<{ left: number; top: number } | null>(null);
   const [tap, setTap] = useState(0);
   // Keyed by run, task and step, so a new step (or a rerun of the same task) always starts unplaced, with no reset.
   const [placedAt, setPlacedAt] = useState<string | null>(null);
@@ -182,12 +267,18 @@ export function GuideOverlay() {
   const heard = useRef(false);
   const reached = useRef<string | null>(null);
   const acted = useRef<string | null>(null);
+  const [actedAt, setActedAt] = useState<string | null>(null);
+  const [hit, setHit] = useState<{ id: string; changed: boolean } | null>(null);
+  const snap = useRef<DeskSnap | null>(null);
+  const hint = useRef<ChangeHint>({});
+  const deadline = useRef(0);
+  const spoke = useRef<string | null>(null);
   const pend = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const deskRef = useRef(desk);
   const voiceRef = useRef(voice);
   useEffect(() => { deskRef.current = desk; voiceRef.current = voice; });
 
-  const task = s.task ? GUIDE_TASKS[s.task] : null;
+  const task = s.task === "day" ? { key: "day" as const, steps: s.day } : s.task ? GUIDE_TASKS[s.task] : null;
   const steps = task?.steps ?? [];
   const k = Math.min(s.k, Math.max(0, steps.length - 1));
   const step = task ? steps[k] : null;
@@ -196,6 +287,10 @@ export function GuideOverlay() {
   const placed = !!stepId && placedAt === stepId;
   const missing = !!stepId && missingAt === stepId;
   const aimed = !!stepId && aimAt === stepId;
+  const waiting = !!stepId && s.waiting === stepId;
+  // The ring gets a label when it shows the result of the person's action (or the desk's answer).
+  // Only when the ring found the real result (never its fallback), so a label never sits on the wrong thing.
+  const marked = !!step?.mark && hit?.id === stepId && hit.changed;
 
   /** Ends the task: stop talking, close a card the guide opened (so the picker is usable), and put focus back. */
   const finish = useCallback((note: string | null) => {
@@ -205,7 +300,7 @@ export function GuideOverlay() {
     endTask(note);
     if (!note) requestAnimationFrame(() => visible('[data-guide-switch] [role="switch"]')?.focus({ preventScroll: true }));
   }, []);
-  const go = useCallback((n: number) => { clearTimeout(pend.current); voiceRef.current.stop(); emit({ k: n, talking: false }); }, []);
+  const go = useCallback((n: number) => { clearTimeout(pend.current); voiceRef.current.stop(); emit({ k: n, talking: false, waiting: null }); }, []);
   const advanceRef = useRef<() => void>(() => {});
   useEffect(() => {
     advanceRef.current = () => {
@@ -233,28 +328,34 @@ export function GuideOverlay() {
 
   const place = useCallback((el: HTMLElement | null) => {
     const W = window.innerWidth, H = window.innerHeight;
-    const cw = card.current?.offsetWidth ?? 380, ch = card.current?.offsetHeight ?? 240;
-    const wide = W >= 861;
-    if (!el) { setRing(null); setCardPos(wide ? { left: W - cw - 24, bottom: 24 } : { left: 12, bottom: 12 }); return; }
+    const cw = card.current?.offsetWidth ?? 372, ch = card.current?.offsetHeight ?? 240;
+    if (!el) { setRing(null); setCardPos(placeCard(null, cw, ch, W, H)); return; }
     const r = el.getBoundingClientRect(), pad = 6;
-    setRing({ left: r.left - pad, top: r.top - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+    const ring = fitRing({ left: r.left - pad, top: r.top - pad, width: r.width + pad * 2, height: r.height + pad * 2 }, ch, W, H);
+    setRing(ring);
     setHand(aim(r));
-    if (!wide) { setCardPos({ left: 12, bottom: 12 }); return; }
-    let x = r.right + 20, y = Math.max(r.top, 12);
-    if (x + cw > W - 12) {
-      if (r.left - cw - 20 >= 12) x = r.left - cw - 20;
-      else { x = Math.max(12, Math.min(W - cw - 12, r.left)); y = r.bottom + 18; if (y + ch > H - 12) y = r.top - ch - 18; if (y < 12) { x = W - cw - 16; y = H - ch - 16; } }
-    }
-    setCardPos({ left: x, top: Math.max(12, Math.min(H - ch - 12, y)) });
+    // The card never sits on the thing Sprig points at (src/lib/presenter/place.ts).
+    setCardPos(placeCard(ring, cw, ch, W, H));
   }, []);
 
   /** The only things the guide does by itself. Each changes the screen, never the desk's data. */
-  const act = useCallback((el: HTMLElement | null, id: string, a: GuideStepAct) => {
+  const act = useCallback((el: HTMLElement | null, id: string, a: GuideStepAct, alive: () => boolean = () => true) => {
     acted.current = id;
     setTap((t) => t + 1);
+    const done = () => setActedAt(id);
     if (a === "openCard" && el?.matches('[data-guide="card-open"]')) el.click();
+    else if (a === "sample" && el?.matches('[data-guide="sample"]')) el.click();
+    else if (a === "mapView" && el?.matches('[data-guide="view-map"]')) el.click();
+    else if (a === "askSample" && el instanceof HTMLInputElement && el.id === "ask-in") {
+      // Asking stops any voice, so the guide finishes its own line first, then types.
+      let n = 0;
+      const when = () => { if (!alive()) return; if (voiceRef.current.state !== "idle" && n++ < 60) { setTimeout(when, 200); return; } typeInto(el, g.askSample, alive, done); };
+      when();
+      return;
+    }
     else if (a === "closeCard") deskRef.current.openItem(null);
     else if (a === "full") setView("full");
+    done();
   }, []);
 
   // Run the step: walk to its page by tapping the nav link, find the target, point at it, speak, and do a safe action.
@@ -274,45 +375,91 @@ export function GuideOverlay() {
         setAimAt(stepId);
         if (link) { const r = link.getBoundingClientRect(); setHand(aim(r)); setRing({ left: r.left - 4, top: r.top - 4, width: r.width + 8, height: r.height + 8 }); }
       });
-      wait(700, () => { setTap((t) => t + 1); wait(260, () => { if (alive) router.push(step.path); }); });
+      wait(PACE.navAim, () => { setTap((t) => t + 1); wait(PACE.navGo, () => { if (alive) router.push(step.path); }); });
       return cleanup;
     }
     reached.current = stepId;
+    const sels = targetsOf(step, state.changed);
     const find = () => {
-      const el = visible(step.target);
+      // The first choice gets about a second to appear (a new card is still rendering); then the fallback is fine too.
+      const pick = tries < 60 ? sels.slice(0, 1) : sels;
+      let el: HTMLElement | null = null, n = 0;
+      for (; n < pick.length && !el; n++) el = visible(pick[n]);
+      // Cards only show on the Work board view: if another view hides them, switch back (a safe screen move).
+      if (!el && tries === 30 && step.path === "/work" && !/view-|map/.test(step.target)) {
+        const board = visible('[data-guide="view-board"][aria-pressed="false"]');
+        if (board) { board.click(); setTap((t) => t + 1); }
+      }
       if (!el && tries++ < 150) { frame = requestAnimationFrame(find); return; }
       target.current = el;
+      setHit({ id: stepId, changed: !!el && n === 1 && (step.target !== CHANGED || !!state.changed) });
       if (el) {
         const behavior = reduced() ? "auto" : "smooth";
-        if (window.innerWidth >= 861) el.scrollIntoView({ block: "center", behavior });
+        if (window.innerWidth >= WIDE) el.scrollIntoView({ block: "center", behavior });
         else window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - 24), behavior });
       } else setMissingAt(stepId);
       // Let a smooth scroll settle before measuring, then show the card, focus Next and talk.
       wait(el ? 380 : 0, () => {
         if (!alive) return;
         place(el); setPlacedAt(stepId); setAimAt(stepId);
+        // Focus stays on Next: a person pressing Enter through the steps must never land on "Press it for me".
         frame = requestAnimationFrame(() => card.current?.querySelector<HTMLButtonElement>("[data-guide-next]")?.focus({ preventScroll: true }));
-        if (state.voice && !state.paused) voiceRef.current.speak(step.say);
-        if (step.kind === "do" && step.act && el) wait(900, () => { if (alive && !state.paused) act(el, stepId, step.act!); });
+        // The hand lands first, then the voice starts. Meanwhile the next line warms up, so it starts without a gap.
+        wait(PACE.talkAfterLand, () => { if (alive && state.voice && !state.paused && spoke.current !== stepId) { spoke.current = stepId; voiceRef.current.speak(step.say); } });
+        const next = steps[k + 1]?.say ?? g.finished;
+        if (state.voice) void preloadVoice(next);
+        if (step.kind === "do" && step.act && el) wait(PACE.act, () => { if (alive && !state.paused) act(el, stepId, step.act!, () => alive); });
       });
     };
     frame = requestAnimationFrame(find);
     const follow = () => { if (target.current?.isConnected) place(target.current); };
     window.addEventListener("scroll", follow, { passive: true });
     window.addEventListener("resize", follow);
-    return () => { cleanup(); window.removeEventListener("scroll", follow); window.removeEventListener("resize", follow); };
-    // The step runs once per step id and page; place, act and finish are stable.
+    // A card or target that changes size without a scroll (a longer line, a drawer opening) is placed again too.
+    const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => follow());
+    if (sizes && card.current) sizes.observe(card.current);
+    const watch = setInterval(() => { if (target.current && sizes) { sizes.observe(target.current); clearInterval(watch); } }, 200);
+    return () => { cleanup(); clearInterval(watch); sizes?.disconnect(); window.removeEventListener("scroll", follow); window.removeEventListener("resize", follow); };
+    // The step runs once per step id and page; place, act and finish are stable, and steps follows stepId.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.on, stepId, path]);
 
-  // A "yours" step moves on once, shortly after the person clicks the thing the hand points at.
+  // A "yours" step moves on once the person clicks the thing the hand points at (or taps "Press it for me"). When it
+  // waits for a change, it holds until the new proposal, card or seal lands, then the next step points at it.
   useEffect(() => {
-    if (!placed || !step || step.kind !== "yours" || !target.current) return;
+    if (!placed || !step || step.kind !== "yours" || !target.current || !stepId) return;
     const el = target.current;
-    const clicked = () => { clearTimeout(pend.current); pend.current = setTimeout(advance, 700); };
+    const clicked = () => {
+      clearTimeout(pend.current);
+      if (step.after) {
+        // Taken at the click (this listener runs before the app's own handler), keyed to what was pressed.
+        snap.current = snapDesk(deskRef.current.proposals, deskRef.current.items);
+        hint.current = { proposal: el.closest<HTMLElement>("[data-proposal]")?.dataset.proposal ?? null, item: el.closest<HTMLElement>("[data-item]")?.dataset.item ?? null };
+        deadline.current = Date.now() + PACE.waitMax;
+        emit({ waiting: stepId });
+      }
+      else pend.current = setTimeout(advance, 700);
+    };
     el.addEventListener("click", clicked, { once: true });
     return () => el.removeEventListener("click", clicked);
-  }, [placed, step, advance]);
+  }, [placed, step, stepId, advance]);
+  useEffect(() => {
+    if (!waiting || !step?.after || !snap.current) return;
+    const c = findChange(step.after, snap.current, desk.proposals, desk.items, hint.current);
+    if (c) { emit({ changed: c }); clearTimeout(pend.current); pend.current = setTimeout(() => { emit({ waiting: null }); advance(); }, PACE.moveAfterChange); return; }
+    // Nothing landed (a slow reader, a failed call): move on anyway, and the next step points at its fallback.
+    const t = setTimeout(() => { emit({ waiting: null }); advance(); }, Math.max(0, deadline.current - Date.now()));
+    return () => clearTimeout(t);
+  }, [waiting, step, desk.proposals, desk.items, advance]);
+  /** "Press it for me": the person's tap is the yes; the hand taps, then presses the real button. */
+  const pressForMe = () => {
+    const el = target.current;
+    if (!el || !stepId) return;
+    voice.stop();
+    setTap((t) => t + 1);
+    clearTimeout(pend.current);
+    pend.current = setTimeout(() => { if (el.isConnected) el.click(); }, reduced() ? 0 : PACE.pressAfter);
+  };
 
   // Autoplay: after the voice finishes (or a reading pause when the voice is off), go to the next step.
   // A "yours" step never moves on by itself, the last step waits for Done so there is time to look around, and Pause
@@ -320,12 +467,13 @@ export function GuideOverlay() {
   useEffect(() => { if (voice.state !== "idle") heard.current = true; }, [voice.state]);
   useEffect(() => {
     if (!placed || !step || s.paused || step.kind === "yours" || last) return;
-    const read = Math.max(3200, Math.min(8000, step.say.length * 62));
-    const ms = !s.voice ? read : voice.state !== "idle" ? null : heard.current ? 900 : read + 1500;
+    if (step.kind === "do" && step.act && target.current && actedAt !== stepId) return; // let the hand finish its move first
+    const read = Math.max(4000, Math.min(9000, step.say.length * 75));
+    const ms = !s.voice ? read : voice.state !== "idle" ? null : heard.current ? PACE.afterLine : read + PACE.talkAfterLand + 1500;
     if (ms === null) return;
     const t = setTimeout(advance, reduced() ? Math.max(ms, 2500) : ms);
     return () => clearTimeout(t);
-  }, [placed, step, last, s.paused, s.voice, voice.state, advance]);
+  }, [placed, step, stepId, last, s.paused, s.voice, voice.state, actedAt, advance]);
 
   // Keys, like the tour: Escape ends the task (unless a dialog wants it), arrows step. Typing, radio groups, tab lists
   // and any other open dialog keep their keys.
@@ -347,18 +495,23 @@ export function GuideOverlay() {
 
   if (!s.on || !task || !step || typeof document === "undefined") return null;
   const host = drawer && drawer.isConnected && drawer.open ? drawer : document.body;
-  const words = g.task[task.key];
+  const taskName = task.key === "day" ? g.day.title : g.task[task.key].name;
   const pausePlay = () => {
     if (!s.paused) { voice.stop(); emit({ paused: true }); return; }
     emit({ paused: false });
-    if (s.voice) voice.speak(step.say);
-    if (step.kind === "do" && step.act && stepId && acted.current !== stepId && target.current) act(target.current, stepId, step.act);
+    if (s.voice) { spoke.current = stepId; voice.speak(step.say); }
+    if (step.kind === "do" && step.act && stepId && acted.current !== stepId && target.current) { const id = stepId; act(target.current, id, step.act, () => !!state.task && `${state.run}:${state.task}:${state.k}` === id); }
   };
   const toggleVoice = () => { if (s.voice) voice.stop(); emit({ voice: !s.voice }); };
 
   return createPortal(
     <>
-      {ring && aimed ? <div aria-hidden className="pointer-events-none fixed z-[95] rounded-xl border-2 border-laurel motion-safe:transition-all motion-safe:duration-500" style={ring} /> : null}
+      {ring && aimed ? (
+        <div aria-hidden data-testid="guide-ring" data-marked={marked ? step.mark : undefined} className="pointer-events-none fixed z-[95] rounded-xl border-2 border-laurel motion-safe:transition-all motion-safe:duration-500" style={ring}>
+          {marked ? <span key={stepId} className="guide-flash absolute inset-0 rounded-[10px] bg-laurel-soft" /> : null}
+          {marked ? <span className="absolute -top-3.5 left-2 rounded-[2px] border border-laurel bg-laurel-soft px-1.5 text-xs font-semibold leading-5 text-laurel-ink">{g.marks[step.mark!]}</span> : null}
+        </div>
+      ) : null}
       {hand && aimed ? (
         <div aria-hidden data-testid="guide-hand" className="pointer-events-none fixed z-[97] motion-safe:transition-[left,top] motion-safe:duration-700 motion-safe:ease-[cubic-bezier(.2,.8,.2,1)]"
           style={{ left: hand.x - HAND * 0.36, top: hand.y - HAND * 0.08 }}>
@@ -366,16 +519,22 @@ export function GuideOverlay() {
           <span key={`h${tap}`} className="guide-hand block text-ink"><Pointer size={HAND} strokeWidth={1.6} fill="var(--raised)" /></span>
         </div>
       ) : null}
-      <div ref={card} role="dialog" aria-modal="false" aria-labelledby="guide-title" data-testid="guide-card"
-        className="fixed z-[96] w-[min(380px,calc(100vw-24px))] rounded-xl border border-line bg-raised p-[18px] text-ink shadow-2"
+      <Presenter ref={card} labelledBy="guide-title" testId="guide-card" z={96} talking={s.talking} stepKey={stepId ?? ""}
         style={cardPos && placed ? cardPos : { left: 12, bottom: 12, visibility: "hidden" }}>
         <p className="flex flex-wrap items-center gap-2 text-[0.8125rem] font-semibold text-muted">
-          <span>{words.name}</span><span aria-hidden>{g.sep}</span><span>{g.stepOf(k + 1, steps.length)}</span>
+          <span>{taskName}</span><span aria-hidden>{g.sep}</span><span data-testid="guide-step">{g.stepOf(k + 1, steps.length)}</span>
           {step.kind === "yours" ? <span className="rounded-[2px] border border-laurel bg-laurel-soft px-1.5 text-xs leading-5 text-laurel-ink">{g.yourTurn}</span> : null}
           {step.kind === "do" ? <span className="rounded-[2px] border border-ok bg-ok-soft px-1.5 text-xs leading-5 text-ok">{g.didIt}</span> : null}
         </p>
-        <p id="guide-title" aria-live="polite" className="mt-2 text-[1.0625rem] leading-relaxed text-ink">{step.say}</p>
+        <p id="guide-title" aria-live="polite" className="mt-1.5 text-[1rem] leading-relaxed text-ink">{step.say}</p>
         {missing ? <p className="mt-2 text-sm text-muted">{g.missing}</p> : null}
+        {waiting ? <p role="status" className="mt-2 rounded-lg border border-laurel/40 bg-laurel-soft px-3 py-2 text-sm text-ink">{g.working}</p> : null}
+        {step.kind === "yours" && step.offer && !missing && !waiting ? (
+          <div className="mt-3">
+            <Button variant="primary" icon={Hand} data-guide-offer onClick={pressForMe} title={g.offerHint}>{g.offer}</Button>
+            <p className="mt-1.5 text-xs text-muted">{g.offerHint}</p>
+          </div>
+        ) : null}
         {s.note && k === 0 ? <p className="mt-2 text-sm text-ink-body">{s.note}</p> : null}
         <ol aria-label={g.progress} className="mt-3 flex gap-1.5">
           {steps.map((st, i) => (
@@ -392,10 +551,10 @@ export function GuideOverlay() {
           <button type="button" onClick={() => finish(null)} className="cursor-pointer text-sm font-semibold text-muted underline-offset-2 hover:text-ink hover:underline active:text-ink">{g.skip}</button>
           <span className="flex-1" />
           {k > 0 ? <Button size="sm" variant="icon" icon={ArrowLeft} aria-label={g.back} onClick={() => go(k - 1)} /> : null}
-          <Button size="sm" variant="primary" data-guide-next onClick={advance}>{last ? g.done : g.next}{last ? null : <ArrowRight size={16} aria-hidden />}</Button>
+          <Button size="sm" variant={step.kind === "yours" && step.offer && !missing ? "quiet" : "primary"} data-guide-next onClick={advance}>{last ? g.done : g.next}{last ? null : <ArrowRight size={16} aria-hidden />}</Button>
         </div>
         {voice.note ? <p className="mt-2 text-xs text-muted">{voice.note}</p> : null}
-      </div>
+      </Presenter>
     </>,
     host,
   );

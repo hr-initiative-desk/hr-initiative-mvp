@@ -143,9 +143,13 @@ Attendees: Sam Okafor, Elena Park, Jordan Kim, Ravi Patel
 Elena will post the three Q1 support roles by Dec 9.
 Jordan will refresh the first week schedule for new starts by Dec 17.
 Ravi will set up accounts for the January starts by Dec 21.
-Elena will book interview panels for the support roles by Dec 22, with Sam approving the panel list.`;
+Elena will book interview panels for the support roles by Dec 22, with Sam approving the panel list.
+Elena will send the offer to Nina Alvarez for the Support Specialist role, starting January 12, reporting to Jordan Kim, by Dec 11.`;
 
 /** Every demo meeting, first one first. Everything here is fictional. */
+/** Goal dates a desk owner would set (R22), so the Project page shows suggested deadlines worked back from them. */
+export const DEMO_GOALS = [{ project: "Year-end reviews", date: "2026-12-12" }, { project: "Handbook refresh", date: "2026-12-16" }];
+
 export const DEMO_MEETINGS: DemoMeeting[] = [
   { key: DEMO_KEY, project: DEMO_PROJECT, title: SEED_MEETING.title, meetingDate: SEED_MEETING.meetingDate, notes: SEED_MEETING.notes, extraction: DEMO_EXTRACTION, plan: DEMO_PLAN },
   {
@@ -186,7 +190,8 @@ export const DEMO_MEETINGS: DemoMeeting[] = [
       item({ temp_id: "firstweek", title: "Refresh the first week schedule for new starts", source_quote: "Jordan will refresh the first week schedule for new starts by Dec 17.", hr_function: "ON", owner: owner("Jordan Kim", "Jordan will refresh"), due: due("2026-12-17", "by Dec 17"), rasci: rasci({ responsible: "Jordan Kim", consult: ["Elena Park"], basis: "inferred" }) }),
       item({ temp_id: "accounts", title: "Set up accounts for the January starts", source_quote: "Ravi will set up accounts for the January starts by Dec 21.", hr_function: "ON", owner: owner("Ravi Patel", "Ravi will set up"), due: due("2026-12-21", "by Dec 21"), rasci: rasci({ responsible: "Ravi Patel", inform: ["Jordan Kim"], basis: "inferred" }) }),
       item({ temp_id: "panels", title: "Book interview panels for the support roles", source_quote: "Elena will book interview panels for the support roles by Dec 22, with Sam approving the panel list.", hr_function: "TA", owner: owner("Elena Park", "Elena will book"), due: due("2026-12-22", "by Dec 22"), rasci: rasci({ responsible: "Elena Park", approve: "Sam Okafor", basis: "stated" }) }),
+      item({ temp_id: "offer", title: "Send the offer to Nina Alvarez", source_quote: "Elena will send the offer to Nina Alvarez for the Support Specialist role, starting January 12, reporting to Jordan Kim, by Dec 11.", hr_function: "TA", owner: owner("Elena Park", "Elena will send"), due: due("2026-12-11", "by Dec 11"), rasci: rasci({ responsible: "Elena Park", inform: ["Jordan Kim"], basis: "stated" }) }),
     ]),
-    plan: [{ temp_id: "post", to: "in_progress" }, { temp_id: "firstweek", to: "open" }, { temp_id: "accounts", to: "open" }, { temp_id: "panels", to: "review" }],
+    plan: [{ temp_id: "post", to: "in_progress" }, { temp_id: "firstweek", to: "open" }, { temp_id: "accounts", to: "open" }, { temp_id: "panels", to: "review" }, { temp_id: "offer", to: "open" }],
   },
 ];

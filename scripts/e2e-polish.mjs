@@ -148,6 +148,27 @@ for (const width of [1280, 390]) {
   check(`${tag}: no sideways scroll at 125%`, wide);
   await page.evaluate(() => { localStorage.removeItem("hrid-text"); document.documentElement.removeAttribute("data-text"); });
 
+  // Color tones: warm and high contrast set data-tone, change the page color, are remembered, and standard clears them.
+  await a11yBtn.click();
+  const bg0 = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.getByRole("button", { name: /^Warm/ }).click();
+  const bgWarm = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  check(`${tag}: Warm sets data-tone and shifts the page color`, (await page.evaluate(() => document.documentElement.dataset.tone)) === "warm" && bgWarm !== bg0, `${bg0} -> ${bgWarm}`);
+  check(`${tag}: the Warm pick is marked pressed`, (await page.getByRole("button", { name: /^Warm/ }).getAttribute("aria-pressed")) === "true");
+  await page.waitForTimeout(400);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/tone-warm-${width}.png` });
+  await page.getByRole("button", { name: /^High contrast/ }).click();
+  check(`${tag}: High contrast sets data-tone`, (await page.evaluate(() => document.documentElement.dataset.tone)) === "contrast");
+  await page.waitForTimeout(400);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/tone-contrast-${width}.png` });
+  await page.reload();
+  await page.waitForTimeout(1200);
+  check(`${tag}: the tone is remembered after a reload`, (await page.evaluate(() => document.documentElement.dataset.tone)) === "contrast");
+  await page.getByRole("button", { name: /^Accessibility/ }).locator("visible=true").first().click();
+  await page.getByRole("button", { name: /^Standard/ }).click();
+  check(`${tag}: Standard clears the tone`, (await page.evaluate(() => document.documentElement.dataset.tone)) === undefined);
+  await page.evaluate(() => { localStorage.removeItem("hrid-tone"); document.documentElement.removeAttribute("data-tone"); });
+
   // Odd hashes (bad percent-encoding, a newline) must never crash the page.
   for (const h of ["%E0", "a%0Ab", "%22%5D"]) { await page.goto(`${BASE}/work#${h}`); await page.waitForTimeout(700); }
   check(`${tag}: odd #hashes do not crash the page`, (await page.locator("main h1").count()) >= 1);

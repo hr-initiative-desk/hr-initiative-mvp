@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Item } from "@/lib/data/types";
 import { answer } from "@/lib/ask/answer";
 import { buildBrief } from "@/lib/brief/brief";
-import { answerSpeech, briefSpeech, speakable, MAX_SPEECH } from "./script";
+import { answerSpeech, briefSpeech, speakable, summarySpeech, MAX_SPEECH } from "./script";
 
 const NOW = new Date(2026, 11, 7, 9, 0);
 const base: Omit<Item, "id" | "title" | "status" | "ownerName" | "dueDate" | "sealed"> = { workspaceId: "w", createdBy: "u", proposalId: null, detail: null, hrFunction: "OPS", sourceQuote: "q" };
@@ -36,10 +36,17 @@ describe("answerSpeech", () => {
     const leak = { intent: "search" as const, lead: "1 card matches:", lines: [{ id: "x", text: "Approve the raise for Kim" }] };
     expect(answerSpeech(leak)).toEqual({ ok: false, reason: "sensitive" });
   });
-  it("reads five lines and counts the rest", () => {
+  it("gets to the point: the lead, three lines, a count of the rest", () => {
     const lines = Array.from({ length: 8 }, (_, k) => ({ id: `l${k}`, text: `Task ${k}` }));
     const s = answerSpeech({ intent: "search", lead: "8 cards match:", lines });
-    expect(s.ok && s.text).toBe("8 cards match. Task 0. Task 1. Task 2. Task 3. Task 4. And 3 more on screen.");
+    expect(s.ok && s.text).toBe("8 cards match. Task 0. Task 1. Task 2. And 5 more on screen.");
+  });
+  it("never speaks the on-screen note (disclaimers stay on screen)", () => {
+    const s = answerSpeech({ intent: "owners", lead: "Open cards by owner:", note: "A count of work, not a judgment of anyone.", lines: [{ id: "a", text: "Dana: 2 open cards" }] });
+    expect(s.ok && s.text).toBe("Open cards by owner. Dana: 2 open cards.");
+  });
+  it("speaks an agent summary as two sentences at most", () => {
+    expect(summarySpeech("Five open cards. Two are late. I lined up 3 steps. More detail here.")).toEqual({ ok: true, text: "Five open cards. Two are late." });
   });
 });
 

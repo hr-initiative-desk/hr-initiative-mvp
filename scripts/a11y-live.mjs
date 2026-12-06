@@ -1,4 +1,4 @@
-// Accessibility sweep with axe-core: every page, light and dark, at 1280 and 390 px, on the guest demo desk.
+// Accessibility sweep with axe-core (TONE=warm or TONE=contrast scans that color tone too): every page, light and dark, at 1280 and 390 px, on the guest demo desk.
 // Usage: npm run a11y:live [-- https://other-url]. Needs Playwright with Chromium, like e2e:live.
 // Defaults to the live app. Also scans the quick yes offer and list, the pressure map and due radar (tooltip and enlarged view), an open card drawer and a tour stop. Exits 1 on any violation.
 import { readFileSync } from "node:fs";
@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const axe = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const BASE = process.argv[2] ?? process.env.E2E_URL ?? "https://hr-initiative-mvp.vercel.app";
-const PAGES = ["/", "/intake", "/work", "/people", "/room", "/settings", "/welcome", "/oauth/authorize"];
+const PAGES = ["/", "/projects?p=Open%20enrollment%202027", "/intake", "/work", "/people", "/room", "/settings", "/welcome", "/oauth/authorize"];
 
 async function scan(page, label) {
   await page.addScriptTag({ content: axe });
@@ -24,7 +24,7 @@ for (const mode of ["light", "dark"]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     await page.goto(`${BASE}/?demo=1`);
     await page.waitForTimeout(2500);
-    await page.evaluate((m) => { localStorage.setItem("hrid-mode", m); localStorage.setItem("hrid-tour-seen", "1"); }, mode);
+    await page.evaluate(([m, t]) => { localStorage.setItem("hrid-mode", m); localStorage.setItem("hrid-tour-seen", "1"); if (t) localStorage.setItem("hrid-tone", t); }, [mode, process.env.TONE || ""]);
     for (const path of PAGES) {
       await page.goto(BASE + path);
       await page.waitForTimeout(1800);
@@ -121,14 +121,14 @@ for (const mode of ["light", "dark"]) {
     await page.waitForTimeout(2000);
     await scan(page, `${mode} ${width} tour stop`);
     await page.keyboard.press("Escape");
-    // Guide mode: the picker, then a guided step with the hand and caption.
-    await page.getByRole("switch", { name: /Guide/ }).locator("visible=true").click();
+    // Sprig daily: the picker, then a guided step with the hand and caption.
+    await page.getByRole("switch", { name: /Sprig daily/ }).locator("visible=true").click();
     await page.waitForTimeout(600);
     await scan(page, `${mode} ${width} guide picker`);
     await page.getByTestId("guide-picker").getByRole("button", { name: /^Ask the desk a question/ }).click();
     await page.waitForTimeout(2500);
     await scan(page, `${mode} ${width} guide step`);
-    await page.getByRole("switch", { name: /Guide/ }).locator("visible=true").click();
+    await page.getByRole("switch", { name: /Sprig daily/ }).locator("visible=true").click();
     await page.close();
   }
 }

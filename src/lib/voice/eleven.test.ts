@@ -30,3 +30,29 @@ describe("ElevenLabs request", () => {
     expect(out.ok && out.audio.byteLength).toBe(3);
   });
 });
+
+describe("voice settings", () => {
+  it("reads slower than normal, with room to rise and fall, by default", async () => {
+    const { voiceSettings, DEFAULT_SPEED } = await import("./eleven");
+    const v = voiceSettings({});
+    expect(v.speed).toBe(DEFAULT_SPEED);
+    expect(v.speed).toBeLessThan(1);
+    expect(v.speed).toBeLessThanOrEqual(0.9);
+    expect(v.stability).toBeGreaterThanOrEqual(0.35);
+    expect(v.stability).toBeLessThan(0.5);
+    expect(v.style).toBeGreaterThan(0);
+    expect(v.style).toBeLessThanOrEqual(0.4);
+  });
+  it("lets ELEVENLABS_SPEED override, clamped to the vendor's range", async () => {
+    const { voiceSettings } = await import("./eleven");
+    expect(voiceSettings({ ELEVENLABS_SPEED: "0.85" }).speed).toBe(0.85);
+    expect(voiceSettings({ ELEVENLABS_SPEED: "3" }).speed).toBe(1.2);
+    expect(voiceSettings({ ELEVENLABS_SPEED: "0.1" }).speed).toBe(0.7);
+    expect(voiceSettings({ ELEVENLABS_SPEED: "fast" }).speed).toBe(0.86);
+  });
+  it("sends the settings in the request body", async () => {
+    const { ttsRequest } = await import("./eleven");
+    const body = JSON.parse(String(ttsRequest("Hello", { ELEVENLABS_API_KEY: "k" }).init.body));
+    expect(body.voice_settings.speed).toBe(0.86);
+  });
+});

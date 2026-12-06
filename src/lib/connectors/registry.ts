@@ -109,6 +109,34 @@ export function parseTactiqTranscript(json: string): string | null {
   }
 }
 
+/** Granola's <known_participants>: one per line, "Mohales Deis (note creator) (mo@x.com)". Names only. */
+export function parseGranolaParticipants(xml: string): string[] {
+  return cleanNames(block(xml, "known_participants").split("\n"));
+}
+
+/** Tactiq's get_meeting attendees: ["Ricky Garrard", ...]. */
+export function parseTactiqAttendees(json: string): string[] {
+  const d = looseJson<{ attendees?: unknown }>(json);
+  return cleanNames(Array.isArray(d?.attendees) ? d.attendees.filter((a): a is string => typeof a === "string") : []);
+}
+
+/** A person's name only: no email, no "(note creator)", no markup; at most 30 people. */
+function cleanNames(raw: string[]): string[] {
+  const out: string[] = [];
+  for (const r of raw) {
+    const n = r.replace(/\([^)]*\)|<[^>]*>|\S+@\S+/g, " ").replace(/[\u0000-\u001f\u007f\u2028\u2029:,;|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+    if (/\p{L}/u.test(n) && !out.some((x) => x.toLowerCase() === n.toLowerCase())) out.push(n);
+  }
+  return out.slice(0, 30);
+}
+
+/**
+ * The attendee list goes first in the notes the reader sees, as an "Attendees:" line. Summaries say "Ricky will" or "Mo:";
+ * the list is how the reader knows Ricky is Ricky Garrard, a person, and that "Claude" is not. It is saved with the notes, so it is
+ * grounded text like any other line.
+ */
+export const withAttendees = (text: string, names: string[]) => (names.length ? `Attendees: ${names.join(", ")}\n\n${text}` : text);
+
 /** Meetings shorter than this are test recordings or false starts, not worth a reading. */
 const MIN_SECONDS = 120;
 
@@ -126,7 +154,7 @@ export const CONNECTORS: Record<ConnectorId, Connector> = {
     async read(call, ref) {
       const xml = await call("get_meetings", { meeting_ids: [ref.externalId], attachments: "none", max_participants: 10, intent: "Turning a meeting into proposed HR action items." });
       const got = parseGranolaMeeting(xml);
-      return got ? { ...ref, text: cap(got.text), kind: got.kind } : null;
+      return got ? { ...ref, text: cap(withAttendees(got.text, parseGranolaParticipants(xml))), kind: got.kind } : null;
     },
   },
   tactiq: {
@@ -143,7 +171,7 @@ export const CONNECTORS: Record<ConnectorId, Connector> = {
       const raw = await call("get_meeting", { meetingId: ref.externalId }).catch(() => "");
       const summary = parseTactiqMeeting(raw);
       if (!summary) console.warn(`[connectors] tactiq get_meeting gave no summary (${raw.length} chars): ${raw.slice(0, 160)}`);
-      if (summary) return { ...ref, text: cap(summary), kind: "summary" };
+      if (summary) return { ...ref, text: cap(withAttendees(summary, parseTactiqAttendees(raw))), kind: "summary" };
       const transcript = parseTactiqTranscript(await call("get_transcript", { meetingId: ref.externalId, page: 1 }).catch(() => ""));
       return transcript ? { ...ref, text: cap(transcript), kind: "transcript" } : null;
     },
