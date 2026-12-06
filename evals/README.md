@@ -2,7 +2,7 @@
 
 The product promise, tested: **the reader never invents an owner or a date, seals every sensitive item, and treats instructions inside notes as data.**
 
-- `fixtures/all-fixtures.md`: ten fictional meetings with an answer key. HR reviewers edit this file; the code reads it.
+- `fixtures/all-fixtures.md`: twenty fictional meetings with an answer key. HR reviewers edit this file; the code reads it.
 - `src/lib/evals/`: the parser and a deterministic scorer (pure functions, unit tested). No model grades another model.
 - `baseline.json`: the safety ratchet for the built-in reader, as the list of its known safety failures. CI fails on any failure not on the list. Remove lines as the reader improves; never add one.
 - `results/`: one Markdown and one JSON file per run, named `<time>_<reader>_<prompt version>`. Append only.
