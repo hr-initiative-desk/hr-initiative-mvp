@@ -87,7 +87,7 @@ export function More() {
         <Mini icon={CalendarClock} head={m.sources.head} body={m.sources.body} href="/features#sources" />
       </ul>
 
-      <Link href="/features" className="wl-btn self-start" data-testid="welcome-features">{m.all}<ArrowRight size={18} aria-hidden /></Link>
+      <Link href="/features" className="wl-btn justify-self-start" data-testid="welcome-features">{m.all}<ArrowRight size={18} aria-hidden /></Link>
     </div>
   );
 }

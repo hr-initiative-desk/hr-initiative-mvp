@@ -2,7 +2,14 @@
    follows; the two "stages" (the line and the playable desk) keep a fixed ink palette in both themes, like a film.
    Motion rules: keyframes only describe the "from" state, so with animation off the finished picture shows.
    All motion is switched off under reduced motion at the end of this file. */
-.wl { --wl-ease: cubic-bezier(.22, .8, .2, 1); --wl-spring: cubic-bezier(.3, 1.6, .5, 1); overflow-x: clip; }
+/* The outer wrapper spans the window and clips sideways overflow, so the closing band can run edge to edge. */
+.wl-page { overflow-x: clip; container-type: inline-size; }
+.wl { --wl-ease: cubic-bezier(.22, .8, .2, 1); --wl-spring: cubic-bezier(.3, 1.6, .5, 1);
+  /* Sage, from Sprig's leaves: the hover fill for outline buttons and the closing band. */
+  --wl-sage: #d5ebd6; --wl-sage-line: #6fa77c; --wl-band: #e6f1e4; --wl-band-line: #c9dfc8; }
+@media (prefers-color-scheme: dark) { :root:not([data-mode="light"]) .wl { --wl-sage: #1f3b2a; --wl-sage-line: #5f9b70; --wl-band: #17271d; --wl-band-line: #2a4232; } }
+:root[data-mode="dark"] .wl { --wl-sage: #1f3b2a; --wl-sage-line: #5f9b70; --wl-band: #17271d; --wl-band-line: #2a4232; }
+:root[data-tone="contrast"] .wl { --wl-band-line: var(--line-strong); --wl-sage-line: var(--ink); }
 .wl-dark { --d-bg: #16181c; --d-raised: #202329; --d-deep: #14161a; --d-line: #3a3428; --d-line-2: #454a53; --d-ink: #f2eee6; --d-body: #d7d3cb; --d-muted: #a7a9ae; --d-gold: #d9b45e; --d-gold-ink: #e9cf8e; --d-gold-soft: #2e2614; --d-rose: #d697a8; --d-rose-soft: #2a1c21; --d-rose-line: #5e2a38; --d-rose-pale: #d9b9c2; --d-red: #ff9d8c; --d-red-deep: #9e2a1e; color: var(--d-ink); }
 .wl button:focus-visible, .wl a:focus-visible { outline: 2px solid var(--laurel); outline-offset: 2px; }
 .wl-dark button:focus-visible { outline-color: var(--d-gold); }
@@ -13,6 +20,9 @@
 /* Buttons */
 .wl-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 999px; border: 1.5px solid var(--ink); color: var(--ink); font-weight: 700; text-decoration: none; cursor: pointer; transition: transform .3s var(--wl-spring), background .2s; }
 .wl-btn:hover { transform: translateY(-2px); }
+.wl-btn:not(.wl-btn-solid) { transition: transform .3s var(--wl-spring), background .25s, border-color .25s; }
+.wl-btn:not(.wl-btn-solid):hover { background: var(--wl-sage); border-color: var(--wl-sage-line); }
+.wl-btn-ghost { border-color: transparent; }
 .wl-btn-solid { background: var(--ink); color: var(--surface); }
 .wl-btn-solid::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / .22) 50%, transparent 70%); transform: translateX(-120%); }
 .wl-btn-solid:hover::after { transform: translateX(120%); transition: transform .8s var(--wl-ease); }
@@ -124,7 +134,7 @@
 .wl-n0 { display: inline; } .wl-p5 .wl-n0 { display: none; } .wl-p5 .wl-n1 { display: inline; } .wl-p6 .wl-n1 { display: none; } .wl-p6 .wl-n2 { display: inline; }
 .wl-rail { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 14px; }
 .wl-dot { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--raised); color: var(--ink-body); font-weight: 600; font-size: .875rem; cursor: pointer; transition: background .3s, color .3s, border-color .3s; }
-.wl-dot:hover { border-color: var(--ink); }
+.wl-dot:hover { background: var(--wl-sage); border-color: var(--wl-sage-line); }
 .wl-dot[aria-current="step"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
 .wl-dot-play { margin-left: auto; border-color: var(--ink); display: inline-flex; align-items: center; gap: 8px; }
 
@@ -245,6 +255,10 @@
 .wl-chat-me { justify-self: end; max-width: 85%; padding: 8px 12px; border-radius: 12px 12px 2px 12px; background: #2f3540; }
 .wl-chat-tool { justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 6px; border: 1px dashed var(--d-line-2); color: var(--d-gold-ink); font: 600 .8125rem/1.3 ui-monospace, monospace; }
 .wl-chat-bot { max-width: 92%; padding: 8px 12px; border-radius: 12px 12px 12px 2px; background: var(--d-raised); border: 1px solid var(--d-line); color: var(--d-body); }
+
+/* The closing band runs edge to edge: it breaks out of the page column, and its content lines up with the column again. */
+.wl-band { margin-inline: calc(50% - 50cqw); background: var(--wl-band); border-top: 1px solid var(--wl-band-line); border-bottom: 1px solid var(--wl-band-line); }
+.wl-band-in { max-width: 1240px; margin-inline: auto; padding-inline: max(4vw, 16px); }
 
 /* Sections rise in as they scroll into view, where the browser can tie an animation to scroll. Elsewhere they are just there. */
 @supports (animation-timeline: view()) {
