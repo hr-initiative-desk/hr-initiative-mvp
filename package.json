@@ -12,7 +12,7 @@
     "check:conflicts": "node scripts/check-conflicts.mjs",
     "check:assignments": "node scripts/check-assignments.mjs",
     "test": "vitest run",
-    "verify": "npm run typecheck && npm run lint && npm run check:dashes && npm run check:conflicts && npm run check:assignments && npm test",
+    "verify": "npm run typecheck && npm run lint && npm run check:dashes && npm run check:conflicts && npm run check:assignments && npm run test:board && npm test",
     "e2e:live": "node scripts/e2e-live.mjs",
     "e2e:undo": "node scripts/e2e-undo.mjs",
     "e2e:deadlines": "node scripts/e2e-deadlines.mjs",
@@ -32,6 +32,10 @@
     "e2e:polish": "node scripts/e2e-polish.mjs",
     "e2e:agentic": "node scripts/e2e-agentic.mjs",
     "e2e:tour": "node scripts/e2e-tour.mjs",
+    "e2e:runs": "node scripts/e2e-runs.mjs",
+    "e2e:handoff": "node scripts/e2e-handoff.mjs",
+    "test:board": "node --test scripts/lib/board.test.mjs",
+    "board:sync": "node scripts/sync-board.mjs",
     "e2e:settings": "node scripts/e2e-settings.mjs"
   },
   "dependencies": {

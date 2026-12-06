@@ -16,6 +16,8 @@ import { cleanProfile, profileFor, tenure, type Profile } from "@/lib/people/pro
 import { buildWeb } from "@/lib/people/web";
 import type { Item } from "@/lib/data/types";
 import { profiles as c } from "@/ui/copy/profiles";
+import TitleEdit from "@/components/desk/TitleEdit";
+import { names as nc } from "@/ui/copy/names";
 
 type Row = { name: string; profile: Profile | null; cards: number };
 
@@ -71,7 +73,7 @@ export default function TeamPanel({ items }: { items: Item[] }) {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate font-semibold leading-snug text-ink">{name}</p>
-                      <p className={`truncate text-sm ${p?.title ? "text-ink-body" : "text-muted"}`}>{p ? p.title ?? c.noTitle : c.noProfile}</p>
+                      {p || owner ? <TitleEdit name={name} title={p?.title ?? null} /> : <p className="truncate text-sm text-muted">{c.noProfile}</p>}
                     </div>
                     {owner ? (
                       <Button variant="icon" size="sm" icon={p ? Pencil : Plus} aria-label={c.edit(name)} title={c.edit(name)}
@@ -134,7 +136,7 @@ function ProfileDialog({ start, onClose }: { start: Profile | null; onClose: () 
         <Field label={c.name} hint={bad ? <span className="text-danger">{c.badName}</span> : undefined}>
           <input value={name} readOnly={fixedName} maxLength={80} onChange={(e) => { setName(e.target.value); setBad(false); }} className={`${fieldClass} read-only:bg-stone`} autoFocus={!fixedName} />
         </Field>
-        <Field label={c.title}><input value={title} maxLength={80} placeholder={c.titlePlaceholder} onChange={(e) => setTitle(e.target.value)} className={fieldClass} autoFocus={fixedName} /></Field>
+        <Field label={c.title} hint={nc.titleHint}><input value={title} maxLength={80} placeholder={c.titlePlaceholder} onChange={(e) => setTitle(e.target.value)} className={fieldClass} autoFocus={fixedName} /></Field>
         <fieldset className="grid gap-1.5">
           <legend className="text-sm font-medium text-muted">{c.areas}</legend>
           <p className="text-xs text-muted">{c.areasHint}</p>

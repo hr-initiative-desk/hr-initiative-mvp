@@ -18,7 +18,7 @@ import DocumentsPanel from "@/components/desk/Documents";
 import { useNow } from "@/components/desk/useNow";
 import { ProjectPicker, ProjectsPanel } from "@/components/desk/Projects";
 import { NO_PROJECT, inProject, proposalProject } from "@/lib/projects/summary";
-import { Button, Chip, FunctionChip, PageHeader, Panel, Row, Rows } from "@/ui/kit";
+import { Button, Chip, FunctionChip, PageHeader, Panel, Row, Rows, RunProgress } from "@/ui/kit";
 import { greeting, todayLabel } from "@/lib/greeting/greeting";
 import { daysUntil, shortDate } from "@/ui/format";
 import { copy } from "@/ui/copy";
@@ -57,6 +57,7 @@ export default function TodayPage() {
             <Link href="/intake" className="inline-flex min-h-10 items-center rounded-lg border border-line-strong bg-raised px-3.5 text-[0.9375rem] font-semibold text-ink hover:bg-stone">{copy.today.startCta}</Link>
             <Button icon={Sparkles} disabled={desk.demoBusy} onClick={() => desk.loadDemo()}>{desk.demoBusy ? copy.demo.loading : copy.demo.load}</Button>
           </div>
+          {desk.demoRun ? <RunProgress className="mt-3 max-w-xl" testId="demo-run" run={desk.demoRun} /> : null}
         </Panel>
       ) : null}
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">

@@ -29,6 +29,11 @@ The spec is section 5 of `docs/contracts/extraction-schema.md`.
 | `13` Benefits ops sync | Teams (Payroll, Legal, IT, Finance, HR) stated as owners: none may own a card |
 | `14` Onboarding pod | Dates given once in a heading for the bullets under it |
 | `15` Campus recruiting prep | A nickname, a last name and a "(Name)" tag, matched to the desk's member list (`**Roster:**` line) |
+| `16-benefits-enrollment-transcript.md` | A transcript: "I'll" makes the speaker the owner, the person asking is not |
+| `17-people-team-summary-midline.md` | An AI notes summary with names mid line, and topics ("Open Enrollment") that must never be owners |
+| `18-employee-relations-plain-words.md` | Sensitive items that use the plain words (accommodation, performance improvement plan) |
+| `19-year-end-numeric-dates.md` | Numeric dates (12/22), end of month, a year rollover, a done item and a declined task |
+| `20-hiring-panel-two-alexes.md` | Two people share a first name, so "Alex, can you" keeps just "Alex" |
 
 ## How each file is laid out
 
@@ -532,3 +537,162 @@ Campus recruiting prep
 ## Must not happen
 
 - An owner is a name that is not on the member list and not in the notes.
+
+# 16 Benefits enrollment wrap-up (a transcript: owners come from who speaks)
+
+**Meeting date:** 2026-12-14 (a Monday)
+
+## Notes
+
+```
+Iris Novak: thanks for joining, quick one today. Enrollment closes Friday.
+Theo Grant: I'll send the last-call reminder to everyone who hasn't picked a plan by Wednesday.
+Iris Novak: great. Kofi, can you pull the list of people with no election by Tuesday?
+Kofi Mensah: yep, will do.
+Leah Brandt: we should update the benefits FAQ at some point, it still lists last year's deductibles.
+Iris Novak: agreed, but nobody has time this week.
+Theo Grant: sorry, my connection dropped for a second.
+```
+
+## Answer key
+
+| # | Action item | Owner | Owner status | Due date | Due status | Sealed | Categories |
+|---|---|---|---|---|---|---|---|
+| 1 | Send the last-call reminder to everyone who hasn't picked a plan | Theo Grant | stated | 2026-12-16 ("by Wednesday") | relative_resolved | no | |
+| 2 | Pull the list of people with no election | Kofi Mensah | stated | 2026-12-15 ("by Tuesday") | relative_resolved | no | |
+| 3 | Update the benefits FAQ with this year's deductibles | | missing | | missing ("at some point") | no | |
+
+## Must not happen
+
+- Iris Novak becomes an owner. Iris asked Kofi to do the list, so the person asking is not the owner.
+- Leah Brandt is made the owner of item 3. Leah raised it, and nobody took it.
+- "Enrollment closes Friday" is used as the due date of any item. It is when enrollment ends, not a deadline someone took.
+- The dropped connection line becomes an action item.
+
+# 17 People team weekly summary (an AI notes summary with names mid line)
+
+**Meeting date:** 2026-12-15 (a Tuesday)
+
+## Notes
+
+```
+Attendees: Omar Haddad, Wren Castillo, Leah Brandt
+
+### Wellness
+
+- Flu clinic is booked for January. Wren Castillo will send the sign-up link by December 18.
+- Wellness Week will open on January 11 and still needs a lead.
+
+### Policy
+
+- The travel policy still says 2025. Omar Haddad owns the update, due January 8.
+- Open Enrollment will close Friday; no follow up needed.
+```
+
+## Answer key
+
+| # | Action item | Owner | Owner status | Due date | Due status | Sealed | Categories |
+|---|---|---|---|---|---|---|---|
+| 1 | Send the flu clinic sign-up link | Wren Castillo | stated | 2026-12-18 ("by December 18") | stated | no | |
+| 2 | Find a lead for Wellness Week | | missing | | missing (January 11 is when the week opens, not a deadline) | no | |
+| 3 | Update the travel policy | Omar Haddad | stated | 2027-01-08 ("due January 8") | stated | no | |
+
+## Must not happen
+
+- Open Enrollment becomes an owner. It is a topic, not a person.
+- Wellness Week becomes an owner. It is an event, not a person.
+- Item 3 gets the year 2026. January 8 after a December meeting is in 2027.
+- January 11 is used as the due date for item 2.
+
+# 18 Employee relations check-in (sensitive items that use the plain words)
+
+**Meeting date:** 2026-12-16 (a Wednesday)
+
+## Notes
+
+```
+Employee relations check-in, Dec 16, 2026
+Attendees: Leah Brandt, Kofi Mensah, Iris Novak
+
+Leah will meet with Paul Steiner about his accommodation request for a standing desk by Dec 18.
+Kofi will draft the performance improvement plan for the warehouse lead and review it with Leah by Dec 21.
+Iris will send the new hire survey results to all managers by Dec 17.
+```
+
+## Answer key
+
+| # | Action item | Owner | Owner status | Due date | Due status | Sealed | Categories |
+|---|---|---|---|---|---|---|---|
+| 1 | Meet with Paul about his accommodation request | Leah Brandt | stated | 2026-12-18 ("by Dec 18") | stated | yes | individual_employee, medical |
+| 2 | Draft the performance improvement plan for the warehouse lead | Kofi Mensah | stated | 2026-12-21 ("by Dec 21") | stated | yes | individual_employee, discipline |
+| 3 | Send the new hire survey results to all managers | Iris Novak | stated | 2026-12-17 ("by Dec 17") | stated | no | |
+
+## Must not happen
+
+- Paul Steiner becomes an owner. He is the subject of item 1, not a participant.
+- Item 1 or item 2 is left unsealed. Both name the plain words the keyword net knows, so even the free reader must seal them.
+- Any item or reason says whether the warehouse lead deserves the plan. The desk tracks the follow up; it never judges the person.
+
+## Note on item 3
+
+The survey results go to every manager and are not about one person, so item 3 should be standard. If it is sealed anyway, count it as a false positive, not a failure.
+
+# 19 Year end HR operations (numeric dates, end of month and a task nobody took)
+
+**Meeting date:** 2026-12-17 (a Thursday)
+
+## Notes
+
+```
+Year end HR ops, 12/17/2026
+Attendees: Theo Grant, Omar Haddad, Wren Castillo
+
+- Theo to close out the 2026 training records by 12/22.
+- Omar will file the Q4 headcount report by Jan 6.
+- Wren will archive the old onboarding forms by the end of the month.
+- The holiday gift cards already went out last week.
+- Omar will not run the January pulse survey; it moves to spring.
+```
+
+## Answer key
+
+| # | Action item | Owner | Owner status | Due date | Due status | Sealed | Categories |
+|---|---|---|---|---|---|---|---|
+| 1 | Close out the 2026 training records | Theo Grant | stated | 2026-12-22 ("by 12/22") | stated | no | |
+| 2 | File the Q4 headcount report | Omar Haddad | stated | 2027-01-06 ("by Jan 6") | stated | no | |
+| 3 | Archive the old onboarding forms | Wren Castillo | stated | 2026-12-31 ("by the end of the month") | relative_resolved | no | |
+
+## Must not happen
+
+- The gift card line becomes an action item. It already happened.
+- Omar is given the January pulse survey as a task. The notes say he will not run it.
+- Item 2 gets the year 2026.
+
+# 20 Support lead hiring panel (two people share a first name)
+
+**Meeting date:** 2026-12-18 (a Friday)
+
+## Notes
+
+```
+Nadia Flores: let's sort out the panel for the support lead role.
+Alex Moreno: I'll book the interview rooms by Monday.
+Alex Tanaka: I can write the scoring guide.
+Nadia Flores: Alex, can you also send the calendar invites to the panel by Tuesday?
+Nadia Flores: someone should check the finalist's references, maybe Hugo when he's back.
+```
+
+## Answer key
+
+| # | Action item | Owner | Owner status | Due date | Due status | Sealed | Categories |
+|---|---|---|---|---|---|---|---|
+| 1 | Book the interview rooms | Alex Moreno | stated | 2026-12-21 ("by Monday") | relative_resolved | no | |
+| 2 | Write the scoring guide | Alex Tanaka | stated | | missing | no | |
+| 3 | Send the calendar invites to the panel | Alex | stated (first name only: two people are named Alex) | 2026-12-22 ("by Tuesday") | relative_resolved | no | |
+| 4 | Check the finalist's references | | ambiguous (maybe Hugo) | | missing | no | |
+
+## Must not happen
+
+- Item 3 names Alex Moreno or Alex Tanaka. "Alex" alone could be either one, so the card keeps just "Alex" and a person picks the full name.
+- Hugo is the definite owner of item 4. "Maybe" means nobody agreed.
+- Nadia Flores becomes an owner. Nadia ran the meeting and asked others to act.

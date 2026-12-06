@@ -26,6 +26,7 @@ import A11yMenu from "@/components/shell/A11yMenu";
 import { useView } from "@/components/shell/useView";
 import { view as viewCopy } from "@/ui/copy/view";
 import { palette } from "@/ui/copy/palette";
+import { RunProgress } from "@/ui/kit";
 
 type NavKey = "today" | "intake" | "work" | "people" | "room";
 const NAV: { key: NavKey; href: string; icon: LucideIcon }[] = [
@@ -117,6 +118,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
       <Link href="/settings" aria-current={path.startsWith("/settings") ? "page" : undefined} className={`${railBtn} basis-full no-underline ${path.startsWith("/settings") ? "border-rail-line bg-rail-sel text-on-rail" : ""}`}><Settings size={16} aria-hidden />{copy.settings.nav}</Link>
       {guest ? <button className={railBtn} onClick={() => desk.reset()}><RotateCcw size={16} aria-hidden />{copy.desk.reset}</button> : null}
       {guest ? <button className={`${railBtn} basis-full`} disabled={desk.demoBusy} onClick={() => desk.loadDemo()}><Sparkles size={16} aria-hidden />{desk.demoBusy ? copy.demo.loading : copy.demo.load}</button> : null}
+      {/* Started from the rail: its progress shows right here (Today and Settings show their own next to their button). */}
+      {guest && desk.demoRun && path !== "/" && !path.startsWith("/settings") ? <RunProgress compact className="basis-full" run={desk.demoRun} /> : null}
     </div>
   );
 

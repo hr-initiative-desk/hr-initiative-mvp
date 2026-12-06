@@ -18,18 +18,22 @@ const PATH: Record<ItemStatus, ItemStatus[]> = { open: [], in_progress: ["in_pro
 
 // One load per desk at a time: a second press (or ?demo=1 plus a click) joins the run already going.
 const running = new Map<string, Promise<DemoResult>>();
-export function loadDemo(repo: Repo, actor: string, workspaceId: string): Promise<DemoResult> {
+/** Where a load is, for the progress card: meetings done of the total, then the people and dates step. */
+export type DemoStep = { meetings: number; of: number; stage: "meetings" | "people" };
+export function loadDemo(repo: Repo, actor: string, workspaceId: string, onStep?: (s: DemoStep) => void): Promise<DemoResult> {
   const key = `${actor}\u0000${workspaceId}`;
   const prior = running.get(key);
   if (prior) return prior;
-  const run = loadOnce(repo, actor, workspaceId).finally(() => running.delete(key));
+  const run = loadOnce(repo, actor, workspaceId, onStep).finally(() => running.delete(key));
   running.set(key, run);
   return run;
 }
 
-async function loadOnce(repo: Repo, actor: string, workspaceId: string): Promise<DemoResult> {
+async function loadOnce(repo: Repo, actor: string, workspaceId: string, onStep?: (s: DemoStep) => void): Promise<DemoResult> {
   const out: DemoResult = { approved: 0, waiting: 0, sealed: 0 };
-  for (const m of DEMO_MEETINGS) await loadMeeting(repo, actor, workspaceId, m, out);
+  const of = DEMO_MEETINGS.length;
+  for (const [i, m] of DEMO_MEETINGS.entries()) { onStep?.({ meetings: i, of, stage: "meetings" }); await loadMeeting(repo, actor, workspaceId, m, out); }
+  onStep?.({ meetings: of, of, stage: "people" });
   await loadProfiles(repo, actor, workspaceId);
   await loadGoals(repo, actor, workspaceId);
   return out;

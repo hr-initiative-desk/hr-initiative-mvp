@@ -64,3 +64,33 @@ export function claimInto(
   if (!made) return fail("AccessDenied");
   return upsertProfile(list, made);
 }
+
+/** R24: a display name a person sets for themself. NFC, no control or format characters, no < > or long dashes, spaces folded;
+ *  1 to 80 characters with at least one letter. Null when unusable. */
+export function cleanDisplayName(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const s = raw.normalize("NFC").replace(/[\p{Cc}\p{Cf}\u2028\u2029<>\u2013\u2014]/gu, "").replace(/\s+/g, " ").trim();
+  return s.length >= 1 && s.length <= 80 && /\p{L}/u.test(s) ? s : null;
+}
+
+// Look-alike letters from Cyrillic and Greek folded to the Latin letter they imitate, so "Cy M\u043eore" cannot pose as "Cy Moore".
+const LOOKALIKE: Record<string, string> = {
+  "\u0430": "a", "\u0435": "e", "\u043e": "o", "\u0440": "p", "\u0441": "c", "\u0443": "y", "\u0445": "x", "\u0456": "i", "\u0458": "j", "\u04bb": "h",
+  "\u0455": "s", "\u043a": "k", "\u043c": "m", "\u0442": "t", "\u0432": "b", "\u043d": "h", "\u0491": "r",
+  "\u03b1": "a", "\u03bf": "o", "\u03c1": "p", "\u03c4": "t", "\u03b9": "i", "\u03ba": "k", "\u03bd": "v", "\u03c5": "u", "\u03c7": "x", "\u03b5": "e",
+};
+/** A name's skeleton for "is this the same person's name": compatibility folded, accents and marks dropped, look-alikes folded,
+ *  then letters only (spaces, dots, brackets and digits gone), lower case. */
+export function nameSkeleton(s: string): string {
+  return [...s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase()].map((ch) => LOOKALIKE[ch] ?? ch).join("").replace(/[^\p{L}]/gu, "");
+}
+
+/** R24: true when `name` already means someone else: another member's display name, or a profile linked to another account.
+ *  Compared by skeleton, and a name that contains another member's whole name ("Cy Moore (owner)") is refused too.
+ *  A name on a card or an unlinked profile is free to take (the same first come rule as "This is me"; an owner fixes mistakes). */
+export function nameTaken(name: string, me: string, otherMemberNames: readonly string[], profiles: readonly Profile[]): boolean {
+  const k = nameSkeleton(name);
+  const clash = (other: string) => { const o = nameSkeleton(other); return o.length > 0 && (o === k || (o.length >= 5 && k.includes(o))); };
+  if (otherMemberNames.some(clash)) return true;
+  return profiles.some((p) => !!p.userId && p.userId !== me && clash(p.name));
+}

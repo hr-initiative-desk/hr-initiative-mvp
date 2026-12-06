@@ -4,7 +4,7 @@
 // every draft in a "for your yes" queue. Nothing is sent from here: a person approves a draft, then copies it or opens it in their own
 // mail app. The overnight desk runs the same pass once a day on the first visit and lists what changed. Rules: src/lib/followups/rules.ts.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Check, ClipboardCopy, Clock, Loader2, Mail, MailCheck, MoonStar, RotateCcw, Send, Sparkles, X } from "lucide-react";
+import { ArrowRight, Check, ClipboardCopy, Clock, Mail, MailCheck, MoonStar, RotateCcw, Send, Sparkles, X } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import {
   touchesSensitive, changesSince, decisionKey, draftNudge, mailtoHref, nudgeable, pickFollowups, shouldPrep, snapshot, toFollow,
@@ -13,7 +13,8 @@ import {
 import { isMine } from "@/lib/people/mine";
 import { mine as mineCopy } from "@/ui/copy/mine";
 import type { Item } from "@/lib/data/types";
-import { Button, Chip, Panel } from "@/ui/kit";
+import { Button, Chip, Panel, RunWhile } from "@/ui/kit";
+import { runs } from "@/ui/copy/progress";
 import { followups as c } from "@/ui/copy/followups";
 import { usageOf } from "@/lib/ai/usage";
 
@@ -239,9 +240,10 @@ export default function FollowupsPanel({ now }: { now: Date }) {
               <Toggle label={c.toneLabel} value={kept.tone} options={TONES} names={c.tones} onChange={(t) => update((k) => ({ ...k, tone: t }))} disabled={busy} />
               <Toggle label={c.channelLabel} value={kept.channel} options={CHANNELS} names={c.channels} onChange={(ch) => update((k) => ({ ...k, channel: ch }))} disabled={busy} />
               {canAi ? (
-                <Button size="sm" icon={busy ? Loader2 : Sparkles} className={busy ? "[&>svg]:animate-spin" : undefined} disabled={busy} title={c.writeHint} onClick={() => void rewrite()}>{busy ? c.writing : c.write}</Button>
+                <Button size="sm" icon={Sparkles} disabled={busy} title={c.writeHint} onClick={() => void rewrite()}>{busy ? c.writing : c.write}</Button>
               ) : null}
             </div>
+            <RunWhile on={busy} label={runs.rewrite.label} expectMs={8000} className="mb-3" testId="followups-run" />
             <p className="mb-2 flex flex-wrap items-center gap-2 text-sm text-muted" aria-live="polite">
               <Chip tone="laurel" icon={Send}>{c.by[by]}</Chip>
               {ai && ai.at === `${kept.tone}|${kept.channel}` && ai.fellBack ? <span>{c.fellBack(ai.fellBack)}</span> : null}
