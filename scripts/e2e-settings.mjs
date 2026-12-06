@@ -47,7 +47,7 @@ async function run(browser, width) {
   await page.getByRole("button", { name: "Table" }).click();
   check(`${tag}: table view`, await page.getByTestId("usage-table").isVisible());
   await page.getByRole("button", { name: "Cost" }).click();
-  check(`${tag}: models listed with names`, (await page.getByTestId("usage-models").getByText("Claude Opus 5.5").count()) === 1);
+  check(`${tag}: models listed with names`, (await page.getByTestId("usage-models").getByText("Claude Sonnet 5.5").count()) === 1);
 
   await nav.getByRole("link", { name: "Connections" }).click();
   await page.waitForTimeout(400);

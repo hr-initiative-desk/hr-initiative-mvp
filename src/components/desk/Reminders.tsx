@@ -266,7 +266,7 @@ export function RemindPicker({ target, label, dueDate, file, heading = true }: {
   const min = now ? new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : undefined;
 
   return (
-    <section aria-label={heading ? undefined : c.set} aria-labelledby={heading ? `${uid}-h` : undefined} data-testid="remind-picker">
+    <section aria-labelledby={heading ? `${uid}-h` : undefined} data-testid="remind-picker">
       {heading ? <h3 id={`${uid}-h`} className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-muted"><Bell size={16} aria-hidden />{c.set}</h3> : <p className="mb-2 text-sm text-muted">{c.setCardNote}</p>}
       <div className="flex flex-wrap gap-2">
         <Button size="sm" disabled={!dueDate || passed("day_before")} onClick={() => add("day_before", null)}>{c.dayBefore}</Button>

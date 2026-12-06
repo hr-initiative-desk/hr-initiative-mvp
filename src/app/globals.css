@@ -841,3 +841,12 @@ html { scrollbar-color: var(--scroll-thumb) var(--scroll-track); scrollbar-width
   .road-stop[data-first]::before { left: 50%; }
   .road-stop[data-last]::before { right: 50%; }
 }
+
+/* Tailwind's dark: variant follows the desk's own mode switch (data-mode on the root), not only the system setting.
+   With no explicit choice it still follows the system, the same rule the color tokens above use. */
+@custom-variant dark {
+  &:where(:root[data-mode="dark"] *) { @slot; }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-mode="light"]):not([data-mode="dark"]) *) { @slot; }
+  }
+}

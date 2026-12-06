@@ -46,7 +46,7 @@ export default function A11yMenu({ compact = false }: { compact?: boolean }) {
   return (
     <div ref={box} className={compact ? "relative" : "relative w-full"}>
       <button ref={btn} type="button" aria-expanded={open} aria-controls={id} onClick={() => {
-          if (!open && !compact && btn.current) { const r = btn.current.getBoundingClientRect(); setAt({ left: r.left, top: r.bottom + 8 }); }
+          if (!open && btn.current) { const r = btn.current.getBoundingClientRect(); const w = Math.min(304, window.innerWidth - 16); setAt({ left: compact ? Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) - r.left : r.left, top: r.bottom + 8 }); }
           setOpen(!open);
         }}
         aria-label={compact ? a11y.buttonLabel(size, modeName ?? "", tone === "standard" ? "" : a11y.tone[tone]) : undefined} title={a11y.button}
@@ -57,8 +57,8 @@ export default function A11yMenu({ compact = false }: { compact?: boolean }) {
         {compact ? null : <><span>{a11y.button}</span> <span className="ml-auto rounded border border-[#3A3D44] px-1.5 text-xs tabular-nums">{size}%</span></>}
       </button>
       {open ? (
-        <div id={id} role="dialog" aria-label={a11y.title} style={!compact && at ? { left: at.left, top: at.top } : undefined}
-          className={`${compact ? "absolute mt-2" : "fixed"} z-50 w-[19rem] max-w-[calc(100vw-16px)] rounded-xl border border-line-strong bg-raised p-4 text-ink shadow-2 motion-safe:animate-[fadein_.12s_ease-out_both] ${compact ? "right-0" : ""}`}>
+        <div id={id} role="dialog" aria-label={a11y.title} style={at ? (compact ? { left: at.left } : { left: at.left, top: at.top }) : undefined}
+          className={`${compact ? "absolute mt-2" : "fixed"} z-50 w-[19rem] max-w-[calc(100vw-16px)] rounded-xl border border-line-strong bg-raised p-4 text-ink shadow-2 motion-safe:animate-[fadein_.12s_ease-out_both]`}>
           <div className="flex items-center gap-2">
             <Accessibility size={18} aria-hidden className="text-muted" />
             <h2 className="font-bold">{a11y.title}</h2>

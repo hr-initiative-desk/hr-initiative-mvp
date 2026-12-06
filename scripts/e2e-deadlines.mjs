@@ -30,11 +30,11 @@ async function run(browser, width) {
   await page.goto(`${BASE}/projects?p=${encodeURIComponent("Handbook refresh")}`, { waitUntil: "networkidle" });
   const panel = page.locator("section[aria-labelledby=project-goal-title]");
   await panel.waitFor({ timeout: 20_000 });
-  check(`${tag}: goal date shows`, (await panel.getByTestId("goal-date").textContent())?.includes("Wed, Dec 16") === true);
-  const row = panel.getByTestId("deadline-row").filter({ hasText: "travel and expense" });
+  check(`${tag}: goal date shows`, (await panel.getByTestId("goal-date").textContent())?.includes("Sat, Dec 19") === true);
+  const row = panel.getByTestId("deadline-row").filter({ hasText: "signed acknowledgments" });
   check(`${tag}: late card gets a suggestion`, (await row.count()) === 1);
-  check(`${tag}: suggestion is labelled and dated`, (await row.textContent())?.includes("Suggested: Wed, Dec 16") === true);
-  check(`${tag}: current date flagged`, (await row.textContent())?.includes("Now due Dec 18") === true);
+  check(`${tag}: suggestion is labelled and dated`, (await row.textContent())?.includes("Suggested: Sat, Dec 19") === true);
+  check(`${tag}: current date flagged`, (await row.textContent())?.includes("Now due Dec 22") === true);
   check(`${tag}: a date that fits gets no suggestion`, (await panel.getByTestId("deadline-row").filter({ hasText: "legal read" }).count()) === 0);
   await panel.scrollIntoViewIfNeeded();
   await shot(page, `project-${width}`);
@@ -43,26 +43,26 @@ async function run(browser, width) {
   await row.getByRole("button", { name: "Why this date" }).click();
   const trace = row.getByTestId("deadline-trace");
   const text = (await trace.textContent()) ?? "";
-  check(`${tag}: trace names the goal and the rule`, text.includes("Handbook refresh has to land by Wed, Dec 16") && text.includes("Rule of thumb"));
+  check(`${tag}: trace names the goal and the rule`, text.includes("Handbook refresh has to land by Sat, Dec 19") && text.includes("Rule of thumb"));
   await shot(page, `project-why-${width}`);
 
   // Nudge later: warned, then back.
   await row.getByRole("button", { name: "One day later" }).click();
-  check(`${tag}: nudge moves the date`, (await row.getByTestId("deadline-set").textContent())?.includes("Thu, Dec 17") === true);
-  check(`${tag}: later than safe is warned`, (await row.getByText(/Later than Wed, Dec 16/).count()) === 1);
+  check(`${tag}: nudge moves the date`, (await row.getByTestId("deadline-set").textContent())?.includes("Sun, Dec 20") === true);
+  check(`${tag}: later than safe is warned`, (await row.getByText(/Later than Sat, Dec 19/).count()) === 1);
   await shot(page, `project-nudge-${width}`);
   await row.getByRole("button", { name: "Back to suggested" }).click();
 
   // Set, then Undo from the toast.
   await row.getByTestId("deadline-set").click();
   await page.waitForTimeout(800);
-  check(`${tag}: set removes the suggestion`, (await panel.getByTestId("deadline-row").filter({ hasText: "travel and expense" }).count()) === 0);
+  check(`${tag}: set removes the suggestion`, (await panel.getByTestId("deadline-row").filter({ hasText: "signed acknowledgments" }).count()) === 0);
   const undo = page.getByRole("button", { name: /^Undo/ }).first();
   check(`${tag}: undo offered`, await undo.isVisible());
   await shot(page, `project-set-${width}`);
   await undo.click();
   await page.waitForTimeout(800);
-  check(`${tag}: undo brings the suggestion back`, (await panel.getByTestId("deadline-row").filter({ hasText: "travel and expense" }).count()) === 1);
+  check(`${tag}: undo brings the suggestion back`, (await panel.getByTestId("deadline-row").filter({ hasText: "signed acknowledgments" }).count()) === 1);
 
   // Owner moves the goal: suggestions follow.
   await panel.getByTestId("goal-edit").click();
@@ -70,10 +70,10 @@ async function run(browser, width) {
   await panel.getByTestId("goal-save").click();
   await page.waitForTimeout(800);
   check(`${tag}: goal moved`, (await panel.getByTestId("goal-date").textContent())?.includes("Mon, Dec 14") === true);
-  check(`${tag}: suggestion follows the goal`, (await panel.getByTestId("deadline-row").filter({ hasText: "travel and expense" }).textContent())?.includes("Suggested: Mon, Dec 14") === true);
+  check(`${tag}: suggestion follows the goal`, (await panel.getByTestId("deadline-row").filter({ hasText: "signed acknowledgments" }).textContent())?.includes("Suggested: Mon, Dec 14") === true);
 
   // Drawer: the same suggestion on the card.
-  await panel.getByRole("button", { name: /travel and expense/ }).click();
+  await panel.getByRole("button", { name: /signed acknowledgments/ }).click();
   const drawer = page.locator("dialog[open]");
   await drawer.waitFor();
   await page.waitForTimeout(700);
@@ -81,12 +81,7 @@ async function run(browser, width) {
   await shot(page, `drawer-${width}`);
   await page.keyboard.press("Escape");
 
-  // A project with a chain: Year-end reviews.
-  await page.goto(`${BASE}/projects?p=${encodeURIComponent("Year-end reviews")}`, { waitUntil: "networkidle" });
-  const p2 = page.locator("section[aria-labelledby=project-goal-title]");
-  await p2.waitFor();
-  const r2 = p2.getByTestId("deadline-row").filter({ hasText: "review reminders" });
-  check(`${tag}: chained card suggested`, (await r2.count()) === 1 && (await r2.textContent())?.includes("Sat, Dec 12") === true);
+  // The lighter demo (four projects) has no chained project any more; the chain rule is covered by the unit tests in src/lib/deadlines.
 
   // Intake: a proposal with no date gets the project goal, either as the AI fill (the dial's default, "fill") or as a quick pick.
   await page.goto(`${BASE}/intake`, { waitUntil: "networkidle" });
