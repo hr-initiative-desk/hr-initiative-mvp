@@ -695,3 +695,11 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
   .sprig-promo { animation: fadein .32s cubic-bezier(.2,.7,.2,1) both; }
   .sprig-attn { animation: sprig-attn-ring 1.4s ease-out 3; }
 }
+
+/* Sprig's "Show me" rings the panel it points at for a moment. A full ring, never one side. */
+[data-sprig-spot] { box-shadow: 0 0 0 2px var(--laurel-ink); border-radius: 0.75rem; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-sprig-spot] { transition: box-shadow .25s ease; }
+  @keyframes plant-sway { 0%, 100% { transform: rotate(0deg); } 30% { transform: rotate(1.8deg); } 70% { transform: rotate(-1.8deg); } }
+  [data-testid="plant-rail"]:hover .plant-sway, [data-testid="plant-rail"]:focus-within .plant-sway { animation: plant-sway 2.4s ease-in-out infinite; }
+}
