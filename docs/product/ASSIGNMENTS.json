@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-05",
+  "updated": "2026-12-06",
   "how": "Each item has a number. Up to 2 owners per item (GitHub handles). Claim by saying the number to Claude (\"I'm taking 4\"), or by putting [item:4] or [item:ID] in a PR title, PR body or commit message. Merged PRs tagged with an item move it to done. Each item carries a MoSCoW priority for the Sunday submission (Must, Should, Could, Won't).",
   "items": [
     {
@@ -584,6 +584,18 @@
       "moscow": "Should",
       "prs": [
         145
+      ]
+    },
+    {
+      "n": 55,
+      "id": "brief-slack",
+      "title": "Monday brief to Slack, owner connects one channel (PR 148)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        148
       ]
     }
   ]
