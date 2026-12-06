@@ -4,7 +4,7 @@
 // colleague can never find a sealed card here: `desk.items` holds only cards the viewer may read.
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowRight, CheckCheck, Compass, Keyboard, Lock, MailCheck, Moon, NotebookPen, Sparkles, Search, Sun, UserRound, Bot, FileText } from "lucide-react";
+import { ArrowRight, CheckCheck, Compass, Keyboard, Lock, MailCheck, Moon, NotebookPen, Sparkles, Search, Sun, UserRound, Bot, FileText, RotateCcw } from "lucide-react";
 import { FOLLOWUPS_EVENT } from "@/components/desk/FollowupsPanel";
 import { followups as fu } from "@/ui/copy/followups";
 import { openDocument } from "@/components/desk/Documents";
@@ -49,6 +49,8 @@ export default function CommandPalette() {
     out.push({ id: "do-keys", group: "do", label: c.actions.shortcuts, keywords: ["keyboard", "help", "keys"], icon: Keyboard, run: () => setSheet(true) });
     if (!desk.draft.notes.trim()) out.push({ id: "do-sample", group: "do", label: c.actions.sample, hint: c.actions.sampleHint, keywords: ["notes", "meeting", "read"], icon: NotebookPen, run: () => { desk.loadSample(); router.push("/intake"); } });
     if (desk.mode === "guest") out.push({ id: "do-demo", group: "do", label: c.actions.demo, keywords: ["sample", "fill"], icon: Sparkles, run: () => { void desk.loadDemo(); } });
+    // Guests reset in place (with Undo); signed-in desks reset from Settings, where an owner confirms it for everyone.
+    if (desk.mode === "guest" || desk.mode === "live") out.push({ id: "do-reset-demo", group: "do", label: c.actions.resetDemo, hint: c.actions.resetDemoHint, keywords: ["start over", "fresh", "clean", "clear", "demo"], icon: RotateCcw, run: desk.mode === "guest" ? () => { void desk.reset(); } : go("/settings#demo") });
     out.push({ id: "do-mode", group: "do", label: mode === "dark" ? c.actions.light : c.actions.dark, keywords: ["theme", "dark", "light"], icon: mode === "dark" ? Sun : Moon, run: toggleMode });
     if (waiting) out.push({ id: "do-review", group: "do", label: c.actions.review(waiting), hint: c.actions.reviewHint, keywords: ["approve", "accept", "proposals", "yes"], icon: CheckCheck, run: () => { landOn({ id: "needs-yes", kind: "element" }); router.push("/intake"); } });
     // Lands on the Today follow-up queue. It only lines drafts up; nothing is approved or sent from the palette.

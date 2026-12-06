@@ -37,7 +37,7 @@ describe("demo script", () => {
       const r = p.rasci;
       for (const n of [p.owner.name, r.responsible, r.approve, ...r.consult, ...r.support, ...r.inform]) if (n) expect(names.has(n)).toBe(true);
     }
-    expect(all().filter((p) => p.owner.name === null).map((p) => p.temp_id)).toEqual(["laptops", "cutover", "training", "publish"]);
+    expect(all().filter((p) => p.owner.name === null).map((p) => p.temp_id)).toEqual(["laptops", "cutover", "publish", "training"]);
   });
 
   it("only the medical leave and accommodation cards are sealed", () => {
