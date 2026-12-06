@@ -238,7 +238,7 @@ export const copy = {
   sources: {
     title: "Meeting sources",
     subtitle: "Connect Granola or Tactiq once. The desk lists your new meetings on its own; you pick which ones it reads into proposals.",
-    how: "The desk signs in to each source's MCP server as you, with your own permission, and lists new meetings every five minutes while it is open: titles and dates only. Nothing is read until you pick it, unless you turn on auto-read. Picked meetings go through the same reader as pasted notes. Nothing reaches the board without your yes, and sensitive items arrive sealed.",
+    how: "The desk signs in to each source's MCP server as you, with your own permission, and lists new meetings every five minutes while it is open: titles and dates only. Nothing is read until you pick it, unless you turn on auto-read, which reads only meetings whose titles name HR work. Webinars, classes and other calls always wait for you. Picked meetings go through the same reader as pasted notes. Nothing reaches the board without your yes, and sensitive items arrive sealed.",
     names: { granola: "Granola", tactiq: "Tactiq" } as Record<string, string>,
     blurbs: { granola: "AI notes from your calls. The desk reads Granola's summary, which names owners and dates.", tactiq: "Transcripts from Meet, Zoom and Teams. The desk reads the detailed summary, or the transcript." } as Record<string, string>,
     state: {
@@ -307,7 +307,11 @@ export const copy = {
     noteEmpty: "Nothing to read yet",
     noteFailed: "Could not be read last time",
     autoRead: "Read new meetings on their own",
-    autoReadNote: (n: number) => `Off: you pick. On: up to ${n} new meetings are read per check, without asking.`,
+    autoReadNote: (n: number) => `Off: you pick. On: up to ${n} new meetings that look like HR are read per check, without asking. Webinars, classes and anything unclear wait on your list.`,
+    heldForPick: (name: string, n: number) => `${name}: ${n} new meeting${n === 1 ? "" : "s"} did not look like HR, so ${n === 1 ? "it waits" : "they wait"} in Intake for you to pick.`,
+    fitHr: "Looks like HR",
+    fitNot: (word: string) => (word ? `Probably not HR (${word})` : "Probably not HR"),
+    pickHr: (n: number) => `Select the ${n} HR one${n === 1 ? "" : "s"}`,
     autoOn: "Auto-read on",
     autoOff: "Auto-read off",
     upToDate: (name: string) => `${name} is up to date.`,

@@ -3,11 +3,13 @@
 // Meeting sources, in two steps so the person stays in charge of what gets read. While the desk is open it asks Granola
 // and Tactiq for new meetings every five minutes (titles and dates only) and lists them under "New from your sources".
 // The person ticks the ones worth reading; only those go through the reader, net and grounding, and come back as proposals
-// in "Needs your yes". "Read new meetings on their own" is an opt-in for people who want the old hands-off loop.
+// in "Needs your yes". "Read new meetings on their own" is an opt-in, and it only reads meetings whose titles look like HR
+// work (src/lib/connectors/hrFit.ts): webinars, classes and other calls always wait for the person.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { CONNECTOR_IDS, type ConnectorId, type MeetingRef, type SyncedMeeting } from "@/lib/connectors/registry";
 import { sampleMeetings } from "@/lib/connectors/samples";
+import { autoReadable } from "@/lib/connectors/hrFit";
 import { copy } from "@/ui/copy";
 
 const c = copy.sources;
@@ -293,8 +295,12 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       write(id, (x) => ({ ...addFound(x.skipTracked || !canRecover ? x : recoverSkipped(x, listed, readIds), listed), lastSyncAt: new Date().toISOString(), problem: null }));
       const now = savedRef.current?.[id];
       const fresh = (now?.found ?? []).filter((f) => !before.has(f.externalId));
-      if (now?.autoRead) auto = fresh.filter((f) => !f.note).slice(0, AUTO_READ_MAX).map((f) => f.externalId);
-      else if (fresh.length) deskRef.current.say({ tone: "ok", text: c.listed(name, fresh.length) });
+      if (now?.autoRead) {
+        // Only meetings that look like HR read on their own; the rest stay on the pick list, and the person hears how many.
+        auto = fresh.filter((f) => !f.note && autoReadable(f.title)).slice(0, AUTO_READ_MAX).map((f) => f.externalId);
+        const held = fresh.length - auto.length;
+        if (held > 0) deskRef.current.say({ tone: "ok", text: c.heldForPick(name, held) });
+      } else if (fresh.length) deskRef.current.say({ tone: "ok", text: c.listed(name, fresh.length) });
       else if (!quiet) deskRef.current.say({ tone: "ok", text: c.upToDate(name) });
     } catch {
       fail(id, undefined, quiet);

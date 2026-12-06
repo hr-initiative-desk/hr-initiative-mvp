@@ -352,3 +352,8 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - It merges docs-only pull requests (docs, root Markdown; never `docs/contracts/`, `CLAUDE.md`, `AGENTS.md`, `prompts/` or `.github/`) once `verify` is green and they have no conflicts, labels a conflicted one `needs-update` and tells its author once, and leaves code pull requests for a review. The label `hold` keeps any pull request out.
 - It rebuilds `docs/product/BOARD.md` (section 2.1 as Markdown: open to claim, claimed, open pull requests and what each waits for, merged in the last day, done), folds `[item:N]` tags into `ASSIGNMENTS.json`, refreshes the PRD snapshot, and posts the board to the issue "Progress board (live)".
 - Rules in `scripts/lib/board.mjs`, 10 tests in `scripts/lib/board.test.mjs` (now part of `npm run verify`). With the optional `BOARD_BOT_TOKEN` secret it can merge past the required review and commit the board to main; without it, it labels, posts the issue and merges wherever the default token is allowed.
+
+## Meetings: only HR reads on its own (2026-12-06)
+- Each listed meeting's title is checked for HR work (`src/lib/connectors/hrFit.ts`). Auto-read now reads only meetings that look like HR; webinars, classes, sales and investor calls (even about HR) and unclear titles wait on the pick list, and a note says how many were held.
+- The pick list sorts HR first, marks "Looks like HR" or "Probably not HR (webinar)", and has "Select the N HR ones".
+- Sample Tactiq gains a fictional benefits webinar so the gate shows without an account. New check: `npm run e2e:hrgate`.
