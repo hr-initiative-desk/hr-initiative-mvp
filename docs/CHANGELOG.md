@@ -323,3 +323,6 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Sprig (src/components/desk/Sprig.tsx): an office plant in a mug with a staff badge, drawn in SVG. Mascot idea by David Keys (Group 40), from his Sprig video tour. Idle motion (sway, blink) on the presenter only; the small switch copy stays still; all of it is off under reduced motion.
 - Shared presenter card (Presenter.tsx): tinted surface with a full hairline, Sprig on the left. placeCard (src/lib/presenter/place.ts) puts it where it covers none of its target on wide screens and docks it top or bottom on phones; it re-places on resize.
 - Checks: `npm run e2e:tour` (new, 30 checks at 390, 1280 and 2560), `e2e:guide` 67 checks, a11y:live scans the tour stop and Sprig daily.
+
+## Sprig redrawn as the folder buddy (2026-12-06)
+- Mo picked option C: Sprig is now a manila folder with a sprout on its tab, a pencil and a paperclip, in the same SVG with the same motion (leaves sway, eyes blink, the paperclip swings, the mouth moves while talking). Mascot idea by David Keys.

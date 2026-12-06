@@ -588,10 +588,10 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
 @media (prefers-reduced-motion: no-preference) {
   .sprig-body { animation: sprig-pop .45s cubic-bezier(.2,.9,.3,1.3) 1; transform-origin: 50% 90%; }
   .sprig-bob { animation: sprig-bob 3.6s ease-in-out infinite; }
-  .sprig-leaf-l { animation: sprig-sway-l 3.2s ease-in-out infinite; transform-box: view-box; transform-origin: 32px 30px; }
-  .sprig-leaf-r { animation: sprig-sway-r 3.2s ease-in-out infinite; transform-box: view-box; transform-origin: 32px 30px; }
+  .sprig-leaf-l { animation: sprig-sway-l 3.2s ease-in-out infinite; transform-box: view-box; transform-origin: 20px 20px; }
+  .sprig-leaf-r { animation: sprig-sway-r 3.2s ease-in-out infinite; transform-box: view-box; transform-origin: 20px 20px; }
   .sprig-eyes { animation: sprig-blink 5s infinite; transform-box: fill-box; transform-origin: center; }
-  .sprig-badge { animation: sprig-swing 3.6s ease-in-out infinite; transform-box: view-box; transform-origin: 50px 33px; }
+  .sprig-badge { animation: sprig-swing 3.6s ease-in-out infinite; transform-box: view-box; transform-origin: 51.5px 15px; }
   .sprig[data-mood="talking"] .sprig-mouth { animation: sprig-talk .28s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
   .sprig[data-mood="talking"] .sprig-leaf-r { animation-duration: 1.2s; }
   .sprig[data-still] .sprig-bob, .sprig[data-still] .sprig-leaf-l, .sprig[data-still] .sprig-leaf-r, .sprig[data-still] .sprig-eyes, .sprig[data-still] .sprig-badge { animation: none; }
