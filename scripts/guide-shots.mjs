@@ -33,19 +33,27 @@ async function full(name, targets = {}) {
   shots[name] = { file, width: W, height: H, targets: boxes };
   console.log("shot", name, Object.keys(boxes).join(","));
 }
-/** One panel or region, with a little room around it. */
-async function part(name, sel, pad = 12) {
+/** One panel or region, whole even when taller than the window (the sticky top bar is hidden for these). */
+async function part(name, sel) {
   const el = page.locator(`${sel} >> visible=true`).first();
   await el.scrollIntoViewIfNeeded().catch(() => {});
   await settle();
   const b = await el.boundingBox();
   if (!b) { console.log("  missing", name, sel); return; }
-  const clip = { x: Math.max(0, b.x - pad), y: Math.max(0, b.y - pad), width: Math.min(W - Math.max(0, b.x - pad), b.width + pad * 2), height: Math.min(H, b.height + pad * 2) };
   const file = `${name}.jpg`;
-  await page.screenshot({ path: `${OUT}/${file}`, type: "jpeg", quality: 82, clip });
-  shots[name] = { file, width: Math.round(clip.width), height: Math.round(clip.height), targets: {} };
-  console.log("part", name, Math.round(clip.width), "x", Math.round(clip.height));
+  const inBar = await el.evaluate((e) => !!e.closest("section.sticky"));
+  if (!inBar) await page.addStyleTag({ content: "section.sticky.top-0 { visibility: hidden !important; }" });
+  await el.screenshot({ path: `${OUT}/${file}`, type: "jpeg", quality: 82 });
+  if (!inBar) await page.addStyleTag({ content: "section.sticky.top-0 { visibility: visible !important; }" });
+  shots[name] = { file, width: Math.round(b.width), height: Math.round(b.height), targets: {} };
+  console.log("part", name, Math.round(b.width), "x", Math.round(b.height));
 }
+// The local server's address shows in the MCP panel: show the live one instead.
+const liveAddress = () => page.evaluate(() => {
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.nodeValue?.includes("localhost:3100")) n.nodeValue = n.nodeValue.replace(/http:\/\/localhost:3100/g, "https://hr-initiative-mvp.vercel.app");
+  for (const i of document.querySelectorAll("input")) if (i.value.includes("localhost:3100")) i.value = i.value.replace(/http:\/\/localhost:3100/g, "https://hr-initiative-mvp.vercel.app");
+});
 const panel = (titleId) => `section:has(> h2#${titleId}), section:has(#${titleId})`;
 
 // Today at Fill in, the default.
@@ -85,12 +93,25 @@ await part("levels", panel("ai-levels-title"));
 await part("models", panel("ai-models-title"));
 await go("/settings#connections");
 await part("brief-email", panel("brief-email-title"));
+await part("brief-slack", panel("brief-slack-title"));
+await liveAddress();
+await part("connect", panel("connect-title"));
 await go("/settings#team");
 await part("invite", panel("invite-title"));
 await go("/settings#demo");
 await part("demo", panel("demo-title"));
 await go("/settings#usage");
 await part("usage", panel("usage-title"));
+
+// The reminders bell, open (the demo's sample reminders fire in the first two minutes).
+await page.setViewportSize({ width: W, height: 1400 });
+await go("/work");
+await page.locator('[data-testid=reminder-bell][aria-label*="new"] >> visible=true').first().waitFor({ timeout: 120_000 });
+await page.locator("[data-testid=reminder-bell] >> visible=true").first().click();
+await page.addStyleTag({ content: "[data-testid=reminder-inbox]{max-height:none!important;overflow:visible!important}" });
+await page.waitForTimeout(600);
+await part("reminders", "[data-testid=reminder-inbox]");
+await page.setViewportSize({ width: W, height: H });
 
 // Sprig as her own app.
 await page.setViewportSize({ width: 440, height: 560 });

@@ -133,10 +133,23 @@ export function TourOverlay() {
     setBox({ ring, card: placeCard(ring, cw, ch, W, H) });
   }, []);
 
+  // A stop on a Settings section: if the person picks another section there (the hash changes without a route change), the tour ends.
+  useEffect(() => {
+    const hash = step?.path?.split("#")[1];
+    if (!t.on || !hash) return;
+    let seen = false;
+    const id = window.setInterval(() => {
+      const now = window.location.hash.slice(1);
+      if (now === hash) seen = true;
+      else if (seen) { window.clearInterval(id); endTour(); }
+    }, 400);
+    return () => window.clearInterval(id);
+  }, [t.on, step]);
+
   // Go to the stop's page, wait for its target, bring it into view, then keep the ring on it while the page moves.
   useEffect(() => {
     if (!t.on || !step) { reached.current = null; return; }
-    if (step.path && path !== step.path) {
+    if (step.path && path !== step.path.split("#")[0]) {
       // Left the stop's page by a nav link: the person has taken over, so the tour ends instead of pulling them back.
       if (reached.current === step.key) { reached.current = null; endTour(); return; }
       router.push(step.path);

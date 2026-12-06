@@ -38,38 +38,38 @@
   },
   "dial-fill": {
     "file": "dial-fill.jpg",
-    "width": 320,
-    "height": 70,
+    "width": 288,
+    "height": 38,
     "targets": {}
   },
   "stops": {
     "file": "stops.jpg",
-    "width": 987,
-    "height": 528,
+    "width": 963,
+    "height": 504,
     "targets": {}
   },
   "promo": {
     "file": "promo.jpg",
-    "width": 987,
-    "height": 166,
+    "width": 963,
+    "height": 142,
     "targets": {}
   },
   "followups": {
     "file": "followups.jpg",
-    "width": 574,
-    "height": 795,
+    "width": 550,
+    "height": 771,
     "targets": {}
   },
   "documents": {
     "file": "documents.jpg",
-    "width": 574,
-    "height": 428,
+    "width": 550,
+    "height": 404,
     "targets": {}
   },
   "brief": {
     "file": "brief.jpg",
-    "width": 417,
-    "height": 575,
+    "width": 393,
+    "height": 551,
     "targets": {}
   },
   "intake": {
@@ -142,8 +142,8 @@
   },
   "dial-auto": {
     "file": "dial-auto.jpg",
-    "width": 469,
-    "height": 70,
+    "width": 437,
+    "height": 38,
     "targets": {}
   },
   "work": {
@@ -179,8 +179,8 @@
   },
   "sealed": {
     "file": "sealed.jpg",
-    "width": 338,
-    "height": 496,
+    "width": 314,
+    "height": 472,
     "targets": {}
   },
   "people": {
@@ -210,38 +210,56 @@
   },
   "levels": {
     "file": "levels.jpg",
-    "width": 723,
-    "height": 444,
+    "width": 699,
+    "height": 420,
     "targets": {}
   },
   "models": {
     "file": "models.jpg",
-    "width": 723,
-    "height": 566,
+    "width": 699,
+    "height": 542,
     "targets": {}
   },
   "brief-email": {
     "file": "brief-email.jpg",
-    "width": 723,
-    "height": 800,
+    "width": 699,
+    "height": 977,
+    "targets": {}
+  },
+  "brief-slack": {
+    "file": "brief-slack.jpg",
+    "width": 699,
+    "height": 1170,
+    "targets": {}
+  },
+  "connect": {
+    "file": "connect.jpg",
+    "width": 699,
+    "height": 1040,
     "targets": {}
   },
   "invite": {
     "file": "invite.jpg",
-    "width": 723,
-    "height": 542,
+    "width": 699,
+    "height": 518,
     "targets": {}
   },
   "demo": {
     "file": "demo.jpg",
-    "width": 723,
-    "height": 347,
+    "width": 699,
+    "height": 323,
     "targets": {}
   },
   "usage": {
     "file": "usage.jpg",
-    "width": 723,
-    "height": 800,
+    "width": 699,
+    "height": 1696,
+    "targets": {}
+  },
+  "reminders": {
+    "file": "reminders.jpg",
+    "width": 380,
+    "height": 758,
     "targets": {}
   },
   "sprig-app": {
