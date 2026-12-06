@@ -62,12 +62,20 @@ describe("demo transcript file", () => {
 
 describe("live meeting script", () => {
   const doc = read("LIVE_MEETING_SCRIPT.md");
-  const lines = fenced(doc).replace(/\[[^\]]*\]\s*/g, "");
+  // Reading numbers ("01. ") and stage directions ("[short pause]") are for the readers, never spoken.
+  const lines = fenced(doc).replace(/^\d+\.\s+/gm, "").replace(/\[[^\]]*\]\s*/g, "");
+  const TEAM = ["Mohales Deis", "Fakhruddin Akbari", "Ricky Garrard"];
 
   it("uses a title the connector auto reads", () => {
     const title = doc.match(/\*\*Meeting title, exactly:\*\* `([^`]+)`/)?.[1];
     expect(title).toBe("People ops sync: January onboarding");
     expect(hrFit(title).fit).toBe("hr");
+  });
+
+  it("numbers every reading line in order", () => {
+    const nums = [...fenced(doc).matchAll(/^(\d+)\. /gm)].map((m) => Number(m[1]));
+    expect(nums.length).toBeGreaterThan(20);
+    expect(nums).toEqual(nums.map((_, i) => i + 1));
   });
 
   it("is long enough for Tactiq (over 2 minutes read aloud) and short enough for the slot", () => {
@@ -77,17 +85,22 @@ describe("live meeting script", () => {
     expect(words).toBeLessThan(450);
   });
 
+  it("says each title once, in the introduction, never in a task line", () => {
+    const titled = lines.split("\n").filter((l) => /Compensation|Employee Experience|HR and People|Head of|Director of/.test(l));
+    expect(titled).toHaveLength(1);
+  });
+
   it("reads as a transcript into exactly the proposals the doc promises, with the private one sealed", async () => {
     expect(lines).not.toBe("");
-    const ps = await readNotes(importText("live.txt", lines).notes, "2026-12-07", ROSTER);
+    const ps = await readNotes(importText("live.txt", lines).notes, "2026-12-07", TEAM);
     expect(ps.map(row)).toEqual([
-      ["Update the new hire welcome checklist", "Jordan Kim", "2026-12-14", "standard"],
-      ["Ask Ravi Patel for five laptop setups", "Jordan Kim", "2026-12-11", "standard"],
-      ["Draft the remote work stipend policy", "Dana Reyes", "2026-12-16", "standard"],
-      ["Send the January start reminder to all hiring managers", "Sam Okafor", "2026-12-09", "standard"],
+      ["Update the new hire welcome checklist", "Fakhruddin Akbari", "2026-12-14", "standard"],
+      ["Ask Ravi Patel for five laptop setups", "Fakhruddin Akbari", "2026-12-11", "standard"],
+      ["Draft the remote work stipend policy", "Ricky Garrard", "2026-12-16", "standard"],
+      ["Send the January start reminder to all hiring managers", "Mohales Deis", "2026-12-09", "standard"],
       ["Run the benefits overview session in the first week", null, null, "standard"],
-      ["Update the offer letter template", "Dana Reyes", "2026-12-11", "standard"],
-      ["Handle Theo's leave of absence request", "Sam Okafor", "2026-12-10", "sealed"],
+      ["Update the offer letter template", "Ricky Garrard", "2026-12-11", "standard"],
+      ["Handle Theo's leave of absence request", "Mohales Deis", "2026-12-10", "sealed"],
     ]);
     expect(ps[1].due.status).toBe("relative_resolved");
     expect(ps[6].sensitivity.categories).toContain("leave");
