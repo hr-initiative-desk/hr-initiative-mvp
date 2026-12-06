@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { BarChart3, Clock, Gauge, Table2 } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
-import { Button, Chip, Empty, Panel, Pending, areaName } from "@/ui/kit";
+import { areaName, Button, Chip, Empty, Panel, RunWhile } from "@/ui/kit";
 import { computeInsights, cleanWeights, DEFAULT_WEIGHTS, WINDOWS, type MeetingStat, type Tile, type Weights, type Window } from "@/lib/insights/metrics";
 import { insights as c } from "@/ui/copy/insights";
 
@@ -82,7 +82,7 @@ export default function InsightsPanel() {
         ))}
       </div>
 
-      {failed ? <div className="mt-4"><Empty>{c.failed}</Empty></div> : !data ? <div className="mt-4"><Pending>{c.loading}</Pending></div> : (
+      {failed ? <div className="mt-4"><Empty>{c.failed}</Empty></div> : !data ? <div className="mt-4"><RunWhile on compact label={c.loading} expectMs={1500} testId="insights-run" /></div> : (
         <>
           <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="insight-tiles">
             {MEASURED.map((k) => {

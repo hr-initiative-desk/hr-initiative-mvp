@@ -7,7 +7,8 @@ import { useEffect, useState } from "react";
 import { BookOpenCheck, ChevronDown, ChevronRight, ChevronUp, CloudDownload, ExternalLink, Link2, ListX, Lock, Pause, Play, PlugZap, RefreshCw, SkipForward, Sparkles, Undo2, Unplug, Zap } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { useSync, type ReadProgress, type SourceStatus, type SourceView } from "@/components/desk/MeetingSync";
-import { Button, Chip, Panel, Pending, type ChipTone } from "@/ui/kit";
+import { Button, Chip, Panel, Pending, RunProgress, useRun, type ChipTone, type RunView } from "@/ui/kit";
+import { runs } from "@/ui/copy/progress";
 import { clock, shortDate } from "@/ui/format";
 import { copy } from "@/ui/copy";
 import { loading } from "@/ui/copy/loading";
@@ -30,6 +31,17 @@ function SourceCard({ s, compact }: { s: SourceView; compact: boolean }) {
   const sync = useSync();
   const on = s.mode !== "off";
   const busy = s.status === "syncing";
+  // A check for new meetings has no known length: the shared card glides and counts seconds until it answers.
+  const check = useRun(1800);
+  const checking = busy && !s.progress;
+  const { api: checkApi, run: checkRun } = check;
+  useEffect(() => {
+    queueMicrotask(() => {
+      if (checking) checkApi.start(runs.sync.label(s.name), [], 4000);
+      else if (s.status === "error" || s.status === "reconnect") checkApi.fail(c.state[s.status]);
+      else checkApi.done();
+    });
+  }, [checking, checkApi, s.name, s.status]);
   // Disconnecting signs this browser out of the source; reconnecting means signing in again, so it asks first.
   const [unplug, setUnplug] = useState(false);
   return (
@@ -47,6 +59,7 @@ function SourceCard({ s, compact }: { s: SourceView; compact: boolean }) {
       {!compact ? <p className="mt-2.5 text-sm text-ink-body">{s.mode === "sample" ? c.sampleNote : c.blurbs[s.id]}</p> : null}
       {!compact && on ? <p className="mt-1.5 text-sm text-muted">{c.autoReadNote(2)}</p> : null}
       {!compact && s.found.length ? <p className="mt-1.5 text-sm font-semibold text-laurel-ink"><Link href="/intake#source-pick-title" className="underline-offset-2 hover:underline">{c.waitingPick(s.found.length)}</Link></p> : null}
+      {checkRun ? <RunProgress compact className="mt-3" testId="source-check" run={checkRun} /> : null}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {!on ? (
           <>
@@ -105,23 +118,14 @@ function ReadBar({ s, p }: { s: SourceView; p: ReadProgress }) {
   const steps = p.total * 2;
   const doneSteps = p.done * 2 + (p.stage === "read" ? 1 : 0);
   const pct = Math.min(99, Math.round(((doneSteps + creep) / steps) * 100));
-  return (
-    <div className="mt-3 rounded-lg border border-line bg-stone p-3" data-testid="read-progress" data-source={s.id}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="min-w-0 text-sm font-semibold text-ink">
-          <span className="text-muted">{s.name}: </span>{c.readOf(Math.min(p.done + 1, p.total), p.total)}{p.title ? <span className="font-normal text-ink-body">, {p.title}</span> : null}
-        </p>
-        <Button size="sm" disabled={p.cancelling} onClick={() => sync.cancelRead(s.id)}>{p.cancelling ? c.cancelling : c.cancelRead}</Button>
-      </div>
-      <div role="progressbar" aria-label={c.progressLabel(p.done, p.total)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="mt-2 h-2.5 overflow-hidden rounded-[2px] border border-line bg-raised">
-        <div className="h-full bg-laurel transition-[width] duration-500 ease-out motion-reduce:transition-none" style={{ width: `${Math.max(pct, 3)}%` }} />
-      </div>
-      <p className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-xs text-muted" role="status">
-        <span>{p.cancelling ? c.cancelling : p.stage === "fetch" ? c.stageFetch(s.name) : c.stageRead}</span>
-        <span className="tabular-nums">{c.stepOf(Math.min(doneSteps + 1, steps), steps)} &middot; {c.elapsed(secs)}</span>
-      </p>
-    </div>
-  );
+  // Drawn by the shared progress card (src/ui/kit/RunProgress.tsx): the share is known here, so the bar is determinate.
+  const run: RunView = {
+    label: `${s.name}: ${c.readOf(Math.min(p.done + 1, p.total), p.total)}${p.title ? `, ${p.title}` : ""}`,
+    steps: [], step: 0, within: pct / 100, state: "running", startedAt: p.stageAt, stepStartedAt: p.stageAt, endedAt: null, expectMs: 30_000,
+    note: `${p.cancelling ? c.cancelling : p.stage === "fetch" ? c.stageFetch(s.name) : c.stageRead} \u00b7 ${c.stepOf(Math.min(doneSteps + 1, steps), steps)}`,
+    cancelling: p.cancelling,
+  };
+  return <RunProgress className="mt-3" testId="read-progress" run={run} onCancel={() => sync.cancelRead(s.id)} />;
 }
 
 /** The pick list: what the sources listed, waiting for the person to choose. Nothing here has been read yet. */

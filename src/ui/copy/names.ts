@@ -1,0 +1,27 @@
+// R24 Your name and R25 titles. Kept apart from copy.ts so parallel PRs do not collide. No dashes.
+export const names = {
+  yourTitle: "You",
+  yourName: "Your name",
+  yourNameHint: "Teammates see this name, and the live room tags your words with it. Cards that name you this way show as yours.",
+  save: "Save name",
+  saved: (n: string) => `Your name is now ${n}.`,
+  undone: (n: string) => `Your name is back to ${n}.`,
+  taken: "That name already belongs to a teammate. Pick another, or ask a desk owner to fix the link on People.",
+  bad: "Use at least one letter, up to 80 characters.",
+  failed: "We couldn't save your name. Try again.",
+  guest: "The guest demo uses Sam and Dana. Sign in to set your own name.",
+  linked: (n: string) => `Cards that say ${n} stay yours.`,
+  role: (r: string) => `Role on this desk: ${r}.`,
+  // Titles (owners and admins).
+  title: "Title",
+  titleNone: "No title yet",
+  editTitle: (n: string) => `Change ${n}'s title`,
+  setTitle: (n: string) => `Add a title for ${n}`,
+  titleSave: "Save title",
+  titleCancel: "Cancel",
+  titleSaved: (n: string, t: string | null) => (t ? `${n} is now ${t}.` : `${n}'s title is cleared.`),
+  titleUndone: (n: string) => `${n}'s title is back.`,
+  titleHint: "Used to suggest owners on new cards. Only a suggestion: a person always picks.",
+  titleOwnersOnly: "Only desk owners change titles.",
+  titlePlaceholder: "Benefits partner",
+} as const;
