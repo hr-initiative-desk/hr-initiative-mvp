@@ -34,8 +34,8 @@ It is **not** for scoring or evaluating employees. Ever.
 ## What's on the desk today
 
 - **Today:** a ring per project that draws its progress, what is waiting for your approval, gaps that need a person, and a Monday brief built from shareable work only. The brief is never sent; you copy it and send it yourself.
-- **Desk agent:** give it a goal ("clear the bottlenecks"). It reads the shareable board with its own tools, plans next steps and drafts check-ins. Every step waits for your yes; it never changes a card or sends a message on its own.
-- **Ask the desk:** plain questions like "what is due this week", typed or by voice. Answers come from shareable cards only, sealed cards are never read, and the desk voice can read the answer aloud.
+- **The Desk:** one box on Today for questions and jobs, typed or by voice. Plain questions ("what is due this week") are answered instantly from shareable cards, with no model. Jobs ("clear the bottlenecks") go to the agent, which reads the board with its own tools, plans steps and drafts check-ins; every step waits for your yes, or Approve all with Undo all. Stop or Esc cancels anything mid-run, and the voice reads only the answer.
+- **Follow-ups and the overnight desk:** late or soon due work on the shareable board gets a kind nudge to its owner, quoting the notes it came from. Each draft waits for your Approve, and you send it yourself. Once a day the overnight desk lines up the drafts and lists what changed since your last visit.
 - **Connect Claude or ChatGPT:** the desk is a remote MCP server (`/api/mcp`). Make a revocable key in Settings and ask Claude "what do I owe this week?". It reads shared cards only (never sealed ones), and anything it suggests waits for your yes. See [docs/MCP.md](docs/MCP.md).
 - **Meeting sources:** connect Granola or Tactiq once (over their MCP servers, signed in as you). The desk lists new meetings every five minutes; you tick the ones worth reading. Nothing is read without your pick unless you turn auto-read on.
 - **Intake:** paste notes or import a file (Tactiq, Granola, captions, Markdown), review proposals, and a due radar of open work. After five clean approvals in an HR area, the desk offers a quick yes for that area; sealed and personal items always stay one at a time.
@@ -57,7 +57,7 @@ It is **not** for scoring or evaluating employees. Ever.
 
 1. Open https://hr-initiative-mvp.vercel.app/?demo=1. The demo desk loads with five fictional HR projects.
 2. Go to **Intake**, load the sample notes and read them. Look for a blank owner, the source sentence and the sealed proposal.
-3. Approve two items, then go to **Work** and move a card. Undo it from History.
+3. Approve two items, then go to **Work** and move a card. Undo it from the toast or from History.
 4. Go to **People** and switch **Viewing as** to a colleague. The sealed work is gone everywhere.
 5. Back on **Today**, open the Monday brief and copy it.
 
@@ -73,7 +73,7 @@ If something looks off, open Settings, reset the demo, then load the demo desk a
 | AI | OpenAI reads on the live demo; Anthropic Claude works too when a key is set | Structured output, then code checks that blank any owner or date the notes don't support. If the AI fails, a built-in reader takes over, and your notes are never lost. Notes are never rerouted to a vendor you didn't pick. |
 | Live audio | LiveKit | One mic track per person, so every line is credited to the right speaker. Live for signed-in users; the notes-only room is the guest fallback. |
 
-**Quality checks:** safety rules are written as tests first, then the code is made to pass. Every feature gets a fresh code review. The suite had 803 passing tests on Dec 5, an accessibility sweep found 0 violations across 52 scans (light and dark, laptop and phone), the end-to-end demo flow (60 checks) runs twice in a row at laptop and phone width, and an eval runner (`npm run eval`) scores the reader against fixtures with a CI ratchet.
+**Quality checks:** safety rules are written as tests first, then the code is made to pass. Every feature gets a fresh code review. The suite had 885 passing tests on Dec 5, an accessibility sweep found 0 violations across 52 scans (light and dark, laptop and phone), the end-to-end demo flow (60 checks) runs twice in a row at laptop and phone width, and an eval runner (`npm run eval`) scores the reader against fixtures with a CI ratchet.
 
 ## Run it locally
 
@@ -92,7 +92,7 @@ Before opening a pull request, run:
 npm run verify
 ```
 
-It runs the typecheck, lint, the no-long-dash check and the tests. CI runs the same check.
+It runs the typecheck, lint, the no-long-dash check, the assignments check and the tests. CI runs the same check.
 
 ## Project docs
 
@@ -100,7 +100,7 @@ It runs the typecheck, lint, the no-long-dash check and the tests. CI runs the s
 - `docs/PLAN.md`: the plan and the three founding decisions
 - `docs/contracts/`: the sealed lane and extraction rules
 - `docs/CHANGELOG.md`: what shipped, in order
-- `docs/DEMO_SCRIPT.md`: the 5 minute demo, with reset steps
+- `docs/DEMO_SCRIPT.md`: the demo script (about 5 minutes), with reset steps
 - `CONTRIBUTING.md`: how to add to the project
 
 ## Team

@@ -19,7 +19,8 @@ export type ExpectedItem = {
   categories: string[];
 };
 
-export type Fixture = { id: string; title: string; meetingDate: string | null; notes: string; items: ExpectedItem[]; mustNot: string[] };
+/** `roster` is the desk's member list the reader is given (a "**Roster:**" line), as the live desk passes its members. */
+export type Fixture = { id: string; title: string; meetingDate: string | null; roster: string[]; notes: string; items: ExpectedItem[]; mustNot: string[] };
 
 const DUE_STATUSES: DueStatusT[] = ["stated", "relative_resolved", "relative_unresolved", "missing", "ambiguous"];
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -51,8 +52,10 @@ export function parseFixtures(markdown: string, seedNotes: string): Fixture[] {
     const head = block.split("\n")[0].trim();
     const id = head.slice(0, 2);
     const date = block.match(/\*\*Meeting date:\*\*\s*(\d{4}-\d{2}-\d{2})/)?.[1] ?? null;
-    const notesSection = block.split(/^## Notes\s*$/m)[1]?.split(/^## /m)[0] ?? "";
-    const fenced = notesSection.match(/```\n([\s\S]*?)\n```/)?.[1];
+    const roster = (block.match(/\*\*Roster:\*\*\s*(.+)/)?.[1] ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+    // The fence is read first, so notes may hold their own "## " headings (meeting-tool summaries do).
+    const afterNotes = block.split(/^## Notes\s*$/m)[1] ?? "";
+    const fenced = afterNotes.match(/^```\n([\s\S]*?)\n```/m)?.[1];
     const keySection = block.split(/^## Answer key\s*$/m)[1]?.split(/^## /m)[0] ?? "";
     const rows = keySection.split("\n").filter((l) => /^\|\s*\d+\s*\|/.test(l));
     const mustSection = block.split(/^## Must not happen\s*$/m)[1]?.split(/^## /m)[0] ?? "";
@@ -60,6 +63,7 @@ export function parseFixtures(markdown: string, seedNotes: string): Fixture[] {
       id,
       title: head.slice(3).replace(/\s*\(.*\)\s*$/, ""),
       meetingDate: date,
+      roster,
       notes: fenced ?? seedNotes,
       items: rows.map(parseRow),
       mustNot: mustSection.split("\n").filter((l) => l.startsWith("- ")).map((l) => l.slice(2).trim()),

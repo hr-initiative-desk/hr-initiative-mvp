@@ -1,8 +1,10 @@
 // Local adapter: in-memory, optionally persisted to a Storage (localStorage in the browser). Enforces Repo rules in code.
 import type { Repo } from "./repo";
-import { projectName, rolesOf, sourceOf } from "./projects";
+import { projectName, rolesOf, sourceIdOf, sourceOf } from "./projects";
 import { cleanAreas, isArea } from "./areas";
+import { isDay, withGoal } from "./goals";
 import { cleanProfile, cleanProfiles, upsertProfile } from "@/lib/people/profiles";
+import { claimInto } from "@/lib/people/mine";
 import { AccessDenied, Conflict, MAX_PROJECT, NotFound, type Item, type ItemEvent, type Meeting, type StoredProposal, type UserId, type Workspace } from "./types";
 
 export type KV = { getItem(k: string): string | null; setItem(k: string, v: string): void };
@@ -112,7 +114,7 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
         if (prior) return clone(prior);
       }
       const project = projectName(input.project);
-      const m: Meeting = { id: id(), workspaceId, createdBy: actor, title: input.title, notes: input.notes, meetingDate: input.meetingDate ?? null, createdAt: now(), project, source: sourceOf(ck) };
+      const m: Meeting = { id: id(), workspaceId, createdBy: actor, title: input.title, notes: input.notes, meetingDate: input.meetingDate ?? null, createdAt: now(), project, source: sourceOf(ck), sourceId: sourceIdOf(ck) };
       s.meetings.push(m);
       if (slot) s.meetingKeys[slot] = m.id;
       save();
@@ -165,6 +167,13 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
       if (p.status === "rejected") return;
       if (p.status !== "open") throw new Conflict("Proposal is not open");
       p.status = "rejected";
+      save();
+    },
+    async reopenProposal(actor, proposalId) {
+      const p = ownProposal(actor, proposalId);
+      if (p.status === "open") return;
+      if (p.status !== "rejected") throw new Conflict("Proposal is not rejected");
+      p.status = "open";
       save();
     },
     async listItems(actor, workspaceId) {
@@ -292,12 +301,55 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
     async upsertProfile(actor, workspaceId, profile) {
       requireMember(actor, workspaceId);
       if (roleOf(actor, workspaceId) !== "owner") throw new AccessDenied("Only owners edit profiles");
-      const p = cleanProfile(profile);
-      if (!p) throw new AccessDenied();
+      const raw = cleanProfile(profile);
+      if (!raw) throw new AccessDenied();
       const ws = s.workspaces.find((w) => w.id === workspaceId)!;
+      const kept = (ws.profiles ?? []).find((x) => x.name.toLowerCase() === raw.name.toLowerCase())?.userId;
+      const p = profile.userId === undefined && kept ? { ...raw, userId: kept } : raw;
       ws.profiles = upsertProfile(ws.profiles ?? [], p);
       save();
       return clone(ws.profiles);
+    },
+    async claimProfile(actor, workspaceId, name, claim) {
+      requireMember(actor, workspaceId);
+      const ws = s.workspaces.find((w) => w.id === workspaceId)!;
+      const cards = s.items.filter((i) => i.workspaceId === workspaceId);
+      ws.profiles = claimInto(ws.profiles ?? [], cards, actor, name, claim, (code) => { throw code === "Conflict" ? new Conflict() : new AccessDenied(); });
+      save();
+      return clone(ws.profiles);
+    },
+    async meetingStats(actor, workspaceId) {
+      requireMember(actor, workspaceId);
+      if (roleOf(actor, workspaceId) !== "owner") throw new AccessDenied("Only owners see insights");
+      return s.meetings.filter((m) => m.workspaceId === workspaceId).flatMap((m) => {
+        const pids = new Set(s.proposals.filter((p) => p.meetingId === m.id && p.status === "approved").map((p) => p.id));
+        const ids = new Set(s.items.filter((i) => i.proposalId && pids.has(i.proposalId) && !i.sealed).map((i) => i.id));
+        const firsts = s.events.filter((e) => e.action === "created" && ids.has(e.itemId)).map((e) => e.at).sort();
+        // Only meetings with a standard approved card are listed; a sealed-only meeting stays with its creator.
+        return firsts[0] ? [{ at: m.createdAt, firstApprovedAt: firsts[0] }] : [];
+      });
+    },
+    async setDue(actor, itemId, dueDate) {
+      const i = readable(actor, itemId);
+      if (dueDate !== null && !isDay(dueDate)) throw new AccessDenied("Not a date");
+      if (i.dueDate === dueDate) return out(actor, i);
+      const before = pick(i, ["dueDate"]);
+      i.dueDate = dueDate;
+      log({ itemId, actor, action: "due", before, after: pick(i, ["dueDate"]) });
+      save();
+      return out(actor, i);
+    },
+    async listGoals(actor, workspaceId) {
+      if (!isMember(actor, workspaceId)) return [];
+      return clone(s.workspaces.find((w) => w.id === workspaceId)?.goals ?? []);
+    },
+    async setGoal(actor, workspaceId, project, date) {
+      requireMember(actor, workspaceId);
+      if (roleOf(actor, workspaceId) !== "owner") throw new AccessDenied("Only owners set goal dates");
+      const ws = s.workspaces.find((w) => w.id === workspaceId)!;
+      try { ws.goals = withGoal(ws.goals ?? [], project, date); } catch { throw new AccessDenied(); }
+      save();
+      return clone(ws.goals);
     },
     async boardShareable(actor, workspaceId) {
       if (!isMember(actor, workspaceId)) return [];

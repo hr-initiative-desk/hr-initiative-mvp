@@ -4,7 +4,7 @@ import { ConvexError } from "convex/values";
 import type { QueryCtx } from "../_generated/server";
 import type { Doc, Id, TableNames } from "../_generated/dataModel";
 
-export type Code = "AccessDenied" | "NotFound" | "Conflict";
+export type Code = "AccessDenied" | "NotFound" | "Conflict" | "Invalid" | "RateLimited";
 export const fail = (code: Code): never => { throw new ConvexError({ code }); };
 
 /** The signed-in subject, or null. */

@@ -2,15 +2,36 @@
 
 // Picks the desk source: signed-in users get the shared Convex desk, everyone else the guest demo.
 // Judges and visitors never meet a sign-in wall; sign-in is offered, not required.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useUser } from "@clerk/nextjs";
 import { useConvexAuth } from "convex/react";
 import { makeFunctionReference } from "convex/server";
 import { convexClient } from "@/components/ConvexClerk";
 import { createConvexRepo, type Transport } from "@/lib/data/convex";
 import { backendMode } from "@/lib/config";
-import { DeskCore, type DeskInfo, type DeskPerson, type LiveSource, type McpCall, type McpToken, type Notice } from "./DeskProvider";
+import { DeskCore, type BriefMailSetup, type BriefSlackSetup, type DeskInfo, type DeskPerson, type LiveSource, type McpCall, type McpToken, type Notice } from "./DeskProvider";
 import { copy } from "@/ui/copy";
+import { invites as inviteCopy } from "@/ui/copy/invites";
+import { errorCode } from "@/lib/data/convex";
+import { liveInvites } from "@/lib/team/client";
+import { TOKEN, type InviteView } from "@/lib/team/invite";
+
+const INVITE_KEY = "hrid-invite-token";
+/** Move ?invite=... out of the address bar into this tab's session storage (so it survives sign-in) and hand it over once. */
+function stashInviteToken() {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  // A Clerk invite ticket must reach the sign-up form, or the person lands on the guest demo (links sent before /join existed).
+  if (url.searchParams.has("__clerk_ticket") && url.pathname !== "/join") { window.location.replace(`/join${url.search}`); return; }
+  const t = url.searchParams.get("invite");
+  if (!t) return;
+  url.searchParams.delete("invite");
+  window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  if (TOKEN.test(t)) { try { sessionStorage.setItem(INVITE_KEY, t); } catch { /* private mode: the email match still works */ } }
+}
+function takeInviteToken(): string | null {
+  try { const t = sessionStorage.getItem(INVITE_KEY); sessionStorage.removeItem(INVITE_KEY); return t && TOKEN.test(t) ? t : null; } catch { return null; }
+}
 
 function LiveDeskProvider({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading } = useConvexAuth();
@@ -19,6 +40,8 @@ function LiveDeskProvider({ children }: { children: ReactNode }) {
   const [failed, setFailed] = useState(false);
   // Shown by the new desk after an owner reset (the desk remounts, so the old one cannot say it).
   const [resetNotice, setResetNotice] = useState<Notice>(null);
+  useEffect(() => { stashInviteToken(); }, []);
+  const acceptRef = useRef<Promise<void> | null>(null);
   const name = user?.fullName || user?.username || user?.primaryEmailAddress?.emailAddress?.split("@")[0] || "";
 
   const transport = useMemo<Transport | null>(() => convexClient ? {
@@ -29,7 +52,18 @@ function LiveDeskProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isAuthenticated || !transport) return;
     let alive = true;
-    transport.mutation("", "desk:joinDemo", name ? { name } : {})
+    // An invite link (?invite=...) is accepted first, so the person lands with the role the owner picked. The token was
+    // moved to this tab's session storage on load, so it survives the sign-in round trip and never stays in the address bar.
+    // Accepted once per page load: if this effect runs again (the name arrives late), it waits on the same accept.
+    if (!acceptRef.current) {
+      const token = takeInviteToken();
+      acceptRef.current = token
+        ? transport.mutation("", "team:acceptInvite", { token })
+          .then((r) => { const role = (r as { role?: string }).role === "owner" ? inviteCopy.ownerWord : inviteCopy.memberWord; setResetNotice({ tone: "ok", text: inviteCopy.accepted(role) }); })
+          .catch((e) => { setResetNotice({ tone: "warn", text: errorCode(e) === "AccessDenied" ? inviteCopy.acceptWrongEmail : inviteCopy.acceptFailed }); })
+        : Promise.resolve();
+    }
+    void acceptRef.current.then(() => transport.mutation("", "desk:joinDemo", name ? { name } : {}))
       .then((ws) => { if (alive) setWorkspaceId((ws as { id: string }).id); })
       .catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
@@ -60,6 +94,18 @@ function LiveDeskProvider({ children }: { children: ReactNode }) {
         revoke: async (tokenId) => { await transport.mutation("", "mcp:revokeToken", { tokenId }); },
         calls: () => transport.query("", "mcp:myCalls", { workspaceId }) as Promise<McpCall[]>,
       },
+      briefMail: {
+        get: () => transport.query("", "briefMail:mySetup", {}) as Promise<BriefMailSetup>,
+        save: async (email, tz, offsetMinutes) => { await transport.mutation("", "briefMail:save", { email, tz, offsetMinutes }); },
+        turnOff: async () => { await transport.mutation("", "briefMail:turnOff", {}); },
+        sendNow: () => convexClient!.action(makeFunctionReference<"action">("briefMail:sendNow"), {}) as Promise<{ status: "sent" | "dry_run" | "failed"; cards: number }>,
+      },
+      briefSlack: {
+        get: () => transport.query("", "briefSlack:mySlack", {}) as Promise<BriefSlackSetup>,
+        save: async (webhook, label, tz, offsetMinutes) => { await transport.mutation("", "briefSlack:save", { webhook, label, tz, offsetMinutes }); },
+        turnOff: async () => { await transport.mutation("", "briefSlack:turnOff", {}); },
+        postNow: () => convexClient!.action(makeFunctionReference<"action">("briefSlack:postNow"), {}) as Promise<{ status: "sent" | "failed"; cards: number }>,
+      },
       admin: {
         currentDesk: () => transport.query("", "demo:currentDesk", {}) as Promise<DeskInfo | null>,
         people: () => transport.query("", "admin:deskPeople", {}) as Promise<DeskPerson[]>,
@@ -70,6 +116,7 @@ function LiveDeskProvider({ children }: { children: ReactNode }) {
           setResetNotice({ tone: "ok", text: copy.settings.freshDone });
           setWorkspaceId(r.workspaceId);
         },
+        invites: liveInvites(() => transport.query("", "team:listInvites", {}) as Promise<InviteView[]>),
       },
     };
   }, [transport, workspaceId, user, name, isAuthenticated]);

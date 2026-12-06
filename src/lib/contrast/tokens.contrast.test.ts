@@ -85,3 +85,32 @@ it("contrast math matches the WCAG reference points", () => {
   expect(relativeLuminance("#ffffff")).toBe(1);
   expect(() => relativeLuminance("#fff")).toThrow();
 });
+
+// The Accessibility menu's color tones (warm, high contrast) sit on top of light and dark. Each must hold the same pairs.
+const tone = (name: string, kind: "light" | "dark") => {
+  const marker = `/* TONE ${name} ${kind} */`;
+  const start = at(marker) + marker.length;
+  const next = css.indexOf("/* TONE ", start);
+  return readTokens(css.slice(start, next < 0 ? undefined : next));
+};
+const HIGH = 7;
+describe.each([
+  ["warm", "light", { ...light, ...tone("warm", "light") }, TEXT],
+  ["warm", "dark", { ...dark, ...tone("warm", "dark") }, TEXT],
+  ["contrast", "light", { ...light, ...tone("contrast", "light") }, HIGH],
+  ["contrast", "dark", { ...dark, ...tone("contrast", "dark") }, HIGH],
+] as const)("%s tone, %s", (_n, _k, t, textMin) => {
+  it.each(PAIRS)("%s on %s", (fg, bg, min) => {
+    // High contrast asks 7:1 (AAA) for text; non-text stays at 3:1.
+    expect(contrastRatio(t[fg]!, t[bg]!)).toBeGreaterThanOrEqual(min === TEXT ? textMin : min);
+  });
+});
+
+it("the system dark copy of each tone matches the picked dark copy", () => {
+  for (const name of ["warm", "contrast"]) {
+    const m = `/* TONE ${name} dark */`;
+    const block = css.slice(at(m));
+    const sys = readTokens(block.slice(0, block.indexOf(':root[data-tone="' + name + '"][data-mode="dark"]')));
+    expect(sys).toEqual(tone(name, "dark"));
+  }
+});

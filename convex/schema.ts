@@ -6,7 +6,9 @@ export default defineSchema({
   users: defineTable({ subject: v.string(), name: v.string() }).index("by_subject", ["subject"]),
   workspaces: defineTable({ name: v.string(), ownerId: v.string(), demo: v.optional(v.boolean()), archivedAt: v.optional(v.string()), replacedBy: v.optional(v.id("workspaces")), generation: v.optional(v.number()), areas: v.optional(v.array(v.string())),
     // R19 profiles: a role description per name (title, owned areas, start date). Never a score or a note.
-    profiles: v.optional(v.array(v.object({ name: v.string(), title: v.union(v.string(), v.null()), areas: v.array(v.string()), startDate: v.union(v.string(), v.null()), userId: v.optional(v.union(v.string(), v.null())) }))) }).index("by_demo", ["demo"]),
+    profiles: v.optional(v.array(v.object({ name: v.string(), title: v.union(v.string(), v.null()), areas: v.array(v.string()), startDate: v.union(v.string(), v.null()), userId: v.optional(v.union(v.string(), v.null())) }))),
+    // R22 goal dates: one critical date per named project, set by an owner. About a project, never a person.
+    goals: v.optional(v.array(v.object({ project: v.string(), date: v.string() }))) }).index("by_demo", ["demo"]),
   members: defineTable({ workspaceId: v.id("workspaces"), userId: v.string(), role: v.union(v.literal("owner"), v.literal("member")) })
     .index("by_ws_user", ["workspaceId", "userId"])
     .index("by_user", ["userId"]),
@@ -37,10 +39,54 @@ export default defineSchema({
     userId: v.string(), workspaceId: v.id("workspaces"), label: v.string(), scope: v.union(v.literal("read"), v.literal("propose")),
     hash: v.string(), prefix: v.string(), createdAt: v.string(), lastUsedAt: v.union(v.string(), v.null()), revokedAt: v.union(v.string(), v.null()),
     minuteStart: v.number(), minuteHits: v.number(), hourStart: v.number(), hourProposes: v.number(),
-  }).index("by_hash", ["hash"]).index("by_user_ws", ["userId", "workspaceId"]).index("by_user", ["userId"]),
+    // OAuth connections (convex/oauth.ts): the access token expires; the refresh token (hash only) rotates on every use.
+    clientId: v.optional(v.string()), expiresAt: v.optional(v.number()), refreshHash: v.optional(v.string()), refreshExpiresAt: v.optional(v.number()),
+    // The refresh token before the last rotation: seeing it again means it was copied, so the connection is revoked.
+    prevRefreshHash: v.optional(v.string()),
+  }).index("by_hash", ["hash"]).index("by_user_ws", ["userId", "workspaceId"]).index("by_user", ["userId"]).index("by_refresh", ["refreshHash"]).index("by_prev_refresh", ["prevRefreshHash"]),
+  // OAuth authorization codes: hash only, single use, five minutes, bound to client, redirect and PKCE challenge.
+  mcpCodes: defineTable({
+    codeHash: v.string(), userId: v.string(), workspaceId: v.id("workspaces"), clientId: v.string(), clientName: v.string(), redirectUri: v.string(),
+    challenge: v.string(), scope: v.union(v.literal("read"), v.literal("propose")), expiresAt: v.number(), used: v.boolean(),
+  }).index("by_code", ["codeHash"]).index("by_user", ["userId"]),
   // One row per MCP tool call: the tool name, ok, how many results and when. Never note text, titles, names or quotes.
   mcpCalls: defineTable({ tokenId: v.id("mcpTokens"), userId: v.string(), workspaceId: v.id("workspaces"), tool: v.string(), ok: v.boolean(), count: v.number(), at: v.string(),
     // Closed by finish (once), and for propose_items spent by propose (once), so neither can be replayed.
     closed: v.optional(v.boolean()), spent: v.optional(v.boolean()), clientKey: v.optional(v.string()) })
     .index("by_user_ws", ["userId", "workspaceId"]),
+  // Team invites from Settings (convex/team.ts). Owner only. Lookup is by the token's SHA-256 hash. `link` (owners only, while
+  // pending) is the sign-up link to paste into a chat; it carries the token, so it is cleared once the invite is used, revoked or fails.
+  // Role and title only: never a note or a score.
+  deskInvites: defineTable({
+    workspaceId: v.id("workspaces"), email: v.string(), name: v.string(), role: v.union(v.literal("owner"), v.literal("member")), title: v.union(v.string(), v.null()),
+    tokenHash: v.string(), status: v.union(v.literal("pending"), v.literal("accepted"), v.literal("revoked"), v.literal("failed")),
+    createdBy: v.string(), createdAt: v.string(), expiresAt: v.string(),
+    clerkId: v.union(v.string(), v.null()), link: v.union(v.string(), v.null()), emailed: v.boolean(),
+    acceptedBy: v.union(v.string(), v.null()), acceptedAt: v.union(v.string(), v.null()),
+  }).index("by_hash", ["tokenHash"]).index("by_ws", ["workspaceId"]).index("by_ws_status", ["workspaceId", "status"]).index("by_email", ["email"]),
+  // Weekly Monday brief email (convex/briefMail.ts). One row per desk, set by an owner. `email` is the one address that owner
+  // typed. `token` is the unsubscribe capability carried in each email (it can only turn the email off). Never a note or a score.
+  briefMail: defineTable({
+    workspaceId: v.id("workspaces"), email: v.string(), enabled: v.boolean(), tz: v.string(), offsetMinutes: v.number(),
+    token: v.string(), setBy: v.string(), updatedAt: v.string(), lastWeek: v.union(v.string(), v.null()),
+    // Addresses that turned the email off from their own link. An owner cannot switch them back on (only the person, signed in with that email).
+    optedOut: v.optional(v.array(v.string())),
+  }).index("by_ws", ["workspaceId"]).index("by_token", ["token"]).index("by_enabled", ["enabled"]),
+  // Weekly Monday brief to one Slack channel (convex/briefSlack.ts). One row per desk, set by an owner. `webhook` is a Slack
+  // incoming webhook URL the owner pasted: a secret, never sent back to the browser (only `label` and the last 4 characters).
+  briefSlack: defineTable({
+    workspaceId: v.id("workspaces"), webhook: v.string(), label: v.string(), enabled: v.boolean(), tz: v.string(), offsetMinutes: v.number(),
+    setBy: v.string(), updatedAt: v.string(), lastWeek: v.union(v.string(), v.null()),
+  }).index("by_ws", ["workspaceId"]).index("by_enabled", ["enabled"]),
+  // What the desk emailed or posted: when, why, where, how many cards, and how it went. Counts only, never card text.
+  // `channel` is absent on email rows made before Slack existed; for Slack rows `email` holds the channel label.
+  briefMailLog: defineTable({
+    channel: v.optional(v.union(v.literal("email"), v.literal("slack"))),
+    workspaceId: v.id("workspaces"), kind: v.union(v.literal("scheduled"), v.literal("now"), v.literal("off")),
+    status: v.union(v.literal("pending"), v.literal("sent"), v.literal("dry_run"), v.literal("failed"), v.literal("off")),
+    email: v.string(), cards: v.number(), held: v.number(), at: v.number(), actor: v.string(), error: v.union(v.string(), v.null()),
+  }).index("by_ws_at", ["workspaceId", "at"]),
+  // Admin audit trail: who did what to which invite, and when. Ids and actions only: no email, name or title.
+  auditLog: defineTable({ workspaceId: v.id("workspaces"), actor: v.string(), action: v.string(), ref: v.string(), at: v.number() })
+    .index("by_actor_at", ["actor", "at"]).index("by_ws", ["workspaceId"]),
 });

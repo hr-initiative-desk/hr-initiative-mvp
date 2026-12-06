@@ -2,9 +2,9 @@
 
 // Work: the board (Open, In progress, Done, Sealed) and the history ledger with undo.
 import { DeskEmpty } from "@/components/desk/DeskEmpty";
-import { useState } from "react";
+import { useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import PressureMap from "@/components/desk/PressureMap";
-import { ArrowLeft, ArrowRight, Columns3, Gauge, LayoutGrid, History, ListOrdered, Lock, LockOpen, Share2, Undo2, User, Clock, Link2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Columns3, GripVertical, Gauge, LayoutGrid, History, ListOrdered, Lock, LockOpen, Share2, Undo2, User, Clock, Link2 } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { eventText } from "@/components/desk/ItemHistory";
 import { ProjectDot, ProjectPicker, projectLabel } from "@/components/desk/Projects";
@@ -19,11 +19,24 @@ import { copy } from "@/ui/copy";
 import { openBlocker, shortTitle } from "@/lib/waits/waits";
 import { cardOrder, cardState, type CardState } from "@/lib/cards/order";
 import { cards as cardsCopy } from "@/ui/copy/cards";
+import { drag as dragCopy } from "@/ui/copy/drag";
 
 const ORDER: ItemStatus[] = ["open", "in_progress", "done"];
 const laneName = (s: ItemStatus) => (s === "in_progress" ? copy.lanes.inProgress : s === "done" ? copy.lanes.done : copy.lanes.open);
 
-function ItemCard({ i }: { i: Item }) {
+/** Drag and drop on the board. The same desk.move as the arrows, with the same expected-status check on the server.
+ * Sealed cards never get a handle and the sealed lane never takes a drop, so a drag can not move work in or out of it. */
+type DnD = {
+  dragging: string | null;
+  /** Keyboard pick-up: the card id and the column it is over now. */
+  held: { id: string; lane: ItemStatus } | null;
+  start(i: Item, e: DragEvent): void;
+  end(): void;
+  key(i: Item, e: KeyboardEvent): void;
+  blur(i: Item): void;
+};
+
+function ItemCard({ i, dnd }: { i: Item; dnd?: DnD }) {
   const desk = useDesk();
   const [shareTo, setShareTo] = useState("");
   const k = ORDER.indexOf(i.status);
@@ -34,10 +47,20 @@ function ItemCard({ i }: { i: Item }) {
   const shared = desk.live ? desk.invited.has(i.id) : desk.sharedLocal.includes(i.id);
   const proj = desk.project === null ? desk.projects.find((p) => p.key === projectOf(i)) : undefined;
   const blocker = openBlocker(i, desk.items);
+  const canDrag = !!dnd && !i.sealed && !busy;
   const others = desk.live ? desk.members.filter((m) => m.userId !== desk.actor.id) : [{ userId: desk.other.id, name: desk.other.name }];
   return (
-    <li data-testid="item" data-guide="card" className={`rounded-xl border bg-raised p-3.5 shadow-1 ${i.sealed ? "border-porphyry-line" : "border-line"}`}>
-      <p className="font-semibold leading-snug text-ink">
+    <li data-testid="item" data-guide="card" data-item={i.id} data-land={i.id} data-land-name={i.title} data-dragging={dnd?.dragging === i.id || dnd?.held?.id === i.id ? "" : undefined}
+      draggable={canDrag || undefined} onDragStart={canDrag ? (e) => dnd!.start(i, e) : undefined} onDragEnd={canDrag ? dnd!.end : undefined}
+      className={`rounded-xl border bg-raised p-3.5 shadow-1 ${i.sealed ? "border-porphyry-line" : "border-line"} ${canDrag ? "cursor-grab active:cursor-grabbing" : ""} ${dnd?.dragging === i.id ? "opacity-50" : ""} ${dnd?.held?.id === i.id ? "ring-2 ring-laurel ring-offset-2 ring-offset-stone" : ""}`}>
+      <p className="flex items-start gap-1.5 font-semibold leading-snug text-ink">
+        {canDrag ? (
+          <button type="button" data-grab={i.id} aria-label={dragCopy.handle(i.title)} title={dragCopy.handleShort} aria-pressed={dnd!.held?.id === i.id}
+            onKeyDown={(e) => dnd!.key(i, e)} onBlur={() => dnd!.blur(i)} disabled={busy}
+            className="-ml-1.5 mt-[-2px] inline-flex size-7 shrink-0 cursor-grab items-center justify-center rounded-md text-muted transition-colors hover:bg-stone hover:text-ink active:bg-stone-2 aria-pressed:bg-laurel-soft aria-pressed:text-laurel-ink disabled:opacity-45">
+            <GripVertical size={16} aria-hidden />
+          </button>
+        ) : null}
         <button data-guide={i.sealed ? undefined : "card-open"} onClick={() => desk.openItem(i.id)} title={copy.drawer.open(i.title)} className="cursor-pointer text-left underline-offset-2 hover:underline hover:text-laurel-ink">{i.title}</button>
       </p>
       {proj ? <p className="mt-1 flex items-center gap-1.5 text-xs text-muted"><ProjectDot p={proj} />{projectLabel(proj)}</p> : null}
@@ -52,7 +75,7 @@ function ItemCard({ i }: { i: Item }) {
         <p className="min-w-0 flex-1 truncate text-center text-sm text-muted">
           {i.ownerName ?? copy.desk.noOwner}{i.dueDate ? `, ${shortDate(i.dueDate)}` : ""}
         </p>
-        {on ? <Button variant="icon" size="sm" icon={ArrowRight} aria-label={copy.desk.moveOn(laneName(on))} title={copy.desk.moveOn(laneName(on))} disabled={busy} onClick={() => desk.move(i, on)} /> : null}
+        {on ? <Button data-guide="move-on" variant="icon" size="sm" icon={ArrowRight} aria-label={copy.desk.moveOn(laneName(on))} title={copy.desk.moveOn(laneName(on))} disabled={busy} onClick={() => desk.move(i, on)} /> : null}
       </div>
       {mine ? (
         <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line pt-2">
@@ -147,11 +170,11 @@ function CardGrid({ items }: { items: Item[] }) {
 function ViewToggle({ view, onView }: { view: WorkView; onView: (v: WorkView) => void }) {
   const opts = [{ v: "board" as const, icon: Columns3 }, { v: "cards" as const, icon: LayoutGrid }, { v: "map" as const, icon: Gauge }];
   return (
-    <div role="group" aria-label={copy.pressure.viewLabel} data-tour="views" className="mb-4 inline-flex gap-1 rounded-xl border border-line bg-raised p-1">
+    <div role="group" aria-label={copy.pressure.viewLabel} data-tour="views" className="mb-4 inline-flex max-w-full flex-wrap gap-1 rounded-xl border border-line bg-raised p-1">
       {opts.map(({ v, icon: Icon }) => {
         const on = view === v;
         return (
-          <button key={v} type="button" aria-pressed={on} onClick={() => onView(v)}
+          <button key={v} type="button" data-guide={`view-${v}`} aria-pressed={on} onClick={() => onView(v)}
             className={`inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-colors ${on ? "border-laurel/40 bg-laurel-soft text-ink" : "border-transparent text-muted hover:border-line hover:bg-stone hover:text-ink active:bg-stone-2"} cursor-pointer`}>
             <Icon size={18} aria-hidden />{VIEW_LABEL[v]}
           </button>
@@ -167,7 +190,7 @@ function FilterBar({ base, now, filter, onFilter }: { base: Item[]; now: Date | 
   const count = (k: BriefFilter) => applyFilter(base, k, now).length;
   const what = filter ? copy.brief.paper.stat[filter] : "";
   return (
-    <div className="mb-4">
+    <div id="work-filter" data-land-name={what || f.all} className="mb-4 p-1 -m-1">
       <div role="group" aria-label={f.label} data-tour="filters" className="flex flex-wrap gap-1.5">
         {[null, ...BRIEF_FILTERS].map((k) => {
           const on = filter === k;
@@ -209,6 +232,59 @@ export default function WorkPage() {
   const events: ItemEvent[] = Object.values(desk.history).flat().filter((e) => inView.has(e.itemId)).sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 25);
   const undoable = new Set(Object.values(desk.lastEvent).filter(Boolean).map((e) => e!.id));
 
+  // Drag and drop between the three open columns. Same move as the arrows; sealed cards and the sealed lane sit out.
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [over, setOver] = useState<ItemStatus | null>(null);
+  const [held, setHeld] = useState<{ id: string; lane: ItemStatus } | null>(null);
+  const [said, setSaid] = useState("");
+  const dragRef = useRef<string | null>(null);
+  const movable = (id: string | null) => { const i = id ? desk.items.find((x) => x.id === id) : undefined; return i && !i.sealed ? i : undefined; };
+  const drop = async (id: string, to: ItemStatus) => {
+    const i = movable(id);
+    if (!i) return;
+    if (i.status === to) { setSaid(dragCopy.stayed(i.title)); return; }
+    const ok = await desk.move(i, to);
+    setSaid(ok ? dragCopy.dropped(i.title, laneName(to)) : dragCopy.stayed(i.title));
+    // The card re-renders in its new column: keep keyboard focus on its handle.
+    requestAnimationFrame(() => (document.querySelector(`[data-grab="${CSS.escape(id)}"]`) as HTMLElement | null)?.focus());
+  };
+  const dnd: DnD = {
+    dragging, held,
+    start: (i, e) => {
+      dragRef.current = i.id;
+      e.dataTransfer.effectAllowed = "move";
+      // Only an opaque marker travels with the drag: no title, no id leaves the page.
+      e.dataTransfer.setData("application/x-hrid-card", "1");
+      setDragging(i.id);
+    },
+    end: () => { dragRef.current = null; setDragging(null); setOver(null); },
+    blur: (i) => { if (held?.id === i.id) { setHeld(null); setSaid(dragCopy.cancelled); } },
+    key: (i, e) => {
+      // Holding Space auto-repeats: one press picks up, the next separate press drops.
+      if (e.repeat) { if (e.key === " " || e.key === "Enter") e.preventDefault(); return; }
+      const at = held?.id === i.id ? held : null;
+      if (e.key === " " || e.key === "Enter") {
+        e.preventDefault();
+        if (!at) { setHeld({ id: i.id, lane: i.status }); setSaid(dragCopy.picked(i.title, laneName(i.status))); return; }
+        setHeld(null); void drop(i.id, at.lane); return;
+      }
+      if (!at) return;
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setHeld(null); setSaid(dragCopy.cancelled); return; }
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") {
+        e.preventDefault();
+        const k = ORDER.indexOf(at.lane) + (e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 1);
+        const lane = ORDER[Math.max(0, Math.min(ORDER.length - 1, k))];
+        setHeld({ id: i.id, lane });
+        setSaid(dragCopy.over(laneName(lane)));
+      }
+    },
+  };
+  const laneDrop = (k: ItemStatus | "sealed") => k === "sealed" ? {} : {
+    onDragOver: (e: DragEvent) => { if (!movable(dragRef.current)) return; e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (over !== k) setOver(k); },
+    onDragLeave: (e: DragEvent) => { if (!(e.currentTarget as Element).contains(e.relatedTarget as Node | null)) setOver((o) => (o === k ? null : o)); },
+    onDrop: (e: DragEvent) => { e.preventDefault(); const id = dragRef.current; dnd.end(); if (id) void drop(id, k); },
+  };
+
   return (
     <>
       <PageHeader title={copy.work.title} subtitle={copy.work.subtitle} actions={<ProjectPicker />} />
@@ -227,27 +303,32 @@ export default function WorkPage() {
       <ViewToggle view={view} onView={setView} />
       <FilterBar base={base} now={now} filter={filter} onFilter={desk.setWorkFilter} />
       <div data-work-grid className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-        {view === "map" ? <div className="min-w-0"><PressureMap items={items} /></div> : view === "cards" ? <CardGrid items={items} /> : (
+        {view === "map" ? <div className="min-w-0" data-guide="map"><PressureMap items={items} /></div> : view === "cards" ? <CardGrid items={items} /> : (
         <section aria-label={copy.regions.board.title} className={`grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 ${filtering ? "2xl:grid-cols-3" : "2xl:grid-cols-4"}`}>
           {lanes.map((lane) => {
             const list = inLane(lane.key);
             const sealedLane = lane.key === "sealed";
+            const target = !sealedLane && (dragging ? over === lane.key : held?.lane === lane.key);
+            const from = (dragging ? movable(dragging) : held ? movable(held.id) : undefined)?.status === lane.key;
             return (
-              <div key={lane.key} className={`min-w-0 rounded-xl border p-3.5 ${sealedLane ? "border-porphyry-line bg-porphyry-soft" : "border-line bg-stone"}`}>
+              <div key={lane.key} data-lane={lane.key} {...laneDrop(lane.key)}
+                className={`min-w-0 rounded-xl border p-3.5 transition-colors duration-150 ${sealedLane ? "border-porphyry-line bg-porphyry-soft" : target ? "border-laurel bg-laurel-soft" : "border-line bg-stone"}`}>
                 <h2 className={`flex items-center gap-2 font-bold ${sealedLane ? "text-porphyry" : "text-ink"}`}>
                   {sealedLane ? <Lock size={16} aria-hidden /> : null}
                   {lane.name}
                   <span className="ml-auto text-sm font-medium text-muted tabular-nums"><CountUp value={list.length} /></span>
                 </h2>
                 {sealedLane ? <p className="mt-1 text-xs text-muted">{desk.viewerIsColleague ? copy.desk.sealedHiddenNote : copy.lanes.sealedNote}</p> : null}
+                {target ? <p aria-hidden className="mt-1 text-sm font-semibold text-laurel-ink">{from ? dragCopy.sameLane : dragCopy.dropHere}</p> : null}
                 {list.length === 0 ? <p className="mt-3 text-sm text-muted">{copy.desk.nothingInLane}</p> : (
-                  <ul className="mt-3 flex flex-col gap-2.5">{list.map((i) => <ItemCard key={i.id} i={i} />)}</ul>
+                  <ul className="mt-3 flex flex-col gap-2.5">{list.map((i) => <ItemCard key={i.id} i={i} dnd={dnd} />)}</ul>
                 )}
               </div>
             );
           })}
         </section>
         )}
+        <p role="status" aria-live="polite" className="sr-only">{said}</p>
         <div data-advanced className="contents">
         <Panel title={copy.work.history} icon={History} id="history">
           {events.length === 0 ? <DeskEmpty>{copy.work.historyEmpty}</DeskEmpty> : (

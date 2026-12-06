@@ -7,6 +7,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { ExtractResult } from "@/lib/ai/extract";
 import { mcp as m } from "@/ui/copy/mcp";
+import { cleanArg, fill, type Workflow } from "./workflows";
 import { commitments, itemView, line, mondayBrief, search, waitingOnMe, type OpenProposal, type SharedItem } from "./tools";
 
 export const TOOL_NAMES = ["list_my_commitments", "get_item", "search_board", "whats_waiting_on_me", "propose_items", "monday_brief"] as const;
@@ -15,18 +16,22 @@ export type BeginOk = { ok: true; callId: string; me: string | null; desk: strin
 export type BeginFail = { ok: false; code: "unauthorized" | "read_only" | "rate_limited" };
 export type ProposeArgs = { callId: string; title: string; notes: string; meetingDate: string | null; clientKey: string; proposals: unknown[] };
 export type ProposeOut = { ok: true; proposals: OpenProposal[]; repeated: boolean } | { ok: false; code: string };
+/** A dry run: what would be shared, and the categories (never the text) of what the sensitivity net would withhold. Nothing is stored. */
+export type PreviewOut = { ok: true; shared: { title: string; owner: string | null; due: string | null }[]; withheld: { categories: string[] }[] } | { ok: false; code: string };
+export type PreviewArgs = Omit<ProposeArgs, "clientKey">;
 
 export type Backend = {
   /** Is the token live? (convex/mcp:check) Used for the 401 before any tool runs. */
   check(): Promise<boolean>;
   begin(tool: ToolName, clientKey?: string): Promise<BeginOk | BeginFail>;
   propose(a: ProposeArgs): Promise<ProposeOut>;
+  preview(a: PreviewArgs): Promise<PreviewOut>;
   finish(callId: string, ok: boolean, count: number): Promise<void>;
   /** Reads notes into proposals (envelope, Zod gate, grounding pass and sensitivity net inside). */
   extract(input: { notes: string; meetingDate: string | null; knownPeople: string[] }): Promise<ExtractResult>;
 };
 
-export type ServerOptions = { now?: () => Date; deskUrl: string };
+export type ServerOptions = { now?: () => Date; deskUrl: string; workflows?: { rules: string; list: Workflow[] } };
 
 const FAIL_TEXT: Record<string, string> = m.fail;
 const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -139,9 +144,23 @@ export function buildServer(backend: Backend, o: ServerOptions): McpServer {
       title: z.string().max(120).optional().describe("A short title for where the notes came from."),
       meeting_date: DATE.optional().describe("When it happened, so 'Friday' resolves to a date."),
       request_id: z.string().min(1).max(64).optional().describe("Any id; sending the same id twice never makes duplicates."),
+      dry_run: z.boolean().default(false).describe("true: show what would be proposed and what would be sealed, and save nothing. Use it to rehearse or demo."),
     },
     annotations: { title: "Propose cards from notes", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, async ({ notes, title, meeting_date, request_id }) => {
+  }, async ({ notes, title, meeting_date, request_id, dry_run }) => {
+    if (dry_run) {
+      // No clientKey: a dry run never counts as a repeat and never stores a meeting.
+      return run("propose_items", async (b) => {
+        const read = await backend.extract({ notes, meetingDate: meeting_date ?? null, knownPeople: b.people });
+        if (!read.ok) return { result: failed(read.code === "too_long" || read.code === "empty" ? "invalid" : "error"), count: 0 };
+        const out = await backend.preview({ callId: b.callId, title: title ?? read.meeting.title ?? "", notes, meetingDate: meeting_date ?? null, proposals: read.proposals });
+        if (!out.ok) return { result: failed(out.code), count: 0 };
+        const sealed = out.withheld.length;
+        const cats = [...new Set(out.withheld.flatMap((w) => w.categories))];
+        const head = m.dryRun(out.shared.length, sealed);
+        return { result: text([head, ...out.shared.map((p) => `- ${p.title}${p.owner ? ` (${p.owner})` : " (no owner yet)"}${p.due ? `, due ${p.due}` : ", no date"}`), ...(sealed ? ["", m.dryRunSealed(sealed, cats)] : []), "", m.dryRunNothing].join("\n"), { dry_run: true, would_share: out.shared, would_seal: sealed, seal_categories: cats }), count: out.shared.length };
+      });
+    }
     const key = request_id ?? (await digest(`${meeting_date ?? ""}\n${title ?? ""}\n${notes}`));
     return run("propose_items", async (b) => {
       // A repeat skips the paid reading: the server returns what the first call stored.
@@ -159,6 +178,15 @@ export function buildServer(backend: Backend, o: ServerOptions): McpServer {
       return { result: text([saved.repeated ? `${head} ${m.repeated}` : head, ...saved.proposals.map((p) => `- ${p.title}${p.owner ? ` (${p.owner})` : ""}${p.due ? `, due ${p.due}` : ""}`), "", SEALED_NOTE].join("\n"), { proposals: saved.proposals, review_url: `${o.deskUrl}/intake` }), count: n };
     }, key);
   });
+
+  // Workflows are instructions only (prompts/mcp-workflows.md): no data, no begin. The token was already checked before this server was built.
+  for (const w of o.workflows?.list ?? []) {
+    const shape = Object.fromEntries(w.args.map((a) => [a.name, a.required ? z.string().trim().min(1).max(200).describe(a.description) : z.string().max(200).optional().describe(a.description)]));
+    server.registerPrompt(w.name, { title: w.title, description: w.description, argsSchema: shape }, (args: Record<string, string | undefined>) => ({
+      description: w.description,
+      messages: [{ role: "user", content: { type: "text", text: fill(w, o.workflows?.rules ?? "", Object.fromEntries(Object.entries(args).map(([k, v]) => [k, v === undefined ? v : cleanArg(v)]))) } }],
+    }));
+  }
 
   server.registerResource("monday-brief", "hrid://brief/monday", {
     title: "Monday brief",

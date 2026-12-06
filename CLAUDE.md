@@ -1,6 +1,7 @@
 # HR Initiative Desk
 
 Micro build for a 48-hour hackathon (Task Management App track). Next.js on Vercel, Convex (data and live sync), Clerk (sign-in with a guest path), LiveKit, Claude or OpenAI. The plan started on Supabase; see `docs/DECISIONS.md`. Plan: `docs/PLAN.md`. Product brief: `prompts/product.md`. Contracts in `docs/contracts/` are binding once Mo approves them.
+Starting fresh (new account or session)? Read `docs/handoffs/HRID_NewAccount_Handoff_261205_EVE.md` first: rules, red lines, design bar, Sprig, voice, env and checks.
 Mode: Fast. Build type: Micro. Tags: project: hrid.
 
 ## Laws (gates enforce these)
