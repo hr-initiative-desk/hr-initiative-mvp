@@ -64,8 +64,8 @@ async function run(browser, width) {
   await page.locator("section[aria-labelledby=project-basics-title]").waitFor({ timeout: 20_000 });
   check(`${tag}: undo renames it back`, ((await page.locator("h1").first().textContent()) ?? "").includes("Open enrollment 2027"));
 
-  // Card drawer: the laptops card has no owner, so the desk suggests one by area; Use sets it; Undo clears it.
-  await page.getByRole("button", { name: /Order laptops/ }).first().click();
+  // Card drawer: the equipment checklist card has no owner, so the desk suggests one by area; Use sets it; Undo clears it.
+  await page.getByRole("button", { name: /equipment checklist/ }).first().click();
   const drawer = page.locator("dialog[open]");
   await drawer.waitFor();
   const sug = drawer.getByTestId("drawer-suggest");
@@ -75,7 +75,7 @@ async function run(browser, width) {
   await page.waitForTimeout(800);
   check(`${tag}: owner set from suggestion`, (await drawer.getByTestId("drawer-owner").inputValue()) === "Jordan Kim");
   // The drawer is a modal, so its Undo toast is pressed after closing it (as for every drawer change).
-  const reopen = async () => { await page.getByRole("button", { name: /Order laptops/ }).first().click(); await drawer.waitFor(); };
+  const reopen = async () => { await page.getByRole("button", { name: /equipment checklist/ }).first().click(); await drawer.waitFor(); };
   await page.keyboard.press("Escape");
   await undoToast(page).click();
   await page.waitForTimeout(800);
