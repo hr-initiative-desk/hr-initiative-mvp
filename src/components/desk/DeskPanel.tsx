@@ -11,7 +11,7 @@ import { useListen, useVoice } from "@/components/desk/useVoice";
 import { answerSpeech, summarySpeech } from "@/lib/voice/script";
 import { useDesk } from "@/components/desk/DeskProvider";
 import AgentPlan, { type Run } from "@/components/desk/AgentPlan";
-import { Button, Chip, CountUp, Panel, fieldClass } from "@/ui/kit";
+import { Button, Chip, CountUp, Panel, RunProgress, fieldClass } from "@/ui/kit";
 import { answer, people, type Answer } from "@/lib/ask/answer";
 import { docOf, routeOf, type DeskDoc } from "@/lib/desk/route";
 import { openDocument } from "@/components/desk/Documents";
@@ -49,12 +49,6 @@ function TalkBars() {
   );
 }
 
-/** Seconds since the agent started, so a long plan visibly moves. */
-function Elapsed({ since }: { since: number }) {
-  const [s, setS] = useState(0);
-  useEffect(() => { const id = setInterval(() => setS(Math.floor((Date.now() - since) / 1000)), 500); return () => clearInterval(id); }, [since]);
-  return <span className="tabular-nums text-muted">{copy.deskBox.elapsed(s)}</span>;
-}
 
 export default function DeskPanel({ now }: { now: Date }) {
   const desk = useDesk();
@@ -265,12 +259,11 @@ export default function DeskPanel({ now }: { now: Date }) {
             </div>
 
             {turn.kind === "busy" ? (
-              <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-ink-body" data-testid="agent-working">
-                <Loader2 size={16} aria-hidden className="animate-spin text-laurel motion-reduce:animate-none" />
-                <span className="font-semibold text-ink">{d.thinking}</span>
-                <span>{d.reading(board.length)}</span>
-                <Elapsed since={turn.started} />
-                <Button size="sm" variant="ghost" icon={Square} className="ml-auto" onClick={stopAll} title={d.stopHint}>{d.stop}</Button>
+              <div className="mt-3" data-testid="agent-working">
+                <RunProgress
+                  run={{ label: d.thinking, steps: [], step: 0, within: null, state: "running", startedAt: turn.started, stepStartedAt: turn.started, endedAt: null, expectMs: desk.outage || desk.reader === "local" ? 1500 : 14_000, note: d.reading(board.length), cancelling: false }}
+                  onCancel={stopAll}
+                />
               </div>
             ) : null}
 

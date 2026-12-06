@@ -30,7 +30,7 @@ import MeetingSources from "@/components/desk/MeetingSources";
 import { ProjectPicker, projectLabel } from "@/components/desk/Projects";
 import { NO_PROJECT, proposalProject } from "@/lib/projects/summary";
 import { MAX_PROJECT } from "@/lib/data/types";
-import { Button, Field, PageHeader, Panel, Stat, fieldClass } from "@/ui/kit";
+import { Button, Field, PageHeader, Panel, RunProgress, Stat, fieldClass } from "@/ui/kit";
 import type { Reader } from "@/lib/ai/select";
 import { copy } from "@/ui/copy";
 import { mine as mineCopy } from "@/ui/copy/mine";
@@ -227,6 +227,11 @@ export default function IntakePage() {
                 </select>
               </label>
             </div>
+            {desk.readRun ? (
+              <RunProgress className="mt-3" testId="read-run" run={desk.readRun}
+                onCancel={desk.readRun.step === 0 ? desk.cancelRead : undefined}
+                onRetry={desk.readRun.state === "failed" && draft.notes.trim() ? () => { void desk.readNotes(); } : undefined} />
+            ) : null}
             {!desk.live && desk.reader === "claude" ? <p className="mt-2 text-xs text-muted">{copy.desk.guestReaderNote}</p> : null}
             <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-muted">
               <input type="checkbox" checked={desk.outage} onChange={(e) => desk.setOutage(e.target.checked)} className="size-5 accent-[var(--laurel)]" />

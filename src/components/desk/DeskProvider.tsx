@@ -31,6 +31,11 @@ import { handNotes, handProposal, type HandInput } from "@/lib/extraction/hand";
 import { NO_PROJECT, summarize, type ProjectSummary } from "@/lib/projects/summary";
 import type { BriefFilter } from "@/lib/brief/filter";
 import { readWho, saveWho, tabStore } from "@/lib/viewer/stored";
+import { useRun, type RunView } from "@/ui/kit/RunProgress";
+import { runs } from "@/ui/copy/progress";
+import { names as namesCopy } from "@/ui/copy/names";
+import { cleanDisplayName, normName } from "@/lib/people/mine";
+import { errorCode } from "@/lib/data/convex";
 
 const DATA_KEY = "hrid-data-v1";
 const META_KEY = "hrid-desk-v1";
@@ -43,6 +48,7 @@ export type Back = { id: string; run: () => Promise<unknown> | void; lock?: stri
 export type Notice = { tone: "ok" | "warn"; text: string; undo?: ItemEvent; back?: Back } | null;
 export type Edits = { title?: string; ownerName?: string | null; dueDate?: string | null; hrFunction?: string };
 export type Member = { userId: string; name: string };
+export type MyNameResult = { name: string; previous: string | null; previousChosen: boolean; linked: string | null };
 export type Ingest = { key: string; title: string; notes: string; date: string | null; signal?: AbortSignal };
 export type IngestResult = { ok: true; found: number; sealed: number } | { ok: false; why: string };
 /** Guests read through a shorter notes cap on /api/extract (GUEST_NOTES_MAX). */
@@ -57,6 +63,10 @@ export type LiveSource = {
   workspaceId: string;
   listMembers(): Promise<Member[]>;
   myInvites(): Promise<{ itemId: string; from: string }[]>;
+  /** R24: sets the signed-in person's own display name. Returns what Undo needs to put it back exactly. */
+  setMyName?(name: string): Promise<MyNameResult>;
+  /** R24 Undo: puts back the old name (and whether it was chosen) and lets go of any link the change added. */
+  undoMyName?(r: MyNameResult & { previous: string }): Promise<{ name: string }>;
   /** Settings and admin (convex/demo.ts, convex/admin.ts). The server checks the owner role on every call. */
   admin?: DeskAdmin;
   /** Connect Claude or ChatGPT (convex/mcp.ts). The server checks the caller on every call. */
@@ -193,6 +203,12 @@ export type DeskState = {
 
   /** over: values to read with instead of the draft's (the Line up run sets the title and project and reads in one go). */
   readNotes(over?: Partial<Draft>): Promise<boolean>;
+  /** The Intake read's progress card (steps: read, save meeting, add proposals). Null when nothing ran recently. */
+  readRun: RunView | null;
+  /** Stops a read while the reader still has it (nothing saved yet). Later steps cannot be stopped half way. */
+  cancelRead(): void;
+  /** The demo load's progress card. */
+  demoRun: RunView | null;
   /** Proposals that arrived since this viewer's first snapshot (any source), with the time each batch arrived.
    *  Intake highlights them as New until the person leaves Intake or acts on them (src/lib/handoff/fresh.ts). */
   fresh: ReadonlyMap<string, number>;
@@ -229,6 +245,11 @@ export type DeskState = {
   profiles: Profile[];
   /** Saves one profile (replacing the one with the same name). Owners only; the server checks. */
   saveProfile(p: Profile): Promise<boolean>;
+  /** R24: the signed-in person changes their own display name, with an Undo. Resolves "taken" when it means a teammate. */
+  setMyName(name: string): Promise<"ok" | "taken" | "bad" | "failed">;
+  /** R25: an owner sets (or clears) one person's title, with an Undo that puts back the old one. The link and areas stay.
+   *  Pass userId for a signed-in teammate who has no profile yet: one is made under their display name, linked to them. */
+  setTitle(person: { name: string; userId?: string | null }, title: string | null): Promise<boolean>;
   /** The viewer's own sign-in picture, when signed in. */
   meImage: string | null;
   /** R23: the names (normalized) that mean the viewer on cards: profiles linked to their account, or their exact display name.
@@ -301,6 +322,9 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   const readKey = useRef<{ sig: string; key: string } | null>(null);
   const [notice, setNotice] = useState<Notice>(startNotice);
   const [demoBusy, setDemoBusy] = useState(false);
+  const readRun = useRun();
+  const demoRun = useRun(4000);
+  const readAbort = useRef<AbortController | null>(null);
   const autoDemo = useRef(false);
 
   const [meetings, setMeetings] = useState<Meeting[]>([]);
@@ -484,6 +508,12 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     const proj = use.project.trim() || pickedName;
     const t0 = Date.now();
     let logged = false;
+    const ctl = new AbortController();
+    readAbort.current = ctl;
+    // A model read usually takes a few seconds per page of notes; the built-in reader is near instant.
+    const expect = reader === "local" || outage ? 1500 : Math.min(30_000, 6000 + notes.length * 2);
+    readRun.start(runs.read.label, runs.read.steps, expect);
+    readRun.step(0, { note: reader === "local" || outage ? runs.read.noteLocal : runs.read.note });
     try {
       const sig = JSON.stringify([notes, title, date, proj]);
       if (!readKey.current || readKey.current.sig !== sig) readKey.current = { sig, key: newKey() };
@@ -492,15 +522,22 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ notes, reader, simulate: outage ? "outage" : undefined, meetingDate: date || null, knownPeople: deskPeople() }),
+        signal: ctl.signal,
       });
       const out = (await res.json()) as ExtractResult & { reader?: Reader; requested?: Reader; fellBack?: boolean; guestLimited?: boolean };
       if (!out.ok) {
         logAi({ kind: "read", ok: false, ms: Date.now() - t0, by: null, fellBack: false }); logged = true;
         if (out.code === "no_answer") setHandOpen(true);
-        setNotice({ tone: "warn", text: outage ? copy.desk.outageNotice : out.message });
+        const why = outage ? copy.desk.outageNotice : out.message;
+        readRun.fail(why);
+        setNotice({ tone: "warn", text: why });
         return false;
       }
+      // Past this point the read is being saved: it can no longer be stopped half way.
+      readAbort.current = null;
+      readRun.step(1, { expectMs: 1200, note: null });
       const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: title || out.meeting.title || copy.regions.paste.title, notes, meetingDate: date || null, clientKey, project: proj || null });
+      readRun.step(2, { expectMs: 1500 });
       const saved = await repo.saveProposals(actor.id, meeting.id, out.proposals);
       logAi({ kind: "read", ok: true, ms: Date.now() - t0, ...readMeta(out, saved) }); logged = true;
       // No vendor names here: a neutral AI-drafted marker. Settings, AI and privacy says which vendor read it.
@@ -510,12 +547,15 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
         ? { tone: "warn", text: `${copy.desk.found(out.proposals.length)} ${copy.desk.fellBack}` }
         : { tone: "ok", text: `${copy.desk.found(out.proposals.length)} ${by}` });
       await refresh();
+      readRun.done(null);
       return true;
     } catch {
+      if (ctl.signal.aborted) { readRun.cancel(runs.read.cancelled); return false; }
       if (!logged) logAi({ kind: "read", ok: false, ms: Date.now() - t0, by: null, fellBack: false });
+      readRun.fail(copy.desk.networkError);
       setNotice({ tone: "warn", text: copy.desk.networkError });
       return false;
-    } finally { setBusy(false); inFlight.current.delete("read"); }
+    } finally { setBusy(false); inFlight.current.delete("read"); readAbort.current = null; }
   };
 
   const ingest = async (m: Ingest): Promise<IngestResult> => {
@@ -576,18 +616,24 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   );
 
   // The demo is loaded as the guest "you" (Sam) or the signed-in user, so the sealed card belongs to the loader.
+  const demoApi = demoRun.api;
   const loadDemoNow = useCallback(async () => {
     if (!repo || !meta) return;
     const by = live ? live.me.id : DEMO_USERS.you.id;
     setDemoBusy(true);
+    demoApi.start(runs.demo.label, runs.demo.steps, live ? 2500 : 400);
     try {
-      const r = await loadDemo(repo, by, meta.workspaceId);
+      const r = await loadDemo(repo, by, meta.workspaceId, (s) => {
+        if (s.stage === "meetings") demoApi.step(0, { within: s.of ? s.meetings / s.of : null, note: runs.demo.meeting(Math.min(s.meetings + 1, s.of), s.of) });
+        else demoApi.step(1, { note: null, expectMs: live ? 1500 : 300 });
+      });
       if (!live) setWhoState("you");
       setNotice({ tone: "ok", text: copy.demo.loaded(r.approved, r.waiting) });
-    } catch { setNotice({ tone: "warn", text: copy.demo.failed }); }
+      demoApi.done(null);
+    } catch { setNotice({ tone: "warn", text: copy.demo.failed }); demoApi.fail(copy.demo.failed); }
     // The demo's seeded cards are not "new arrivals": the next snapshot is a fresh baseline.
     finally { setDemoBusy(false); seen.current = null; await refresh().catch(() => { /* next poll retries */ }); }
-  }, [repo, meta, live, refresh, setWhoState]);
+  }, [repo, meta, live, refresh, setWhoState, demoApi]);
 
   // Guests can open /?demo=1 to land on a filled desk (showcase links and recordings).
   useEffect(() => {
@@ -613,6 +659,8 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     readers, reader, setReader, outage, setOutage, handOpen, setHandOpen,
     busy, pending, notice, say: setNotice,
     readNotes, ingest, addHand, aiScope, logAi, loaded, fresh, seeFresh, handoff, clearHandoff,
+    readRun: readRun.run, demoRun: demoRun.run,
+    cancelRead: () => { if (readAbort.current) { readRun.cancelling(); readAbort.current.abort(); } },
     approve: (p, edits) => act(() => repo!.acceptProposal(actor.id, p.id, edits), copy.desk.approvedToast, `p:${p.id}`),
     approveShared: (p, edits) => act(async () => {
       // Checked again here with the final text: if the edits name someone, the card stays sealed.
@@ -661,6 +709,50 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     areas, role, profiles, meImage: live?.me.image ?? null,
     myNames: mineNames,
     claimName: (name, claim) => act(async () => { if (meta) setProfilesState(await repo!.claimProfile(actor.id, meta.workspaceId, name, claim)); }, claim ? mineCopy.claimed(name) : mineCopy.released(name), "claim"),
+    setMyName: async (raw) => {
+      const clean = cleanDisplayName(raw);
+      if (!clean) return "bad";
+      const set = live?.setMyName;
+      if (!set || inFlight.current.has("my-name")) return "failed";
+      inFlight.current.add("my-name"); setPending(new Set(inFlight.current));
+      try {
+        const r = await set(clean);
+        const prev = r.previous;
+        const undo = live?.undoMyName;
+        setNotice({ tone: "ok", text: namesCopy.saved(r.name), back: undo && prev && prev !== r.name ? { id: `name:${Date.now()}`, lock: "my-name", run: async () => {
+          try { const out = await undo({ ...r, previous: prev }); setNotice({ tone: "ok", text: namesCopy.undone(out.name) }); }
+          catch (e) { setNotice({ tone: "warn", text: errorCode(e) === "Conflict" || e instanceof Conflict ? copy.desk.conflict : namesCopy.failed }); }
+          await refresh().catch(() => undefined);
+        } } : undefined });
+        return "ok";
+      } catch (e) {
+        return e instanceof Conflict || errorCode(e) === "Conflict" ? "taken" : "failed";
+      } finally {
+        inFlight.current.delete("my-name"); setPending(new Set(inFlight.current));
+        await refresh().catch(() => undefined);
+      }
+    },
+    setTitle: async (person, title) => {
+      if (!meta || !repo) return false;
+      const t = title?.trim() || null;
+      const byLink = person.userId ? profiles.find((p) => p.userId === person.userId) : undefined;
+      const had = byLink ?? profiles.find((p) => normName(p.name) === normName(person.name));
+      const name = had?.name ?? person.name;
+      const before = had?.title ?? null;
+      if (before === t) return true;
+      // No userId field: the server keeps whatever link is stored. A new profile for a signed-in teammate is linked to them.
+      const next = (title: string | null): Profile => had
+        ? { name, title, areas: had.areas, startDate: had.startDate }
+        : { name, title, areas: [], startDate: null, ...(person.userId ? { userId: person.userId } : {}) };
+      const ok = await act(async () => { setProfilesState(await repo.upsertProfile(actor.id, meta.workspaceId, next(t))); }, undefined, "profiles");
+      if (ok) setNotice({ tone: "ok", text: namesCopy.titleSaved(name, t), back: { id: `title:${name}:${Date.now()}`, lock: "profiles", run: () => act(async () => {
+        const now = (await repo.listProfiles(actor.id, meta.workspaceId)).find((p) => normName(p.name) === normName(name));
+        // Undo only over our own change: if someone retitled them since, leave it.
+        if ((now?.title ?? null) !== t) throw new Conflict();
+        setProfilesState(await repo.upsertProfile(actor.id, meta.workspaceId, { name, title: before, areas: now?.areas ?? [], startDate: now?.startDate ?? null }));
+      }, namesCopy.titleUndone(name), "profiles") } });
+      return ok;
+    },
     saveProfile: (pr) => act(async () => { if (meta) setProfilesState(await repo!.upsertProfile(actor.id, meta.workspaceId, pr)); }, profilesCopy.saved, "profiles"),
     setAreas: (list) => act(async () => { if (meta) setAreasState(await repo!.setAreas(actor.id, meta.workspaceId, list)); }, copy.areas.saved, "areas"),
     removeArea: async (area) => {
