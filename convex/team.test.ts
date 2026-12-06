@@ -6,7 +6,7 @@ import { makeFunctionReference } from "convex/server";
 import { ConvexError } from "convex/values";
 import schema from "./schema";
 import { INVITES_PER_HOUR } from "@/lib/team/invite";
-import { portalHost } from "./team";
+import { MAX_LINK_TICKETS, portalHost } from "./team";
 
 // The sign-up host attach accepts comes from the issuer Convex trusts (see portalHost).
 process.env.CLERK_JWT_ISSUER_DOMAIN = "https://brazen-cat-1.clerk.accounts.dev";
@@ -267,5 +267,103 @@ describe("T6 attach", () => {
     await m(t, ANA, "team:revokeInvite", { id: a.id });
     const list = (await q(t, ANA, "team:listInvites")) as Array<{ link: string | null }>;
     expect(list[0].link).toBeNull(); // closed invites never show their link
+  });
+});
+
+describe("T7 Clerk's real invitation link (Dec 6 sign-up bug)", () => {
+  const real = "https://brazen-cat-1.clerk.accounts.dev/v1/tickets/accept?ticket=eyJ.abc";
+  it("attach keeps the provider's accept-ticket link, so Copy link and WhatsApp carry a sign-up ticket", async () => {
+    const t = newT(); await desk(t);
+    const a = await start(t, ANA);
+    expect(await codeOf(m(t, ANA, "team:attachInvite", { id: a.id, clerkId: "inv_2abc", link: real, emailed: true }))).toBeNull();
+    const list = (await q(t, ANA, "team:listInvites")) as Array<{ link: string | null }>;
+    expect(list[0].link).toBe(real);
+  });
+  it("refuses look-alikes of that link", async () => {
+    const t = newT(); await desk(t);
+    const a = await start(t, ANA);
+    for (const link of [
+      "https://evil.clerk.accounts.dev/v1/tickets/accept?ticket=x", // another Clerk instance
+      "https://brazen-cat-1.clerk.accounts.dev.evil.com/v1/tickets/accept?ticket=x",
+      "https://brazen-cat-1.clerk.accounts.dev/v1/client/sign_ins?ticket=x", // wrong path
+      "https://brazen-cat-1.clerk.accounts.dev/v1/tickets/accept", // no ticket
+      "https://brazen-cat-1.clerk.accounts.dev:8443/v1/tickets/accept?ticket=x", // odd port
+      "http://brazen-cat-1.clerk.accounts.dev/v1/tickets/accept?ticket=x",
+      "https://user:pw@brazen-cat-1.clerk.accounts.dev/v1/tickets/accept?ticket=x",
+    ]) expect(await codeOf(m(t, ANA, "team:attachInvite", { id: a.id, clerkId: null, link, emailed: false })), link).toBe("Invalid");
+  });
+});
+
+describe("T8 inviteForLink (the landing page, before sign-in)", () => {
+  it("answers email and name for an open invite, to anyone holding the token, and nothing else", async () => {
+    const t = newT(); await desk(t);
+    const a = await start(t, ANA);
+    const r = await q(t, null, "team:inviteForLink", { token: a.token });
+    expect(r).toEqual({ open: true, email: "nia@example.com", name: "Nia Brooks", emailOnly: false });
+    const text = JSON.stringify(r);
+    for (const leak of ["Benefits", a.id, "inv_"]) expect(text).not.toContain(leak);
+    const o = await start(t, ANA, { email: "own@example.com", role: "owner" });
+    expect(await q(t, null, "team:inviteForLink", { token: o.token })).toMatchObject({ open: true, emailOnly: true });
+  });
+  it("one closed answer for unknown, malformed, revoked, expired, replaced and used tokens", async () => {
+    const t = newT(); await desk(t);
+    const closed = { open: false };
+    expect(await q(t, null, "team:inviteForLink", { token: `inv_${"Z".repeat(43)}` })).toEqual(closed);
+    expect(await q(t, null, "team:inviteForLink", { token: "nope" })).toEqual(closed);
+    expect(await q(t, null, "team:inviteForLink", { token: "x".repeat(5000) })).toEqual(closed);
+    const rv = await start(t, ANA, { email: "rv@example.com" });
+    await m(t, ANA, "team:revokeInvite", { id: rv.id });
+    expect(await q(t, null, "team:inviteForLink", { token: rv.token })).toEqual(closed);
+    const ex = await start(t, ANA, { email: "ex@example.com" });
+    await t.run(async (ctx) => { const row = (await ctx.db.query("deskInvites").collect()).find((r) => r.email === "ex@example.com")!; await ctx.db.patch(row._id, { expiresAt: "2000-01-01T00:00:00.000Z" }); });
+    expect(await q(t, null, "team:inviteForLink", { token: ex.token })).toEqual(closed);
+    const rs = await start(t, ANA, { email: "rs@example.com" });
+    const again = (await m(t, ANA, "team:restartInvite", { id: rs.id })) as { token: string };
+    expect(await q(t, null, "team:inviteForLink", { token: rs.token })).toEqual(closed); // the old link dies on resend
+    expect(await q(t, null, "team:inviteForLink", { token: again.token })).toEqual({ open: true, email: "rs@example.com", name: "Nia Brooks", emailOnly: false });
+    const used = await start(t, ANA);
+    await m(t, NEW, "team:acceptInvite", { token: used.token });
+    expect(await q(t, null, "team:inviteForLink", { token: used.token })).toEqual(closed);
+  });
+  it("an invite from an owner who was demoted is closed", async () => {
+    const t = newT(); await desk(t);
+    await m(t, ANA, "admin:setRole", { userId: "ben", role: "owner" });
+    const a = await start(t, BEN);
+    await m(t, ANA, "admin:setRole", { userId: "ben", role: "member" });
+    expect(await q(t, null, "team:inviteForLink", { token: a.token })).toEqual({ open: false });
+  });
+});
+
+describe("T9 noteLinkTicket: copied-link tickets are recorded and cancelled with the invite", () => {
+  const ids = (t: T, email = "nia@example.com") => t.run(async (ctx) => (await ctx.db.query("deskInvites").collect()).find((r) => r.email === email)!.linkTicketIds ?? []);
+  it("records for an open member invite with no sign-in; revoke returns every provider id and empties the list", async () => {
+    const t = newT(); await desk(t);
+    const a = await start(t, ANA);
+    await m(t, ANA, "team:attachInvite", { id: a.id, clerkId: "inv_email", link: `https://desk.example/join?invite=${a.token}`, emailed: true });
+    await m(t, null, "team:noteLinkTicket", { token: a.token, clerkId: "inv_link1" });
+    await m(t, null, "team:noteLinkTicket", { token: a.token, clerkId: "inv_link2" });
+    expect(await ids(t)).toEqual(["inv_link1", "inv_link2"]);
+    const r = (await m(t, ANA, "team:revokeInvite", { id: a.id })) as { clerkIds: string[] };
+    expect(r.clerkIds.sort()).toEqual(["inv_email", "inv_link1", "inv_link2"]);
+    expect(await ids(t)).toEqual([]);
+    expect(await codeOf(m(t, null, "team:noteLinkTicket", { token: a.token, clerkId: "inv_late" }))).toBe("NotFound");
+  });
+  it("resend returns them too, and the old token can no longer record", async () => {
+    const t = newT(); await desk(t);
+    const a = await start(t, ANA);
+    await m(t, null, "team:noteLinkTicket", { token: a.token, clerkId: "inv_link1" });
+    const r = (await m(t, ANA, "team:restartInvite", { id: a.id })) as { oldClerkIds: string[]; token: string };
+    expect(r.oldClerkIds).toEqual(["inv_link1"]);
+    expect(await codeOf(m(t, null, "team:noteLinkTicket", { token: a.token, clerkId: "inv_link2" }))).toBe("NotFound");
+    expect(await codeOf(m(t, null, "team:noteLinkTicket", { token: r.token, clerkId: "inv_link3" }))).toBeNull();
+  });
+  it("refuses owner invites, bad ids, and more than the cap", async () => {
+    const t = newT(); await desk(t);
+    const o = await start(t, ANA, { email: "own@example.com", role: "owner" });
+    expect(await codeOf(m(t, null, "team:noteLinkTicket", { token: o.token, clerkId: "inv_x" }))).toBe("NotFound");
+    const a = await start(t, ANA);
+    expect(await codeOf(m(t, null, "team:noteLinkTicket", { token: a.token, clerkId: "not an id" }))).toBe("Invalid");
+    for (let i = 0; i < MAX_LINK_TICKETS; i++) await m(t, null, "team:noteLinkTicket", { token: a.token, clerkId: `inv_n${i}` });
+    expect(await codeOf(m(t, null, "team:noteLinkTicket", { token: a.token, clerkId: "inv_over" }))).toBe("RateLimited");
   });
 });

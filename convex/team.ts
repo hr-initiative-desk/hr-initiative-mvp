@@ -16,12 +16,19 @@
 //    invite says owner. The invite's title becomes the person's profile title when the desk has no profile for that name yet.
 // T4 joinDemo also accepts a usable invite whose email matches the sign-in email when the sign-in says it is verified (true, not
 //    missing), so a lost link still lands the right role.
-// T7 attachInvite only takes the provider's sign-up link (accounts host, with a ticket) or the desk landing link with this invite's
-//    own token, and a provider invitation id shaped inv_...
+// T7 attachInvite only takes the provider's sign-up link (its accept-ticket link on the issuer host Convex trusts, or the accounts
+//    host with a ticket) or the desk landing link with this invite's own token, and a provider invitation id shaped inv_...
+// T8 inviteForLink(token) needs no sign-in: the token is the authority. An open, usable invite answers its email and name (so the
+//    landing page can fill in the right address) and emailOnly (owner invites: no ticket from a copied link, only from the
+//    email, so a forwarded link can never make someone an owner); anything else answers { open: false }, one answer for all.
+//    Never the title, link, desk or ids.
+// T9 noteLinkTicket(token, clerkId) records a provider invitation the landing page made for that open invite (at most
+//    MAX_LINK_TICKETS; past that, or for a closed or owner invite, RateLimited / NotFound). restartInvite and revokeInvite
+//    return every recorded provider id so the route cancels them all; the list is emptied when they do.
 // T5 Every write appends an auditLog row (actor, action, invite id, time). No email, name or title is logged.
 // T6 listInvites returns the newest 100 invites of the current demo desk for owners: email, name, role, title, status, dates and,
 //    while pending, the sign-up link. Never the token or its hash.
-import { mutation, query, type MutationCtx } from "./_generated/server";
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { fail, loadMaybe } from "./lib/access";
@@ -36,6 +43,10 @@ const role = v.union(v.literal("owner"), v.literal("member"));
 const HOUR = 3_600_000;
 const iso = (ms: number) => new Date(ms).toISOString();
 const expired = (i: Doc<"deskInvites">, now: number) => Date.parse(i.expiresAt) <= now;
+/** Sign-up tickets the landing page may make for one invite over its whole life (each copied-link open makes one). */
+export const MAX_LINK_TICKETS = 10;
+const CLERK_INV = /^inv_[A-Za-z0-9]{1,60}$/;
+const providerIds = (inv: Doc<"deskInvites">) => [...new Set([inv.clerkId, ...(inv.linkTicketIds ?? [])].filter((x): x is string => typeof x === "string"))];
 
 async function log(ctx: MutationCtx, workspaceId: Id<"workspaces">, actor: string, action: string, ref: string) {
   await ctx.db.insert("auditLog", { workspaceId, actor, action, ref, at: Date.now() });
@@ -90,12 +101,20 @@ export function portalHost(issuer = process.env.CLERK_JWT_ISSUER_DOMAIN ?? ""): 
   return null;
 }
 
-/** A link owners may copy: the sign-in provider's own sign-up page with a ticket, or the desk's landing link carrying THIS
- *  invite's token (checked by hash). Anything else, such as a look-alike login page, is refused. */
+/** The sign-in provider's own API host, the issuer Convex already trusts ("x.clerk.accounts.dev", "clerk.example.com"). */
+export function issuerHost(issuer = process.env.CLERK_JWT_ISSUER_DOMAIN ?? ""): string | null {
+  try { const h = new URL(issuer.includes("://") ? issuer : `https://${issuer}`).hostname; return h || null; } catch { return null; }
+}
+
+/** A link owners may copy: the sign-in provider's own sign-up link with a ticket, or the desk's landing link carrying THIS
+ *  invite's token (checked by hash). Anything else, such as a look-alike login page, is refused.
+ *  Dec 6 fix: Clerk's invitation link is https://<issuer host>/v1/tickets/accept?ticket=...; only the accounts-host shape was
+ *  accepted before, so every real link was refused and the copied link fell back to the desk link, which has no ticket. */
 async function linkFits(link: string, inv: Doc<"deskInvites">) {
   let u: URL;
   try { u = new URL(link); } catch { return false; }
-  if (u.protocol !== "https:" || u.username || u.password) return false;
+  if (u.protocol !== "https:" || u.username || u.password || u.port) return false;
+  if (u.hostname === issuerHost() && u.pathname === "/v1/tickets/accept" && u.searchParams.has("ticket")) return true;
   if (u.hostname === portalHost() && u.searchParams.has("__clerk_ticket")) return true;
   const t = u.searchParams.get("invite");
   return (u.pathname === "/" || u.pathname === "/join") && t !== null && TOKEN.test(t) && (await hashInviteToken(t)) === inv.tokenHash;
@@ -107,7 +126,7 @@ export const attachInvite = mutation({
   handler: async (ctx, { id, clerkId, link, emailed }) => {
     const { me, ws, inv } = await ownedInvite(ctx, id);
     if (inv.status !== "pending") return fail("Conflict");
-    if (link.length > 2000 || !(await linkFits(link, inv)) || (clerkId !== null && !/^inv_[A-Za-z0-9]{1,60}$/.test(clerkId))) return fail("Invalid");
+    if (link.length > 2000 || !(await linkFits(link, inv)) || (clerkId !== null && !CLERK_INV.test(clerkId))) return fail("Invalid");
     await ctx.db.patch(inv._id, { clerkId, link, emailed });
     await log(ctx, ws._id, me, "invite.attach", inv._id);
     return null;
@@ -135,9 +154,9 @@ export const restartInvite = mutation({
     if (!(await underHourly(ctx, me))) return fail("RateLimited");
     const token = newInviteToken();
     const now = Date.now();
-    await ctx.db.patch(inv._id, { tokenHash: await hashInviteToken(token), status: "pending", expiresAt: iso(now + INVITE_DAYS * 24 * HOUR), link: null, emailed: false, clerkId: null });
+    await ctx.db.patch(inv._id, { tokenHash: await hashInviteToken(token), status: "pending", expiresAt: iso(now + INVITE_DAYS * 24 * HOUR), link: null, emailed: false, clerkId: null, linkTicketIds: [] });
     await log(ctx, ws._id, me, "invite.resend", inv._id);
-    return { id: inv._id as string, token, email: inv.email, oldClerkId: inv.clerkId };
+    return { id: inv._id as string, token, email: inv.email, oldClerkId: inv.clerkId, oldClerkIds: providerIds(inv) };
   },
 });
 
@@ -146,10 +165,10 @@ export const revokeInvite = mutation({
   handler: async (ctx, { id }) => {
     const { me, ws, inv } = await ownedInvite(ctx, id);
     if (inv.status === "accepted") return fail("Conflict");
-    if (inv.status === "revoked") return { clerkId: null };
-    await ctx.db.patch(inv._id, { status: "revoked", link: null });
+    if (inv.status === "revoked") return { clerkId: null, clerkIds: [] };
+    await ctx.db.patch(inv._id, { status: "revoked", link: null, linkTicketIds: [] });
     await log(ctx, ws._id, me, "invite.revoke", inv._id);
-    return { clerkId: inv.clerkId };
+    return { clerkId: inv.clerkId, clerkIds: providerIds(inv) };
   },
 });
 
@@ -173,7 +192,7 @@ export const listInvites = query({
 
 /** Open, unexpired, on the current desk (an invite from an archived desk dies with it), and its sender is still an owner there,
  *  so a demoted owner cannot keep an invite to themself as a way back in. */
-async function usable(ctx: MutationCtx, inv: Doc<"deskInvites">, ws: Doc<"workspaces">) {
+async function usable(ctx: QueryCtx | MutationCtx, inv: Doc<"deskInvites">, ws: Doc<"workspaces">) {
   if (inv.status !== "pending" || expired(inv, Date.now()) || inv.workspaceId !== ws._id) return false;
   const sender = await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", ws._id).eq("userId", inv.createdBy)).first();
   return sender?.role === "owner";
@@ -217,6 +236,36 @@ export const acceptInvite = mutation({
     await applyInvite(ctx, inv, ident.subject, ws);
     if (!ident.name) await nameFromInvite(ctx, ident.subject, inv.name);
     return { id: ws._id as string, name: ws.name, ownerId: ws.ownerId, role: inv.role };
+  },
+});
+
+/** T8: what the invite landing page may know before anyone signs in. The token is 256 random bits and only its hash is stored. */
+export const inviteForLink = query({
+  args: { token: v.string() },
+  handler: async (ctx, { token }): Promise<{ open: false } | { open: true; email: string; name: string; emailOnly: boolean }> => {
+    if (token.length > 100 || !TOKEN.test(token)) return { open: false };
+    const hash = await hashInviteToken(token);
+    const inv = await ctx.db.query("deskInvites").withIndex("by_hash", (q) => q.eq("tokenHash", hash)).first();
+    const ws = await currentDemo(ctx);
+    if (!inv || !ws || !(await usable(ctx, inv, ws))) return { open: false };
+    return { open: true, email: inv.email, name: inv.name, emailOnly: inv.role === "owner" };
+  },
+});
+
+/** T9: the landing page made a provider invitation for this open member invite; keep its id so revoke and resend cancel it. */
+export const noteLinkTicket = mutation({
+  args: { token: v.string(), clerkId: v.string() },
+  handler: async (ctx, { token, clerkId }) => {
+    if (token.length > 100 || !TOKEN.test(token) || !CLERK_INV.test(clerkId)) return fail("Invalid");
+    const hash = await hashInviteToken(token);
+    const inv = await ctx.db.query("deskInvites").withIndex("by_hash", (q) => q.eq("tokenHash", hash)).first();
+    const ws = await currentDemo(ctx);
+    if (!inv || !ws || inv.role !== "member" || !(await usable(ctx, inv, ws))) return fail("NotFound");
+    const list = inv.linkTicketIds ?? [];
+    if (list.length >= MAX_LINK_TICKETS) return fail("RateLimited");
+    await ctx.db.patch(inv._id, { linkTicketIds: [...list, clerkId] });
+    await log(ctx, ws._id, "invite-link", "invite.link_ticket", inv._id);
+    return null;
   },
 });
 

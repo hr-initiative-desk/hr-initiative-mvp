@@ -79,7 +79,33 @@ for (const [w, h, tag] of [[1280, 900, "1280"], [390, 844, "390"]]) {
   const u = new URL(p.url());
   ok(guestOnly || (u.pathname === "/join" && u.searchParams.get("__clerk_ticket") === "t_test"), `old emailed link forwards to /join (got ${u.pathname}${guestOnly ? ", guest build" : ""})`);
   ok(guestOnly || !u.searchParams.has("invite"), "invite token leaves the address bar");
+  // Dec 6 bug: a copied or WhatsApp link has no sign-up ticket. It must go to /join and ask for a fresh ticket, never sit on the
+  // guest desk or open plain sign-in ("Couldn't find your account"). A made-up token gets the closed answer and still offers sign-in.
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  await p.goto(`${base}/?invite=${tok}`, { waitUntil: "networkidle" });
+  await p.waitForTimeout(2500);
+  const v = new URL(p.url());
+  ok(guestOnly || v.pathname === "/join", `copied link without a ticket forwards to /join (got ${v.pathname})`);
+  if (!guestOnly) {
+    await p.locator("[data-join-note]").waitFor({ timeout: 15_000 }).catch(() => undefined);
+    const step = await p.locator("[data-join-step]").getAttribute("data-join-step").catch(() => null);
+    const note = (await p.locator("[data-join-note]").innerText().catch(() => "")) ?? "";
+    ok(step === "sign_in" && /expired|replaced|revoked/.test(note), `unknown token says the link is closed and offers sign-in (step ${step}, note "${note}")`);
+    await p.screenshot({ path: `${out}/join-closed-390.png`, fullPage: true });
+  }
+  ok(errors.length === 0, `no page errors on the join paths (${errors.join(" | ")})`);
   await ctx.close();
+}
+// The redeem API: same-origin only, and a made-up token never reaches the sign-in provider.
+{
+  const call = (headers, body) => fetch(`${base}/api/team/invites/redeem`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body });
+  const tok = "inv_" + "c".repeat(43);
+  const cross = await call({ origin: "https://evil.example" }, JSON.stringify({ token: tok }));
+  ok(cross.status === 403 || cross.status === 503, `cross-site redeem refused (${cross.status})`);
+  const same = await call({ origin: new URL(base).origin }, JSON.stringify({ token: tok }));
+  const j = await same.json().catch(() => ({}));
+  ok(same.status === 503 || (same.status === 200 && j.next === "closed"), `made-up token answers closed (${same.status} ${JSON.stringify(j)})`);
 }
 await b.close();
 console.log(`${pass} passed, ${fail} failed`);
