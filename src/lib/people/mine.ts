@@ -64,3 +64,19 @@ export function claimInto(
   if (!made) return fail("AccessDenied");
   return upsertProfile(list, made);
 }
+
+/** R24: a display name a person sets for themself. NFC, no control or format characters, no < > or long dashes, spaces folded;
+ *  1 to 80 characters with at least one letter. Null when unusable. */
+export function cleanDisplayName(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const s = raw.normalize("NFC").replace(/[\p{Cc}\p{Cf}\u2028\u2029<>\u2013\u2014]/gu, "").replace(/\s+/g, " ").trim();
+  return s.length >= 1 && s.length <= 80 && /\p{L}/u.test(s) ? s : null;
+}
+
+/** R24: true when `name` already means someone else: another member's display name, or a profile linked to another account.
+ *  A name on a card or an unlinked profile is free to take (the same first come rule as "This is me"; an owner fixes mistakes). */
+export function nameTaken(name: string, me: string, otherMemberNames: readonly string[], profiles: readonly Profile[]): boolean {
+  const k = normName(name);
+  if (otherMemberNames.some((n) => normName(n) === k)) return true;
+  return profiles.some((p) => normName(p.name) === k && !!p.userId && p.userId !== me);
+}

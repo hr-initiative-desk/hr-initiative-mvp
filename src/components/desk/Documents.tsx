@@ -8,7 +8,7 @@
 // where detail is { type: "offer_letter" | "policy_ack", itemId } or { type: "status_report" } or { docId }.
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { Check, Download, FileSignature, FilePlus2, FileText, Loader2, Lock, Printer, RotateCcw, Stamp, Trash2, X } from "lucide-react";
+import { Check, Download, FileSignature, FilePlus2, FileText, Lock, Printer, RotateCcw, Stamp, Trash2, X } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { blanks, grounded, refusal, sourcesOf, typed, type Fields } from "@/lib/documents/fill";
 import { buildReport } from "@/lib/documents/report";
@@ -16,7 +16,8 @@ import { fileName, plain, render, type RBlock, type Run } from "@/lib/documents/
 import { EMPTY, parseKept, scrubReport, storeKey, upsert, visible, type DocRecord, type Kept } from "@/lib/documents/store";
 import { CARD_TYPES, TEMPLATES, type CardDocType, type DocType } from "@/lib/documents/templates";
 import type { Item } from "@/lib/data/types";
-import { Button, Chip, Panel, fieldClass, selectClass } from "@/ui/kit";
+import { Button, Chip, Panel, RunProgress, fieldClass, selectClass, useRun } from "@/ui/kit";
+import { runs } from "@/ui/copy/progress";
 import { documents as c } from "@/ui/copy/documents";
 
 export const DOCUMENTS_EVENT = "hrid:documents";
@@ -252,6 +253,8 @@ export function DocumentStudio() {
   const ref = useRef<HTMLDialogElement>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
+  const drafting = useRun(1200);
+  const draftApi = drafting.api;
   const [note, setNote] = useState<string | null>(null);
   const [hot, setHot] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
@@ -279,12 +282,14 @@ export function DocumentStudio() {
     const t0 = Date.now();
     const today = iso(new Date());
     let fields: Fields | null = null; let by: DocRecord["by"] = "local"; let dropped = 0;
+    draftApi.step(1, { expectMs: canAi ? 9000 : 800 });
     try {
       const res = await fetch("/api/documents", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ type, local: desk.outage || undefined, card: { id: item.id, title: item.title, detail: item.detail, owner: item.ownerName, due: item.dueDate, quote: item.sourceQuote, project: item.project ?? null, sealed: false } }),
       });
       const j = await res.json().catch(() => null);
+      draftApi.step(2, { expectMs: 400 });
       if (res.ok && j?.ok && j.fields && typeof j.fields === "object") {
         fields = parseKept(JSON.stringify({ docs: [{ id: "x", type, fields: j.fields }] })).docs[0]?.fields ?? null;
         // The browser checks every value again against the card it holds, so a value the card does not say never lands on the page.
@@ -314,6 +319,7 @@ export function DocumentStudio() {
     const rec: DocRecord = { id: newId(), type, cardId: item.id, cardTitle: item.title, fields, status: "draft", createdAt: new Date().toISOString(), approvedAt: null, by, dropped, today };
     save(rec);
     setOpenId(rec.id);
+    draftApi.done();
   };
 
 
@@ -325,6 +331,7 @@ export function DocumentStudio() {
     if (no) { setOpenId(null); setNote(c.studio.refused[no]); return; }
     const my = ++token.current;
     inFlight.current = true; setBusy({ type, itemId }); setNote(null); setOpenId(null);
+    draftApi.start(runs.draftDoc.label(TEMPLATES[type].name.toLowerCase()), runs.draftDoc.steps, 500);
     try { await fill(type, item, my, keep); } finally { if (my === token.current) { inFlight.current = false; setBusy(null); } }
   };
 
@@ -411,8 +418,8 @@ export function DocumentStudio() {
         <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:grid-cols-[minmax(280px,360px)_minmax(0,1fr)] md:overflow-hidden">
           <aside data-noprint aria-label={c.studio.fields} className="min-h-0 border-b border-line bg-raised p-4 md:overflow-y-auto md:border-r md:border-b-0 sm:p-5">
             {busy && !doc ? (
-              <div className="grid gap-3" role="status" aria-live="polite">
-                <p className="flex items-center gap-2 font-semibold"><Loader2 size={18} aria-hidden className="animate-spin text-laurel" />{c.studio.writing}</p>
+              <div className="grid gap-3">
+                {drafting.run ? <RunProgress testId="doc-run" run={drafting.run} onCancel={close} /> : <p className="font-semibold">{c.studio.writing}</p>}
                 {TEMPLATES[busy.type].fields.map((f, i) => <div key={f.key} style={{ "--i": i } as CSSProperties} className="doc-skel h-14 rounded-lg bg-stone" />)}
               </div>
             ) : doc ? (

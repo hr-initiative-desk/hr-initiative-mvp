@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Archive, Check, Lock, RotateCcw, ShieldCheck, Sparkles, UserRound, Users } from "lucide-react";
 import { useDesk, type DeskInfo, type DeskPerson } from "@/components/desk/DeskProvider";
-import { Button, Chip, Empty, Field, PageHeader, Panel, Row, Rows, fieldClass } from "@/ui/kit";
+import { Button, Chip, Empty, Field, PageHeader, Panel, Row, Rows, RunProgress, fieldClass } from "@/ui/kit";
 import { Conflict } from "@/lib/data/types";
 import MeetingSources from "@/components/desk/MeetingSources";
 import AreasPanel from "@/components/desk/AreasPanel";
@@ -18,6 +18,10 @@ import InvitePanel from "@/components/desk/InvitePanel";
 import { guestInvites } from "@/lib/team/client";
 import { errorCode } from "@/lib/data/convex";
 import { copy } from "@/ui/copy";
+import TitleEdit from "@/components/desk/TitleEdit";
+import Avatar from "@/components/desk/Avatar";
+import { names as nc } from "@/ui/copy/names";
+import { cleanDisplayName } from "@/lib/people/mine";
 
 const c = copy.settings;
 const READER_NAMES = copy.desk.readerNames;
@@ -61,6 +65,8 @@ export default function SettingsPage() {
     finally { setBusy(null); await load().catch(() => { /* next visit */ }); }
   };
 
+  // A teammate's title lives on their People profile: the one linked to their account, else the one under their name.
+  const titleOf = (p: DeskPerson) => (desk.profiles.find((x) => x.userId === p.userId) ?? desk.profiles.find((x) => !x.userId && x.name.toLowerCase() === p.name.toLowerCase()))?.title ?? null;
   const visible = desk.items.length;
   const readers = desk.readers.filter((r) => r !== "local");
 
@@ -84,6 +90,7 @@ export default function SettingsPage() {
               {desk.mode === "guest" ? <Button icon={RotateCcw} onClick={() => desk.reset()}>{copy.desk.reset}</Button> : null}
               <span className="text-sm text-muted">{c.demoTwice}</span>
             </div>
+            {desk.demoRun ? <RunProgress className="mt-3" testId="demo-run" run={desk.demoRun} /> : null}
             {desk.mode === "guest" ? <p className="mt-3 text-sm text-muted">{c.guestReset}</p> : null}
 
             {admin ? (
@@ -118,7 +125,10 @@ export default function SettingsPage() {
                       <Row
                         key={p.userId}
                         title={<span className="flex items-center gap-2"><UserRound size={16} aria-hidden className="text-muted" />{p.name}{p.you ? <span className="font-normal text-muted">({c.you})</span> : null}</span>}
-                        meta={<Chip tone={p.role === "owner" ? "laurel" : "neutral"}>{p.role === "owner" ? c.owner : c.member}</Chip>}
+                        meta={<>
+                          <Chip tone={p.role === "owner" ? "laurel" : "neutral"}>{p.role === "owner" ? c.owner : c.member}</Chip>
+                          <TitleEdit name={p.name} userId={p.userId} title={titleOf(p)} />
+                        </>}
                         actions={owner && !(p.role === "owner" && ownerCount === 1) ? (
                           p.you && p.role === "owner" ? (
                             stepDown ? (
@@ -147,6 +157,7 @@ export default function SettingsPage() {
         </div>
 
         <div className="flex min-w-0 flex-col gap-5">
+          <YouPanel role={info?.role === "owner" ? c.owner : info ? c.member : null} />
           <Panel title={c.aiTitle} icon={ShieldCheck} id="ai">
             <p className="text-sm font-semibold text-ink">{c.readers}</p>
             <ul className="mt-2 flex flex-wrap gap-2">
@@ -167,13 +178,47 @@ export default function SettingsPage() {
 
           <AiActivity />
 
-          <Panel title={c.sessionTitle} icon={UserRound} id="session">
-            <p className="text-ink-body">
-              {desk.live ? c.liveSession(desk.live.me.name, info?.role === "owner" ? c.owner : c.member) : c.guestSession}
-            </p>
-          </Panel>
         </div>
       </div>
     </>
+  );
+}
+
+/** R24: the signed-in person's own name. Saving shows an Undo; a name that means a teammate is refused with a reason. */
+function YouPanel({ role }: { role: string | null }) {
+  const desk = useDesk();
+  const current = desk.live?.me.name ?? "";
+  const [v, setV] = useState(current);
+  const [err, setErr] = useState<string | null>(null);
+  // Follow the saved name (an Undo puts the old one back) unless the person is mid edit.
+  const [seen, setSeen] = useState(current);
+  if (seen !== current) { setSeen(current); setV(current); }
+  const busy = desk.pending.has("my-name");
+  const clean = cleanDisplayName(v);
+  const save = async () => {
+    setErr(null);
+    const r = await desk.setMyName(v);
+    if (r === "taken") setErr(nc.taken); else if (r === "bad") setErr(nc.bad); else if (r === "failed") setErr(nc.failed);
+  };
+  return (
+    <Panel title={nc.yourTitle} icon={UserRound} id="session">
+      {desk.live ? (
+        <>
+          <div className="flex items-center gap-3">
+            <Avatar name={current} image={desk.meImage} size={44} />
+            <div className="min-w-0">
+              <p className="truncate font-semibold text-ink" data-testid="my-name">{current}</p>
+              {role ? <p className="text-sm text-muted">{nc.role(role)}</p> : null}
+            </div>
+          </div>
+          <form className="mt-4 grid gap-2" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+            <Field label={nc.yourName} hint={err ? <span role="alert" className="font-semibold text-danger">{err}</span> : nc.yourNameHint}>
+              <input className={fieldClass} value={v} maxLength={80} autoComplete="name" onChange={(e) => { setV(e.target.value); setErr(null); }} aria-invalid={err ? true : undefined} />
+            </Field>
+            <div><Button type="submit" variant="primary" icon={Check} disabled={busy || !clean || clean === current}>{nc.save}</Button></div>
+          </form>
+        </>
+      ) : <p className="text-ink-body">{c.guestSession} {nc.guest}</p>}
+    </Panel>
   );
 }

@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, ClipboardCopy, KeyRound, Plug, PlugZap, ShieldOff, TriangleAlert } from "lucide-react";
 import { useDesk, type McpCall, type McpToken } from "@/components/desk/DeskProvider";
-import { Button, Chip, Empty, Field, Panel, fieldClass } from "@/ui/kit";
+import { Button, Chip, Empty, Field, fieldClass, Panel, RunWhile } from "@/ui/kit";
+import { runs } from "@/ui/copy/progress";
 import { clock } from "@/ui/format";
 import { errorCode } from "@/lib/data/convex";
 import { newToken, snippets, testConnection, type TestResult } from "@/lib/mcp/client";
@@ -123,6 +124,7 @@ export default function ConnectApps() {
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Button icon={PlugZap} disabled={busy !== null} onClick={() => void runTest()}>{busy === "test" ? c.testing : c.test}</Button>
                 <Button variant="ghost" onClick={() => { setFresh(null); setTest(null); }}>{c.done}</Button>
+                <RunWhile on={busy === "test"} label={runs.mcpTest.label} expectMs={3000} className="basis-full" testId="mcp-run" />
                 {test ? <span role="status">{test.ok ? <Chip tone="ok" icon={Check}>{c.testOk(test.tools, test.cards)}</Chip> : <Chip tone="warn" icon={TriangleAlert}>{c.testFail}</Chip>}</span> : null}
               </div>
             </div>

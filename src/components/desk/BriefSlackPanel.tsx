@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BellOff, Eye, EyeOff, Hash, Send, TriangleAlert } from "lucide-react";
 import { useDesk, type BriefSlackSetup } from "@/components/desk/DeskProvider";
-import { Button, Chip, Empty, Field, Panel, fieldClass } from "@/ui/kit";
+import { Button, Chip, Empty, Field, fieldClass, Panel, RunWhile } from "@/ui/kit";
+import { runs } from "@/ui/copy/progress";
 import { clock } from "@/ui/format";
 import { errorCode } from "@/lib/data/convex";
 import { localNow, localParts } from "@/lib/brief/email";
@@ -106,6 +107,7 @@ export default function BriefSlackPanel({ deskName }: { deskName: string }) {
         <Button icon={preview ? EyeOff : Eye} aria-expanded={preview} aria-controls="brief-slack-preview" onClick={() => setPreview((x) => !x)}>{preview ? c.hidePreview : c.preview}</Button>
         {on ? <Button variant="ghost" icon={BellOff} disabled={busy !== null} onClick={() => void off()}>{c.turnOff}</Button> : null}
       </div>
+      <RunWhile on={busy === "now"} label={runs.slackNow.label} expectMs={3000} className="mt-3" testId="slack-run" />
 
       {post ? (
         <div id="brief-slack-preview" className="mt-4 rounded-lg border border-line bg-surface p-3 text-sm text-ink" aria-label={c.previewTitle} role="group">

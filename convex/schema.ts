@@ -3,7 +3,8 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 export default defineSchema({
-  users: defineTable({ subject: v.string(), name: v.string() }).index("by_subject", ["subject"]),
+  // `chosen`: the person set this name themself in Settings (desk:setMyName), so a later sign-in never puts the provider's name back.
+  users: defineTable({ subject: v.string(), name: v.string(), chosen: v.optional(v.boolean()) }).index("by_subject", ["subject"]),
   workspaces: defineTable({ name: v.string(), ownerId: v.string(), demo: v.optional(v.boolean()), archivedAt: v.optional(v.string()), replacedBy: v.optional(v.id("workspaces")), generation: v.optional(v.number()), areas: v.optional(v.array(v.string())),
     // R19 profiles: a role description per name (title, owned areas, start date). Never a score or a note.
     profiles: v.optional(v.array(v.object({ name: v.string(), title: v.union(v.string(), v.null()), areas: v.array(v.string()), startDate: v.union(v.string(), v.null()), userId: v.optional(v.union(v.string(), v.null())) }))),

@@ -38,6 +38,8 @@ function LiveDeskProvider({ children }: { children: ReactNode }) {
   const { user } = useUser();
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  // R24: the name this person chose in Settings, which wins over the sign-in provider's name everywhere in the app.
+  const [chosenName, setChosenName] = useState<string | null>(null);
   // Shown by the new desk after an owner reset (the desk remounts, so the old one cannot say it).
   const [resetNotice, setResetNotice] = useState<Notice>(null);
   useEffect(() => { stashInviteToken(); }, []);
@@ -64,7 +66,12 @@ function LiveDeskProvider({ children }: { children: ReactNode }) {
         : Promise.resolve();
     }
     void acceptRef.current.then(() => transport.mutation("", "desk:joinDemo", name ? { name } : {}))
-      .then((ws) => { if (alive) setWorkspaceId((ws as { id: string }).id); })
+      .then(async (ws) => {
+        const mine = (await transport.query("", "desk:myName", {}).catch(() => null)) as { name: string; chosen: boolean } | null;
+        if (!alive) return;
+        if (mine?.chosen) setChosenName(mine.name);
+        setWorkspaceId((ws as { id: string }).id);
+      })
       .catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
   }, [isAuthenticated, transport, name]);
@@ -84,7 +91,12 @@ function LiveDeskProvider({ children }: { children: ReactNode }) {
     if (!transport || !workspaceId || !user || !isAuthenticated) return null;
     return {
       repo: createConvexRepo(transport),
-      me: { id: user.id, name: name || user.id, image: user.hasImage ? user.imageUrl : null },
+      me: { id: user.id, name: chosenName || name || user.id, image: user.hasImage ? user.imageUrl : null },
+      setMyName: async (n) => {
+        const r = (await transport.mutation("", "desk:setMyName", { workspaceId, name: n })) as { name: string; previous: string | null };
+        setChosenName(r.name);
+        return r;
+      },
       workspaceId,
       listMembers: () => transport.query("", "desk:listMembers", { workspaceId }) as Promise<{ userId: string; name: string }[]>,
       myInvites: () => transport.query("", "desk:myInvites", {}) as Promise<{ itemId: string; from: string }[]>,
@@ -119,7 +131,7 @@ function LiveDeskProvider({ children }: { children: ReactNode }) {
         invites: liveInvites(() => transport.query("", "team:listInvites", {}) as Promise<InviteView[]>),
       },
     };
-  }, [transport, workspaceId, user, name, isAuthenticated]);
+  }, [transport, workspaceId, user, name, chosenName, isAuthenticated]);
 
   const joining = isLoading || (isAuthenticated && !failed && !live);
   return <DeskCore key={live?.workspaceId ?? (joining ? "joining" : "guest")} live={failed ? null : live} joining={joining} startNotice={resetNotice}>{children}</DeskCore>;

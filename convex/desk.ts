@@ -21,7 +21,7 @@ import { projectName, rolesOf, sourceIdOf, sourceOf } from "../src/lib/data/proj
 import { cleanAreas, isArea } from "../src/lib/data/areas";
 import { isDay, withGoal } from "../src/lib/data/goals";
 import { cleanProfile, cleanProfiles, upsertProfile as upsertInto } from "../src/lib/people/profiles";
-import { claimInto } from "../src/lib/people/mine";
+import { claimInto, cleanDisplayName, nameTaken, normName } from "../src/lib/people/mine";
 import { MAX_PROJECT } from "../src/lib/data/types";
 import { applyInvite, inviteForEmail, nameFromInvite } from "./team";
 import { canRead, fail, isMember, load, loadMaybe, memberWorkspace, readableItem, who, whoMaybe } from "./lib/access";
@@ -107,8 +107,9 @@ async function ownProposal(ctx: MutationCtx, me: string, raw: string) {
 async function upsertUser(ctx: MutationCtx, subject: string, name: string) {
   const u = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", subject)).first();
   if (!u) await ctx.db.insert("users", { subject, name });
-  // A bare subject (no name claim) never replaces a real name, such as the one an invite gave.
-  else if (u.name !== name && name !== subject) await ctx.db.patch(u._id, { name });
+  // A bare subject (no name claim) never replaces a real name, such as the one an invite gave,
+  // and the sign-in provider's name never replaces one the person chose themself (R24).
+  else if (u.name !== name && name !== subject && !u.chosen) await ctx.db.patch(u._id, { name });
 }
 
 export const joinDemo = mutation({
@@ -575,6 +576,9 @@ export const upsertProfile = mutation({
     // Read and write in one transaction: an edit to one person never drops another owner's edit to someone else.
     const list = upsertInto(ws.profiles ?? [], p);
     await ctx.db.patch(ws._id, { profiles: list });
+    // R25: a title change is audit-logged by id only (the linked account, else "unlinked"): never the name or the title.
+    const before = (ws.profiles ?? []).find((x) => x.name.toLowerCase() === p.name.toLowerCase());
+    if ((before?.title ?? null) !== p.title) await ctx.db.insert("auditLog", { workspaceId: ws._id, actor: me, action: "profile.title", ref: p.userId ?? before?.userId ?? "unlinked", at: Date.now() });
     return list;
   },
 });
@@ -590,6 +594,52 @@ export const claimProfile = mutation({
     const list = claimInto(ws.profiles ?? [], cards, me, name, claim, (code) => fail(code));
     await ctx.db.patch(ws._id, { profiles: list });
     return list;
+  },
+});
+
+// R24 Your name (Settings): any signed-in member sets the name the desk shows for them. It never takes a name that is another
+// member's display name or a profile linked to someone else (Conflict). Profiles linked to this account stay linked; a real old
+// name that matched a card exactly is linked too (claimInto), so changing your name never drops your cards. Undo sets the old
+// name back. Audit-logged by id only.
+export const myName = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await whoMaybe(ctx);
+    if (!me) return null;
+    const u = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", me)).first();
+    return u ? { name: u.name, chosen: u.chosen === true } : null;
+  },
+});
+export const setMyName = mutation({
+  args: { workspaceId: v.string(), name: v.string() },
+  handler: async (ctx, { workspaceId, name }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    if (ws.archivedAt !== undefined) return fail("Conflict");
+    const clean = cleanDisplayName(name);
+    if (!clean) return fail("AccessDenied");
+    const u = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", me)).first();
+    const previous = u?.name ?? null;
+    if (previous !== null && previous === clean) return { name: clean, previous };
+    const others: string[] = [];
+    for (const m of await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", ws._id)).collect()) {
+      if (m.userId === me) continue;
+      const o = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", m.userId)).first();
+      if (o) others.push(o.name);
+    }
+    if (nameTaken(clean, me, others, ws.profiles ?? [])) return fail("Conflict");
+    // Keep the old name's cards: if the old name was a real name on a card or an unlinked profile, link it to this account.
+    const stored = ws.profiles ?? [];
+    let list = stored;
+    if (previous && previous !== me && normName(previous) !== normName(clean) && !list.some((p) => p.userId === me && normName(p.name) === normName(previous))) {
+      const cards = await ctx.db.query("items").withIndex("by_ws", (q) => q.eq("workspaceId", ws._id)).collect();
+      try { list = claimInto(list, cards, me, previous, true, (code) => { throw new Error(code); }); } catch { /* not on a card, taken, or at the cap: nothing to keep */ }
+    }
+    if (list !== stored) await ctx.db.patch(ws._id, { profiles: list });
+    if (!u) await ctx.db.insert("users", { subject: me, name: clean, chosen: true });
+    else await ctx.db.patch(u._id, { name: clean, chosen: true });
+    await ctx.db.insert("auditLog", { workspaceId: ws._id, actor: me, action: "name.self", ref: me, at: Date.now() });
+    return { name: clean, previous };
   },
 });
 

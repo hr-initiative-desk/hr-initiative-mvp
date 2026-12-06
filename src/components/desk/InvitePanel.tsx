@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, ClipboardCopy, Link2, MailCheck, RotateCw, Send, UserPlus, XCircle } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
-import { Button, Chip, Empty, Field, Panel, Row, Rows, fieldClass, selectClass } from "@/ui/kit";
+import { Button, Chip, Empty, Field, fieldClass, Panel, Row, Rows, RunWhile, selectClass } from "@/ui/kit";
+import { runs } from "@/ui/copy/progress";
 import { inviteMessage, MAX_EMAIL, MAX_INVITE_NAME, MAX_INVITE_TITLE, type InviteRole, type InviteView } from "@/lib/team/invite";
 import type { InviteApi } from "@/lib/team/client";
 import { invites as c } from "@/ui/copy/invites";
@@ -95,6 +96,7 @@ export default function InvitePanel({ api, deskName, from }: { api: InviteApi; d
           <Button type="submit" variant="primary" icon={Send} disabled={busy !== null || !email.trim() || !name.trim()}>{busy === "send" ? c.sending : c.send}</Button>
           {error ? <p role="alert" className="text-sm font-semibold text-danger">{error}</p> : null}
         </div>
+        <RunWhile on={busy === "send"} label={runs.invite.label} expectMs={api.demo ? 600 : 3500} className="sm:col-span-2" testId="invite-run" />
       </form>
 
       <div className="mt-5">

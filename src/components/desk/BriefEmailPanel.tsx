@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BellOff, Eye, EyeOff, Mail, Send, TriangleAlert } from "lucide-react";
 import { useDesk, type BriefMailSetup } from "@/components/desk/DeskProvider";
-import { Button, Chip, Empty, Field, Panel, fieldClass } from "@/ui/kit";
+import { Button, Chip, Empty, Field, fieldClass, Panel, RunWhile } from "@/ui/kit";
+import { runs } from "@/ui/copy/progress";
 import { clock } from "@/ui/format";
 import { errorCode } from "@/lib/data/convex";
 import { buildBriefEmail, cleanEmail, localNow, localParts } from "@/lib/brief/email";
@@ -94,6 +95,7 @@ export default function BriefEmailPanel({ deskName }: { deskName: string }) {
         <Button icon={preview ? EyeOff : Eye} aria-expanded={preview} aria-controls="brief-email-preview" onClick={() => setPreview((x) => !x)}>{preview ? c.hidePreview : c.preview}</Button>
         {on ? <Button variant="ghost" icon={BellOff} disabled={busy !== null} onClick={() => void off()}>{c.turnOff}</Button> : null}
       </div>
+      <RunWhile on={busy === "now"} label={runs.emailNow.label} expectMs={4000} className="mt-3" testId="email-run" />
 
       {mail ? (
         <div id="brief-email-preview" className="mt-4">
