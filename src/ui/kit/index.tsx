@@ -13,13 +13,16 @@ export { RunProgress, RunWhile, useRun, type RunView, type RunState } from "./Ru
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
 /* ---------- Page header: Cinzel title with the laurel full stop ---------- */
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({ title, subtitle, actions, afterTitle }: { title: string; subtitle?: ReactNode; actions?: ReactNode; afterTitle?: ReactNode }) {
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
-        <h1 className="font-display text-[clamp(30px,3.2vw,42px)] font-bold leading-[1.05] tracking-[-0.01em] text-ink">
-          {title}<span className="text-laurel">.</span>
-        </h1>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h1 className="font-display text-[clamp(30px,3.2vw,42px)] font-bold leading-[1.05] tracking-[-0.01em] text-ink">
+            {title}<span className="text-laurel">.</span>
+          </h1>
+          {afterTitle}
+        </div>
         {subtitle ? <p className="mt-2 max-w-[68ch] text-muted">{subtitle}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}

@@ -192,7 +192,7 @@ for (const [w, h, tag] of [[1280, 800, "1280"], [2560, 1440, "27in"], [390, 844,
     const s = await data();
     check("Line up: a complete safe card lands by itself after the hold", s.items.some((i) => i.proposalId === "stated3"));
     check("Line up: a sealed card stated in full still waits", s.proposals.some((p) => p.id === "stated4" && p.status === "open"));
-    check("Line up: says how many it put on the board", (await page.getByText(/Line up put \d+ card/).count()) > 0);
+    check("Line up: says how many it put on the board", (await page.getByText(/Auto put \d+ card/).count()) > 0);
   }
   await dial("fill").click();
   await page.close();

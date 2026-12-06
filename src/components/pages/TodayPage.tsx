@@ -26,6 +26,8 @@ import { ProjectPicker, ProjectsPanel } from "@/components/desk/Projects";
 import { NO_PROJECT, inProject, proposalProject } from "@/lib/projects/summary";
 import { Button, Chip, FunctionChip, Panel, Row, Rows, RunProgress } from "@/ui/kit";
 import { greeting, todayLabel } from "@/lib/greeting/greeting";
+import { GreetingSprig } from "@/components/desk/SprigBuddy";
+import { useGuide } from "@/components/desk/Guide";
 import { daysUntil, shortDate } from "@/ui/format";
 import { copy } from "@/ui/copy";
 import { landOn } from "@/lib/land/land";
@@ -36,6 +38,7 @@ export default function TodayPage() {
   const desk = useDesk();
   const router = useRouter();
   const now = useNow();
+  const guide = useGuide();
   // The picked project focuses the lists; the Projects panel always shows every project.
   const items = inProject(desk.items, desk.project);
   const proposals = desk.project === null ? desk.proposals : desk.proposals.filter((p) => proposalProject(p, desk.meetings) === desk.project);
@@ -63,7 +66,7 @@ export default function TodayPage() {
 
   return (
     <>
-      <SprigStops title={title} subtitle={subtitle} actions={<ProjectPicker />} stops={stops} sealed={desk.loaded ? sealed : 0} />
+      <SprigStops title={title} subtitle={subtitle} actions={<ProjectPicker />} stops={stops} sealed={desk.loaded ? sealed : 0} sprig={now && guide.on ? <GreetingSprig /> : undefined} />
       <SprigPromo />
       <WelcomeBanner />
       {empty && desk.mode !== "loading" && desk.mode !== "joining" ? (
