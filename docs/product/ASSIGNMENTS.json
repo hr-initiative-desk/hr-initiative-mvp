@@ -1247,6 +1247,30 @@
       "prs": [
         241
       ]
+    },
+    {
+      "n": 107,
+      "id": "mcp-claude-or-chatgpt-copy",
+      "title": "Features and landing copy: MCP works with Claude or ChatGPT (PR 237)",
+      "size": "S",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        237
+      ]
+    },
+    {
+      "n": 108,
+      "id": "landing-credit-hidden",
+      "title": "Originator credit hidden on the welcome page until after Dec 7 (PR 244)",
+      "size": "S",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        244
+      ]
     }
   ]
 }
