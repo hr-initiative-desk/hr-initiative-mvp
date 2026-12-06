@@ -316,7 +316,7 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
 
 /* Guide mode: the hand taps once (a small press and one 2 px ring that opens and fades). Off under reduced motion. */
 @keyframes guide-tap { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.7); opacity: 0; } }
-@keyframes guide-press { 0%, 100% { transform: scale(1); } 45% { transform: scale(.86); } }
+@keyframes guide-press { 0%, 100% { transform: scale(1) translateY(0); } 45% { transform: scale(.82) translateY(3px); } }
 .guide-tap { animation: guide-tap .5s ease-out forwards; }
 .guide-hand { animation: guide-press .32s ease-out; transform-origin: 36% 8%; }
 /* A changed thing flashes twice under its ring, then the ring and its label stay. */
@@ -621,3 +621,12 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
   .run-glide { transform: none; }
   .run-fill { transition: none; }
 }
+
+/* Sprig's hand (src/components/desk/SprigHand.tsx): a slow hover while it waits on a target. Off under reduced motion. */
+@keyframes sprig-hand-hover { 0%, 100% { transform: translate(0, 0) rotate(0); } 50% { transform: translate(2px, 3px) rotate(-4deg); } }
+@media (prefers-reduced-motion: no-preference) {
+  .sprig-hand { animation: sprig-hand-hover 1.8s ease-in-out infinite; transform-origin: 36% 8%; filter: drop-shadow(0 2px 2px rgb(0 0 0 / .18)); }
+}
+/* Sprig by the greeting: a small hop now and then, so it reads as alive. Off under reduced motion. */
+@keyframes sprig-greet-hop { 0%, 88%, 100% { transform: translateY(0); } 92% { transform: translateY(-5px); } 96% { transform: translateY(0); } 98% { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: no-preference) { .sprig-greet { animation: sprig-greet-hop 6s ease-in-out infinite; } }

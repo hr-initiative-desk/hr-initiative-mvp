@@ -623,7 +623,7 @@ export const copy = {
       web: { h: "Who carries what", b: "These lines connect people to the cards they're named on. The number is just a count of cards. It's never a rating." },
       sealed: { h: "The sealed lane", b: "Shh... this is the sealed lane. Anything about one person's pay, leave, health, or discipline goes here. Only whoever made it, and the people they invite, can open it." },
       try: { h: "See it as a teammate", b: "Want to see something cool? Switch to A colleague, and watch the sealed work vanish from every page. The check happens right where the data is read." },
-      dial: { h: "You set how much AI helps", b: "This dial is all yours. Suggest only suggests. Fill in fills in blank owners and dates. Line up gets cards ready for your yes. Rather do it all by hand? Pick Suggest." },
+      dial: { h: "You set how much AI helps", b: "This dial is all yours. Suggest only suggests. Fill in fills in blank owners and dates. Auto gets cards ready for your yes. Rather do it all by hand? Pick Suggest." },
       daily: { h: "Meet Sprig daily", b: "And that's the tour! Turn this on, and I'll come back each day with what matters most, then click through it with you. You always give the yes. See you tomorrow!" },
     },
   },

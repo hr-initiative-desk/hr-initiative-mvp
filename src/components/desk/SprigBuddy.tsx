@@ -9,6 +9,7 @@
 // desk changes by itself only at Line up and only after a countdown with Stop, approvals never (it walks the person to
 // the button). Sealed cards are out of every count, and every line is fixed copy with counts only.
 // Visuals stay simple on purpose: the big Sprig redesign is a separate design pass.
+import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { X } from "lucide-react";
@@ -18,7 +19,7 @@ import { useNow } from "@/components/desk/useNow";
 import { useVoice } from "@/components/desk/useVoice";
 import { useTour } from "@/components/desk/Tour";
 import { Sprig } from "@/components/desk/Sprig";
-import { closeGuidePicker, openGuidePicker, runDay, runTask, useGuide } from "@/components/desk/Guide";
+import { closeGuidePicker, guideOn, openGuidePicker, runDay, runTask, setGuideQuiet, useGuide } from "@/components/desk/Guide";
 import { actsAlone, HOLD_MS, sprigMay, type Verdict } from "@/lib/sprig/autonomy";
 import { BLAST, readPage, sprigSnap, type SprigAct, type SprigSnap, type Suggestion } from "@/lib/sprig/read";
 import { changeNudge, timeNudge, WATCH, type Nudge, type NudgeKind } from "@/lib/sprig/triggers";
@@ -32,8 +33,9 @@ import { agentic as a } from "@/ui/copy/agentic";
 
 /* ---------- One small store: the buddy button, the page read and the nudge share it ---------- */
 type Hold = { act: SprigAct; until: number };
-type State = { panel: boolean; nudge: Nudge | null; hold: Hold | null; said: string | null };
-const SERVER: State = { panel: false, nudge: null, hold: null, said: null };
+/** `at`: open the read just under the Sprig that was clicked (the greeting one), instead of above the corner. */
+type State = { panel: boolean; nudge: Nudge | null; hold: Hold | null; said: string | null; at: { left: number; top: number } | null };
+const SERVER: State = { panel: false, nudge: null, hold: null, said: null, at: null };
 let state: State = SERVER;
 const subs = new Set<() => void>();
 const emit = (next: Partial<State>) => { state = { ...state, ...next }; subs.forEach((f) => f()); };
@@ -53,17 +55,48 @@ const snooze = (kind: NudgeKind, day: string) => {
   } catch { /* blocked storage: quiet for this visit only */ }
 };
 
-/* ---------- The buddy: Sprig at the top of every page while Sprig daily is on ---------- */
-export function SprigBuddyButton() {
+/** Opens Sprig's page read (turning Sprig daily on first if it is off). */
+export const openSprigRead = (from?: HTMLElement) => {
+  if (!guideOn()) setGuideQuiet(true);
+  closeGuidePicker();
+  const r = from?.getBoundingClientRect();
+  emit({ panel: true, nudge: null, hold: null, at: r ? { left: r.left, top: r.bottom + 14 } : null });
+};
+
+/* ---------- Sprig by the greeting on Today: big, animated, right after the person's name (Mo's mockup) ---------- */
+// Only while Sprig daily is on: the switch is how the person decides when Sprig is there. No box around it, just Sprig,
+// large enough to see what it is; a small label shows on hover or focus. A click opens the page read under it.
+export function GreetingSprig() {
   const s = useSprig();
   const g = useGuide();
-  const waiting = s.nudge ? 1 : 0;
+  if (!g.on) return null;
   return (
-    <button type="button" data-sprig-buddy aria-expanded={s.panel} aria-label={waiting ? `${c.buddy}. ${c.badge(waiting)}` : c.buddy} title={c.buddyHint}
-      onClick={() => { if (state.panel) emit({ panel: false }); else { closeGuidePicker(); emit({ panel: true, nudge: null, hold: null }); } }}
-      className="relative inline-grid size-11 cursor-pointer place-items-center rounded-lg border border-laurel/60 bg-laurel-soft transition-colors duration-150 hover:border-laurel hover:bg-raised active:bg-stone-2">
-      <Sprig size={36} mood={g.talking ? "talking" : "idle"} />
-      {waiting ? <span aria-hidden data-sprig-badge className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full border border-raised bg-porphyry text-[0.625rem] font-bold text-white">{waiting}</span> : null}
+    <button type="button" data-sprig-greeting aria-expanded={s.panel} aria-label={s.nudge ? `${c.buddy}. ${c.badge(1)}` : c.buddy} title={c.buddyHint}
+      onClick={(e) => { if (state.panel) emit({ panel: false }); else openSprigRead(e.currentTarget); }}
+      className="group relative -my-3 inline-grid cursor-pointer place-items-center rounded-xl p-1 transition-colors duration-150 hover:bg-laurel-soft focus-visible:bg-laurel-soft active:bg-stone-2">
+      <Sprig size={92} mood={g.talking ? "talking" : "idle"} className="sprig-greet" />
+      <span className="pointer-events-none absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-[2px] border border-laurel/60 bg-laurel-soft px-1.5 text-xs font-semibold leading-5 text-laurel-ink opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">{c.greetOn}</span>
+      {s.nudge ? <span aria-hidden data-sprig-badge className="absolute right-1 top-1 grid size-5 place-items-center rounded-full border-2 border-raised bg-porphyry text-[0.6875rem] font-bold text-white">1</span> : null}
+    </button>
+  );
+}
+
+/* ---------- The buddy: Sprig in the bottom right corner of every page while Sprig daily is on ---------- */
+// Big enough to know what it is at a glance, out of the way of the page. It steps aside while the Tour or a guided
+// walk runs (Sprig is presenting there already). On phones it sits higher, clear of the Undo bar.
+function SprigBuddyButton({ open, nudge, talking }: { open: boolean; nudge: boolean; talking: boolean }) {
+  return (
+    <button type="button" data-sprig-buddy aria-expanded={open} aria-label={nudge ? `${c.buddy}. ${c.badge(1)}` : c.buddy} title={c.buddyHint}
+      onClick={() => { if (state.panel) emit({ panel: false }); else { closeGuidePicker(); emit({ panel: true, nudge: null, hold: null, at: null }); } }}
+      className="fixed bottom-20 right-3 z-[85] flex cursor-pointer items-center gap-2 rounded-xl border border-laurel/60 bg-raised p-1.5 shadow-2 transition-colors duration-150 hover:border-laurel hover:bg-laurel-soft active:bg-stone-2 sm:bottom-5 sm:right-5 sm:pr-4">
+      <span className="relative inline-grid size-14 place-items-center rounded-lg bg-laurel-soft">
+        <Sprig size={52} mood={talking ? "talking" : "idle"} />
+        {nudge ? <span aria-hidden data-sprig-badge className="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full border-2 border-raised bg-porphyry text-[0.6875rem] font-bold text-white">1</span> : null}
+      </span>
+      <span className="hidden text-left sm:block">
+        <b className="block font-display text-base leading-tight text-ink">{c.name}</b>
+        <span className="text-xs font-semibold text-laurel-ink">{c.watching}</span>
+      </span>
     </button>
   );
 }
@@ -219,7 +252,11 @@ export function SprigWatch() {
   }, [s.panel]);
 
   if (!g.on) return null;
-  const box = "fixed inset-x-3 bottom-3 z-[90] max-h-[80dvh] overflow-y-auto rounded-xl border border-line bg-raised p-4 shadow-2 sm:inset-x-auto sm:bottom-auto sm:right-[max(3vw,16px)] sm:top-[64px] sm:w-[400px]";
+  // The read and the nudge open just above the corner Sprig, so it is clear who is talking.
+  const box = "fixed inset-x-3 bottom-[152px] z-[90] max-h-[calc(100dvh-170px)] overflow-y-auto rounded-xl border border-line bg-raised p-4 shadow-2 sm:inset-x-auto sm:bottom-[100px] sm:right-5 sm:max-h-[calc(100dvh-120px)] sm:w-[400px]";
+  // Sprig steps aside while it presents the Tour or walks a task: the overlay there is Sprig already.
+  // On Today, Sprig already sits by the greeting, so the corner stays clear: one Sprig on screen at a time.
+  const buddy = tour.on || g.task || path === "/" ? null : <SprigBuddyButton open={s.panel} nudge={!!s.nudge} talking={g.talking} />;
   const line = (x: Suggestion) => {
     const l = c.line[x.key as keyof typeof c.line];
     return typeof l === "function" ? l(x.n) : l;
@@ -240,7 +277,10 @@ export function SprigWatch() {
       );
     };
     return (
-      <div role="dialog" aria-modal="false" aria-labelledby="sprig-read-title" data-testid="sprig-read" className={box}>
+      <>{buddy}
+      <div role="dialog" aria-modal="false" aria-labelledby="sprig-read-title" data-testid="sprig-read"
+        className={s.at ? `${box} sm:bottom-auto sm:left-[var(--at-l)] sm:right-auto sm:top-[var(--at-t)] sm:max-h-[calc(100dvh-var(--at-t)-16px)]` : box}
+        style={s.at ? ({ "--at-l": `${Math.round(s.at.left)}px`, "--at-t": `${Math.round(s.at.top)}px` } as React.CSSProperties) : undefined}>
         <div className="grid grid-cols-[48px_minmax(0,1fr)_auto] items-start gap-3">
           <Sprig size={48} step="read" mood={g.talking ? "talking" : "idle"} />
           <div className="min-w-0">
@@ -254,12 +294,14 @@ export function SprigWatch() {
         <p className="mt-4 text-xs text-muted">{c.level(a.levels[level].name)} {c.rule}</p>
         <Button className="mt-3 w-full justify-center" onClick={() => { emit({ panel: false }); openGuidePicker(); }}>{c.dayList}</Button>
       </div>
+      </>
     );
   }
 
   if (s.nudge || s.said) {
     const n = s.nudge;
     return (
+      <>{buddy}
       <div role="status" aria-live="polite" data-testid="sprig-nudge" data-nudge={n?.kind ?? "said"} className={`${box} sm:w-[360px]`}>
         <div className="grid grid-cols-[40px_minmax(0,1fr)_auto] items-start gap-3">
           <Sprig size={40} step={n?.kind ?? "said"} />
@@ -283,7 +325,8 @@ export function SprigWatch() {
           </div>
         ) : null}
       </div>
+      </>
     );
   }
-  return null;
+  return buddy;
 }

@@ -36,15 +36,17 @@ async function run(browser, width) {
   const sw = page.getByRole("switch", { name: /Sprig daily/ }).locator("visible=true");
   await sw.waitFor({ timeout: 30_000 });
   const buddy = page.locator("[data-sprig-buddy]").locator("visible=true");
-  check(`${tag}: no buddy while the switch is off`, (await buddy.count()) === 0);
+  const greet = page.locator("[data-sprig-greeting]");
+  check(`${tag}: no corner Sprig while the switch is off`, (await buddy.count()) === 0);
+  check(`${tag}: no Sprig by the greeting while the switch is off`, (await greet.count()) === 0);
   await sw.click();
   check(`${tag}: switch says Watching when on`, /Watching|Talking/.test(await sw.innerText()));
   await page.keyboard.press("Escape");
-  await buddy.waitFor({ timeout: 10_000 });
-  check(`${tag}: Sprig sits at the top while on`, await buddy.isVisible());
+  await greet.waitFor({ timeout: 10_000 });
+  check(`${tag}: on Today, Sprig sits by the greeting and only there (no corner copy)`, (await buddy.count()) === 0 && await greet.isVisible());
 
   // A click reads the page.
-  await buddy.click();
+  await greet.click();
   const read = page.getByTestId("sprig-read");
   await read.waitFor({ timeout: 10_000 });
   const todayKeys = await read.locator("[data-sprig-read]").evaluateAll((els) => els.map((e) => e.getAttribute("data-sprig-read")));
@@ -57,7 +59,8 @@ async function run(browser, width) {
   // Another page, another read.
   await page.goto(`${BASE}/work`, { waitUntil: "networkidle" });
   await buddy.waitFor({ timeout: 10_000 });
-  check(`${tag}: Sprig stays on other pages`, await buddy.isVisible());
+  check(`${tag}: Sprig sits in the corner on other pages`, await buddy.isVisible());
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/sprig-corner-${width}.png` });
   await buddy.click();
   await read.waitFor({ timeout: 10_000 });
   const workKeys = await read.locator("[data-sprig-read]").evaluateAll((els) => els.map((e) => e.getAttribute("data-sprig-read")));
@@ -73,7 +76,7 @@ async function run(browser, width) {
   await page.locator('[data-tour="nav"] a[href="/"]').locator("visible=true").first().click();
   await page.waitForURL(/\/$/);
   await page.locator('[data-agentic="lineup"]').locator("visible=true").first().click();
-  await buddy.click();
+  await greet.click();
   await read.waitFor({ timeout: 10_000 });
   const approve = read.locator('[data-sprig-read="approve"]');
   check(`${tag}: approvals show as yours, with no "does it alone" mark`, (await approve.count()) === 1 && (await approve.locator("[data-verdict]").count()) === 0);
@@ -82,7 +85,7 @@ async function run(browser, width) {
   // approval heat map), which is the desk's rule, not Sprig acting.
   await page.keyboard.press("Escape");
   await page.locator('[data-agentic="fill"]').locator("visible=true").first().click();
-  await buddy.click();
+  await greet.click();
   await read.locator('[data-sprig-read="approve"]').getByRole("button", { name: "Walk me there" }).click();
   await page.getByTestId("guide-card").waitFor({ timeout: 20_000 });
   check(`${tag}: Walk me there starts the guided walk to Approve`, /\/intake/.test(page.url()) || /\/$/.test(page.url()));

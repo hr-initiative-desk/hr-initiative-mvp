@@ -20,6 +20,7 @@ import { ProjectPicker, ProjectsPanel } from "@/components/desk/Projects";
 import { NO_PROJECT, inProject, proposalProject } from "@/lib/projects/summary";
 import { Button, Chip, FunctionChip, PageHeader, Panel, Row, Rows, RunProgress } from "@/ui/kit";
 import { greeting, todayLabel } from "@/lib/greeting/greeting";
+import { GreetingSprig } from "@/components/desk/SprigBuddy";
 import { daysUntil, shortDate } from "@/ui/format";
 import { copy } from "@/ui/copy";
 import { landOn } from "@/lib/land/land";
@@ -47,7 +48,7 @@ export default function TodayPage() {
 
   return (
     <>
-      <PageHeader title={title} subtitle={subtitle} actions={<ProjectPicker />} />
+      <PageHeader title={title} subtitle={subtitle} actions={<ProjectPicker />} afterTitle={now ? <GreetingSprig /> : null} />
       <WelcomeBanner />
       {empty && desk.mode !== "loading" && desk.mode !== "joining" ? (
         <Panel title={copy.today.startTitle} icon={Inbox} className="mb-5">

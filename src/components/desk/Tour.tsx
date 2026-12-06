@@ -214,7 +214,7 @@ export function TourOverlay() {
   const toggleVoice = () => { if (t.voice) voice.stop(); else setHeard(null); emit({ voice: !t.voice }); };
   return (
     <>
-      {box?.ring && placed ? <div aria-hidden data-testid="tour-ring" className="pointer-events-none fixed z-[85] rounded-xl border-2 border-laurel motion-safe:transition-all motion-safe:duration-300" style={box.ring} /> : null}
+      {box?.ring && placed ? <div aria-hidden data-testid="tour-ring" className="pointer-events-none fixed z-[85] rounded-xl border-[3px] border-[#D9A11E] shadow-[0_0_0_4px_rgb(217_161_30/0.28),0_0_18px_rgb(217_161_30/0.45)] motion-safe:transition-all motion-safe:duration-300" style={box.ring} /> : null}
       <Presenter ref={card} labelledBy="tour-title" testId="tour-card" z={86} talking={voice.state !== "idle"} stepKey={`${k}:${step.key}`}
         style={box && placed ? box.card : { left: 12, bottom: 12, visibility: "hidden" }}>
         <p className="text-[0.8125rem] font-semibold text-muted"><span>{copy.tour.label}</span> <span aria-hidden>·</span> <span data-testid="tour-step">{copy.tour.stepOf(k + 1, steps.length)}</span></p>

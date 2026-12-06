@@ -381,3 +381,11 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Sprig steps in by itself: new proposals (away from Intake), a card going late, dates it can fill, a card in progress that has not moved for a week, notes left unread on Intake, a quiet page with waiting work, and coming back after five minutes away. One nudge at a time, a 45 second gap, and "Not now" keeps a kind quiet for the day.
 - Autonomy follows the AI help level (`src/lib/sprig/autonomy.ts`, which reads the approval heat map gate in `src/lib/agentic/risk.ts`): screen moves only on a tap, desk changes alone only at Line up and only after an 8 second countdown with Stop, approvals never (Sprig walks you to the button), sealed work and judging a person never. Desk changes go through the desk's own calls, so history and Undo come with them.
 - Checks: `src/lib/sprig/sprig.test.ts`, `npm run e2e:sprig` (42 checks at 1280 and 390). Visuals kept simple on purpose: the big Sprig redesign is a separate design pass.
+
+## Sprig front and center, and the walk follows AI help (2026-12-06)
+- Sprig sits right after "Good evening, name" on Today (64 px, blinks, sways, hops now and then; still under reduced motion). Off, it reads "Wake Sprig" and one click turns Sprig daily on and reads the page; on, "Ask Sprig" opens the page read under it. Other pages get a larger Sprig in the bottom right corner. One Sprig on screen at a time.
+- The walkthrough card follows Mo's mockup: a big Sprig over the top left corner of a soft rounded card. Over a running progress bar the card fades so the bar shows through, and comes back on hover, focus or when the run ends.
+- Sprig's own hand replaces the old pointer: drawn like Sprig, larger, hovering while it waits and pressing on a tap.
+- The walk follows the AI help level through the heat map gate: where the level allows the step (reading notes or moving a card at Auto, approving a complete safe card at Auto), Sprig presses it itself after a 3.5 second countdown with Stop. Otherwise the step is the person's, said in words, with a Switch to Auto button when Auto would allow it. Sealing, and sealed or one-person cards, always wait. "Press it for me" is gone.
+- "Line up" is called "Auto" on every screen (the stored level key stays `lineup`).
+- The highlight ring is thicker (3 px) and brighter (amber with a soft glow).

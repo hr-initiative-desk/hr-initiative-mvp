@@ -8,9 +8,11 @@ import type { NudgeKind } from "@/lib/sprig/triggers";
 const cards = (n: number) => `${n} ${n === 1 ? "card" : "cards"}`;
 
 export const sprig = {
+  name: "Sprig",
   buddy: "Ask Sprig what's next",
   buddyHint: "Sprig reads this page and tells you what it can do, and what is yours.",
   watching: "Watching",
+  greetOn: "Ask Sprig",
   badge: (n: number) => `${n} ${n === 1 ? "thing" : "things"} Sprig noticed`,
   readTitle: "Sprig read this page",
   readBody: "Here is what I can do for you, and what needs you.",

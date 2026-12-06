@@ -81,10 +81,8 @@ async function run(browser, width) {
   await page.waitForTimeout(6000);
   check(`${tag}: the guide did not approve anything`, (await page.getByTestId("proposal").count()) === before, `${before}`);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/guide-approve-${width}.png` });
-  check(`${tag}: approve step offers Press it for me`, await card.getByRole("button", { name: "Press it for me" }).isVisible());
-  // At 1280 the person taps "Press it for me" (their yes) and the hand presses Approve; at 390 they press Approve themselves.
-  if (width >= 861) await card.getByRole("button", { name: "Press it for me" }).click();
-  else await page.locator('[data-guide="approve"]').locator("visible=true").first().click();
+  check(`${tag}: at Fill in the approve step is yours, said in words, with no countdown`, await card.locator("[data-guide-yours]").isVisible() && (await card.locator("[data-guide-auto]").count()) === 0);
+  await page.locator('[data-guide="approve"]').locator("visible=true").first().click();
   await page.waitForURL("**/work", { timeout: 20_000 }).catch(() => {});
   await page.locator('[data-testid="guide-step"]', { hasText: "Step 5 of 5" }).waitFor({ timeout: 30_000 });
   check(`${tag}: after the yes the guide goes to the Work board`, page.url().endsWith("/work"), page.url());
@@ -121,10 +119,11 @@ async function run(browser, width) {
   await page.waitForTimeout(5000);
   check(`${tag}: the guide did not seal anything`, (await page.getByRole("button", { name: "Unseal" }).count()) === sealedBefore);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/guide-seal-${width}.png` });
+  check(`${tag}: sealing always waits for the person, at every level`, /always waits for you/.test(await card.innerText()) && (await card.locator("[data-guide-auto-switch]").count()) === 0);
   if (width >= 861) {
-    await card.getByRole("button", { name: "Press it for me" }).click();
+    await page.locator('[data-guide="seal"]').locator("visible=true").first().click();
     await page.locator('[data-testid="guide-ring"][data-marked="sealed"]').waitFor({ timeout: 15_000 }).catch(() => {});
-    check(`${tag}: after your yes, the hand seals and rings the sealed card`, (await page.locator('[data-testid="guide-ring"][data-marked="sealed"]').count()) === 1 && (await page.getByRole("button", { name: "Unseal" }).count()) === sealedBefore + 1);
+    check(`${tag}: after your click, Sprig rings the sealed card`, (await page.locator('[data-testid="guide-ring"][data-marked="sealed"]').count()) === 1 && (await page.getByRole("button", { name: "Unseal" }).count()) === sealedBefore + 1);
   }
   await page.getByRole("button", { name: "Stop", exact: true }).click();
 
@@ -143,9 +142,14 @@ async function run(browser, width) {
     const lanesWait = await page.evaluate(() => [...document.querySelectorAll("[data-item]")].map((e) => e.closest("section,ul")?.getAttribute("aria-label") ?? "").join("|"));
     check(`${tag}: Sprig did not move the card by itself`, lanesBefore === lanesWait);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/daily-move-${width}.png` });
-    await card.getByRole("button", { name: "Press it for me" }).click();
+    // Switching to Auto from the card: Sprig counts down and moves it itself (a low risk, undoable change).
+    await card.locator("[data-guide-auto-switch]").click();
+    await card.locator("[data-guide-auto]").waitFor({ timeout: 5000 }).catch(() => {});
+    check(`${tag}: at Auto Sprig says it will press, with a countdown and Stop`, (await card.locator("[data-guide-auto]").count()) === 1);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/daily-auto-${width}.png` });
     await page.locator('[data-testid="guide-ring"][data-marked="moved"]').waitFor({ timeout: 20_000 }).catch(() => {});
-    check(`${tag}: after your yes, Sprig moves it and rings it Just moved`, (await page.locator('[data-testid="guide-ring"][data-marked="moved"]').count()) === 1);
+    check(`${tag}: at Auto Sprig moves it and rings it Just moved`, (await page.locator('[data-testid="guide-ring"][data-marked="moved"]').count()) === 1);
+    await page.locator('[data-agentic="fill"]').locator("visible=true").first().click().catch(() => {});
     if (SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: `${SHOTS}/daily-moved-${width}.png` }); }
     await page.getByRole("button", { name: "Stop", exact: true }).click();
   }
