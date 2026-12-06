@@ -91,7 +91,7 @@ const UPDATE: Template = {
     { key: "effective_date", label: "Effective date", required: false, from: ["quote", "detail"], kind: "date", cue: /\b(effective|takes effect|starts? applying|in force)/i },
     { key: "target", label: "Update finished by", required: false, from: ["due"], kind: "date", hint: "The card's due date." },
     { key: "owner", label: "From", required: true, from: ["owner"] },
-    { key: "company", label: "Company name", required: true, from: [], remember: true, hint: "Typed once, then remembered in this browser." },
+    { key: "company", label: "Company name", required: true, from: [], remember: true, hint: "Comes from Settings, where a desk owner sets it once." },
   ],
   blocks: [
     { kind: "meta", text: "{{company}}  |  {{today}}" },
@@ -117,7 +117,7 @@ const ANNOUNCE: Template = {
     AUDIENCE,
     { key: "act_by", label: "Act by", required: false, from: ["quote", "detail"], kind: "date", cue: /\b(by|before|deadline|until|closes?)\s*$/i },
     { key: "contact", label: "Questions go to", required: true, from: ["owner"] },
-    { key: "company", label: "Company name", required: true, from: [], remember: true, hint: "Typed once, then remembered in this browser." },
+    { key: "company", label: "Company name", required: true, from: [], remember: true, hint: "Comes from Settings, where a desk owner sets it once." },
   ],
   blocks: [
     { kind: "meta", text: "{{company}}  |  {{today}}" },

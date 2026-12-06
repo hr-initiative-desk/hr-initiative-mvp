@@ -12,5 +12,6 @@ export const company = {
     title: "What is your company called?",
     body: "Documents print it on every page: policies, SOPs, agreements and offer letters. You can change it later in Settings.",
     go: "Save and continue",
+    failed: "That did not save. Check your connection and try again.",
   },
 } as const;

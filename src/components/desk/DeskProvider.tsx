@@ -270,6 +270,8 @@ export type DeskState = {
   setArea(i: Item, area: string): Promise<boolean>;
   /** The company the desk works for, printed on every document ("" until an owner sets it). */
   company: string;
+  /** True once the company was read from the server; until then "" means unknown, not missing. */
+  companyKnown: boolean;
   /** Owners set the company name; the server checks. */
   saveCompany(name: string): Promise<boolean>;
   /** R22 goal dates per project (everyone reads; owners set). */
@@ -358,6 +360,8 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   const [storedProfiles, setProfilesState] = useState<Profile[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [company, setCompany] = useState("");
+  // True once the company has been read from the server at least once, so a failed read never looks like "no company".
+  const [companyKnown, setCompanyKnown] = useState(false);
   const [projectInfo, setProjectInfoState] = useState<ProjectInfo[]>([]);
   const [role, setRole] = useState<"owner" | "member" | null>(null);
   const [items, setItems] = useState<Item[]>([]);
@@ -384,7 +388,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     return () => { alive = false; };
   }, [live, joining]);
 
-  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: Item[]; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[]; ar: string[]; role: "owner" | "member" | null; pf: Profile[]; gl: Goal[]; pi: ProjectInfo[]; co: string; scope: string; seq: number };
+  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: Item[]; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[]; ar: string[]; role: "owner" | "member" | null; pf: Profile[]; gl: Goal[]; pi: ProjectInfo[]; co: string | null; scope: string; seq: number };
   // Snapshots are numbered when their load starts; an older one that lands late (a slow poll) is dropped, so a decided card
   // never comes back for a moment, or comes back marked New.
   const loadSeq = useRef(0);
@@ -405,7 +409,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       // Older backends without project status answer with an error: no status shown.
       repo.listProjectInfo(actor.id, meta.workspaceId).catch(() => [] as ProjectInfo[]),
       // Older backends without a company answer with an error: no company yet.
-      repo.getCompany(actor.id, meta.workspaceId).catch(() => ""),
+      repo.getCompany(actor.id, meta.workspaceId).catch(() => null),
     ]);
     const evs: Record<string, ItemEvent | undefined> = {};
     const all: Record<string, ItemEvent[]> = {};
@@ -442,7 +446,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       added.forEach((id) => n.set(id, at));
       return n.size === m.size && [...n].every(([id, t]) => m.get(id) === t) ? m : n;
     });
-    setMeetings(s.ms); setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setHistory(s.all); setShareable(s.sh.length); setShareableItems(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend); setAreasState(s.ar); setRole(s.role); setProfilesState(s.pf); setGoals(s.gl); setProjectInfoState(s.pi); setCompany(s.co);
+    setMeetings(s.ms); setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setHistory(s.all); setShareable(s.sh.length); setShareableItems(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend); setAreasState(s.ar); setRole(s.role); setProfilesState(s.pf); setGoals(s.gl); setProjectInfoState(s.pi); if (s.co !== null) { setCompany(s.co); setCompanyKnown(true); }
   }, []);
   const refresh = useCallback(async () => apply(await load()), [apply, load]);
 
@@ -804,7 +808,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       return ok;
     },
     setArea: (i, area) => act(() => repo!.setArea(actor.id, i.id, area), undefined, `i:${i.id}`),
-    company,
+    company, companyKnown,
     saveCompany: (name) => act(async () => { if (meta) setCompany(await repo!.setCompany(actor.id, meta.workspaceId, name)); }, companyCopy.saved, "company"),
     goals, plans,
     setGoal: async (project, date) => {
