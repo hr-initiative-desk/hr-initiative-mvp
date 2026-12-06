@@ -31,7 +31,7 @@ const isBand = (v: unknown): v is Band => typeof v === "string" && (BANDS as rea
 import type { Level } from "@/lib/agentic/level";
 import { agentic as agenticCopy } from "@/ui/copy/agentic";
 import { WIDE, fitRing, placeCard } from "@/lib/presenter/place";
-import { daySteps, planDay, type DayPick } from "@/lib/guide/day";
+import { daySteps, daySeed, planDay, type DayPick } from "@/lib/guide/day";
 import { isMine } from "@/lib/people/mine";
 import { setView } from "@/components/shell/useView";
 import { Button, fieldClass } from "@/ui/kit";
@@ -73,7 +73,7 @@ export const openGuidePicker = () => { stopTour(); emit({ on: true, picker: true
 export const setGuide = (on: boolean) => emit(on ? { on, picker: true, note: null } : { on, picker: false, task: null, k: 0, paused: false, talking: false, changed: null, waiting: null });
 export const runTask = (task: TaskKey, note: string | null = null) => { stopTour(); setView("full"); emit({ on: true, picker: false, task, run: state.run + 1, k: 0, paused: false, note, changed: null, waiting: null }); };
 /** Today's walk: built from the list when it starts, so it points at the person's own cards by id. */
-export const runDay = (picks: DayPick[], one = false) => { stopTour(); setView("full"); emit({ on: true, picker: false, task: "day", day: daySteps(picks, one), run: state.run + 1, k: 0, paused: false, note: null, changed: null, waiting: null }); };
+export const runDay = (picks: DayPick[], one = false) => { stopTour(); setView("full"); emit({ on: true, picker: false, task: "day", day: daySteps(picks, one, daySeed(localDay(new Date())) + state.run), run: state.run + 1, k: 0, paused: false, note: null, changed: null, waiting: null }); };
 /** Sprig daily opens its list once on a person's first visit of each local day (only while the switch is on). */
 const DAY_KEY = "hrid-sprig-daily-day";
 const endTask = (note: string | null = null) => emit({ task: null, k: 0, paused: false, talking: false, picker: !!note, note, changed: null, waiting: null });
@@ -235,8 +235,11 @@ type Ring = { left: number; top: number; width: number; height: number };
 /** Where the fingertip goes: the middle of a small control, or just inside the top left of a big panel. */
 const aim = (r: DOMRect): Pt => (r.width > 260 || r.height > 140 ? { x: r.left + 56, y: r.top + 26 } : { x: r.left + r.width / 2, y: r.top + r.height / 2 });
 const HAND = 56;
-/** The countdown before the hand presses a button the AI help level allows. */
-const AUTO_MS = 3500;
+/** The countdown before the hand presses a button the AI help level allows. It starts once Sprig has finished her
+ * line (Mo, 2026-12-06: the press cut her off mid sentence), so it can be a little shorter than before. */
+const AUTO_MS = 3000;
+/** A breath between the end of a line and the countdown starting; and how long to wait for a voice that never starts. */
+const AFTER_TALK = 500, VOICE_START_MAX = 3500;
 /** Pacing, in ms. The hand's glide is 700 ms, so the voice waits for it to land; a finished line gets a pause before
  * the next step, long enough to look at what was shown. */
 const PACE = { talkAfterLand: 650, afterLine: 2200, navAim: 900, navGo: 380, act: 1100, pressAfter: 450, moveAfterChange: 1200, waitMax: 45_000 };
@@ -537,8 +540,19 @@ export function GuideOverlay() {
   const [stopped, setStopped] = useState<string | null>(null);
   const [left, setLeft] = useState(0);
   const autoRun = mayNow && stopped !== stepId && !s.paused;
+  // Sprig finishes what she is saying before the countdown starts: the press stops the voice, so starting the clock while
+  // she talks cut her off mid line. With the voice off (or a voice that never starts) a short reading pause stands in.
+  const [quietAt, setQuietAt] = useState<string | null>(null);
   useEffect(() => {
-    if (!autoRun) return;
+    if (!autoRun || !stepId || quietAt === stepId) return;
+    if (s.voice && voice.state !== "idle") return;
+    const ms = !s.voice ? 1200 : heard.current ? AFTER_TALK : PACE.talkAfterLand + VOICE_START_MAX;
+    const t = setTimeout(() => setQuietAt(stepId), reduced() ? 0 : ms);
+    return () => clearTimeout(t);
+  }, [autoRun, stepId, quietAt, s.voice, voice.state]);
+  const counting = autoRun && quietAt === stepId;
+  useEffect(() => {
+    if (!counting) return;
     const until = Date.now() + (reduced() ? 1500 : AUTO_MS);
     const count = () => setLeft(Math.max(0, Math.ceil((until - Date.now()) / 1000)));
     count();
@@ -547,7 +561,7 @@ export function GuideOverlay() {
     return () => { clearInterval(t); clearTimeout(go); };
     // pressForMe reads the target ref; the countdown restarts only for a new step or a change of level.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoRun, stepId]);
+  }, [counting, stepId]);
 
   // Autoplay: after the voice finishes (or a reading pause when the voice is off), go to the next step.
   // A "yours" step never moves on by itself, the last step waits for Done so there is time to look around, and Pause
@@ -622,7 +636,7 @@ export function GuideOverlay() {
         {step.kind === "yours" && step.offer && placed && !missing && !waiting && !landedByAuto ? (
           autoRun ? (
             <div data-guide-auto className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-ai-mark bg-ai px-3 py-2">
-              <span className="min-w-0 flex-1 text-sm text-ai-ink">{g.auto.doing(left)}</span>
+              <span className="min-w-0 flex-1 text-sm text-ai-ink" data-guide-auto-state={counting ? "count" : "talk"}>{counting ? g.auto.doing(left) : g.auto.afterTalk}</span>
               <Button size="sm" onClick={() => setStopped(stepId)}>{g.auto.stop}</Button>
             </div>
           ) : (

@@ -4,17 +4,28 @@ import type { StopKey, Wait } from "@/lib/sprig/stops";
 
 const cards = (n: number) => `${n} ${n === 1 ? "card" : "cards"}`;
 
+// Each spoken line has a few wordings; Sprig takes the next one each time, so a run of stops never repeats itself.
 const spoken = {
-  start: "On it. I'll do the routine ones and leave the rest for you.",
-  nothing: "Nothing to do here. It's all clear.",
-  done: "Done. Here is what I did.",
-  gapsStart: "Setting the dates from your project goals.",
-  looked: "I looked it over. This part is yours.",
-  ready: "I have it ready. One tap and I'll do it.",
+  start: [
+    "On it. I'll do the routine ones and leave the rest for you.",
+    "Okay, I'll take the easy ones. Anything tricky stays with you.",
+    "Let me handle the routine ones. I'll hand you the rest.",
+    "Here we go. Routine ones first, the rest are yours.",
+  ],
+  nothing: ["Nothing to do here. It's all clear.", "All clear here, nothing waiting.", "This one's empty. Moving on."],
+  done: [
+    "Done. Here is what I did.",
+    "All set. The list shows what I did.",
+    "Finished. Take a look at what changed.",
+    "That's it for this one. Everything I did is listed here.",
+  ],
+  gapsStart: ["Setting the dates from your project goals.", "Filling in dates from your project goals.", "Let me give these cards dates from their goals."],
+  looked: ["I looked it over. This part is yours.", "I checked it. This one needs you.", "Had a look. The next move here is yours."],
+  ready: ["I have it ready. One tap and I'll do it.", "All lined up. Just say the word.", "Ready when you are. One tap and it's done."],
 } as const;
 
 export const sprigDo = {
-  spoken: Object.values(spoken) as string[],
+  spoken: Object.values(spoken).flat() as string[],
   say: spoken,
   label: "Sprig at work",
   title: { waiting: "Answering the proposals", gaps: "Filling in the dates", followups: "Looking over the follow ups", brief: "Looking at the Monday brief" } satisfies Record<StopKey, string>,

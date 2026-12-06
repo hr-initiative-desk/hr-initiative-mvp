@@ -17,7 +17,7 @@ const FAKES = () => {
   // Each line "talks" for a realistic time. A line cut off and replaced at once by another (not by a click) is an overlap.
   window.__overlap = 0; let cur = null, tm = 0, cutAt = -1;
   const synth = { speaking: false, getVoices: () => [],
-    cancel() { if (cur) { const u = cur; cur = null; cutAt = performance.now(); clearTimeout(tm); u.onerror && u.onerror({ error: "interrupted" }); } },
+    cancel() { if (cur) { window.__cut = (window.__cut ?? 0) + 1; const u = cur; cur = null; cutAt = performance.now(); clearTimeout(tm); u.onerror && u.onerror({ error: "interrupted" }); } },
     speak(u) {
       if (performance.now() - cutAt < 60 && !/All done/.test(u.text)) window.__overlap += 1;
       cur = u; window.__spoken.push(u.text);
@@ -146,12 +146,20 @@ async function run(browser, width) {
     check(`${tag}: Sprig did not move the card by itself`, lanesBefore === lanesWait);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/daily-move-${width}.png` });
     // Switching to Auto from the card: Sprig counts down and moves it itself (a low risk, undoable change).
+    await page.evaluate(() => {
+      window.__cut = 0; window.__autoStates = [];
+      const note = () => { const v = document.querySelector("[data-guide-auto-state]")?.getAttribute("data-guide-auto-state"); if (v && window.__autoStates.at(-1) !== v) window.__autoStates.push(v); };
+      new MutationObserver(note).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-guide-auto-state"] });
+    });
     await card.locator("[data-guide-auto-switch]").click();
     await card.locator("[data-guide-auto]").waitFor({ timeout: 5000 }).catch(() => {});
     check(`${tag}: at Auto Sprig says it will press, with a countdown and Stop`, (await card.locator("[data-guide-auto]").count()) === 1);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/daily-auto-${width}.png` });
     await page.locator('[data-testid="guide-ring"][data-marked="moved"]').waitFor({ timeout: 20_000 }).catch(() => {});
     check(`${tag}: at Auto Sprig moves it and rings it Just moved`, (await page.locator('[data-testid="guide-ring"][data-marked="moved"]').count()) === 1);
+    const states = await page.evaluate(() => window.__autoStates);
+    check(`${tag}: the countdown starts only after Sprig finishes talking`, states[0] === "talk" && states.includes("count"), states.join(","));
+    check(`${tag}: the press never cuts Sprig off mid line`, (await page.evaluate(() => window.__cut)) === 0, String(await page.evaluate(() => window.__cut)));
     await page.locator('[data-agentic="fill"]').locator("visible=true").first().click().catch(() => {});
     if (SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: `${SHOTS}/daily-moved-${width}.png` }); }
     await page.getByRole("button", { name: "Stop", exact: true }).click();

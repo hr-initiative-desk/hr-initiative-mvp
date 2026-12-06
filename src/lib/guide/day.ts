@@ -43,31 +43,42 @@ const esc = (id: string) => id.replace(/["\\]/g, "");
 const card = (id: string) => `[data-item="${esc(id)}"]`;
 const d = guide.day;
 
-/** The walk through today's list (or one row of it, when `one`). Every step names its page; cards are found by id. */
-export function daySteps(picks: DayPick[], one = false): GuideStep[] {
-  const hello = !picks.length ? d.clear : one ? d.helloOne : d.hello(picks.length);
-  const steps: GuideStep[] = [{ key: "hello", path: "/", target: '[aria-labelledby="yours-title"]', fallback: '[aria-labelledby="ask-title"]', say: hello, sayAuto: picks.length ? `${hello} ${d.helloAuto}` : undefined, kind: "show" }];
+/** One line from a rotating list: the day picks where to start, the count of that kind in this walk picks the next. */
+export const rotate = <T,>(list: readonly T[], seed: number, i: number): T => list[(((seed + i) % list.length) + list.length) % list.length];
+/** A number that changes once a day, so tomorrow's walk opens with other words. */
+export const daySeed = (day: string) => [...day].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 9973, 7);
+
+/**
+ * The walk through today's list (or one row of it, when `one`). Every step names its page; cards are found by id.
+ * `seed` rotates the words (see `rotate`): two lines of one kind in a row never match.
+ */
+export function daySteps(picks: DayPick[], one = false, seed = 0): GuideStep[] {
+  const v = d.vary;
+  const used: Record<string, number> = {};
+  const say = <T,>(kind: string, list: readonly T[]): T => { const i = used[kind] ?? 0; used[kind] = i + 1; return rotate(list, seed, i); };
+  const hello = !picks.length ? say("clear", v.clear) : one ? say("helloOne", v.helloOne) : say("hello", v.hello)(picks.length);
+  const steps: GuideStep[] = [{ key: "hello", path: "/", target: '[aria-labelledby="yours-title"]', fallback: '[aria-labelledby="ask-title"]', say: hello, sayAuto: picks.length ? `${hello} ${say("helloAuto", v.helloAuto)}` : undefined, kind: "show" }];
   picks.forEach((p, n) => {
     const k = `${n}`;
     if (p.kind === "yes") {
-      steps.push({ key: `${k}-yes`, path: "/intake", target: '[data-guide="proposal"]', fallback: '[aria-labelledby="needs-yes-title"]', say: d.yes.look(p.n), kind: "show" });
-      steps.push({ key: `${k}-approve`, path: "/intake", target: '[data-guide="approve"]', say: d.yes.press, sayAuto: d.yes.pressAuto, kind: "yours", offer: true, after: "items" });
-      steps.push({ key: `${k}-added`, path: "/work", target: CHANGED, fallback: '[data-guide="card"]', say: d.yes.added, kind: "show", mark: "added" });
+      steps.push({ key: `${k}-yes`, path: "/intake", target: '[data-guide="proposal"]', fallback: '[aria-labelledby="needs-yes-title"]', say: say("look", v.look)(p.n), kind: "show" });
+      steps.push({ key: `${k}-approve`, path: "/intake", target: '[data-guide="approve"]', say: say("press", v.press), sayAuto: say("pressAuto", v.pressAuto), kind: "yours", offer: true, after: "items" });
+      steps.push({ key: `${k}-added`, path: "/work", target: CHANGED, fallback: '[data-guide="card"]', say: say("added", v.added), kind: "show", mark: "added" });
     } else if (p.id) {
-      steps.push({ key: `${k}-${p.kind}`, path: "/work", target: card(p.id), say: d[p.kind], kind: "show" });
+      steps.push({ key: `${k}-${p.kind}`, path: "/work", target: card(p.id), say: say(p.kind, v[p.kind]), kind: "show" });
       // A sealed card has no open link on the board (its words stay out of the guide), so Sprig only points at it.
       if (p.kind === "nodate" && p.sealed) steps.push({ key: `${k}-sealed`, path: "/work", target: card(p.id), say: d.sealedNoDate, kind: "show" });
       else if (p.kind === "nodate") {
         // Opening a card is a safe screen move; closing it again keeps the rest of the walk usable.
-        steps.push({ key: `${k}-open`, path: "/work", target: `${card(p.id)} [data-guide="card-open"]`, say: d.openIt, kind: "do", act: "openCard" });
-        steps.push({ key: `${k}-inside`, path: "/work", target: '[aria-labelledby="drawer-title"]', say: d.inside, kind: "show" });
-        steps.push({ key: `${k}-close`, path: "/work", target: card(p.id), say: d.closeIt, kind: "do", act: "closeCard" });
+        steps.push({ key: `${k}-open`, path: "/work", target: `${card(p.id)} [data-guide="card-open"]`, say: say("openIt", v.openIt), kind: "do", act: "openCard" });
+        steps.push({ key: `${k}-inside`, path: "/work", target: '[aria-labelledby="drawer-title"]', say: say("inside", v.inside), kind: "show" });
+        steps.push({ key: `${k}-close`, path: "/work", target: card(p.id), say: say("closeIt", v.closeIt), kind: "do", act: "closeCard" });
       } else {
-        steps.push({ key: `${k}-move`, path: "/work", target: `${card(p.id)} [data-guide="move-on"]`, say: d.move, sayAuto: d.moveAuto, kind: "yours", offer: true, after: "moved" });
-        steps.push({ key: `${k}-moved`, path: "/work", target: CHANGED, fallback: card(p.id), say: d.moved, kind: "show", mark: "moved" });
+        steps.push({ key: `${k}-move`, path: "/work", target: `${card(p.id)} [data-guide="move-on"]`, say: say("move", v.move), sayAuto: say("moveAuto", v.moveAuto), kind: "yours", offer: true, after: "moved" });
+        steps.push({ key: `${k}-moved`, path: "/work", target: CHANGED, fallback: card(p.id), say: say("moved", v.moved), kind: "show", mark: "moved" });
       }
     }
   });
-  if (picks.length) steps.push({ key: "bye", path: "/", target: '[data-guide="agentic"]', fallback: '[data-guide-switch]', say: d.bye, kind: "show" });
+  if (picks.length) steps.push({ key: "bye", path: "/", target: '[data-guide="agentic"]', fallback: '[data-guide-switch]', say: say("bye", v.bye), kind: "show" });
   return steps;
 }

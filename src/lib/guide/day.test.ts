@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DAY_MAX, daySteps, planDay } from "./day";
+import { DAY_MAX, daySeed, daySteps, planDay } from "./day";
 import { CHANGED, findChange, snapDesk } from "./tasks";
 import { speakable } from "@/lib/voice/script";
 import { guide } from "@/ui/copy/guide";
@@ -72,5 +72,38 @@ describe("waiting for a move", () => {
     const snap = snapDesk([], before);
     expect(findChange("moved", snap, [], [item("b", "Sam Okafor", null), item("z", "Priya Shah", null, "in_progress")], { item: "b" })).toBeNull();
     expect(findChange("moved", snap, [], [item("b", "Sam Okafor", null, "in_progress"), item("z", "Priya Shah", null)], { item: "b" })).toEqual({ kind: "item", id: "b" });
+  });
+});
+
+describe("Sprig daily: the words rotate", () => {
+  const items = ["a", "b", "c", "d"].map((id) => item(id, "Sam Okafor", "2026-12-06"));
+  const picks = planDay({ proposals: 0, today, mine, items });
+  it("two lines of one kind in a row never match", () => {
+    for (const seed of [0, 1, 2, 7, 4242]) {
+      const steps = daySteps(picks, false, seed);
+      for (const key of ["soon", "moved"]) {
+        const said = steps.filter((s) => s.key.endsWith(`-${key}`)).map((s) => s.say);
+        expect(said.length, key).toBe(4);
+        for (let i = 1; i < said.length; i++) expect(said[i], key).not.toBe(said[i - 1]);
+      }
+      const auto = steps.filter((s) => s.key.endsWith("-move")).map((s) => s.sayAuto);
+      for (let i = 1; i < auto.length; i++) expect(auto[i]).not.toBe(auto[i - 1]);
+    }
+  });
+  it("another day opens with other words", () => {
+    const days = ["2026-12-06", "2026-12-07", "2026-12-08", "2026-12-09"].map((d) => daySteps(picks, false, daySeed(d))[0].say);
+    expect(new Set(days).size).toBeGreaterThan(1);
+  });
+  it("every wording passes the voice net and has no dashes", () => {
+    const v = guide.day.vary;
+    const all = Object.values(v).flatMap((list) => (list as readonly unknown[]).map((x) => (typeof x === "function" ? (x as (n: number) => string)(2) : (x as string))));
+    expect(all.length).toBeGreaterThan(60);
+    for (const line of all) { expect(speakable(line).ok, line).toBe(true); expect(line, line).not.toMatch(new RegExp(String.fromCharCode(91, 0x2013, 0x2014, 93))); }
+  });
+  it("the Auto wordings never ask the person to press", () => {
+    for (const line of [...guide.day.vary.pressAuto, ...guide.day.vary.moveAuto]) {
+      expect(line).toMatch(/Auto/);
+      expect(line).not.toMatch(/^(Press|Your turn)|\bPress (Read|Approve)\b|Move it forward with/);
+    }
   });
 });

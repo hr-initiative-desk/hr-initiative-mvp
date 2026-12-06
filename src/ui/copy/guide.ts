@@ -38,6 +38,8 @@ export const guide = {
   auto: {
     doing: (s: number) => `At Auto I do this one for you. Pressing it in ${s}s.`,
     did: "Done for you at Auto.",
+    // Shown while Sprig is still talking; the countdown starts when she finishes, so the box never jumps in late.
+    afterTalk: "I'll press it for you when I finish talking.",
     stop: "Stop, I'll do it",
     yours: (level: string) => `At ${level}, this one is yours. Press it on the page. At Auto I would press it for you.`,
     // Already at Auto, but Sprig is not pressing: the person stopped it, or the walk is paused.
@@ -89,6 +91,116 @@ export const guide = {
     closeIt: "I'll close it, and we'll keep going.",
     sealedNoDate: "Shh... this one's private, so I won't open it. Give it a date from the card whenever you're ready.",
     bye: "And that's your day! Nice work. Rather do it all by hand? Turn this dial to Suggest, or switch me off up top.",
+    // Rotating lines (Mo, 2026-12-06: the same "Nice" and "due in a few days" over and over sounded like a recording).
+    // The walk picks by day and by how many of that kind it has said in this walk, so two in a row never match and
+    // tomorrow starts somewhere else. Same rules as every caption: spoken, so never a card's words or a person's name.
+    vary: {
+      helloOne: [
+        "Hey, it's Sprig! Let's knock this one out together.",
+        "Just one today. Let's take care of it.",
+        "Hi! One thing to look at, and we're done.",
+      ],
+      clear: [
+        "Hey, it's Sprig! Good news: nothing needs you right now. Your cards are right on track.",
+        "All quiet today. Nothing needs you, and your cards are on track.",
+        "Good news from Sprig: your desk is in good shape. Nothing to chase right now.",
+      ],
+      hello: [
+        (n: number) => `Morning! It's Sprig. ${n === 1 ? "Just one thing matters" : `${n} things matter`} most today. I'll take you to each one.`,
+        (n: number) => `Hi again! ${n === 1 ? "One thing needs you" : `${n} things need you`} today. Let's go through them together.`,
+        (n: number) => `Hey, it's Sprig. I looked over your desk. ${n === 1 ? "There's one thing" : `There are ${n} things`} worth doing first.`,
+        (n: number) => `Good to see you. ${n === 1 ? "Only one thing" : `${n} things`} on today's list. I'll lead the way.`,
+        (n: number) => `Ready when you are! ${n === 1 ? "One stop" : `${n} stops`} today, and I'll walk you to each.`,
+      ],
+      helloAuto: [
+        "You're at Auto, so I press the routine buttons myself, after a countdown you can stop.",
+        "We're on Auto today, so I'll handle the routine clicks. You can stop me at any point.",
+        "Auto is on, so the easy clicks are mine. Anything personal still waits for you.",
+      ],
+      look: [
+        (n: number) => `${n === 1 ? "A to-do from one of your meetings is" : "A few to-dos from your meetings are"} waiting right here. Take a quick look at the owner and the date.`,
+        (n: number) => `${n === 1 ? "Here's a to-do" : "Here are some to-dos"} the desk pulled from your notes. Owner and date are the parts to check.`,
+        (n: number) => `${n === 1 ? "This one came" : "These came"} straight out of a meeting. Give the owner and the date a glance.`,
+      ],
+      press: [
+        "Looks good? Press Approve to put it on the board.",
+        "If that reads right, Approve sends it to the board.",
+        "Happy with it? One press on Approve and it's on the board.",
+      ],
+      pressAuto: [
+        "Looks good? You're at Auto, so I'll press Approve for you after a short countdown. Stop me if it's not right.",
+        "This one's routine, so on Auto I'll take care of it. Stop me if something looks off.",
+        "I'll handle this one too, since we're on Auto. The Stop button is right there.",
+        "Another routine one. Auto lets me do it, unless you'd rather stop me.",
+      ],
+      added: [
+        "Nice! It's on the board now.",
+        "There it is, on the board.",
+        "Got it. That one's on the board.",
+        "And it landed. One less thing waiting.",
+        "Done. You can find it right here.",
+        "On the board, safe and sound.",
+      ],
+      late: [
+        "Okay, this one's past due. Let's start here.",
+        "This one slipped past its date. Worth a look first.",
+        "Here's one that's running late.",
+        "This card's date has already passed.",
+        "One more that's behind. Let's see where it stands.",
+      ],
+      soon: [
+        "This one's coming up in the next few days.",
+        "This one is due very soon.",
+        "Heads up, this card's date is close.",
+        "Here's one with a deadline right around the corner.",
+        "This one's next on the calendar.",
+      ],
+      nodate: [
+        "This one doesn't have a date yet.",
+        "No date on this card so far.",
+        "This card is still waiting for a date.",
+        "Here's one with an open date.",
+      ],
+      move: [
+        "Already started? Move it forward with the arrow.",
+        "If work has begun, the arrow moves it along.",
+        "Is it moving? The arrow nudges it to the next stage.",
+      ],
+      moveAuto: [
+        "Already started? You're at Auto, so I'll move it forward for you after a short countdown. Undo is right there.",
+        "On Auto, I'll move this one along for you. Undo is one click away.",
+        "On Auto I'll nudge this one forward too. Stop me if it hasn't started.",
+        "Moving this one along as well, since Auto lets me. You can undo it.",
+      ],
+      moved: [
+        "Done, it moved! And if that was a mistake, undo is right there.",
+        "Moved. Undo is right there if you change your mind.",
+        "That one's a stage further along.",
+        "All set, it moved forward.",
+        "There we go. One step closer to done.",
+      ],
+      openIt: [
+        "Let me open it, so you can see where it came from.",
+        "I'll open it up so you can see its source.",
+        "Let's peek inside this one.",
+      ],
+      inside: [
+        "Here are the exact words it came from. Give it a date whenever you know one.",
+        "These are the notes it came from. Add a date when you have one.",
+        "Here's where it started. A date can go in whenever you're ready.",
+      ],
+      closeIt: [
+        "I'll close it, and we'll keep going.",
+        "Closing this one. On to the next.",
+        "Okay, tucking it away. Let's keep moving.",
+      ],
+      bye: [
+        "And that's your day! Nice work. Rather do it all by hand? Turn this dial to Suggest, or switch me off up top.",
+        "That's everything for today. Want to do it by hand next time? Set this dial to Suggest, or switch me off up top.",
+        "All done for now. This dial decides how much I do. Suggest means you do the clicking.",
+        "That's the list! If you'd rather drive, turn this dial to Suggest. I'll be back tomorrow.",
+      ],
+    },
   },
   // "What should I do next?" reasons, built from counts only.
   why: {

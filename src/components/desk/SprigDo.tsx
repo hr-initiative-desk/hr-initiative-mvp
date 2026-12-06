@@ -68,6 +68,18 @@ async function handTo(el: Element | null) {
   await sleep(reduced() ? 0 : 500);
 }
 
+type SayKind = keyof typeof c.say;
+const turns: Partial<Record<SayKind, number>> = {};
+/** Says the next wording of a kind of line, after any line still being spoken (up to 8 s), so Sprig never cuts herself off. */
+async function speakNext(get: () => { voice: boolean; talking: boolean; speak: (t: string) => unknown }, kind: SayKind) {
+  if (!get().voice) return;
+  const list = c.say[kind], i = turns[kind] ?? Math.floor(Math.random() * list.length);
+  turns[kind] = i + 1;
+  const t0 = Date.now();
+  while (get().talking && Date.now() - t0 < 8000) await sleep(150);
+  get().speak(list[i % list.length]);
+}
+
 export function SprigDo() {
   const s = useSprigDo();
   const desk = useDesk();
@@ -77,11 +89,13 @@ export function SprigDo() {
   const voice = useVoice();
   const path = usePathname();
   const today = now ? localDay(now) : null;
-  const live = useRef({ desk, level, today, voice: g.voice, speak: voice.speak });
-  useEffect(() => { live.current = { desk, level, today, voice: g.voice, speak: voice.speak }; });
+  const live = useRef({ desk, level, today, voice: g.voice, speak: voice.speak, talking: voice.state !== "idle" });
+  useEffect(() => { live.current = { desk, level, today, voice: g.voice, speak: voice.speak, talking: voice.state !== "idle" }; });
 
   const line = useCallback((text: string) => emit({ lines: [...state.lines, text].slice(-6), said: text }), []);
-  const say = useCallback((text: string) => { if (live.current.voice) live.current.speak(text); }, []);
+  // Sprig never talks over herself: a new line waits for the one before it to finish (up to a few seconds), and each kind
+  // of line rotates through its wordings so a run of stops does not repeat itself.
+  const say = useCallback((kind: SayKind) => speakNext(() => live.current, kind), []);
 
   /** What the proposals would be approved with, and which of them are routine. Sealed ones are judged "sealed" and never touched. */
   const planProposals = useCallback((skipDemo = false) => {
@@ -111,18 +125,18 @@ export function SprigDo() {
     pointAt("waiting-title");
     await sleep(reduced() ? 0 : 500);
     const plan = planProposals();
-    if (!plan.all) { emit({ phase: "done", said: c.say.nothing, marks: { ...state.marks, waiting: "done" } }); say(c.say.nothing); return; }
+    if (!plan.all) { emit({ phase: "done", said: c.say.nothing[0], marks: { ...state.marks, waiting: "done" } }); void say("nothing"); return; }
     const leftN = waitCounts(plan.left);
     if (!plan.ready.length) { emit({ phase: "done", left: leftN, said: c.noRoutine, marks: { ...state.marks, waiting: "yours" } }); return; }
     if (mode === "confirm") {
       emit({ phase: "confirm", confirm: { kind: "approve", ready: plan.ready.length, all: plan.all }, left: leftN, said: c.confirm.lead(plan.ready.length, plan.all) });
-      say(c.say.ready);
+      void say("ready");
       const yes = await new Promise<boolean>((res) => { answer = res; });
       answer = null;
       if (!yes) { emit({ phase: "idle", confirm: null, stop: null }); return; }
       emit({ phase: "working", confirm: null });
     }
-    say(c.say.start);
+    void say("start");
     line(c.routine(plan.ready.length, plan.all));
     line(c.noUndoYet);
     emit({ phase: "working", n: plan.ready.length, k: 0, left: leftN });
@@ -144,7 +158,7 @@ export function SprigDo() {
     const rest = plan.ready.length - done;
     if (stopped) { emit({ phase: "done", said: c.stopped, marks: { ...state.marks, waiting: "yours" } }); return; }
     emit({ phase: "done", said: c.doneApproved(done), left: leftN, marks: { ...state.marks, waiting: rest === 0 && !leftN.length ? "done" : "yours" } });
-    say(c.say.done);
+    void say("done");
   }, [line, planProposals, say]);
 
   const doGaps = useCallback(async (mode: ReturnType<typeof stopMode>) => {
@@ -159,14 +173,14 @@ export function SprigDo() {
     });
     if (list.length && mode === "confirm") {
       emit({ phase: "confirm", confirm: { kind: "dates", ready: list.length, all: list.length }, said: c.confirm.dates(list.length) });
-      say(c.say.ready);
+      void say("ready");
       const yes = await new Promise<boolean>((res) => { answer = res; });
       answer = null;
       if (!yes) { emit({ phase: "idle", confirm: null, stop: null }); return; }
       emit({ confirm: null });
     }
     emit({ phase: "working", n: list.length, k: 0, said: c.working.gaps });
-    say(c.say.gapsStart);
+    void say("gapsStart");
     await handTo(document.getElementById("needs-person-title")?.closest("section") ?? null);
     let set = 0;
     if (list.length && !stopped) {
@@ -183,7 +197,7 @@ export function SprigDo() {
     const extra = [rest.noOwner ? c.gaps.noOwner(rest.noOwner) : "", rest.late ? c.gaps.late(rest.late) : ""].filter(Boolean);
     const clear = !extra.length;
     emit({ phase: "done", said: set ? c.gaps.did(set) : clear ? c.gaps.clear : c.gaps.noDates, extra, marks: { ...state.marks, gaps: clear ? "done" : "yours" } });
-    say(c.say.done);
+    void say("done");
   }, [line, say]);
 
   const doShow = useCallback(async (key: "followups" | "brief") => {
@@ -192,7 +206,7 @@ export function SprigDo() {
     await sleep(reduced() ? 0 : 500);
     await handTo(document.getElementById(id)?.closest("section") ?? null);
     emit({ phase: "done", said: c.show[key], hand: null, marks: { ...state.marks, [key]: "yours" } });
-    say(c.say.looked);
+    void say("looked");
   }, [say]);
 
   // A new request from the top card: run each stop in turn, so "do all" is the same code as one stop.
