@@ -6,9 +6,9 @@ import { speakable } from "@/lib/voice/script";
 const keys = (kind: "quick" | "full") => TOUR_STEPS[kind].map((s) => s.key);
 
 describe("the tour with Sprig", () => {
-  it("comes in two lengths: a quick tour of eight stops and the full walkthrough of fifteen", () => {
+  it("comes in two lengths: a quick tour of eight stops and the full walkthrough of sixteen", () => {
     expect(TOUR_STEPS.quick).toHaveLength(8);
-    expect(TOUR_STEPS.full).toHaveLength(15);
+    expect(TOUR_STEPS.full).toHaveLength(16);
     for (const kind of ["quick", "full"] as const) {
       expect(new Set(keys(kind)).size).toBe(TOUR_STEPS[kind].length);
       for (const s of TOUR_STEPS[kind]) {
@@ -16,7 +16,7 @@ describe("the tour with Sprig", () => {
         expect(words, s.key).toBeTruthy();
         expect(words.h.length).toBeGreaterThan(3);
         expect(words.b.length).toBeGreaterThan(20);
-        expect([null, "/", "/intake", "/work", "/people"]).toContain(s.path);
+        expect([null, "/", "/intake", "/work", "/people", "/settings#connections"]).toContain(s.path);
       }
     }
   });
@@ -25,7 +25,7 @@ describe("the tour with Sprig", () => {
     expect(keys("quick")).toEqual(["hi", "ask", "sources", "yes", "views", "sealed", "dial", "daily"]);
     expect(copy.tour.steps.sealed.b).toMatch(/secret/);
     expect(copy.tour.quickLen).toMatch(/8 stops/);
-    expect(copy.tour.fullLen).toMatch(/15 stops/);
+    expect(copy.tour.fullLen).toMatch(/16 stops/);
   });
 
   it("flows forward: once the tour leaves a page it never comes back to it", () => {

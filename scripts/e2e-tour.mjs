@@ -54,7 +54,7 @@ async function run(browser, width, height, kind = "quick") {
   check(`${tag}: with the voice on, the tour plays itself`, /^Step [3-9]/.test(await page.getByTestId("tour-step").innerText()));
   await card.getByRole("button", { name: "Pause" }).click();
   const total = Number((await page.getByTestId("tour-step").innerText()).match(/of (\d+)/)[1]);
-  check(`${tag}: ${kind === "quick" ? "eight stops" : "fifteen stops (14 outside the demo, 13 without pop-out)"}`, kind === "quick" ? total === 8 : total >= 13 && total <= 15, `${total}`);
+  check(`${tag}: ${kind === "quick" ? "eight stops" : "sixteen stops (15 outside the demo, 14 without pop-out)"}`, kind === "quick" ? total === 8 : total >= 14 && total <= 16, `${total}`);
   const drift = [];
   let covered = [], shots = 0, manual = false, popStop = { n: 0, ok: false, pressedNothing: false };
   for (let i = 0; i < total; i++) {

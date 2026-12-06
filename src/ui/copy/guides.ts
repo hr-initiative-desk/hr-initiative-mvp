@@ -335,13 +335,20 @@ export const guides = {
       related: ["intake", "auto", "privacy"],
     },
     {
-      id: "meeting-sources", shelf: "tips", topic: "intake", mins: 1,
+      id: "meeting-sources", shelf: "guides", topic: "intake", mins: 2,
       title: "Connect Granola or Tactiq",
       blocks: [
-        { p: "On Intake, Meeting sources signs in to Granola or Tactiq as you. The desk lists new meetings, titles and dates only, and reads nothing until you pick it." },
-        { list: ["Pick meetings in New from your sources, then Read selected.", "Auto-read is off unless you turn it on, and then it reads only meetings whose titles name HR work. Webinars and classes always wait for you.", "Try with sample meetings works without an account."] },
+        { p: "Meeting sources, on Intake and in Settings, Connections, signs in to Granola or Tactiq as you, with your own permission. The desk lists new meetings every five minutes while it is open, titles and dates only, and reads nothing until you pick it." },
+        { demo: "intake-top", title: "Meeting sources on Intake", spots: [
+          { target: "sources", title: "Connect a source", body: "Press Connect Granola or Connect Tactiq and sign in. Or Try with sample meetings, no account needed." },
+          { target: "notes", title: "Or paste notes", body: "Any meeting works: paste the notes, add a title and a date." },
+          { target: "read", title: "Read", body: "Picked meetings and pasted notes go through the same reader. Sensitive items arrive sealed." },
+        ] },
+        { steps: ["Press Connect Granola or Connect Tactiq, and sign in.", "New meetings appear in New from your sources. Tick the ones that matter.", "Press Read selected. Their to-dos land in Needs your yes.", "Not now hides a meeting; Put back brings it back."] },
+        { note: "Auto-read is off unless you turn it on, and then it reads only meetings whose titles name HR work. Webinars, classes and other calls always wait for you. The desk never stores your source password, and you can disconnect at any time." },
+        { try: "/intake", label: "Open Intake" },
       ],
-      related: ["intake"],
+      related: ["intake", "mcp", "sealed-lane"],
     },
     {
       id: "privacy", shelf: "faq", topic: "intake", mins: 1,
@@ -386,6 +393,23 @@ export const guides = {
         { try: "/projects", label: "Open Projects" },
       ],
       related: ["board"],
+    },
+    {
+      id: "reminders", shelf: "guides", topic: "work", mins: 2,
+      title: "Reminders and calendar dates",
+      blocks: [
+        { p: "Set a reminder on any card or project and the bell at the top of the page rings when it is time. Due dates can also go straight into your own calendar." },
+        { shot: "reminders", caption: "The reminders bell, open", alt: "The reminders panel under the bell, with reminders due now and coming up." },
+        { steps: ["Open a card, or a project page, and find Remind me.", "Press Day before, 9 AM or Morning of, 9 AM. Those two need a due date on the card.", "Or pick a day and time of your own and press Set.", "When it is due, the bell shows a count and the reminder moves to Due now.", "Allow browser notifications if you want them outside the desk too."] },
+        { list: [
+          "Add to calendar downloads one card, a project, or all your due dates as a calendar file for Google Calendar, Outlook or Apple Calendar.",
+          "The demo desk sets three sample reminders that go off in the first two minutes, so you can see one fire.",
+          "Reminders are kept in this browser, for you only.",
+        ] },
+        { note: "A notification never shows a sealed card's title. It says a private HR card needs you, and the calendar file lists it as Private HR card due." },
+        { try: "/work", label: "Open Work" },
+      ],
+      related: ["board", "projects", "sealed-lane"],
     },
     {
       id: "undo", shelf: "faq", topic: "work", mins: 1,
@@ -435,8 +459,9 @@ export const guides = {
       blocks: [
         { p: "The Monday brief sums up the week: what is due, what is late and what is stuck, from shareable cards only. Read it on Today, or have it emailed or posted to Slack every Monday at 8 AM." },
         { shot: "brief", caption: "The Monday brief on Today", alt: "The Monday brief panel with this week's counts and highlights." },
-        { steps: ["Open Settings, Connections.", "Turn on the email brief and pick who gets it, or paste a Slack webhook.", "Press Send now to check it. The webhook shows only its last 4 characters after you save it."] },
-        { shot: "brief-email", caption: "Settings, Monday brief by email", alt: "The brief email settings with recipients, a preview and Send now." },
+        { steps: ["Open Settings, Connections.", "Turn on the email brief and pick who gets it, or paste a Slack webhook.", "Press Send me one now (email) or Post one now (Slack) to check it. The webhook shows only its last 4 characters after you save it."] },
+        { shot: "brief-email", caption: "Settings, Monday brief by email", alt: "The brief email settings with recipients, a preview and Send me one now." },
+        { shot: "brief-slack", caption: "Settings, Monday brief in Slack", alt: "The Slack brief settings with a webhook field, a preview and Post one now." },
         { try: "/settings#connections", label: "Open Connections" },
       ],
       related: ["followups", "sealed-lane"],
@@ -473,12 +498,26 @@ export const guides = {
       related: ["ai-models", "team"],
     },
     {
-      id: "mcp", shelf: "faq", topic: "team", mins: 1,
-      title: "Can Claude or ChatGPT use the desk?",
+      id: "mcp", shelf: "guides", topic: "team", mins: 3,
+      title: "Connect Claude or ChatGPT to the desk (MCP)",
       blocks: [
-        { p: "Yes, as an MCP server. Other apps can list your commitments, search the shareable board, read the Monday brief and propose new cards. They can only propose: their proposals always wait for a person, and sealed cards are never returned or counted." },
+        { p: "The desk is an MCP server, so an AI assistant can read your shared cards and suggest new ones. Ask Claude \"what do I owe this week?\" and it answers from the board, with each card's source line." },
+        { shot: "connect", caption: "Settings, Connect Claude or ChatGPT", alt: "The Connect Claude or ChatGPT panel with the server address and set up steps." },
+        { steps: [
+          "Claude on the web: Settings, Connectors, Add custom connector. ChatGPT: Settings, Apps and Connectors, Create, with developer mode on.",
+          "Paste the server address from Settings, Connections, then press Connect or Create.",
+          "Your desk opens. Sign in, pick Read only or Read and propose, then press Allow.",
+          "For Claude Desktop, Claude Code or Cursor, make a connection key in the same panel instead. It is shown once.",
+        ] },
+        { list: [
+          "Read only: your commitments, search, what is waiting on you, the Monday brief.",
+          "Read and propose: also turn notes or a message into proposals that wait for your yes.",
+          "In Claude, five ready-made workflows show up as slash commands, such as the Monday email and meeting prep. Each ends as a draft, never sent.",
+        ] },
+        { note: "An assistant never sees a sealed card, not even a count of them. It cannot approve, seal, assign or send anything, and its proposals always wait for a person, even at Auto." },
+        { try: "/settings#connections", label: "Open Connections" },
       ],
-      related: ["auto", "sealed-lane"],
+      related: ["auto", "sealed-lane", "brief"],
     },
   ],
 } as const;
