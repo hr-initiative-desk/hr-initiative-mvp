@@ -12,23 +12,12 @@ import Avatar from "@/components/desk/Avatar";
 import { useNow } from "@/components/desk/useNow";
 import { Button, Field, FunctionChip, Panel, areaName, fieldClass } from "@/ui/kit";
 import { BUILT_IN_AREAS } from "@/lib/data/areas";
-import { cleanProfile, profileFor, tenure, type Profile } from "@/lib/people/profiles";
-import { buildWeb } from "@/lib/people/web";
+import { cleanProfile, tenure, type Profile } from "@/lib/people/profiles";
+import { teamRows } from "@/lib/people/team";
 import type { Item } from "@/lib/data/types";
 import { profiles as c } from "@/ui/copy/profiles";
 import TitleEdit from "@/components/desk/TitleEdit";
 import { names as nc } from "@/ui/copy/names";
-
-type Row = { name: string; profile: Profile | null; cards: number };
-
-/** Profiles first, then anyone named on a readable open card who has no profile yet. */
-export function teamRows(profiles: readonly Profile[], items: Item[]): Row[] {
-  const web = buildWeb(items);
-  const count = (n: string) => web.people.find((p) => p.name.toLowerCase() === n.toLowerCase())?.cards ?? 0;
-  const rows: Row[] = profiles.map((p) => ({ name: p.name, profile: p, cards: count(p.name) }));
-  for (const p of web.people) if (!profileFor(profiles, p.name)) rows.push({ name: p.name, profile: null, cards: p.cards });
-  return rows.sort((a, b) => a.name.localeCompare(b.name));
-}
 
 export function useAvatarImage() {
   const desk = useDesk();
