@@ -536,7 +536,7 @@ export const roomAccess = query({
 });
 
 // R19 profiles. Members read; owners write the whole list (cleaned on the server, so a client cannot store a field the schema lacks).
-const profileArg = v.object({ name: v.string(), title: v.union(v.string(), v.null()), areas: v.array(v.string()), startDate: v.union(v.string(), v.null()), userId: v.optional(v.union(v.string(), v.null())) });
+const profileArg = v.object({ name: v.string(), title: v.union(v.string(), v.null()), areas: v.array(v.string()), startDate: v.union(v.string(), v.null()), userId: v.optional(v.union(v.string(), v.null())), lead: v.optional(v.boolean()) });
 const tooBig = (p: { name: string; title: string | null; areas: string[]; startDate: string | null; userId?: string | null }) =>
   p.name.length > 200 || (p.title?.length ?? 0) > 200 || p.areas.length > 20 || p.areas.some((a) => a.length > 200) || (p.startDate?.length ?? 0) > 20 || (p.userId?.length ?? 0) > 200;
 export const listProfiles = query({

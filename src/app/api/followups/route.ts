@@ -3,6 +3,7 @@
 // every card again (sealed words, the sensitivity net) before any model reads it, writes drafts, and holds each draft to the rules.
 // It never sends a message: the person approves, copies or opens each draft in their own mail app.
 import { NextResponse } from "next/server";
+import { metered } from "@/lib/ai/meter";
 import { z } from "zod";
 import { allow } from "@/lib/rateLimit";
 import { pickReader } from "@/lib/ai/select";
@@ -55,6 +56,6 @@ export async function POST(req: Request) {
     const ok = user ? allow(`followups:${user}`, 6, 60_000) && allow(`followups:day:${user}`, 120, 86_400_000) : allow(`followups:guest:${ip}`, 6, 3_600_000) && allow("followups:guest:all", 100, 86_400_000);
     if (!ok) reader = "local";
   }
-  const out = await writeDrafts(list, b.tone as never, b.channel as never, b.today, owners, reader);
-  return NextResponse.json({ ok: true, by: out.by, drafts: out.drafts, fellBack: out.fellBack, held });
+  const { value: out, usage } = await metered(() => writeDrafts(list, b.tone as never, b.channel as never, b.today, owners, reader));
+  return NextResponse.json({ ok: true, by: out.by, drafts: out.drafts, fellBack: out.fellBack, held, usage });
 }

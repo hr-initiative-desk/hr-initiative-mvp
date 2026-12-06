@@ -82,7 +82,7 @@ async function run(browser, width, height) {
   }
 
   // 5. Demo load from Settings shows its own card.
-  await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
+  await page.goto(`${BASE}/settings#demo`, { waitUntil: "networkidle" });
   await page.locator("#demo-title").scrollIntoViewIfNeeded();
   await page.getByRole("button", { name: "Load the demo desk" }).first().click();
   const demo = page.getByTestId("demo-run");

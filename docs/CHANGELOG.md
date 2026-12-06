@@ -358,3 +358,19 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Line up shows in danger red with "AI can make mistakes" beside the dial (Mo, Dec 6); the long form says to understand the risk. A link to guidelines comes later.
 - Meetings proposed over MCP carry `fromApp`, so another app's proposals never land by themselves.
 - Dial hints, the dial's rule, the welcome page and the privacy page say the new policy. Docs: `docs/product/approval-heat-map.md`, CLAUDE.md law, product brief v2.9, handoff red lines.
+
+
+## Settings in sections, Usage and cost, a read-only preview for guests (2026-12-06)
+- Settings is now one section at a time with a section nav on the left (a scrolling row on phones): Overview, AI and rules, Usage and cost, Desk insights, Connections, Team and areas, Demo data. The URL hash names the section (`/settings#usage`), and an older deep link to anything inside a section (`#ai-activity-title`, `#meeting-sources-title`) opens that section and scrolls to it. Overview shows one tile per section with its live status.
+- AI and rules adds the AI help dial with each level spelled out, beside the readers, the rules and the AI activity log.
+- Usage and cost (new): every AI route now reports the tokens it spent (`src/lib/ai/meter.ts`, a per-request meter; counts and model ids only), the browser's AI log keeps them (200 entries), and `src/lib/ai/tokenomics.ts` turns them into estimated spend, a monthly run rate, cost per approved card, tokens per call, a day-by-day chart (tokens or cost, hover or arrow keys for a day, a table view), spend by feature (press one to filter the chart), spend by model, cache share, free built-in reader calls and cards per dollar. List prices live in `src/lib/ai/pricing.ts` (checked 2026-12-06). A browser with no metered calls sees a labelled sample month. CSV export holds counts and model names only.
+- Guests (and coaches on `?demo=1`) now see the server-backed controls (Connect Claude or ChatGPT, the Monday brief by email and in Slack) as a read-only preview with fictional sample rows: every control is disabled, every write in `src/lib/settings/preview.ts` is refused, and a banner says it is a preview.
+- Not counted yet: voice (read aloud) and the live room's tidy-up.
+- Checks: `npm run e2e:settings` (new, 57 checks at 1280, 390 and 2560); `e2e:live` and `e2e:invites` updated for the sections and the preview; `a11y:live` scans every section.
+
+## Teams as a fallback owner (2026-12-06)
+- A card the notes hand to a team ("Payroll will send the codes") now keeps the team as its owner instead of going blank. The post-pass (step 0) keeps a team only when the notes name it, stores its label, and adds the flag `owner_is_team` ("A team owns this until you pick a person"), so the card is not "lined up" until someone chooses. Tools and AI names ("Claude", "Code") are still removed. Prompt `extract-v4` allows a named department; "the team", "everyone" and "we" still give no owner.
+- New `src/lib/people/teams.ts`: `teamOf` (what counts as a team) and `routeTeam` (who on it could take the card). Order: the one person marked **Team lead**, else the only member, else everyone on the team listed and no one picked. Members are people whose title names the team or who own an area it maps to (Payroll to PY, Recruiting and Talent to TA, Benefits to TR). The inputs are title, areas and the lead mark only; never seniority guesses, workload, tenure or anything a person did.
+- Profiles gain an optional `lead` mark (a "Team lead" checkbox on the profile dialog and a Lead chip on People). The proposal card shows the suggestion with Use buttons; nothing is assigned until a person approves.
+- Teams are not people elsewhere: follow-up drafts skip a card owned by a team, and "This is me" never offers a team name.
+- Not done: custom areas as teams, and a path for someone outside the desk to be named for a team.

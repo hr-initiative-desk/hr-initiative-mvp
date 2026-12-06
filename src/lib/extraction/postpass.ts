@@ -2,9 +2,10 @@
 import { resolveRelative } from "./relative";
 import type { ExtractionT, ItemT } from "./schema";
 import { scanSensitivity } from "@/lib/sensitivity";
+import { teamOf } from "@/lib/people/teams";
 import { isNotPerson, nameInNotes, resolveName, saidAsDoer } from "./people";
 
-export type Flag = "owner_not_in_text" | "owner_not_person" | "due_not_in_text" | "quote_not_found" | "date_unresolved" | "sealed_by_net" | "rasci_dropped" | "review_meeting";
+export type Flag = "owner_not_in_text" | "owner_not_person" | "owner_is_team" | "due_not_in_text" | "quote_not_found" | "date_unresolved" | "sealed_by_net" | "rasci_dropped" | "review_meeting";
 
 export type Proposal = ItemT & { flags: Flag[] };
 
@@ -18,7 +19,8 @@ export type PostPassContext = {
 
 /**
  * Contract (see docs/contracts/extraction-schema.md section 3):
- * 0 People: an owner that is a tool, an AI or a team ("Claude", "Code", "Payroll") is removed, flag owner_not_person.
+ * 0 People: an owner that is a tool or an AI ("Claude", "Code") is removed, flag owner_not_person. A team ("Payroll", "the legal team")
+ *   stays as the owner under its label, flag owner_is_team, but only when the notes name it: the desk then suggests a person on it.
  *   An owner said as a first name, last name or short form that fits exactly one known person ("Mo", "Jas") becomes that person's
  *   full name; the words in the notes stay as evidence.
  * 1 Grounding: owner.name not found in notes as whole words (case-insensitive, whitespace-normalized) -> name null, status "missing", flag owner_not_in_text.
@@ -65,7 +67,11 @@ export function postPass(extraction: ExtractionT, ctx: PostPassContext): Proposa
     const flags: Flag[] = [];
 
     // 0 People
-    if (item.owner.name !== null && isNotPerson(item.owner.name)) {
+    const team = item.owner.name !== null ? teamOf(item.owner.name) : null;
+    if (team !== null && hasWords(norm(ownerNotes), item.owner.name!)) {
+      item.owner = { name: team, status: "stated", evidence: item.owner.evidence ?? item.owner.name };
+      flags.push("owner_is_team");
+    } else if (item.owner.name !== null && isNotPerson(item.owner.name)) {
       item.owner = { name: null, status: "missing", evidence: null };
       flags.push("owner_not_person");
     } else if (item.owner.name !== null) {
@@ -74,7 +80,7 @@ export function postPass(extraction: ExtractionT, ctx: PostPassContext): Proposa
     }
 
     // 1 Grounding
-    if (item.owner.name !== null && !nameInNotes(item.owner.name, ownerNotes, roster, `${item.source_quote}\n${item.owner.evidence ?? ""}`)) {
+    if (item.owner.name !== null && !flags.includes("owner_is_team") && !nameInNotes(item.owner.name, ownerNotes, roster, `${item.source_quote}\n${item.owner.evidence ?? ""}`)) {
       item.owner = { name: null, status: "missing", evidence: null };
       flags.push("owner_not_in_text");
     }
@@ -115,8 +121,8 @@ export function postPass(extraction: ExtractionT, ctx: PostPassContext): Proposa
 
     // 4 RASCI sanity
     let dropped = false;
-    const keep = (n: string | null) => { if (n === null) return null; if (allowedName(n)) return toRoster(n); dropped = true; return null; };
-    const keepAll = (xs: string[]) => xs.filter((n) => { const ok = allowedName(n); if (!ok) dropped = true; return ok; }).map(toRoster);
+    const keep = (n: string | null) => { if (n === null || teamOf(n)) return null; if (allowedName(n)) return toRoster(n); dropped = true; return null; };
+    const keepAll = (xs: string[]) => xs.filter((n) => { if (teamOf(n)) return false; const ok = allowedName(n); if (!ok) dropped = true; return ok; }).map(toRoster);
     item.rasci = { ...item.rasci, responsible: keep(item.rasci.responsible), approve: keep(item.rasci.approve), consult: keepAll(item.rasci.consult), support: keepAll(item.rasci.support), inform: keepAll(item.rasci.inform) };
     if (dropped) flags.push("rasci_dropped");
 

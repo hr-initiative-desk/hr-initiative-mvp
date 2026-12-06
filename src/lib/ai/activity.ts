@@ -1,10 +1,12 @@
 // What the AI did, and what people did with it (after Builder Journal's ai-activity.ts).
 // Each entry records one AI call this person made: which reader answered, whether it fell back, how many
 // proposals it made and how many the sensitivity net sealed. Never any note text, title, name or quote:
-// only counts, reader names and opaque proposal ids, so the log itself can hold nothing sensitive.
+// only counts, reader names, model ids and opaque proposal ids, so the log itself can hold nothing sensitive.
+import { cleanUsage, type Usage } from "./usage";
 // Outcomes are worked out live from the desk (waiting, on the board, or gone), so a person's later yes or no shows here.
 
-export const KEEP = 30;
+// 200 entries keeps a few weeks of a busy desk, enough for Settings > Usage and cost to chart a 30 day window.
+export const KEEP = 200;
 export type Kind = "read" | "sync" | "agent" | "followup" | "document";
 export type By = "claude" | "openai" | "local";
 export type Entry = {
@@ -12,6 +14,8 @@ export type Entry = {
   by: By | null; fellBack: boolean;
   found?: number; sealed?: number; flagged?: number; steps?: number;
   proposalIds?: string[];
+  /** Tokens the call spent, per model (counts only). Missing on entries logged before metering, and on the built-in reader. */
+  usage?: Usage[];
 };
 
 const KINDS: Kind[] = ["read", "sync", "agent", "followup", "document"];
@@ -39,6 +43,7 @@ export function parseLog(raw: string | null): Entry[] {
         by: BYS.includes(x.by) ? x.by : null, fellBack: x.fellBack === true,
         found: count(x.found), sealed: count(x.sealed), flagged: count(x.flagged), steps: count(x.steps),
         proposalIds: Array.isArray(x.proposalIds) ? x.proposalIds.filter((s: unknown): s is string => typeof s === "string").slice(0, 60) : undefined,
+        usage: Array.isArray(x.usage) && x.usage.length ? cleanUsage(x.usage) : undefined,
       });
     }
     return out.slice(0, KEEP);

@@ -14,6 +14,8 @@ export type Profile = {
   startDate: string | null;
   /** The signed-in account this profile belongs to, when known (lets the avatar use their sign-in picture). */
   userId?: string | null;
+  /** True when a desk owner marked this person as the lead of their team (R26). Used only to suggest an owner for a card a team owns. */
+  lead?: boolean;
 };
 
 export const MAX_PROFILES = 200;
@@ -46,7 +48,7 @@ export function cleanProfile(raw: Partial<Profile> | null | undefined): Profile 
     if (v && !areas.some((x) => x.toLowerCase() === v.toLowerCase())) areas.push(v);
   }
   const userId = typeof raw.userId === "string" && raw.userId.length > 0 && raw.userId.length <= 200 ? raw.userId : null;
-  return { name, title: clean(raw.title, MAX_TITLE), areas: areas.slice(0, MAX_PROFILE_AREAS), startDate: validDate(raw.startDate), ...(userId ? { userId } : {}) };
+  return { name, title: clean(raw.title, MAX_TITLE), areas: areas.slice(0, MAX_PROFILE_AREAS), startDate: validDate(raw.startDate), ...(userId ? { userId } : {}), ...(raw.lead === true ? { lead: true } : {}) };
 }
 
 /** A whole list for saving: bad rows dropped, one per name (the later row wins, so an edit replaces), capped at 200. */
