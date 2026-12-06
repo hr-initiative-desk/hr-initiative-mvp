@@ -370,6 +370,8 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
   dialog.docstudio > div > .grid { display: block; overflow: visible; }
   dialog.docstudio .doc-paper { max-width: none; border: 0; box-shadow: none; padding: 0; }
   dialog.docstudio .doc-fill { background: none; text-decoration: none; }
+  dialog.docstudio .doc-break { break-after: page; border: 0; margin: 0; }
+  dialog.docstudio .doc-paper h3 { break-after: avoid; }
 }
 /* Landing (src/components/shell/Landing.tsx): the thing a click was about gets a post-it fill and a full hairline
    that fade after a few seconds. No side stripe, no lift. Under reduced motion it stays still and simply clears. */
@@ -760,6 +762,10 @@ html { scrollbar-color: var(--scroll-thumb) var(--scroll-track); scrollbar-width
   [data-rail], .bg-rail { scrollbar-color: auto; }
 }
 
+/* Reminders: the bell rings once when something is due (Reminders.tsx). */
+@keyframes reminder-ring { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(14deg); } 30% { transform: rotate(-12deg); } 45% { transform: rotate(8deg); } 60% { transform: rotate(-5deg); } 75% { transform: rotate(2deg); } }
+.reminder-ring { transform-origin: 50% 10%; animation: reminder-ring 900ms ease-in-out 2; }
+@media (prefers-reduced-motion: reduce) { .reminder-ring { animation: none; } }
 /* Sitemap and other short lists (after Talent Brand Studio): rows arrive one at a time, 40 ms apart up to the eighth, and an
    arrow leans toward where its link goes. Opacity and a small rise only, no fill after: a transform left on a row would trap
    any fixed dialog opened inside it. Off under reduced motion. */
@@ -775,4 +781,24 @@ html { scrollbar-color: var(--scroll-thumb) var(--scroll-track); scrollbar-width
   .stagger > :nth-child(n + 8) { animation-delay: 280ms; }
   .map-arrow { transition: transform 200ms cubic-bezier(.2,.8,.2,1); }
   .map-link:is(:hover, :focus-visible) .map-arrow { transform: translateX(3px); }
+}
+
+/* Motion that confirms (after Talent Brand Studio). Short, eased out, and each one says something happened. Opacity and small
+   rises only, never left applied after the run. The page fade is only added after a move between pages (AppShell), so a
+   hard load stays still: keying it off data-ready would blink the page when that attribute lands. */
+@keyframes check-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes page-in { from { opacity: 0; } }
+@keyframes notice-in { from { opacity: 0; transform: translateY(-4px); } }
+.check-draw { stroke-dasharray: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .check-draw { animation: check-draw 420ms cubic-bezier(.2,.8,.2,1) backwards; }
+  .toast-in { animation: toast-in 260ms cubic-bezier(.2,.8,.2,1) backwards; }
+  .page-in { animation: page-in 220ms ease-out backwards; }
+  .notice-in { animation: notice-in 240ms cubic-bezier(.2,.8,.2,1) backwards; }
+  /* An arrow in a button or link leans toward where it goes. */
+  :is(a, button) svg.lucide-arrow-right { transition: transform 200ms cubic-bezier(.2,.8,.2,1); }
+  :is(a, button):not(:disabled, [aria-disabled="true"]):is(:hover, :focus-visible) svg.lucide-arrow-right { transform: translateX(3px); }
+  :is(a, button):not(:disabled, [aria-disabled="true"]):is(:hover, :focus-visible) svg.lucide-arrow-left { transform: translateX(-3px); }
+  :is(a, button) svg.lucide-arrow-left { transition: transform 200ms cubic-bezier(.2,.8,.2,1); }
 }

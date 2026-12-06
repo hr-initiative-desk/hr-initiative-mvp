@@ -110,14 +110,14 @@ describe("status report", () => {
 });
 
 describe("optional sentences and the stored record", async () => {
-  const { render, plain } = await import("./render");
+  const { render, textOf } = await import("./render");
   const { parseKept, scrubReport } = await import("./store");
-  const text = (fields: Parameters<typeof render>[0]["fields"]) => render({ type: "offer_letter", fields, today: "2026-12-05" }).map((b) => ("runs" in b ? plain(b.runs) : "")).join(" ");
+  const text = (fields: Parameters<typeof render>[0]["fields"]) => render({ type: "offer_letter", fields, today: "2026-12-05" }).map(textOf).join(" ");
   it("drops an optional sentence when its field is blank, and never prints its placeholder", () => {
     const f = acceptProposals("offer_letter", [], sourcesOf(card())).fields;
     const t = text(f);
     expect(t).not.toMatch(/\[Work location\]|\[Reply by\]|\[Employment type\]/);
-    expect(t).toContain("return this letter. We look forward");
+    expect(t).toContain("return this letter. If you have any questions");
     expect(t).toContain("[Pay]");
     expect(text(typed(f, "respond_by", "December 20"))).toContain("return this letter by December 20.");
   });

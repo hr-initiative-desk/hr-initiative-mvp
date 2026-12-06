@@ -535,3 +535,9 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Linked from the footer on every page, from the command palette ("Open the sitemap"), and from the page not found screen, which now also shows the path that was asked for.
 - `/sitemap.xml` (for search engines) lists `/map` too. Copy in `src/ui/copy/sitemap.ts`; a new page or Settings section gets a row there in the same PR.
 - Fix (found while testing the sitemap): a link to a part of Today (`/#projects-title` and the like) scrolled there, then the page settled and pulled the view back to the top. Landing now checks again after 1.6 s and puts the target back in view, unless the person has scrolled, typed or tapped since; a newer landing or leaving the page cancels the check (`src/components/shell/Landing.tsx`).
+
+## Motion that confirms (2026-12-06)
+- After Talent Brand Studio's motion pass. A done change now reads as done before its words do: the Undo toast rises in with a gold check that draws itself, and the inline notice ("Added to the board.") slides in with a laurel drawn check (`DrawnCheck` in `src/ui/kit`).
+- Moving between pages fades the new page in (opacity only, so fixed dialogs are never trapped). The page a visit starts on does not fade, so a hard load stays still.
+- An arrow in any button or link leans 3 px toward where it goes on hover or keyboard focus.
+- All of it is off under reduced motion; the check then shows whole.

@@ -32,7 +32,7 @@ for (const level of ["suggest", "fill", "lineup"]) {
   await page.getByRole("button", { name: "Load the demo desk" }).first().click();
   await page.getByText(/Demo desk ready/).waitFor({ timeout: 30_000 });
   const banner = await page.getByText(/Demo desk ready/).first().innerText();
-  check(`${level}: banner says 13 cards and 4 waiting`, /13 cards/.test(banner) && /4 proposals waiting/.test(banner), banner.slice(0, 90));
+  check(`${level}: banner says 16 cards and 4 waiting`, /16 cards/.test(banner) && /4 proposals waiting/.test(banner), banner.slice(0, 90));
   check(`${level}: Needs your yes shows 4 right after loading`, (await waiting(page)) === 4);
   await page.waitForTimeout(HOLD_PLUS);
   check(`${level}: still 4 after Line up's hold would have ended`, (await waiting(page)) === 4, String(await waiting(page)));
