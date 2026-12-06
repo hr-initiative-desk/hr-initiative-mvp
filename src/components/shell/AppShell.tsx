@@ -27,6 +27,7 @@ import CommandPalette, { openPalette } from "@/components/shell/CommandPalette";
 import UndoToast from "@/components/shell/UndoToast";
 import Landing from "@/components/shell/Landing";
 import A11yMenu from "@/components/shell/A11yMenu";
+import OfflinePill from "@/components/shell/OfflinePill";
 import WhatsNew, { openWhatsNew } from "@/components/shell/WhatsNew";
 import { whatsNew } from "@/ui/copy/whatsNew";
 import { useView } from "@/components/shell/useView";
@@ -209,7 +210,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
           <div className="mt-2">{nav(true)}</div>
-          <div className="mt-2 flex flex-wrap items-center justify-end gap-x-4 gap-y-2"><AgenticDial compact /><GuideSwitch /><PopOutSprigButton /></div>
+          <div className="mt-2 flex flex-wrap items-center justify-end gap-x-4 gap-y-2"><OfflinePill compact /><AgenticDial compact /><GuideSwitch /><PopOutSprigButton /></div>
           {guest ? (
             <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
               {viewer}
@@ -223,7 +224,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
         <div className="min-w-0">
           {/* Top bar (desktop): the AI help dial and the Guide switch live here, always in reach. */}
-          <section aria-label={guideCopy.barLabel} className="sticky top-0 z-[60] hidden items-center justify-end border-b border-line bg-surface px-[max(3vw,16px)] py-2.5 lg:flex lg:gap-5"><AgenticDial /><GuideSwitch /><PopOutSprigButton /></section>
+          <section aria-label={guideCopy.barLabel} className="sticky top-0 z-[60] hidden items-center justify-end border-b border-line bg-surface px-[max(3vw,16px)] py-2.5 lg:flex lg:gap-5"><span className="mr-auto"><OfflinePill /></span><AgenticDial /><GuideSwitch /><PopOutSprigButton /></section>
           <main id="main" className="mx-auto w-full max-w-[1800px] px-[max(3vw,16px)] pb-16 pt-[clamp(20px,3vw,40px)]">
             <p role="status" aria-live="polite" className="empty:hidden">
               {desk.notice && !desk.notice.undo && !desk.notice.back ? (

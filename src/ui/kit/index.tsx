@@ -217,8 +217,27 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 /* ---------- Pending: data on its way. Same footprint as Empty, solid border, a soft pulse (still under reduced motion) ---------- */
-export function Pending({ children }: { children: ReactNode }) {
-  return <p role="status" className="rounded-lg border border-line bg-stone p-4 text-sm text-muted"><span aria-hidden className="mr-2 inline-block size-2 rounded-full bg-line-strong motion-safe:animate-pulse" />{children}</p>;
+/** While data is on its way: the words, then ghost rows shaped like the cards that are coming (a Builder Journal port),
+ *  so the panel keeps its size and the page does not jump when the cards land. rows={0} keeps just the line. */
+export function Pending({ children, rows = 2 }: { children: ReactNode; rows?: number }) {
+  return (
+    <div role="status" className="rounded-lg border border-line bg-stone p-4 text-sm text-muted">
+      <p><span aria-hidden className="mr-2 inline-block size-2 rounded-full bg-line-strong motion-safe:animate-pulse" />{children}</p>
+      {rows > 0 ? (
+        <div aria-hidden data-testid="pending-ghosts" className="mt-3 grid gap-2">
+          {Array.from({ length: rows }, (_, i) => (
+            <div key={i} className="flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2.5">
+              <span className="size-7 shrink-0 rounded-full bg-stone-2 motion-safe:animate-pulse" />
+              <span className="grid flex-1 gap-1.5">
+                <span className="h-3 rounded-[2px] bg-stone-2 motion-safe:animate-pulse" style={{ width: `${72 - i * 14}%` }} />
+                <span className="h-2.5 rounded-[2px] bg-stone-2 motion-safe:animate-pulse" style={{ width: `${44 - i * 8}%` }} />
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 /* ---------- Progress bar: segments by share ---------- */
