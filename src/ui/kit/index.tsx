@@ -1,7 +1,7 @@
 // The shared component kit. Every screen (and every teammate PR) builds from these, so the app stays one design.
 // Rules (docs/DESIGN.md): no one-sided colored edges; emphasis is a tinted surface inside a full 1 px hairline;
 // 12 px cards, 8 px controls, 2 px chips; Lucide icons at 18 px; category color always sits next to a text label.
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { copy } from "@/ui/copy";
 import { CountUp } from "./CountUp";
@@ -30,20 +30,53 @@ export function PageHeader({ title, subtitle, actions, afterTitle }: { title: st
   );
 }
 
+/* ---------- Icon tiles: a warm tinted tile per panel, with a leaf that sprouts on hover (Sprig theme) ---------- */
+/** Hues reuse the workstream tint pairs, so every tile has a tested light and dark ink on its fill. */
+export type Hue = "leaf" | "sun" | "sky" | "plum" | "clay" | "iris" | "moss" | "rose";
+/** Which hue each panel wears, by its id. Panels not listed are leaf green; sealed panels are rose. */
+export const PANEL_HUE: Record<string, Hue> = {
+  ask: "leaf", brief: "sun", "brief-email": "sun", "brief-slack": "sun", projects: "moss", "project-goal": "moss",
+  followups: "clay", docs: "sky", waiting: "leaf", "needs-person": "clay", yours: "iris", "ai-activity": "sky",
+  insights: "plum", web: "plum", "meeting-sources": "sky", sources: "sky", connect: "iris", consent: "iris",
+  usage: "sun", team: "plum", invite: "plum", join: "plum", "ai-rules": "leaf", "ai-levels": "leaf", areas: "moss",
+  history: "iris", "project-next": "leaf", "project-lanes": "moss", "project-stuck": "clay", "project-people": "plum",
+  load: "plum", "top-three": "sun", demo: "sun", session: "iris",
+};
+
+/** A small leaf, Sprig's mark. Decorative only. */
+export function Leaf({ className, style, ...data }: { className?: string; style?: CSSProperties; [k: `data-${string}`]: string }) {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden focusable="false" className={className} style={style} {...data}>
+      <path d="M2 14C2 7 6.5 2.5 14 2c-.5 7.5-5 12-12 12Z" fill="currentColor" />
+      <path d="M2.6 13.4 9.5 6.5" fill="none" stroke="#fff" strokeOpacity=".55" strokeWidth="1.1" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function IconTile({ icon: Icon, hue = "leaf", size = "md", className }: { icon: LucideIcon; hue?: Hue; size?: "md" | "lg"; className?: string }) {
+  return (
+    <span data-hue={hue} data-size={size} className={cx("icon-tile", className)} aria-hidden>
+      <Icon size={size === "lg" ? 18 : 16} className="icon-tile-glyph" strokeWidth={2.1} />
+      <Leaf className="icon-tile-leaf" />
+    </span>
+  );
+}
+
 /* ---------- Panel: the card every region sits in ---------- */
 /** id names the heading (`<id>-title`); domId, when set, is the panel's own element id, so a landing (src/lib/land) can find it. */
-export function Panel({ title, icon: Icon, meta, children, tone, className, id, domId, as: As = "section" }: {
-  title?: ReactNode; icon?: LucideIcon; meta?: ReactNode; children: ReactNode; tone?: "sealed"; className?: string; id?: string; domId?: string; as?: "section" | "div";
+export function Panel({ title, icon: Icon, meta, children, tone, className, id, domId, hue, as: As = "section" }: {
+  title?: ReactNode; icon?: LucideIcon; meta?: ReactNode; children: ReactNode; tone?: "sealed"; className?: string; id?: string; domId?: string; hue?: Hue; as?: "section" | "div";
 }) {
+  const tileHue: Hue = hue ?? (tone === "sealed" ? "rose" : (id && PANEL_HUE[id]) || "leaf");
   return (
     <As id={domId} aria-labelledby={id && title ? `${id}-title` : undefined} className={cx(
-      "min-w-0 rounded-xl border px-5 py-[18px] shadow-1",
+      "panel-host min-w-0 rounded-xl border px-5 py-[18px] shadow-1",
       tone === "sealed" ? "border-porphyry-line bg-porphyry-soft" : "border-line bg-raised",
       className,
     )}>
       {title ? (
         <h2 id={id ? `${id}-title` : undefined} className="mb-3 flex items-center gap-2.5 text-[1.0625rem] font-bold text-ink">
-          {Icon ? <Icon size={18} aria-hidden className="shrink-0 text-muted" /> : null}
+          {Icon ? <IconTile icon={Icon} hue={tileHue} /> : null}
           <span className="min-w-0">{title}</span>
           {meta ? <small className="ml-auto text-sm font-medium text-muted">{meta}</small> : null}
         </h2>

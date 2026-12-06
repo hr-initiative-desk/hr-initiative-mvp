@@ -412,8 +412,32 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - The Claude agent loop no longer sends a forced `tool_choice`, which Claude Sonnet 5.5 rejects with a 400 (so every Claude run fell back to the built-in planner). It uses `auto`, low effort, a nudge when a turn has no tool call, and a last-turn system message to call finish.
 - New check: `npm run e2e:agent-lineup`.
 
+## Cheaper AI models per feature (2026-12-06)
+- One place sets the model and effort for each AI feature: `src/lib/ai/models.ts`. Server overrides `AI_MODEL_EXTRACT`, `AI_MODEL_AGENT`, `AI_MODEL_FOLLOWUP`, `AI_MODEL_DOCUMENT`, `AI_MODEL_POLISH` (Claude ids only).
+- Follow-up drafts, documents and Tidy with AI move from Sonnet 5.5 (effort high by default) to Haiku 5.5 at low effort. The agent stays on Sonnet 5.5 at low effort. Reading notes stays on Opus 5.5 until a paid eval on a cheaper model passes the safety bar.
+- The refusal fallback beta is sent only to models that support it (not Haiku).
+- Price list adds Sonnet 4.6, Haiku 4.5 and OpenAI Sol, Terra and Luna. The guest sample month uses the real defaults.
+- Audit, cost table and the eval commands for the next step: `docs/AI_MODELS.md`.
+
+## Model picker and no Opus (2026-12-06)
+- Settings, AI and rules: "AI models" picks Haiku 5.5 or Sonnet 5.5 for each AI job. Kept in this browser, sent as `x-ai-models`, cleaned on the server, ignored for guests.
+- Reading notes defaults to Sonnet 5.5 (was Opus 5.5). No default is Opus now; Opus is not pickable.
+- Docs: `docs/AI_MODELS.md` updated (picker, Luna vs Haiku).
 ## Sprig is a she (2026-12-06)
 - Pronouns for Sprig are she and her everywhere: the Pop out Sprig promo ("Pop her out and she floats over your other windows."), the pop-out window copy and comments, the installed-app prototype, AGENTIC.md and the e2e checks. The Tour and Sprig daily speak as "I", so they needed no change. Earlier entries above keep their original wording (append-only).
+
+## Warm icons, leafy Monday brief, Feedback as a dialog (2026-12-06)
+- Panel heading icons sit in warm tinted tiles, one hue per panel (built from the workstream tint pairs, so contrast holds in light and dark). Hovering a panel lifts the tile, sways the icon once and sprouts a small leaf on its corner. The "What the AI did" rows use the same tiles, one hue per kind of work, clay when a call failed.
+- The side rail's page icons each have their own warm color and sway on hover.
+- Monday brief: same layout, content and prominence. Two small leaves flank the masthead on the Today teaser and on the full paper; the teaser lifts a touch and the leaves rustle on hover.
+- Feedback opens as a dialog from the footer (focus trap, Escape, click outside to close, focus returns to the button). `/feedback` still works: it lands on Today with the dialog open (`?feedback=1`).
+- All motion is off under reduced motion; the leaves only fade in.
+## Sprig on the desktop: her own app and a desktop app (2026-12-06)
+- `/sprig` is Sprig on her own page: no rail, just Sprig, her counts-only speech line and her menu. It has its own manifest (`public/sprig.webmanifest`, scope `/sprig`, Sprig icons), so Chrome and Edge offer **Install Sprig** as an app separate from the desk. The installed window opens small, like a desk buddy, and grows for the menu.
+- **Float on top** (and Pop out Sprig in the header) now opens a compact window, just Sprig and her bubble (300 by 270), that grows to the menu size when she is pressed and shrinks back when the menu closes.
+- The menu shows the **AI help** level (Suggest, Fill in, Line up). A note sent from Sprig becomes proposals that follow the same heat map.
+- **Sprig desktop app** (`desktop/sprig-app`, Tauri 2): a see-through, frameless, always-on-top window that shows `/sprig/desktop` (a page with no background). She opens in the bottom right corner, a press and drag moves her, the window grows for the menu with its bottom right corner pinned and never off screen, and links open in the person's own browser. The page may call only window size, place, drag and close, and open links to this site. `.github/workflows/sprig-desktop.yml` builds Windows, Mac (universal) and Linux installers into the public release `sprig-v0.1.0`. Unsigned: Mac asks once in Privacy and Security, Windows SmartScreen asks once.
+- Today's Sprig card has a second button, Sprig as an app, to `/sprig`.
 
 ## Sprig daily on watch (2026-12-06)
 - The Sprig daily switch now means Sprig is working. While it is on, Sprig sits at the top of every page (beside the switch, which now says Watching) and the Tasks list stays one tap away.

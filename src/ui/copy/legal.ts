@@ -36,7 +36,7 @@ export const legal = {
       { h: "Your content", p: ["Keep notes fictional. You are responsible for anything you enter. You keep ownership of your content, and you let the demo process it only to run the features described in the Privacy page."] },
       { h: "Fair use", p: ["Do not try to break the demo, read other people's desks, overload the AI or voice features, or use it to harass anyone. Features have rate limits to protect the project's spending."] },
       { h: "Open source", p: ["The code is open source under the MIT license. See the repository for the license text and the full source."] },
-      { h: "Questions", p: ["Open an issue on the project's GitHub page, or use the Feedback page."] },
+      { h: "Questions", p: ["Open an issue on the project's GitHub page, or use the Feedback link at the bottom of any page."] },
     ],
   },
   feedback: {
@@ -52,5 +52,6 @@ export const legal = {
     needBoth: "Add a title and a few words about it first.",
     publicNote: "GitHub issues are public. Use fictional examples only.",
     opened: "Opened in a new tab. Thank you.",
+    close: "Close feedback",
   },
 } as const;

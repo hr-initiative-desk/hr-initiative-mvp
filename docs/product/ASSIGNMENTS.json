@@ -781,13 +781,38 @@
     {
       "n": 68,
       "id": "sprig-desktop",
-      "title": "Sprig on the desktop: pop-out Sprig and installed-app prototype (PR 168)",
+      "title": "Sprig on the desktop: pop-out, installable app and Tauri desktop app (PRs 168, 187)",
       "size": "M",
-      "status": "doing",
+      "status": "done",
       "owners": [],
       "moscow": "Could",
       "prs": [
-        168
+        168,
+        187
+      ]
+    },
+    {
+      "n": 69,
+      "id": "sprig-top-card-plant",
+      "title": "Today: Sprig top card and the streak plant rail (PR 185)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        185
+      ]
+    },
+    {
+      "n": 70,
+      "id": "warm-tiles-feedback-dialog",
+      "title": "Warm icon tiles, leafy Monday brief, Feedback as a dialog (PR 186)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        186
       ]
     }
   ]

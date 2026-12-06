@@ -375,6 +375,60 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
 .desk-talk { animation: desk-talk .8s ease-in-out infinite; transform-origin: bottom; }
 @media (prefers-reduced-motion: reduce) { .desk-pop, .desk-talk { animation: none; } .desk-talk { transform: scaleY(.7); } }
 
+/* Icon tiles (ui/kit IconTile): each panel heading wears a warm tinted tile in its own hue, built from the workstream
+   tint pairs so the glyph keeps its contrast in light and dark. Hovering the panel lifts the tile, sways the glyph once
+   like a leaf in a breeze, and sprouts Sprig's leaf on the corner. Under reduced motion the leaf only fades in. */
+.icon-tile {
+  --t-soft: var(--w-py); --t-ink: var(--w-py-ink); --t-mark: var(--w-py-mark);
+  position: relative; display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center;
+  width: 2rem; height: 2rem; border-radius: 8px; color: var(--t-ink);
+  background: linear-gradient(150deg, var(--t-soft) 10%, color-mix(in oklab, var(--t-soft), var(--t-mark) 26%) 100%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--t-mark) 32%, transparent), inset 0 1px 0 color-mix(in oklab, var(--raised) 55%, transparent);
+  transition: transform .25s cubic-bezier(.2,.7,.2,1), box-shadow .25s ease-out;
+}
+.icon-tile[data-size="lg"] { width: 2.25rem; height: 2.25rem; }
+.icon-tile[data-hue="sun"] { --t-soft: var(--w-tr); --t-ink: var(--w-tr-ink); --t-mark: var(--w-tr-mark); }
+.icon-tile[data-hue="sky"] { --t-soft: var(--w-ex); --t-ink: var(--w-ex-ink); --t-mark: var(--w-ex-mark); }
+.icon-tile[data-hue="plum"] { --t-soft: var(--w-ta); --t-ink: var(--w-ta-ink); --t-mark: var(--w-ta-mark); }
+.icon-tile[data-hue="clay"] { --t-soft: var(--w-er); --t-ink: var(--w-er-ink); --t-mark: var(--w-er-mark); }
+.icon-tile[data-hue="iris"] { --t-soft: var(--w-pd); --t-ink: var(--w-pd-ink); --t-mark: var(--w-pd-mark); }
+.icon-tile[data-hue="moss"] { --t-soft: var(--w-on); --t-ink: var(--w-on-ink); --t-mark: var(--w-on-mark); }
+.icon-tile[data-hue="rose"] { --t-soft: var(--porphyry-soft); --t-ink: var(--porphyry); --t-mark: var(--porphyry); }
+.icon-tile-glyph { transform-origin: 50% 90%; }
+.icon-tile-leaf {
+  position: absolute; top: -6px; right: -6px; width: 13px; height: 13px; color: var(--w-py-mark);
+  opacity: 0; transform: scale(.25) rotate(-50deg); transform-origin: 0% 100%; pointer-events: none;
+  transition: opacity .2s ease-out, transform .45s cubic-bezier(.34,1.56,.64,1);
+}
+.panel-host:hover .icon-tile-leaf, .icon-tile-hover:hover .icon-tile-leaf { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .panel-host:hover .icon-tile, .icon-tile-hover:hover .icon-tile { transform: translateY(-1px); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--t-mark) 45%, transparent), 0 3px 8px color-mix(in oklab, var(--t-mark) 22%, transparent); }
+  .panel-host:hover .icon-tile-glyph, .icon-tile-hover:hover .icon-tile-glyph { animation: leaf-sway .7s ease-in-out 1; }
+}
+@media (prefers-reduced-motion: reduce) { .icon-tile-leaf { transform: none; transition: opacity .2s ease-out; } }
+@keyframes leaf-sway { 0%, 100% { transform: none; } 25% { transform: rotate(-9deg); } 55% { transform: rotate(6deg); } 80% { transform: rotate(-2deg); } }
+
+/* The side rail's page icons: one warm hue each on the ink rail; they sway once on hover. */
+.rail-icon { transform-origin: 50% 85%; }
+@media (prefers-reduced-motion: no-preference) { a:hover > .rail-icon { animation: leaf-sway .7s ease-in-out 1; } }
+
+/* The Monday brief's leaves: two small sprigs flank the masthead like a printer's ornament; they rustle when the
+   front page is hovered. The teaser lifts a touch. Off under reduced motion, leaves stay put. */
+.brief-leaf { display: inline-block; width: 18px; height: 18px; color: var(--w-py-mark); transform-origin: 0% 100%; }
+.brief-leaf[data-side="r"] { transform: scaleX(-1); transform-origin: 100% 100%; }
+.brief-front { transition: transform .25s cubic-bezier(.2,.7,.2,1), box-shadow .25s ease-out, border-color .2s ease-out; }
+.brief-front:hover { border-color: color-mix(in oklab, var(--w-py-mark) 40%, var(--line)); }
+@media (prefers-reduced-motion: no-preference) {
+  .brief-front:hover { transform: translateY(-2px); box-shadow: var(--sh-1); }
+  .brief-front:hover .brief-leaf[data-side="l"] { animation: brief-rustle-l .9s ease-in-out 1; }
+  .brief-front:hover .brief-leaf[data-side="r"] { animation: brief-rustle-r .9s ease-in-out 1; }
+}
+@keyframes brief-rustle-l { 0%, 100% { transform: none; } 30% { transform: rotate(-12deg); } 65% { transform: rotate(6deg); } }
+@keyframes brief-rustle-r { 0%, 100% { transform: scaleX(-1); } 30% { transform: scaleX(-1) rotate(-12deg); } 65% { transform: scaleX(-1) rotate(6deg); } }
+
+/* Feedback opens as a dialog over the page. */
+@media (prefers-reduced-motion: no-preference) { dialog.feedback-dialog[open] { animation: paper-in .22s cubic-bezier(.2,.7,.2,1); } }
+
 /* TONES: the Accessibility menu's color choices. Set on <html data-tone>; they sit after the light and dark palettes so they win, and compose with either. Warm trims the blue (amber-tinted surfaces and inks); High contrast pushes text to near-black on white or white on black with stronger lines. */
 /* TONE warm light */
 :root[data-tone="warm"] {
