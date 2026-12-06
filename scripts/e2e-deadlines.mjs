@@ -91,7 +91,7 @@ async function run(browser, width) {
   // Intake: a proposal with no date gets the project goal, either as the AI fill (the dial's default, "fill") or as a quick pick.
   await page.goto(`${BASE}/intake`, { waitUntil: "networkidle" });
   await page.getByTestId("proposal").first().waitFor({ timeout: 10_000 }).catch(() => undefined);
-  const card = page.getByTestId("proposal").filter({ hasText: "publish the new handbook" });
+  const card = page.getByTestId("proposal").filter({ hasText: "handbook FAQ for employees" });
   // On a phone proposals come one at a time: step to that one.
   const next = page.getByRole("button", { name: "Next proposal" });
   for (let k = 0; k < 8 && !(await card.isVisible()) && (await next.isVisible()) && (await next.isEnabled()); k++) { await next.click(); await page.waitForTimeout(300); }

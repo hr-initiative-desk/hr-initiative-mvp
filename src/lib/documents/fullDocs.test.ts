@@ -13,7 +13,7 @@ const DEMO = {
   sop: card({ title: "Write the new hire onboarding SOP", detail: "So every January start gets the same first month.", sourceQuote: "Jordan will write the new hire onboarding SOP by Dec 19, so every January start gets the same first month." }),
   agreement: card({ title: "Draft the confidentiality agreement for the contract recruiters", ownerName: "Maya Chen", detail: "Before they see any candidate files.", sourceQuote: "Maya will draft the confidentiality agreement for the contract recruiters by Dec 16, before they see any candidate files." }),
   policy: card({ title: "Update the travel and expense section", ownerName: "Priya Shah", project: "Handbook refresh", sourceQuote: "Priya will update the travel and expense section by Dec 18." }),
-  faq: card({ title: "Finish the benefits FAQ", ownerName: "Dana Reyes", project: "Open enrollment 2027", detail: "Waits on the payroll deduction table from Priya." }),
+  faq: card({ title: "Finish the benefits FAQ", ownerName: "Dana Reyes", project: "Open enrollment 2027", detail: "Waits on the payroll deduction procedure from Priya." }),
   checklist: card({ title: "Refresh the first week schedule for new starts", sourceQuote: "Jordan will refresh the first week schedule for new starts by Dec 17.", dueDate: "2026-12-17" }),
   offer_letter: card({ title: "Send the offer to Nina Alvarez", ownerName: "Elena Park", sourceQuote: "Elena will send the offer to Nina Alvarez for the Support Specialist role, starting January 12, reporting to Jordan Kim, by Dec 14." }),
   policy_ack: card({ title: "Collect signed acknowledgments of the new handbook", ownerName: "Sam Okafor", sourceQuote: "Sam will collect signed acknowledgments of the new handbook from all employees by Dec 23." }),
@@ -39,9 +39,40 @@ describe("full documents from the demo cards", () => {
     }
   });
   it("a passing word in the notes or the project never swaps the body", () => {
-    expect(pickTopic("sop", card({ title: "Write the interview scheduling SOP", detail: "So new hires meet the panel in their first week." }))).toBeNull();
+    expect(pickTopic("sop", card({ title: "Write the badge printing SOP", detail: "So new hires get a badge in their first week." }))).toBeNull();
     expect(pickTopic("agreement", card({ title: "Draft the NDA for the payroll vendor", detail: "The vendor handles sourcing too." }))).toBeNull();
+    expect(pickTopic("sop", card({ title: "Write the parking pass SOP" }))).toBeNull();
+    // Broad words never pull in a pack written for something narrower (review, Dec 6).
+    expect(pickTopic("sop", card({ title: "Write the interview scheduling SOP", detail: "So new hires meet the panel in their first week." }))).toBeNull();
     expect(pickTopic("sop", card({ title: "Write the interview scorecard SOP" }))).toBeNull();
+    expect(pickTopic("sop", card({ title: "Write the accounts payable SOP" }))).toBeNull();
+    expect(pickTopic("sop", card({ title: "Write the new hire payroll setup SOP" }))).not.toBe("payroll");
+    expect(pickTopic("policy", card({ title: "Write the policy on who is eligible for PTO" }))).toBeNull();
+    expect(pickTopic("policy", card({ title: "Write the payroll data retention policy" }))).toBeNull();
+    expect(pickTopic("faq", card({ title: "Write the FAQ for candidates about relocation" }))).toBeNull();
+  });
+  it("every other demo card picks a pack written for it (Mo, Dec 6: the demo is document work)", () => {
+    const want: [CardDocType, string, string][] = [
+      ["sop", "Update the payroll deduction procedure", "payroll"],
+      ["checklist", "Write the equipment checklist for the four January starts", "onboarding"],
+      ["policy", "Write the dependent eligibility policy", "eligibility"],
+      ["checklist", "Write the payroll cutover test checklist", "cutover"],
+      ["faq", "Write the handbook FAQ for employees", "handbook"],
+      ["sop", "Write the interview process SOP for the Q1 support roles", "interviews"],
+      ["sop", "Write the IT access request SOP", "access"],
+      ["policy", "Write the candidate data retention policy", "candidate-data"],
+      ["faq", "Write the candidate experience FAQ", "candidates"],
+      ["checklist", "Write the fair interviewing checklist for interviewers", "interviews"],
+    ];
+    for (const [t, title, key] of want) {
+      const c = card({ title });
+      expect(pickTopic(t, c), title).toBe(key);
+      const d = draft(t, c);
+      const n = pageCount(render(d));
+      expect(n, title).toBeGreaterThanOrEqual(1);
+      expect(n, title).toBeLessThanOrEqual(9);
+      expect(render(d).map(textOf).join("\n"), title).not.toMatch(/\{\{/);
+    }
   });
   it("names come from the card's own words", () => {
     const v = (t: CardDocType) => localFill(t, sourcesOf(DEMO[t as keyof typeof DEMO]));

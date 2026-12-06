@@ -13,6 +13,7 @@ import { putCalls, setAnswerer, showing, type RoomCall } from "@/lib/room/calls"
 type Row = { id: string; from: string; at: number; startsAt: number | null };
 const mine = makeFunctionReference<"query", Record<string, never>, Row[]>("room:mine");
 const answer = makeFunctionReference<"mutation", { id: string }, null>("room:answer");
+const hello = makeFunctionReference<"mutation", Record<string, never>, null>("room:hello");
 
 export default function RoomCallsSync() {
   const desk = useDesk();
@@ -21,6 +22,8 @@ export default function RoomCallsSync() {
   useEffect(() => {
     if (!live || !convexClient) return;
     const cx = convexClient;
+    // Where this person gets room invite emails: their verified sign-in email (convex/room.ts R6).
+    void cx.mutation(hello, {}).catch(() => {});
     let last: Row[] = [];
     const show = () => { const now = Date.now(); putCalls(last.map((r): RoomCall => ({ id: r.id, from: r.from, at: r.at, startsAt: r.startsAt })).filter((c) => showing(c, now)), "server"); };
     const take = () => { try { const rows = watch.localQueryResult(); if (rows) { last = rows; show(); } } catch { /* a failed read keeps what is shown */ } };

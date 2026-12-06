@@ -446,7 +446,7 @@ export const guides = {
       title: "Draft a real document from a card",
       blocks: [
         { p: "Documents drafts full, print-ready documents from one card: a policy, a standard operating procedure, a confidentiality agreement, an FAQ, a checklist, an offer letter or a policy acknowledgment. A policy runs about four pages, with purpose, scope, numbered rules, roles, review and a signature block." },
-        { p: "The desk offers only the documents a card really needs. A card that only needs an email or a message gets no document, so the list stays short and fits the work." },
+        { p: "The card list shows only cards whose work is a document, grouped by what they need: Policies, Procedures, Agreements, FAQs, Checklists. Pick one and you see only the documents that fit it. Messages and emails live in follow-ups, not here." },
         { shot: "documents", caption: "Documents on Today", alt: "The Documents panel with a card picker and the document types that fit it." },
         { list: ["The AI fills only blanks it can quote from the card, and shows where each value came from.", "Pay, the other party and the governing law are typed by you, never AI.", "Sealed and flagged cards are refused.", "Nothing is final until you approve it. The weekly status report comes from the whole shareable board."] },
         { try: "/#documents", label: "Open Documents" },
