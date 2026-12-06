@@ -335,6 +335,11 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - `docs/WALKTHROUGH_TASK2.md`: the Task 2 walkthrough of the live guest demo at 1440 and 390 px (10 findings), with a status table: 1, 2, 5 and 6 fixed (PRs 73, 76, 78, 85), 3 and 4 partly, 7 to 10 open or questions for Mo.
 - By Akbari (Group 40).
 
+## A double click moves one card (2026-12-05)
+- On Work, a card's move arrow only blocked repeat clicks on its own card. The card slides away, the next card slides up under the mouse, and the second click of a double click moved that card too. One guard shared by every card (`src/lib/cards/moveGuard.ts`) now drops a move that comes within 0.6 s of the last one. Deliberate moves a second apart still work, and Undo is unchanged.
+- Tests first (watched to fail), `npm run verify` green. Checked by hand: on the live guest demo a double click moved 2 cards (Open 9 to 7); on `npm run dev` with the fix it moves 1; two single clicks 1.5 s apart move 2. No console errors.
+- Finding 8 of the Task 2 walkthrough, by Akbari (Group 40).
+
 ## Five more eval meetings (board items 17 and 29, Akbari)
 - `evals/fixtures/all-fixtures.md` now has twenty fictional meetings (16 to 20 here; main took 11 to 15 for other fixtures first). New: 16 a transcript where "I'll" makes the speaker the owner and the person asking is not; 17 an AI notes summary with names mid line and topics ("Open Enrollment", "Wellness Week") that must never be owners; 18 sensitive items in plain words (accommodation, performance improvement plan) that even the free reader must seal; 19 numeric dates, end of month, a year rollover, a done item and a declined task; 20 two people named Alex, so "Alex, can you" keeps just "Alex".
 - Parser test updated first and watched to fail.
