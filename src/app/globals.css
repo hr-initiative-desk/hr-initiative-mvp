@@ -784,6 +784,7 @@ html { scrollbar-color: var(--scroll-thumb) var(--scroll-track); scrollbar-width
   .guides-path-n { transition: transform 200ms ease-out; }
   .guides-path a:hover .guides-path-n { transform: rotate(-8deg) scale(1.06); }
   .guides-bubble { animation: sprig-bubble-in 360ms ease-out; transform-origin: bottom left; }
+}
 /* Reminders: the bell rings once when something is due (Reminders.tsx). */
 @keyframes reminder-ring { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(14deg); } 30% { transform: rotate(-12deg); } 45% { transform: rotate(8deg); } 60% { transform: rotate(-5deg); } 75% { transform: rotate(2deg); } }
 .reminder-ring { transform-origin: 50% 10%; animation: reminder-ring 900ms ease-in-out 2; }
