@@ -11,7 +11,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AppWindow, Download, ExternalLink, MonitorDown, PictureInPicture2 } from "lucide-react";
 import { SprigFace, togglePop, usePopOpen, usePopSupported } from "@/components/desk/SprigPop";
 import { Button } from "@/ui/kit";
-import { APP_WINDOW, DESKTOP_RELEASE, MENU, anchorBottomRight, keepOnScreen, sizeFor } from "@/lib/sprig/shell";
+import { APP_WINDOW, DESKTOP_RELEASE, MENU, SIGN_IN, anchorBottomRight, keepOnScreen, sizeFor, type Size } from "@/lib/sprig/shell";
 import { sprigPop as t } from "@/ui/copy/sprigPop";
 
 /* ---------- The desktop app's window (Tauri 2, withGlobalTauri) ---------- */
@@ -30,12 +30,12 @@ type Tauri = { window?: { getCurrentWindow(): TWin; currentMonitor?(): Promise<M
 const tauri = (): Tauri | undefined => (typeof window === "undefined" ? undefined : (window as unknown as { __TAURI__?: Tauri }).__TAURI__);
 const tWin = () => tauri()?.window?.getCurrentWindow();
 
-async function fitDesktop(open: boolean) {
+async function fitDesktop(open: boolean | Size) {
   const w = tWin(); const dpi = tauri()?.dpi;
   if (!w || !dpi) return;
   try {
     const sf = await w.scaleFactor();
-    const want = sizeFor(open);
+    const want = typeof open === "boolean" ? sizeFor(open) : open;
     const to = { width: Math.round(want.width * sf), height: Math.round(want.height * sf) };
     const [pos, from, mon] = await Promise.all([w.outerPosition(), w.outerSize(), Promise.resolve().then(() => tauri()?.window?.currentMonitor?.() ?? null).catch(() => null)]);
     const pinned = anchorBottomRight(pos, from, to);
@@ -72,7 +72,7 @@ export default function SprigApp({ desktop }: { desktop: boolean }) {
   // Client only: her quiet setting and the install state live in this browser, so there is nothing useful to server render.
   const client = useSyncExternalStore(noop, () => true, () => false);
   if (!client) return null;
-  if (desktop) return <SprigFace host="desktop" onClose={() => { const w = tWin(); if (w) void w.close(); else window.close(); }} onMenu={(o) => void fitDesktop(o)} openLink={openOutside} onGrab={grab} />;
+  if (desktop) return <SprigFace host="desktop" onClose={() => { const w = tWin(); if (w) void w.close(); else window.close(); }} onMenu={(o) => void fitDesktop(o)} openLink={openOutside} onGrab={grab} onSignIn={() => void fitDesktop(SIGN_IN)} />;
   return <AppFrame />;
 }
 

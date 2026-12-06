@@ -1,6 +1,6 @@
 [package]
 name = "sprig"
-version = "0.1.0"
+version = "0.1.1"
 description = "Sprig, the HR Initiative Desk buddy"
 edition = "2021"
 

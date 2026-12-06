@@ -447,3 +447,9 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Revoke and Resend now cancel every Clerk invitation the invite made, the emailed one and the copied-link ones (T9 `team:noteLinkTicket`, at most 10 per invite).
 - Any page opened with `?invite=` goes to `/join` first, so nobody is left on the guest desk pressing Sign in. `/join` says which email the invite is for, and that Google or GitHub work only with that same email.
 - Tests: convex/team.test.ts T7 real-link and look-alike cases (watched to fail on the old code), T8 and T9; inviteHttp redeem and revoke-all; joinFlow steps, redirect, loop guard. Fresh-context review: fixed 1 high (owner invites by link), 1 medium-high (revoke left copied-link tickets alive), 2 medium (redeem before sign-in state was known; loop guard stranded a retry).
+
+## Sprig desktop 0.1.1: same demo in the browser, sign in from Sprig, publisher name (2026-12-06)
+- The desktop app keeps its own demo desk, so its links (Live Room, Needs your yes, AI help, the sent-note link) now open the browser with `?demo=1`: the browser shows the same fictional demo and the same counts instead of an empty guest desk.
+- Guests on `/sprig` or in the desktop app see a demo note at the top of Sprig's menu and **Sign in for live sync** (Clerk's sign-in card). The desktop window grows to 440 by 720 to make room for it.
+- The installers name **HR Initiative Desk** as publisher and copyright (Windows installed-apps list and file details). The Windows and Mac first-open prompts still say unknown or unverified until the builds are code signed.
+- Release page and `desktop/sprig-app/README.md` now show Sprig floating over the desk, her menu, and a download table. Pictures in `docs/media/sprig-desktop/`. The site links `releases/latest`.
