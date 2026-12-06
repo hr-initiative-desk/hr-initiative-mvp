@@ -21,7 +21,10 @@ const TOPIC_ICON: Record<Topic, LucideIcon> = { start: Compass, ai: Sparkles, sp
 const TOPIC_HUE: Record<Topic, Hue> = { start: "sun", ai: "sky", sprig: "leaf", intake: "iris", work: "moss", output: "clay", team: "plum" };
 const VOTE_KEY = "hrid-guides-votes-v1";
 
-const readHash = () => (typeof window === "undefined" ? "" : decodeURIComponent(window.location.hash.slice(1)));
+const readHash = () => {
+  if (typeof window === "undefined") return "";
+  try { return decodeURIComponent(window.location.hash.slice(1)); } catch { return ""; }
+};
 
 export default function GuidesPage() {
   const [shelf, setShelf] = useState<Shelf>("guides");
@@ -48,7 +51,15 @@ export default function GuidesPage() {
     const go = () => { const h = readHash(); if (h) land(h); };
     queueMicrotask(go);
     window.addEventListener("hashchange", go);
-    return () => window.removeEventListener("hashchange", go);
+    // A link to /guides#x pressed while already here (a helper tip, the Auto warning) changes the address with
+    // pushState, which fires no hashchange: catch the press and land after the router has moved.
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.('a[href^="/guides#"]');
+      const id = a?.getAttribute("href")?.split("#")[1];
+      if (id) setTimeout(() => land(id), 0);
+    };
+    document.addEventListener("click", onClick);
+    return () => { window.removeEventListener("hashchange", go); document.removeEventListener("click", onClick); };
   }, [land]);
   useEffect(() => { if (!landed) return; const t = setTimeout(() => setLanded(null), 2200); return () => clearTimeout(t); }, [landed]);
 
@@ -99,7 +110,7 @@ export default function GuidesPage() {
         </div>
         <ol className="guides-path grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="guides-path">
           {C.path.steps.map((s, i) => (
-            <li key={s.n} style={{ animationDelay: `${i * 70}ms` }} className="guides-path-step">
+            <li key={s.n} className="guides-path-step">
               <a href={`#${s.to}`} onClick={(e) => { e.preventDefault(); goTo(s.to); }}
                 className="panel-host group grid h-full grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-xl border border-line bg-raised px-4 py-3.5 no-underline shadow-1 transition-colors duration-150 hover:border-laurel hover:bg-laurel-soft">
                 <span aria-hidden className="guides-path-n row-span-2 grid size-9 place-items-center rounded-full border border-laurel bg-laurel-soft font-display text-lg font-bold text-laurel-ink">{s.n}</span>
@@ -114,12 +125,12 @@ export default function GuidesPage() {
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_17.5rem]">
         <div className="grid min-w-0 gap-4">
           {/* Shelves: Guides, Tips, Questions. Each says how many it holds. */}
-          <div role="tablist" aria-label={C.shelvesLabel} className="grid grid-cols-3 gap-1 rounded-xl border border-line-strong bg-stone p-1 sm:inline-grid sm:w-max">
+          <div role="group" aria-label={C.shelvesLabel} className="grid grid-cols-3 gap-1 rounded-xl border border-line-strong bg-stone p-1 sm:inline-grid sm:w-max">
             {SHELVES.map((s) => {
               const Icon = SHELF_ICON[s];
               const on = s === shelf;
               return (
-                <button key={s} role="tab" type="button" aria-selected={on} data-shelf={s} onClick={() => setShelf(s)}
+                <button key={s} type="button" aria-pressed={on} data-shelf={s} onClick={() => setShelf(s)}
                   className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-colors duration-150 ${on ? "border-line-strong bg-raised text-ink shadow-1" : "border-transparent text-muted hover:bg-raised/70 hover:text-ink"}`}>
                   <Icon size={16} aria-hidden className={on ? "text-laurel" : ""} />
                   {C.shelves[s]}
@@ -148,7 +159,7 @@ export default function GuidesPage() {
 
           {shown.length === 0 ? (
             <div className="grid gap-3 rounded-xl border border-line bg-raised px-5 py-6 shadow-1">
-              <div className="flex items-center gap-3"><Sprig size={44} still /><p className="font-semibold text-ink">{C.empty(query)}</p></div>
+              <div className="flex items-center gap-3"><Sprig size={44} still /><p className="min-w-0 font-semibold text-ink [overflow-wrap:anywhere]">{C.empty(query.length > 60 ? `${query.slice(0, 60)}...` : query)}</p></div>
               <p className="text-ink-body">{C.emptyNext}</p>
               <div className="flex flex-wrap gap-2">
                 {firstOther ? <button type="button" onClick={() => setShelf(firstOther)} className="min-h-10 cursor-pointer rounded-lg border border-ink bg-ink px-3.5 font-semibold text-surface hover:bg-laurel-ink">{C.elsewhere(elsewhere.length)}</button> : null}
@@ -200,7 +211,7 @@ function ArticleCard({ article: a, index, open, landed, onToggle, onGo }: { arti
     try { await navigator.clipboard.writeText(`${window.location.origin}/guides#${a.id}`); setCopied("ok"); } catch { setCopied("fail"); }
   };
   return (
-    <li id={a.id} data-article={a.id} data-open={open ? "" : undefined} data-landed={landed ? "" : undefined} style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
+    <li id={a.id} data-article={a.id} data-open={open ? "" : undefined} data-landed={landed ? "" : undefined}
       className="guide-card panel-host scroll-mt-24 rounded-xl border border-line bg-raised shadow-1 transition-colors duration-200 data-[landed]:border-laurel data-[open]:border-line-strong">
       <h3 className="m-0">
         <button type="button" aria-expanded={open} aria-controls={bodyId} onClick={onToggle}
@@ -288,12 +299,12 @@ function Vote({ id }: { id: string }) {
     setV(next);
     try { const all = JSON.parse(localStorage.getItem(VOTE_KEY) ?? "{}"); all[id] = next; localStorage.setItem(VOTE_KEY, JSON.stringify(all)); } catch { /* private mode */ }
   };
-  if (v) return <span role="status" className="guide-thanks text-sm text-ok">{C.thanks}</span>;
   return (
     <span className="flex items-center gap-1.5">
       <span className="text-sm text-muted">{C.helpful}</span>
-      <button type="button" aria-label={C.yes} onClick={() => pick("up")} className="grid size-9 cursor-pointer place-items-center rounded-lg border border-line-strong bg-raised text-ink transition-colors duration-150 hover:border-ok hover:bg-ok-soft hover:text-ok"><ThumbsUp size={15} aria-hidden /></button>
-      <button type="button" aria-label={C.no} onClick={() => pick("down")} className="grid size-9 cursor-pointer place-items-center rounded-lg border border-line-strong bg-raised text-ink transition-colors duration-150 hover:bg-stone"><ThumbsDown size={15} aria-hidden /></button>
+      <button type="button" aria-label={C.yes} aria-pressed={v === "up"} onClick={() => pick("up")} className="grid size-9 cursor-pointer place-items-center rounded-lg border border-line-strong bg-raised text-ink transition-colors duration-150 hover:border-ok hover:bg-ok-soft hover:text-ok aria-pressed:border-ok aria-pressed:bg-ok-soft aria-pressed:text-ok"><ThumbsUp size={15} aria-hidden /></button>
+      <button type="button" aria-label={C.no} aria-pressed={v === "down"} onClick={() => pick("down")} className="grid size-9 cursor-pointer place-items-center rounded-lg border border-line-strong bg-raised text-ink transition-colors duration-150 hover:bg-stone aria-pressed:border-ink aria-pressed:bg-stone-2"><ThumbsDown size={15} aria-hidden /></button>
+      <span role="status" className="text-sm text-ok">{v ? <span className="guide-thanks inline-block">{C.thanks}</span> : null}</span>
     </span>
   );
 }

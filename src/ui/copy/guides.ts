@@ -161,7 +161,7 @@ export const guides = {
         { list: [
           "Suggest: the desk suggests an owner. You press Use, then approve every card yourself.",
           "Fill in: blank owners and dates on proposals are filled, marked AI filled with the reason, each with Undo. You approve.",
-          "Auto: also puts complete, safe cards on the board by itself, after an 8 second hold with a Stop button, then says how many landed.",
+          "Auto: also puts complete, safe cards on the board by itself, owners and dates it filled included, after an 8 second hold with a Stop button, then says how many landed.",
         ] },
         { heat: true },
         { p: "Some work always waits for a person, at every level: sealed cards, cards about one person, flagged or unclear cards, cards with a blank, notes that came from another app, and anything that leaves the desk, such as an email." },

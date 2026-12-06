@@ -22,6 +22,7 @@ export function Shot({ shot, caption, alt }: { shot: string; caption: string; al
   // Panels narrower than the column keep their own width, so text in them reads at its real size.
   const narrow = info.width < 640;
   return (
+    <>
     <figure className={`guide-shot m-0 grid gap-2 ${narrow ? "max-w-[min(100%,var(--w))]" : ""}`} style={narrow ? ({ "--w": `${info.width}px` } as React.CSSProperties) : undefined}>
       <button
         type="button"
@@ -36,6 +37,7 @@ export function Shot({ shot, caption, alt }: { shot: string; caption: string; al
         </span>
       </button>
       <figcaption className="text-sm text-muted">{caption}. <span className="whitespace-nowrap">{C.shot.sample}</span></figcaption>
+    </figure>
       <dialog ref={dialog} aria-labelledby={titleId} className="guide-lightbox m-auto max-h-[96dvh] max-w-[min(96vw,1400px)] rounded-xl border border-line bg-raised p-0 text-ink shadow-2 backdrop:bg-[rgb(14_16_19/0.72)]"
         onClick={(e) => { if (e.target === e.currentTarget) dialog.current?.close(); }}>
         <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5">
@@ -45,7 +47,7 @@ export function Shot({ shot, caption, alt }: { shot: string; caption: string; al
         {/* eslint-disable-next-line @next/next/no-img-element -- same capture, full size */}
         <img src={src(info.file)} alt={alt} width={info.width} height={info.height} className="block h-auto max-h-[calc(96dvh-3.5rem)] w-auto max-w-full object-contain" />
       </dialog>
-    </figure>
+    </>
   );
 }
 
@@ -56,14 +58,15 @@ export function Demo({ shot, title, spots }: { shot: string; title: string; spot
   const headingId = useId();
   const bodyId = useId();
   const box = useRef<HTMLDivElement>(null);
-  const [moved, setMoved] = useState(false);
+  // Focus follows the spot only when the reader moved by a hotspot or an arrow key; Back and Next keep their focus.
+  const [moved, setMoved] = useState(0);
   useEffect(() => { if (moved) box.current?.querySelector<HTMLButtonElement>(`[data-spot="${i}"]`)?.focus({ preventScroll: true }); }, [i, moved]);
   if (!info) return null;
   const n = spots.length;
-  const go = (k: number) => { setMoved(true); setI(((k % n) + n) % n); };
+  const go = (k: number, focus = false) => { if (focus) setMoved((m) => m + 1); setI(((k % n) + n) % n); };
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); go(i + 1); }
-    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); go(i - 1); }
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); go(i + 1, true); }
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); go(i - 1, true); }
   };
   const spot = spots[i];
   const pct = (v: number, of: number) => `${(v / of) * 100}%`;
@@ -88,7 +91,7 @@ export function Demo({ shot, title, spots }: { shot: string; title: string; spot
                 aria-label={C.demo.spot(k + 1, s.title)}
                 aria-current={on ? "step" : undefined}
                 aria-describedby={on ? bodyId : undefined}
-                onClick={() => go(k)}
+                onClick={() => go(k, true)}
                 className={`guide-spot absolute grid size-7 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full border-2 text-xs font-bold shadow-1 transition-colors duration-150 max-sm:size-6 ${on ? "border-ink bg-ink text-surface" : "border-raised bg-laurel text-white hover:bg-laurel-ink max-sm:hidden"}`}
                 style={{ left: pct(Math.min(b.x + b.w, info.width - 14), info.width), top: pct(Math.max(b.y, 14), info.height) }}
               >

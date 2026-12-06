@@ -25,24 +25,29 @@ export function HelpTip({ tip, onRail = false, className = "" }: { tip: TipKey; 
   const leave = useRef<ReturnType<typeof setTimeout> | null>(null);
   const id = useId();
   const close = useRef(() => setOpen(false));
-  // Hover and focus open the note a moment before the click lands; a click right after that keeps it open.
-  const openedAt = useRef(0);
+  // A click pins the note open: moving the mouse away no longer closes it (Escape, a second click or a press elsewhere do).
+  const pinned = useRef(false);
+  const hovered = useRef(false);
+  // Escape returns focus to the "?"; that focus must not open the note again.
+  const quietFocus = useRef(false);
+  // A containing block (an animated panel keeps a transform) can shift a fixed note: measured once, then corrected.
+  const shift = useRef({ x: 0, y: 0 });
 
   const show = () => {
     if (leave.current) clearTimeout(leave.current);
     if (closeOpen && closeOpen !== close.current) closeOpen();
     closeOpen = close.current;
-    if (!open) openedAt.current = Date.now();
     setOpen(true);
   };
   const hideSoon = () => {
+    if (pinned.current) return;
     if (leave.current) clearTimeout(leave.current);
     leave.current = setTimeout(() => setOpen(false), 160);
   };
 
   // Place the note under the "?" (or above it when there is no room below), pulled inside the window's margins.
   useLayoutEffect(() => {
-    if (!open || !btn.current) { setPos(null); return; }
+    if (!open || !btn.current) { setPos(null); pinned.current = false; shift.current = { x: 0, y: 0 }; return; }
     const place = () => {
       const b = btn.current!.getBoundingClientRect();
       const w = Math.min(WIDTH, window.innerWidth - MARGIN * 2);
@@ -51,13 +56,21 @@ export function HelpTip({ tip, onRail = false, className = "" }: { tip: TipKey; 
       left = Math.max(MARGIN, Math.min(left, window.innerWidth - MARGIN - w));
       const below = b.bottom + 8;
       const up = below + h > window.innerHeight - MARGIN && b.top - 8 - h > MARGIN;
-      setPos({ left: Math.round(left), top: Math.round(up ? b.top - 8 - h : below), up });
+      const want = { left: Math.round(left), top: Math.round(up ? b.top - 8 - h : below) };
+      const n = note.current;
+      if (n && n.style.left !== "-9999px") {
+        const r = n.getBoundingClientRect();
+        shift.current = { x: r.left - (parseFloat(n.style.left) || 0), y: r.top - (parseFloat(n.style.top) || 0) };
+      }
+      setPos({ left: want.left - shift.current.x, top: want.top - shift.current.y, up });
     };
     place();
-    const raf = requestAnimationFrame(place);
+    // Twice more: once the note has a height, and once its real place is known (to measure any shift).
+    let raf2 = 0;
+    const raf = requestAnimationFrame(() => { place(); raf2 = requestAnimationFrame(place); });
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
-    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
+    return () => { cancelAnimationFrame(raf); cancelAnimationFrame(raf2); window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
   }, [open]);
 
   useEffect(() => {
@@ -65,15 +78,17 @@ export function HelpTip({ tip, onRail = false, className = "" }: { tip: TipKey; 
     const onDown = (e: PointerEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      // This press is the tip's: other Escape listeners (palette, Sprig) should not also close.
+      e.stopPropagation();
       setOpen(false);
-      if (wrap.current?.contains(document.activeElement)) btn.current?.focus();
+      if (wrap.current?.contains(document.activeElement)) { quietFocus.current = true; btn.current?.focus(); quietFocus.current = false; }
     };
     document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
     const closer = close.current;
     return () => {
       document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, true);
       if (closeOpen === closer) closeOpen = null;
     };
   }, [open]);
@@ -84,9 +99,10 @@ export function HelpTip({ tip, onRail = false, className = "" }: { tip: TipKey; 
       ref={wrap}
       className={`relative inline-flex ${className}`}
       data-help-tip={tip}
-      onMouseEnter={show}
-      onMouseLeave={hideSoon}
-      onBlur={(e) => { if (!wrap.current?.contains(e.relatedTarget as Node)) hideSoon(); }}
+      // Mouse only: a tap sends emulated enter and leave events that would close the note it just opened.
+      onPointerEnter={(e) => { if (e.pointerType === "mouse") { hovered.current = true; show(); } }}
+      onPointerLeave={(e) => { if (e.pointerType === "mouse") { hovered.current = false; hideSoon(); } }}
+      onBlur={(e) => { if (!wrap.current?.contains(e.relatedTarget as Node) && !hovered.current) hideSoon(); }}
     >
       <button
         ref={btn}
@@ -94,8 +110,13 @@ export function HelpTip({ tip, onRail = false, className = "" }: { tip: TipKey; 
         aria-label={helpTips.open(t.title)}
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        onFocus={show}
-        onClick={() => (open && Date.now() - openedAt.current > 400 ? setOpen(false) : show())}
+        onFocus={() => { if (!quietFocus.current) show(); }}
+        onClick={() => {
+          // The first click after hover or focus opened it pins it; a click on a pinned note closes it.
+          if (open && pinned.current) { setOpen(false); return; }
+          pinned.current = true;
+          show();
+        }}
         className={`help-tip-btn grid size-7 shrink-0 cursor-pointer place-items-center rounded-full border transition-colors duration-150 ${onRail
           ? "border-[#2E3239] text-on-rail-muted hover:border-rail-line hover:bg-rail-hover hover:text-on-rail aria-expanded:border-rail-line aria-expanded:bg-rail-sel aria-expanded:text-on-rail"
           : "border-line-strong bg-raised text-muted hover:border-muted hover:bg-stone hover:text-ink aria-expanded:border-ai-mark aria-expanded:bg-ai aria-expanded:text-ai-ink"}`}

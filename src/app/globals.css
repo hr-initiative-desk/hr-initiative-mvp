@@ -771,9 +771,8 @@ html { scrollbar-color: var(--scroll-thumb) var(--scroll-track); scrollbar-width
 @media (prefers-reduced-motion: no-preference) {
   .guide-body[data-open] > div { animation: guide-open 240ms ease-out; }
   .guide-body[data-open] .guide-steps > li { animation: guide-rise 320ms ease-out backwards; }
-  .guide-card[data-landed] { animation: guide-land 900ms ease-out 2; }
-  .guides-path-step, .guides .guide-card { animation: guide-rise 420ms ease-out backwards; }
-  .guide-spot-ring { animation: guide-ring 1.6s ease-in-out 2; }
+  .guide-card[data-landed] { animation: guide-land 900ms ease-out; }
+  .guide-spot-ring { animation: guide-ring 900ms ease-out; }
   .guide-spot-text { animation: guide-open 200ms ease-out; }
   .guides-tick, .guide-thanks { animation: guide-tick 260ms ease-out; }
   .guide-heat-row { animation: guide-rise 360ms ease-out backwards; }

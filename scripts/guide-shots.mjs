@@ -74,6 +74,8 @@ await full("work", { views: "[data-tour=views]", filters: "[data-tour=filters]",
 await go("/projects");
 await full("projects");
 await go("/people");
+// Sealed titles are never shown in a guide, not even fictional ones: the sealed list is blurred before capture.
+await page.addStyleTag({ content: "section:has(#sealed-title) li button { filter: blur(6px); }" });
 await part("sealed", panel("sealed-title"));
 await full("people", { team: "[data-testid=team]", web: "#web-title", load: "#load-title" });
 

@@ -39,9 +39,9 @@ for (const [w, h] of [[390, 844], [1280, 800], [2560, 1300]]) {
     await page.getByRole("button", { name: "Clear the search" }).click();
 
     // Shelves.
-    await page.getByRole("tab", { name: /Questions/ }).click();
+    await page.locator("[data-shelf=faq]").click();
     check(`${tag}: Questions shelf shows answers`, (await page.locator("#risk-heat-map").count()) === 1);
-    await page.getByRole("tab", { name: /Guides/ }).click();
+    await page.locator("[data-shelf=guides]").click();
 
     // Deep link opens the Auto guide with its heat map.
     await page.goto(`${BASE}/guides#auto`, { waitUntil: "networkidle" });
@@ -115,6 +115,38 @@ for (const [w, h] of [[390, 844], [1280, 800], [2560, 1300]]) {
     await page.waitForTimeout(900);
     check(`${tag}: the warning lands on the open Auto guide`, (await page.locator("#auto [aria-expanded=true]").count()) === 1);
     await page.locator(vis('[data-agentic="fill"]')).first().click();
+
+    // On /guides itself, a tip's guide link still opens its answer (pushState fires no hashchange).
+    await page.goto(`${BASE}/guides`, { waitUntil: "networkidle" });
+    await page.locator(vis("[data-help-tip=aiHelp] button")).first().click();
+    await page.locator('.help-tip-note a[href="/guides#ai-help-levels"]').click();
+    await page.waitForTimeout(900);
+    check(`${tag}: a tip link on /guides opens its answer`, (await page.locator("#ai-help-levels [aria-expanded=true]").count()) === 1);
+
+    // A broken hash does not throw.
+    await page.goto(`${BASE}/guides#%E0`, { waitUntil: "networkidle" });
+    await page.getByRole("heading", { level: 1, name: /Guides/ }).waitFor();
+
+    // Escape from inside the note closes it in one press and returns focus to the "?".
+    await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
+    const ai2 = page.locator(vis("[data-help-tip=aiHelp] button")).first();
+    await ai2.click();
+    await page.locator(".help-tip-note a").focus();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(200);
+    check(`${tag}: one Escape from the link closes the tip`, (await page.locator(".help-tip-note").count()) === 0 && (await page.evaluate(() => document.activeElement?.closest("[data-help-tip]")?.getAttribute("data-help-tip"))) === "aiHelp");
+
+    // The Sprig as an app tip sits inside an animated card: its note must still land inside the window.
+    if (demo) {
+      const sa = page.locator(vis("[data-help-tip=sprigApp] button")).first();
+      if (await sa.count()) {
+        await sa.scrollIntoViewIfNeeded(); await sa.click(); await page.waitForTimeout(300);
+        const nb2 = await page.locator(".help-tip-note").first().boundingBox();
+        const bb = await sa.boundingBox();
+        check(`${tag}: Sprig as an app tip opens beside its "?"`, !!nb2 && !!bb && nb2.x >= 15 && nb2.x + nb2.width <= w - 15 && nb2.y >= 0 && nb2.y + nb2.height <= h + 1 && Math.abs((nb2.y > bb.y ? nb2.y - (bb.y + bb.height) : bb.y - (nb2.y + nb2.height))) < 20, nb2 && bb ? `note ${Math.round(nb2.x)},${Math.round(nb2.y)} btn ${Math.round(bb.x)},${Math.round(bb.y)}` : "none");
+        await page.keyboard.press("Escape");
+      }
+    }
 
     // Tips beside the panels they explain.
     await page.goto(`${BASE}/intake`, { waitUntil: "networkidle" });

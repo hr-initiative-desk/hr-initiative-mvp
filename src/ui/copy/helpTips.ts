@@ -16,7 +16,7 @@ export const helpTips = {
       steps: [
         "Suggest: the desk suggests owners. You press every yes.",
         "Fill in: blank owners and dates get filled, marked AI filled, each with Undo.",
-        "Auto: complete, safe cards land after an 8 second hold you can Stop.",
+        "Auto: complete, safe cards land after an 8 second hold you can Stop, with the owners and dates it filled.",
         "Sealed, one-person, flagged and other-app cards always wait, even at Auto.",
       ],
       guide: "ai-help-levels",
