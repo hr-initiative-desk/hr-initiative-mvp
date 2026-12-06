@@ -181,7 +181,9 @@ export const begin = mutation({
     if (clientKey !== undefined && (name !== "propose_items" || clientKey.length > 100)) return { ok: false as const, code: "unauthorized" as const };
     const callId = await ctx.db.insert("mcpCalls", { tokenId: t._id, userId: t.userId, workspaceId: ws._id, tool: name, ok: false, count: 0, at: now(), ...(clientKey !== undefined ? { clientKey } : {}) });
     const person = await ctx.db.query("users").withIndex("by_subject", (q) => q.eq("subject", t.userId)).first();
-    const base = { ok: true as const, callId: callId as string, me: person?.name ?? null, desk: ws.name, scope: t.scope };
+    // R23: a profile this account has linked ("This is me", an accepted invite, an owner's link) is the name cards use for them.
+    const linked = (ws.profiles ?? []).find((p) => p.userId === t.userId)?.name;
+    const base = { ok: true as const, callId: callId as string, me: linked ?? person?.name ?? null, desk: ws.name, scope: t.scope };
     if (name === "propose_items") {
       const people = await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", ws._id)).collect();
       const names: string[] = [];

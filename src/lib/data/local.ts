@@ -4,6 +4,7 @@ import { projectName, rolesOf, sourceIdOf, sourceOf } from "./projects";
 import { cleanAreas, isArea } from "./areas";
 import { isDay, withGoal } from "./goals";
 import { cleanProfile, cleanProfiles, upsertProfile } from "@/lib/people/profiles";
+import { claimInto } from "@/lib/people/mine";
 import { AccessDenied, Conflict, MAX_PROJECT, NotFound, type Item, type ItemEvent, type Meeting, type StoredProposal, type UserId, type Workspace } from "./types";
 
 export type KV = { getItem(k: string): string | null; setItem(k: string, v: string): void };
@@ -300,10 +301,20 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
     async upsertProfile(actor, workspaceId, profile) {
       requireMember(actor, workspaceId);
       if (roleOf(actor, workspaceId) !== "owner") throw new AccessDenied("Only owners edit profiles");
-      const p = cleanProfile(profile);
-      if (!p) throw new AccessDenied();
+      const raw = cleanProfile(profile);
+      if (!raw) throw new AccessDenied();
       const ws = s.workspaces.find((w) => w.id === workspaceId)!;
+      const kept = (ws.profiles ?? []).find((x) => x.name.toLowerCase() === raw.name.toLowerCase())?.userId;
+      const p = profile.userId === undefined && kept ? { ...raw, userId: kept } : raw;
       ws.profiles = upsertProfile(ws.profiles ?? [], p);
+      save();
+      return clone(ws.profiles);
+    },
+    async claimProfile(actor, workspaceId, name, claim) {
+      requireMember(actor, workspaceId);
+      const ws = s.workspaces.find((w) => w.id === workspaceId)!;
+      const cards = s.items.filter((i) => i.workspaceId === workspaceId);
+      ws.profiles = claimInto(ws.profiles ?? [], cards, actor, name, claim, (code) => { throw code === "Conflict" ? new Conflict() : new AccessDenied(); });
       save();
       return clone(ws.profiles);
     },

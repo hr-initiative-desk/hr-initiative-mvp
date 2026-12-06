@@ -28,6 +28,7 @@ import { MAX_PROJECT } from "@/lib/data/types";
 import { Button, Field, PageHeader, Panel, Stat, fieldClass } from "@/ui/kit";
 import type { Reader } from "@/lib/ai/select";
 import { copy } from "@/ui/copy";
+import { mine as mineCopy } from "@/ui/copy/mine";
 
 export default function IntakePage() {
   const desk = useDesk();
@@ -191,7 +192,7 @@ export default function IntakePage() {
           <TrustOffer tr={tr} />
           <QuickYes tr={tr} list={quick} onReview={(id) => { setPulled((s) => new Set(s).add(id)); setAt(0); }} />
           {each.length === 0 ? (
-            proposals.length ? null : <DeskEmpty>{desk.viewerIsColleague ? copy.desk.colleagueProposals : copy.regions.review.empty}</DeskEmpty>
+            proposals.length ? null : <DeskEmpty>{desk.viewerIsColleague ? copy.desk.colleagueProposals : copy.regions.review.empty}{desk.live ? <span className="mt-1 block text-xs" data-testid="intake-teammate-note">{mineCopy.intakeNote}</span> : null}</DeskEmpty>
           ) : (
             <>
             {each.length > 1 ? (
