@@ -13,6 +13,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { preloadVoice, useVoice } from "@/components/desk/useVoice";
+import { popSupported } from "@/components/desk/SprigPop";
 import { Presenter } from "@/components/desk/Presenter";
 import { Sprig } from "@/components/desk/Sprig";
 import { Button } from "@/ui/kit";
@@ -106,7 +107,7 @@ export function TourOverlay() {
   const guide = useGuide();
   const voiceRef = useRef(voice);
   useEffect(() => { voiceRef.current = voice; });
-  const steps = useMemo(() => (desk.mode === "guest" ? TOUR_STEPS : TOUR_STEPS.filter((s) => s.key !== "try")), [desk.mode]);
+  const steps = useMemo(() => TOUR_STEPS.filter((s) => (s.key !== "try" || desk.mode === "guest") && (s.key !== "popout" || popSupported())), [desk.mode]);
   const k = Math.min(t.k, steps.length - 1);
   const step = steps[k];
   const words = step ? copy.tour.steps[step.key as keyof typeof copy.tour.steps] : null;

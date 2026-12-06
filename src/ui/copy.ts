@@ -617,6 +617,7 @@ export const copy = {
     steps: {
       hello: { h: "Hi, I'm Sprig", b: "Hi there! I'm Sprig. Give me two minutes and I'll show you around. Here's the big idea: your meetings turn into to-dos, and you choose how much I handle on my own. Anything sensitive always waits for a real person. And private stuff? Stays private." },
       flow: { h: "Four pages, one flow", b: "Four pages, one easy loop. Intake brings the work in. You say yes. Work keeps track of it. People shows who's carrying what. And Today? That's where it all comes together." },
+      popout: { h: "Pop Sprig out", b: "Here's a trick. Pop me out and I float over your other windows, so I'm with you on a call. I only show counts, never titles. Hold Talk to say a note, and it becomes a proposal you approve. And the Live Room is one click away." },
       ask: { h: "The Desk", b: "This is the Desk. Ask it anything, in plain words, and you'll get an answer right away. Or hand it a job, and it'll plan the steps for your yes. Oh, and it never reads sealed work. It talks about the work, never about how someone's doing." },
       yours: { h: "Your own cards", b: "These are yours! Every card with your name on it, soonest first. This is where your day starts." },
       sources: { h: "Bring in a meeting", b: "Got a meeting? Paste your notes, drop in a file, or grab one from the tools you already record with. You choose what gets read. Always." },

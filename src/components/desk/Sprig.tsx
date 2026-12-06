@@ -8,9 +8,10 @@
 type Mood = "idle" | "talking";
 
 /** `still` turns off the idle loops (sway, blink, bob): for small, always-on copies such as the Sprig daily switch. */
-export function Sprig({ size = 56, mood = "idle", step, still = false, className = "" }: { size?: number; mood?: Mood; step?: string | number; still?: boolean; className?: string }) {
+/** `laugh` swaps the face for closed-eye smile arcs and an open mouth (the pop-out window's click, 0.9 s). */
+export function Sprig({ size = 56, mood = "idle", step, still = false, laugh = false, className = "" }: { size?: number; mood?: Mood; step?: string | number; still?: boolean; laugh?: boolean; className?: string }) {
   return (
-    <span aria-hidden className={`sprig inline-grid shrink-0 place-items-center ${className}`} data-mood={mood} data-still={still ? "" : undefined} style={{ width: size, height: size }}>
+    <span aria-hidden className={`sprig inline-grid shrink-0 place-items-center ${className}`} data-mood={mood} data-still={still ? "" : undefined} data-laugh={laugh ? "" : undefined} style={{ width: size, height: size }}>
       {/* Keyed by step so the pop plays once per new step: motion that says "this changed". */}
       <svg key={step} viewBox="0 0 64 64" width={size} height={size} className="sprig-body overflow-visible">
         <g className="sprig-bob">
@@ -34,9 +35,16 @@ export function Sprig({ size = 56, mood = "idle", step, still = false, className
           {/* Front of the folder with its tab. */}
           <path d="M11 26 C11 24 12.5 22.5 14.5 22.5 H25.5 C27 22.5 28 23.3 28.7 24.6 L30.2 27.5 H47.5 C49.5 27.5 51 29 51 31 V54 C51 56 49.5 57.5 47.5 57.5 H14.5 C12.5 57.5 11 56 11 54 Z" fill="#e8d2a3" stroke="#16181c" strokeWidth="2" strokeLinejoin="round" />
           {/* Face. */}
-          <g className="sprig-eyes">
-            <circle cx="25.5" cy="40" r="1.9" fill="#16181c" />
-            <circle cx="36.5" cy="40" r="1.9" fill="#16181c" />
+          <g className="sprig-calm-face">
+            <g className="sprig-eyes">
+              <circle cx="25.5" cy="40" r="1.9" fill="#16181c" />
+              <circle cx="36.5" cy="40" r="1.9" fill="#16181c" />
+            </g>
+          </g>
+          <g className="sprig-laugh-face">
+            <path d="M23.6 40.6 L25.5 38.6 L27.4 40.6" stroke="#16181c" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+            <path d="M34.6 40.6 L36.5 38.6 L38.4 40.6" stroke="#16181c" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+            <path d="M27 43.6 H35 C35 47.6 27 47.6 27 43.6 Z" fill="#5b2333" stroke="#16181c" strokeWidth="1.4" strokeLinejoin="round" />
           </g>
           <circle cx="21.5" cy="44.5" r="2" fill="#e9a99a" opacity=".55" />
           <circle cx="40.5" cy="44.5" r="2" fill="#e9a99a" opacity=".55" />

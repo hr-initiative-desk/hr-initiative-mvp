@@ -10,6 +10,7 @@ import { AlertTriangle, ArrowRight, Sparkles, Check, Clock, Inbox, User } from "
 import { useDesk } from "@/components/desk/DeskProvider";
 import BriefPanel from "@/components/desk/BriefPanel";
 import { WelcomeBanner } from "@/components/desk/Tour";
+import { SprigPromo } from "@/components/desk/SprigPromo";
 import DeskPanel from "@/components/desk/DeskPanel";
 import FollowupsPanel from "@/components/desk/FollowupsPanel";
 import YoursPanel from "@/components/desk/YoursPanel";
@@ -49,6 +50,7 @@ export default function TodayPage() {
   return (
     <>
       <PageHeader title={title} subtitle={subtitle} actions={<ProjectPicker />} afterTitle={now ? <GreetingSprig /> : null} />
+      <SprigPromo />
       <WelcomeBanner />
       {empty && desk.mode !== "loading" && desk.mode !== "joining" ? (
         <Panel title={copy.today.startTitle} icon={Inbox} className="mb-5">
