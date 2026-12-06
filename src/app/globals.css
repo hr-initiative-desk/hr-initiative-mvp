@@ -802,3 +802,12 @@ html { scrollbar-color: var(--scroll-thumb) var(--scroll-track); scrollbar-width
   :is(a, button):not(:disabled, [aria-disabled="true"]):is(:hover, :focus-visible) svg.lucide-arrow-left { transform: translateX(-3px); }
   :is(a, button) svg.lucide-arrow-left { transition: transform 200ms cubic-bezier(.2,.8,.2,1); }
 }
+
+/* Roadmap route (after Talent Brand Studio): at desktop width a line joins the steps behind their dots, solid where the step is
+   live and dashed where it is still building. Below that the steps wrap into a grid and the line steps aside. */
+@media (min-width: 1024px) {
+  .road-stop::before { content: ""; position: absolute; z-index: 0; top: 23px; left: 0; right: 0; border-top: 2px solid var(--ok); }
+  .road-stop[data-phase="building"]::before { border-top: 2px dashed var(--laurel); }
+  .road-stop[data-first]::before { left: 50%; }
+  .road-stop[data-last]::before { right: 50%; }
+}
