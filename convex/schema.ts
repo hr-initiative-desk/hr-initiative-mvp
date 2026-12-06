@@ -64,6 +64,8 @@ export default defineSchema({
     createdBy: v.string(), createdAt: v.string(), expiresAt: v.string(),
     clerkId: v.union(v.string(), v.null()), link: v.union(v.string(), v.null()), emailed: v.boolean(),
     acceptedBy: v.union(v.string(), v.null()), acceptedAt: v.union(v.string(), v.null()),
+    // Provider invitations the landing page made for a copied link (team:noteLinkTicket), so revoke and resend cancel them too.
+    linkTicketIds: v.optional(v.array(v.string())),
   }).index("by_hash", ["tokenHash"]).index("by_ws", ["workspaceId"]).index("by_ws_status", ["workspaceId", "status"]).index("by_email", ["email"]),
   // Weekly Monday brief email (convex/briefMail.ts). One row per desk, set by an owner. `email` is the one address that owner
   // typed. `token` is the unsubscribe capability carried in each email (it can only turn the email off). Never a note or a score.

@@ -15,14 +15,16 @@ import { invites as inviteCopy } from "@/ui/copy/invites";
 import { errorCode } from "@/lib/data/convex";
 import { liveInvites } from "@/lib/team/client";
 import { TOKEN, type InviteView } from "@/lib/team/invite";
+import { INVITE_KEY, clearRedeem, joinRedirect } from "@/lib/team/joinFlow";
 
-const INVITE_KEY = "hrid-invite-token";
-/** Move ?invite=... out of the address bar into this tab's session storage (so it survives sign-in) and hand it over once. */
+/** Move ?invite=... out of the address bar into this tab's session storage (so it survives sign-up) and hand it over once.
+ *  Any page opened from an invite link (old links pointed at "/") goes to /join first, ticket or not, so nobody is left on the
+ *  guest desk pressing Sign in with an email that has no account yet (Dec 6: "Couldn't find your account"). */
 function stashInviteToken() {
   if (typeof window === "undefined") return;
+  const to = joinRedirect(window.location.href);
+  if (to) { window.location.replace(to); return; }
   const url = new URL(window.location.href);
-  // A Clerk invite ticket must reach the sign-up form, or the person lands on the guest demo (links sent before /join existed).
-  if (url.searchParams.has("__clerk_ticket") && url.pathname !== "/join") { window.location.replace(`/join${url.search}`); return; }
   const t = url.searchParams.get("invite");
   if (!t) return;
   url.searchParams.delete("invite");
@@ -30,7 +32,7 @@ function stashInviteToken() {
   if (TOKEN.test(t)) { try { sessionStorage.setItem(INVITE_KEY, t); } catch { /* private mode: the email match still works */ } }
 }
 function takeInviteToken(): string | null {
-  try { const t = sessionStorage.getItem(INVITE_KEY); sessionStorage.removeItem(INVITE_KEY); return t && TOKEN.test(t) ? t : null; } catch { return null; }
+  try { const t = sessionStorage.getItem(INVITE_KEY); sessionStorage.removeItem(INVITE_KEY); clearRedeem(sessionStorage); return t && TOKEN.test(t) ? t : null; } catch { return null; }
 }
 
 function LiveDeskProvider({ children }: { children: ReactNode }) {

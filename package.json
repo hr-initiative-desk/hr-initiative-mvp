@@ -27,6 +27,7 @@
     "e2e:documents": "node scripts/e2e-documents.mjs",
     "e2e:desk": "node scripts/e2e-desk.mjs",
     "e2e:team": "node scripts/e2e-team.mjs",
+    "e2e:invites": "node scripts/e2e-invites.mjs",
     "video:build": "bash media/video/build.sh",
     "video:future": "bash media/future/build.sh",
     "eval": "vitest run --config evals/vitest.eval.config.mts",
