@@ -76,7 +76,7 @@ export default function IntakePage() {
   // New arrivals first (newest first), then Ready at "Line up", then the order the notes gave (src/lib/handoff/fresh.ts).
   const each = arrivalOrder(proposals.filter((p) => !quick.includes(p)), desk.fresh, readyIds);
   const freshEach = each.filter((p) => desk.fresh.has(p.id));
-  const freshCount = proposals.filter((p) => desk.fresh.has(p.id)).length;
+  const freshCount = freshEach.length;
   const jumpToNew = () => landOn(freshEach[0] ? { id: freshEach[0].id, kind: "item" } : { id: "needs-yes", kind: "element" });
   // After a read, land on the first card it added, so nobody hunts for where the work went.
   const [landFrom, setLandFrom] = useState<number | null>(null);
@@ -137,7 +137,7 @@ export default function IntakePage() {
         <div className="flex flex-col gap-5 max-xl:contents">
           <div data-guide="sources"><MeetingSources compact /></div>
           <Panel title={copy.intake.sources} icon={FileText} id="sources" domId="sources">
-            <Handoff read={readAndLand} />
+            <Handoff read={readAndLand} showNew={jumpToNew} />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,11rem)]">
               <Field label={copy.desk.meetingTitle}><input value={draft.title} onChange={(e) => desk.setDraft({ title: e.target.value })} className={fieldClass} /></Field>
               <Field label={copy.desk.meetingDate}><input type="date" value={draft.date} onChange={(e) => desk.setDraft({ date: e.target.value })} className={fieldClass} /></Field>

@@ -7,15 +7,15 @@ import { shortDate } from "@/ui/format";
 
 export type Topic = { key: string; project: string; title: string; label: string; words: readonly string[] };
 
-/** Generic HR topics. `words` are lowercase stems matched at the start of a word. */
+/** Generic HR topics. `words` are lowercase stems matched at the start of a word; a stem ending in "=" must be a whole word. */
 export const TOPICS: readonly Topic[] = [
   { key: "onboarding", project: "Onboarding", title: "Onboarding check-in", label: "onboarding", words: ["onboard", "new hire", "start date", "first day", "orientation", "welcome pack", "i-9", "laptop"] },
   { key: "benefits", project: "Benefits", title: "Benefits planning", label: "benefits", words: ["benefit", "open enrollment", "enrollment", "401k", "401(k)", "insurance", "dental", "medical plan", "hsa", "fsa"] },
-  { key: "hiring", project: "Hiring", title: "Hiring sync", label: "hiring", words: ["hiring", "hire", "recruit", "candidate", "interview", "job post", "req ", "offer letter", "sourcing", "pipeline"] },
+  { key: "hiring", project: "Hiring", title: "Hiring sync", label: "hiring", words: ["hiring", "hire", "recruit", "candidate", "interview", "job post", "req=", "reqs=", "offer letter", "sourcing", "pipeline"] },
   { key: "policy", project: "Policy updates", title: "Policy review", label: "policy", words: ["policy", "policies", "handbook", "acknowledg", "code of conduct"] },
-  { key: "training", project: "Training", title: "Training planning", label: "training", words: ["training", "course", "certif", "workshop", "learning", "lms"] },
+  { key: "training", project: "Training", title: "Training planning", label: "training", words: ["training", "courses", "certif", "workshop", "e-learning", "lms="] },
   { key: "reviews", project: "Review cycle", title: "Review cycle planning", label: "the review cycle", words: ["review cycle", "calibration", "self-review", "self review", "feedback form", "goal setting"] },
-  { key: "compliance", project: "Compliance", title: "Compliance check-in", label: "compliance", words: ["compliance", "audit", "osha", "eeo", "filing", "regulat", "posting"] },
+  { key: "compliance", project: "Compliance", title: "Compliance check-in", label: "compliance", words: ["compliance", "audit", "osha", "eeo", "filing", "regulat", "labor poster"] },
   { key: "payroll", project: "Payroll", title: "Payroll sync", label: "payroll", words: ["payroll", "pay period", "paycheck", "timesheet", "pay run", "expense"] },
   { key: "engagement", project: "Team engagement", title: "Team engagement planning", label: "team engagement", words: ["survey", "engagement", "offsite", "culture", "team event", "recognition", "town hall"] },
 ];
@@ -23,9 +23,11 @@ export const TOPICS: readonly Topic[] = [
 const STOP = new Set(["team", "project", "projects", "work", "plan", "planning", "update", "updates", "with", "from", "this", "that", "the", "and", "for", "2025", "2026", "2027"]);
 
 function count(text: string, stem: string): number {
-  // Start of a word, then the stem; a stem may end mid word ("onboard" matches "onboarding").
-  const esc = stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return (text.match(new RegExp(`(?<![\\p{L}\\p{N}])${esc}`, "giu")) ?? []).length;
+  // Start of a word, then the stem; a stem may end mid word ("onboard" matches "onboarding") unless it ends in "=".
+  // No lookbehind: Safari before 16.4 throws on it, and this runs while Intake draws.
+  const whole = stem.endsWith("=");
+  const esc = (whole ? stem.slice(0, -1) : stem).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return (text.match(new RegExp(`(?:^|[^\\p{L}\\p{N}])${esc}${whole ? "(?![\\p{L}\\p{N}])" : ""}`, "giu")) ?? []).length;
 }
 
 export type TopicHit = { topic: Topic; hits: number; word: string };
@@ -36,7 +38,7 @@ export function topicOf(notes: string): TopicHit | null {
   let best: TopicHit | null = null;
   for (const t of TOPICS) {
     let hits = 0, word = "", top = 0;
-    for (const w of t.words) { const n = count(text, w); hits += n; if (n > top) { top = n; word = w.trim(); } }
+    for (const w of t.words) { const n = count(text, w); hits += n; if (n > top) { top = n; word = w.replace(/=$/, ""); } }
     if (hits >= 2 && (!best || hits > best.hits)) best = { topic: t, hits, word };
   }
   return best;

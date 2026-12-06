@@ -47,3 +47,16 @@ describe("suggestTitle", () => {
     expect(suggestTitle("", "2026-12-05")).toBeNull();
   });
 });
+
+describe("stems", () => {
+  it("counts whole-word stems only as whole words", () => {
+    expect(topicOf("Two reqs open, one req closing.")?.topic.key).toBe("hiring");
+    expect(topicOf("require require require")).toBeNull();
+  });
+  it("does not read 'of course' as training", () => {
+    expect(topicOf("Of course, of course, of course.")).toBeNull();
+  });
+  it("counts back-to-back mentions", () => {
+    expect(topicOf("onboard onboard")?.hits).toBe(2);
+  });
+});

@@ -330,9 +330,14 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     return () => { alive = false; };
   }, [live, joining]);
 
-  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: Item[]; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[]; ar: string[]; role: "owner" | "member" | null; pf: Profile[]; gl: Goal[]; scope: string };
+  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: Item[]; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[]; ar: string[]; role: "owner" | "member" | null; pf: Profile[]; gl: Goal[]; scope: string; seq: number };
+  // Snapshots are numbered when their load starts; an older one that lands late (a slow poll) is dropped, so a decided card
+  // never comes back for a moment, or comes back marked New.
+  const loadSeq = useRef(0);
+  const appliedSeq = useRef(0);
   const load = useCallback(async (): Promise<Snap | null> => {
     if (!repo || !meta) return null;
+    const seq = ++loadSeq.current;
     const [ms, ps, is, sh, ar, role, pf, gl] = await Promise.all([
       repo.listMeetings(actor.id, meta.workspaceId),
       repo.listProposals(actor.id, meta.workspaceId, { status: "open" }),
@@ -355,7 +360,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       if (list.some((e) => e.action === "invited")) inv.add(i.id);
     });
     const [mem, pend] = live ? await Promise.all([live.listMembers(), live.myInvites()]) : [[], []];
-    return { ms, ps, is, evs, all, sh, inv, mem, pend, ar, role, pf, gl, scope: `${meta.workspaceId}:${actor.id}` };
+    return { ms, ps, is, evs, all, sh, inv, mem, pend, ar, role, pf, gl, scope: `${meta.workspaceId}:${actor.id}`, seq };
   }, [repo, meta, actor.id, live]);
   // New arrivals: each snapshot is compared with the last one for the same desk and viewer.
   const [fresh, setFresh] = useState<Map<string, number>>(new Map());
@@ -365,7 +370,8 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     const n = new Map(m); ids.forEach((id) => n.delete(id)); return n;
   }), []);
   const apply = useCallback((s: Snap | null) => {
-    if (!s) return;
+    if (!s || s.seq < appliedSeq.current) return;
+    appliedSeq.current = s.seq;
     setLoaded(true);
     const scope = s.scope;
     const { added, next } = arrivals(seen.current, scope, s.ps.map((p) => p.id));
@@ -579,7 +585,8 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       if (!live) setWhoState("you");
       setNotice({ tone: "ok", text: copy.demo.loaded(r.approved, r.waiting) });
     } catch { setNotice({ tone: "warn", text: copy.demo.failed }); }
-    finally { setDemoBusy(false); await refresh().catch(() => { /* next poll retries */ }); }
+    // The demo's seeded cards are not "new arrivals": the next snapshot is a fresh baseline.
+    finally { setDemoBusy(false); seen.current = null; await refresh().catch(() => { /* next poll retries */ }); }
   }, [repo, meta, live, refresh, setWhoState]);
 
   // Guests can open /?demo=1 to land on a filled desk (showcase links and recordings).

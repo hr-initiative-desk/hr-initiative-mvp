@@ -18,6 +18,7 @@ import { Button } from "@/ui/kit";
 import { copy } from "@/ui/copy";
 import { handoff as h } from "@/ui/copy/handoff";
 
+const STALE_MS = 30_000;
 type Run = { start: number; stage: "read" | "done" | "failed"; end?: number };
 type Filled = { project?: string; title?: string; prevTitle?: string };
 
@@ -27,7 +28,8 @@ export function runPercent(elapsedMs: number, expectedMs: number, done: boolean)
   return Math.min(95, Math.round(30 + 65 * (1 - Math.exp(-elapsedMs / Math.max(1, expectedMs)))));
 }
 
-export default function Handoff({ read }: { read: (over?: Partial<Draft>) => Promise<boolean> }) {
+/** read: Intake's read, which also lands on the first new card. showNew: Intake's jump to the new cards (same order as the list). */
+export default function Handoff({ read, showNew }: { read: (over?: Partial<Draft>) => Promise<boolean>; showNew: () => void }) {
   const desk = useDesk();
   const { draft } = desk;
   const { level, loaded: levelLoaded } = useAgentic();
@@ -40,7 +42,6 @@ export default function Handoff({ read }: { read: (over?: Partial<Draft>) => Pro
   const [dismissed, setDismissed] = useState<string | null>(null);
   const [run, setRun] = useState<Run | null>(null);
   const [now, setNow] = useState(0);
-  const landed = useRef<number | null>(null);
   const took = useRef<number | null>(null);
   const railProject = desk.project && desk.project !== NO_PROJECT ? desk.project : "";
 
@@ -51,6 +52,8 @@ export default function Handoff({ read }: { read: (over?: Partial<Draft>) => Pro
     took.current = handoff;
     queueMicrotask(() => {
       clearHandoff();
+      // A handoff that waited too long (the person left Intake before the desk loaded) never starts a read later on.
+      if (Date.now() - handoff > STALE_MS) return;
       const over: Partial<Draft> = {};
       if (level !== "suggest") {
         if (ps && !draft.project.trim() && !railProject) over.project = ps.name;
@@ -77,15 +80,8 @@ export default function Handoff({ read }: { read: (over?: Partial<Draft>) => Pro
     return () => clearInterval(t);
   }, [run?.stage]);
 
+  // How many the run added. Landing on the first of them is Intake's read (readAndLand), so the list order decides.
   const arrived = run ? desk.proposals.filter((p) => (desk.fresh.get(p.id) ?? -1) >= run.start) : [];
-  const first = arrived[0]?.id ?? null;
-  const showNew = () => landOn(first ? { id: first, kind: "item" } : { id: "needs-yes", kind: "element" });
-  // Done: land on the first new card once (Intake lands on read results too; this covers the automatic read).
-  useEffect(() => {
-    if (run?.stage !== "done" || landed.current === run.start) return;
-    landed.current = run.start;
-    queueMicrotask(() => landOn(first ? { id: first, kind: "item" } : { id: "needs-yes", kind: "element" }));
-  }, [run, first]);
 
   const projectFilled = !!filled.project && draft.project === filled.project;
   const titleFilled = !!filled.title && draft.title === filled.title;
@@ -123,9 +119,9 @@ export default function Handoff({ read }: { read: (over?: Partial<Draft>) => Pro
             <div role="progressbar" aria-label={h.progressLabel} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="mt-3 h-2.5 overflow-hidden rounded-[2px] border border-ai-mark/60 bg-raised">
               <div className="h-full bg-ai-mark transition-[width] duration-500 ease-out motion-reduce:transition-none" style={{ width: `${Math.max(pct, 3)}%` }} />
             </div>
-            <p role="status" className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-xs">
-              <span>{run.stage === "done" ? (arrived.length ? h.runDone(arrived.length) : h.runNone) : `${h.steps[2]}…`}</span>
-              <span className="tabular-nums">{h.stepOf(at, 4)} &middot; {h.elapsed(Math.max(0, Math.round(elapsed / 1000)))}</span>
+            <p role="status" aria-atomic className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-xs">
+              <span>{run.stage === "done" ? (arrived.length ? h.runDone(arrived.length) : h.runNone) : h.reading}</span>
+              <span aria-hidden className="tabular-nums">{h.stepOf(at, 4)} &middot; {h.elapsed(Math.max(0, Math.round(elapsed / 1000)))}</span>
             </p>
           </>
         ) : <p role="alert" className="mt-3 text-sm">{h.runFailed}</p>}
@@ -149,7 +145,7 @@ export default function Handoff({ read }: { read: (over?: Partial<Draft>) => Pro
             <p className="flex items-center gap-1.5 font-semibold"><Sparkles size={15} aria-hidden />{anyFilled ? h.filledTitle : h.suggestTitle}</p>
             {!anyFilled ? <Button size="sm" variant="ghost" icon={X} className="text-ai-ink" onClick={() => setDismissed(draft.notes)}>{h.dismiss}</Button> : null}
           </div>
-          {anyFilled ? <p className="-mt-1.5 text-xs">{h.filledNote}</p> : null}
+          {anyFilled ? <p className="-mt-1.5 text-xs">{run ? h.filledUsed : h.filledNote}</p> : null}
           {projectFilled || projectSuggest ? (() => {
             const s = projectFilled ? (ps && ps.name === filled.project ? ps : null) : projectSuggest!;
             const name = projectFilled ? filled.project! : projectSuggest!.name;
@@ -160,7 +156,7 @@ export default function Handoff({ read }: { read: (over?: Partial<Draft>) => Pro
                 <span className="rounded-lg border border-ai-mark bg-raised px-2 py-1 font-semibold text-ink">{name}</span>
                 {s ? <span className="rounded-[2px] border border-ai-mark/60 px-1.5 py-0.5 text-xs font-semibold">{fresh ? h.newProject : h.existing}</span> : null}
                 {s ? <span className="min-w-0">{h.projectWhy(s.why)}</span> : null}
-                {projectFilled
+                {projectFilled && run ? null : projectFilled
                   ? <Button size="sm" variant="ghost" icon={Undo2} aria-label={h.undoProject} className="ml-auto text-ai-ink" onClick={() => { setDraft({ project: "" }); setFilled((f) => ({ ...f, project: undefined })); }}>{h.undo}</Button>
                   : <Button size="sm" aria-label={h.useProject(name)} className="ml-auto" onClick={() => setDraft({ project: name })}>{h.use}</Button>}
               </div>
@@ -174,7 +170,7 @@ export default function Handoff({ read }: { read: (over?: Partial<Draft>) => Pro
                 <span className="inline-flex items-center gap-1 font-semibold"><Type size={14} aria-hidden />{h.title}</span>
                 <span className="rounded-lg border border-ai-mark bg-raised px-2 py-1 font-semibold text-ink">{t}</span>
                 {why ? <span className="min-w-0">{why}</span> : null}
-                {titleFilled
+                {titleFilled && run ? null : titleFilled
                   ? <Button size="sm" variant="ghost" icon={Undo2} aria-label={h.undoTitle} className="ml-auto text-ai-ink" onClick={() => { setDraft({ title: filled.prevTitle ?? "" }); setFilled((f) => ({ ...f, title: undefined })); }}>{h.undo}</Button>
                   : <Button size="sm" aria-label={h.useTitle(t)} className="ml-auto" onClick={() => setDraft({ title: t })}>{h.use}</Button>}
               </div>
