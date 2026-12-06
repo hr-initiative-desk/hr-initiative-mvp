@@ -16,6 +16,7 @@ import ItemDrawer from "@/components/desk/ItemDrawer";
 import { TourOverlay, startTour } from "@/components/desk/Tour";
 import { GuideOverlay, GuidePicker, GuideSwitch } from "@/components/desk/Guide";
 import { AgenticDial } from "@/components/desk/AgenticDial";
+import { PopOutSprigButton, SprigPopHost } from "@/components/desk/SprigPop";
 import { guide as guideCopy } from "@/ui/copy/guide";
 import { backendMode } from "@/lib/config";
 import { copy } from "@/ui/copy";
@@ -191,7 +192,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
           <div className="mt-2">{nav(true)}</div>
-          <div className="mt-2 flex flex-wrap items-center justify-end gap-x-4 gap-y-2"><AgenticDial compact /><GuideSwitch /></div>
+          <div className="mt-2 flex flex-wrap items-center justify-end gap-x-4 gap-y-2"><AgenticDial compact /><GuideSwitch /><PopOutSprigButton /></div>
           {guest ? (
             <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
               {viewer}
@@ -205,7 +206,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
         <div className="min-w-0">
           {/* Top bar (desktop): the AI help dial and the Guide switch live here, always in reach. */}
-          <section aria-label={guideCopy.barLabel} className="sticky top-0 z-[60] hidden items-center justify-end border-b border-line bg-surface px-[max(3vw,16px)] py-2.5 lg:flex lg:gap-5"><AgenticDial /><GuideSwitch /></section>
+          <section aria-label={guideCopy.barLabel} className="sticky top-0 z-[60] hidden items-center justify-end border-b border-line bg-surface px-[max(3vw,16px)] py-2.5 lg:flex lg:gap-5"><AgenticDial /><GuideSwitch /><PopOutSprigButton /></section>
           <main id="main" className="mx-auto w-full max-w-[1800px] px-[max(3vw,16px)] pb-16 pt-[clamp(20px,3vw,40px)]">
             <p role="status" aria-live="polite" className="empty:hidden">
               {desk.notice && !desk.notice.undo && !desk.notice.back ? (
@@ -228,6 +229,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <GuideOverlay />
           <CommandPalette />
           <UndoToast />
+          <SprigPopHost />
           <Landing />
         </div>
       </div>
