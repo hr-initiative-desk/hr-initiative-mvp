@@ -26,8 +26,8 @@ const overlap = () => {
   return { ring: true, area: Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)), big: a.height > innerHeight * 0.7 };
 };
 
-async function run(browser, width, height) {
-  const tag = `${width} px`;
+async function run(browser, width, height, kind = "quick") {
+  const tag = `${width} px ${kind}`;
   const ctx = await browser.newContext({ viewport: { width, height } });
   const page = await ctx.newPage();
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
@@ -37,7 +37,8 @@ async function run(browser, width, height) {
   const banner = page.locator('[aria-labelledby="welcome-title"]');
   await banner.waitFor({ timeout: 20_000 }).catch(() => {});
   check(`${tag}: Sprig says hello on the welcome banner`, (await banner.locator(".sprig").count()) === 1);
-  await banner.getByRole("button", { name: "Take the tour" }).click();
+  check(`${tag}: the welcome offers a quick tour and a full walkthrough`, (await banner.locator("[data-tour-pick]").count()) === 2);
+  await banner.locator(`[data-tour-pick="${kind}"]`).click();
   const card = page.getByTestId("tour-card");
   await card.waitFor({ state: "visible", timeout: 15_000 });
   const proposals = await page.evaluate(() => document.querySelectorAll('[data-guide="proposal"]').length);
@@ -47,6 +48,8 @@ async function run(browser, width, height) {
   check(`${tag}: with the voice on, the tour plays itself`, /^Step [3-9]/.test(await page.getByTestId("tour-step").innerText()));
   await card.getByRole("button", { name: "Pause" }).click();
   const total = Number((await page.getByTestId("tour-step").innerText()).match(/of (\d+)/)[1]);
+  check(`${tag}: ${kind === "quick" ? "five stops" : "eight stops (seven where Pop out is not supported)"}`, kind === "quick" ? total === 5 : total === 8 || total === 7, `${total}`);
+  const drift = [];
   let covered = [], shots = 0, manual = false, popStop = { n: 0, ok: false, pressedNothing: false };
   for (let i = 0; i < total; i++) {
     const n = Number((await page.getByTestId("tour-step").innerText()).match(/Step (\d+)/)[1]);
@@ -59,15 +62,20 @@ async function run(browser, width, height) {
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/tour-popout-${width}.png` });
     }
     if (o.ring && o.area > 0 && !o.big) covered.push(`${n}:${Math.round(o.area)}`);
+    // The ring sits on its target (within a few pixels), even after something above it moved.
+    const off = await page.evaluate(() => { const r = document.querySelector('[data-testid="tour-ring"]')?.getBoundingClientRect(); if (!r || r.height > innerHeight * 0.6) return 0; const els = [...document.querySelectorAll('[aria-labelledby$="-title"],[data-tour],[data-guide="agentic"],[data-guide-switch]')].filter((e) => e.getClientRects().length); const best = Math.min(...els.map((e) => { const b = e.getBoundingClientRect(); return Math.abs(b.top - 6 - r.top) + Math.abs(b.left - 6 - r.left); })); return best; });
+    if (off > 12) drift.push(`${n}:${Math.round(off)}`);
     if (SHOTS && [1, 4, 6, total - 1, total].includes(n) && shots++ < 6) await page.screenshot({ path: `${SHOTS}/tour-${n}-${width}.png` });
     if (n === total) break;
     await card.locator("[data-tour-next]").click();
     await page.locator('[data-testid="tour-step"]', { hasText: `Step ${n + 1} of` }).waitFor({ timeout: 20_000 });
   }
   check(`${tag}: the card never covers what Sprig points at`, covered.length === 0, covered.join(", "));
+  check(`${tag}: the ring sits on its target at every stop`, drift.length === 0, drift.join(", "));
   const ringOn = await page.evaluate(() => { const r = document.querySelector('[data-testid="tour-ring"]')?.getBoundingClientRect(); const s = [...document.querySelectorAll("[data-guide-switch]")].find((e) => e.getClientRects().length)?.getBoundingClientRect(); return !!r && !!s && r.left <= s.left && r.right >= s.right; });
   check(`${tag}: the last stop points at Sprig daily`, ringOn && /Meet Sprig daily/.test(await card.innerText()));
-  check(`${tag}: the Pop out Sprig stop is within the first four, rings the header button and presses nothing`, popStop.n >= 1 && popStop.n <= 4 && popStop.ok && popStop.pressedNothing, `stop ${popStop.n}`);
+  if (kind === "full") check(`${tag}: the Pop out Sprig stop is within the first four, rings the header button and presses nothing`, popStop.n >= 1 && popStop.n <= 4 && popStop.ok && popStop.pressedNothing, `stop ${popStop.n}`);
+  if (kind === "quick") check(`${tag}: the last quick stop offers the full walkthrough`, (await card.locator("[data-tour-full]").count()) === 1);
   check(`${tag}: the tour explains how to go manual (the dial's Suggest)`, manual);
   check(`${tag}: Sprig read the stops out loud`, await page.evaluate(() => window.__spoken.length >= 2));
   check(`${tag}: the tour pressed nothing on the desk`, (await page.evaluate(() => document.querySelectorAll('[data-guide="proposal"]').length)) === proposals || proposals === 0);
@@ -77,12 +85,20 @@ async function run(browser, width, height) {
   check(`${tag}: Turn on Sprig daily ends the tour and opens today's list`, (await card.count()) === 0 && (await sw.getAttribute("aria-checked")) === "true" && await page.getByTestId("sprig-day").isVisible());
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/tour-handoff-${width}.png` });
   await sw.click();
+  if (width >= 1024 && kind === "quick") {
+    // The Accessibility menu opens over the page: nothing on Today (the Sprig cards included) may sit on top of it.
+    await page.locator("aside").getByRole("button", { name: /Accessibility/ }).click();
+    const top = await page.evaluate(() => { const m = [...document.querySelectorAll("h2")].find((h) => /Accessibility/.test(h.textContent ?? ""))?.closest("div.fixed"); if (!m) return "no menu"; const r = m.getBoundingClientRect(); const bad = []; for (let x = r.left + 8; x < r.right; x += 24) for (let y = r.top + 8; y < r.bottom; y += 24) { const e = document.elementFromPoint(x, y); if (e && !m.contains(e)) bad.push(e.tagName); } return bad.length ? bad.slice(0, 3).join(",") : ""; });
+    check(`${tag}: the Accessibility menu is on top of every card`, top === "", top);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/a11y-menu-${width}.png` });
+    await page.keyboard.press("Escape");
+  }
   check(`${tag}: no page errors`, errors.length === 0, errors[0] ?? "");
   await ctx.close();
 }
 
 const browser = await chromium.launch();
-try { for (const [w, h] of [[1280, 800], [390, 844], [2560, 1440]]) await run(browser, w, h); } finally { await browser.close(); }
+try { for (const [w, h, kind] of [[1280, 800, "quick"], [1280, 800, "full"], [390, 844, "quick"], [390, 844, "full"], [2560, 1440, "quick"]]) await run(browser, w, h, kind); } finally { await browser.close(); }
 const failed = results.filter((r) => !r).length;
 console.log(`\n${results.length - failed}/${results.length} passed`);
 process.exit(failed ? 1 : 0);
