@@ -132,10 +132,11 @@ export default function DocumentsPanel() {
           </label>
           <label className="grid gap-1 text-sm font-medium text-muted">{c.pickType}
             <select className={selectClass} value={pick && eff ? eff : ""} onChange={(e) => setType(e.target.value as CardDocType)} data-testid="doc-type" disabled={!pick}>
-              {pick ? fit.map((t) => <option key={t} value={t}>{c.types[t]}</option>) : <option value="">{c.pickCardFirst}</option>}
+              {pick ? fit.map((t) => <option key={t} value={t}>{c.types[t]}</option>) : <option value="">{cards.length ? c.pickCardFirst : c.noType}</option>}
             </select>
           </label>
         </div>
+        {!cards.length ? <p className="text-sm text-muted" data-testid="doc-nocards">{c.noCardsHint}</p> : null}
         <div className="flex flex-wrap items-end gap-2">
           <Button icon={FilePlus2} disabled={!pick || !eff} onClick={() => pick && eff && openDocument({ type: eff, itemId: pick.id })}>{c.start}</Button>
           <Button variant="primary" icon={FileText} onClick={() => openDocument({ type: "status_report" })}>{c.draftReport}</Button>

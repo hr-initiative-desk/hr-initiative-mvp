@@ -1,9 +1,9 @@
 // Which documents fit one card, best first. Pure and plain: words on the card, no AI, so the same card always gets the same list.
 // Only real documents are ever offered: things people read, follow or sign (a policy, an SOP, an agreement, an FAQ, a checklist,
-// an offer letter, a policy acknowledgment). A card whose work is a message ("Send the reminder", "Book the training") gets none,
-// and the drawer says so, because a document there only adds noise (Mo, Dec 6).
+// an offer letter, a policy acknowledgment). A card whose work is a message ("Send the reminder", "Book the training") gets none:
+// it is left out of the Documents card list and its drawer has no Documents section (Mo, Dec 6).
 import type { CardIn } from "./fill";
-import { OFFERED, type OfferedDoc } from "./templates";
+import type { OfferedDoc } from "./templates";
 
 // [type, words that fit it in a title that is document work, the document's own name].
 const FITS: [OfferedDoc, RegExp, RegExp][] = [

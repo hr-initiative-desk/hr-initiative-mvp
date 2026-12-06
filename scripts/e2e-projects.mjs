@@ -64,7 +64,7 @@ async function run(browser, width) {
   await page.locator("section[aria-labelledby=project-basics-title]").waitFor({ timeout: 20_000 });
   check(`${tag}: undo renames it back`, ((await page.locator("h1").first().textContent()) ?? "").includes("Open enrollment 2027"));
 
-  // Card drawer: the laptops card has no owner, so the desk suggests one by area; Use sets it; Undo clears it.
+  // Card drawer: the equipment checklist card has no owner, so the desk suggests one by area; Use sets it; Undo clears it.
   await page.getByRole("button", { name: /equipment checklist/ }).first().click();
   const drawer = page.locator("dialog[open]");
   await drawer.waitFor();

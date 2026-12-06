@@ -126,6 +126,9 @@ const due = (date: string | null, raw: string | null): ItemT["due"] =>
   date && raw ? { date, raw, status: "stated" } : { date: null, raw: null, status: "missing" };
 const reading = (title: string, date: string, items: ItemT[]): ExtractionT => ({ schema_version: "1", meeting: { title, date_stated: date }, warnings: [], items });
 
+// temp_ids are kept from the first demo (tests and saved desks name them), so some no longer match their titles: laptops is the
+// equipment checklist, reminder the eligibility policy, post the interview SOP, accounts the access SOP, pipeline the retention
+// policy, survey the candidate FAQ, training the interviewing checklist.
 // Every date below is written for DEMO_ANCHOR (Dec 6, src/lib/demo/dates.ts) and moved to the day the demo is loaded.
 // Kept light on purpose (Mo, Dec 6): four projects, two cards due within three days, nothing overdue, one proposal per project.
 

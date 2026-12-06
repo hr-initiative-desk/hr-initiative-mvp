@@ -172,7 +172,7 @@ const ENROLLMENT: Topic = {
 
 const ELIGIBILITY: Topic = {
   key: "eligibility", name: "Dependent eligibility", docs: ["policy"],
-  match: /\b(dependents?|eligibility|eligible)\b/i,
+  match: /\bdependent (eligibility|coverage)\b|\bdependents? polic(y|ies)\b/i,
   strong: /\bdependent eligibility\b/i,
   vars: { subject: "who an employee may cover on the company's benefit plans" },
   slots: {
@@ -203,7 +203,7 @@ const ELIGIBILITY: Topic = {
 
 const PAYROLL: Topic = {
   key: "payroll", name: "Payroll deduction changes", docs: ["sop"],
-  match: /\b(payroll|deductions?)\b/i,
+  match: /\b(payroll )?deduction (procedure|process|changes?)\b|\bpayroll deductions?\b/i,
   strong: /\bpayroll deductions?\b/i,
   vars: { subject: "changes to payroll deductions", scope: "every new, changed or ended deduction, from the signed request to the first pay statement that shows it" },
   slots: {
@@ -278,7 +278,7 @@ const HANDBOOK: Topic = {
 
 const INTERVIEWS: Topic = {
   key: "interviews", name: "Interviewing", docs: ["sop", "checklist"],
-  match: /\binterview\w*\b/i,
+  match: /\binterview (process|loop|plan)\b|\b(fair|structured) interviewing\b/i,
   strong: /\binterview (process|loop|plan)\b/i,
   vars: { subject: "interviewing for open roles", scope: "every interview loop, from an approved role to the hiring decision" },
   slots: {
@@ -321,7 +321,7 @@ const INTERVIEWS: Topic = {
 
 const ACCESS: Topic = {
   key: "access", name: "System access", docs: ["sop"],
-  match: /\b(access|accounts?|permissions?|logins?)\b/i,
+  match: /\b(it|system|systems) access\b|\baccess requests?\b/i,
   strong: /\b(access request|system access)\b/i,
   vars: { subject: "requests to grant, change or remove access to company systems", scope: "every account and permission, from the first request to removal on the last day" },
   slots: {
@@ -356,7 +356,7 @@ const ACCESS: Topic = {
 
 const CANDIDATE_DATA: Topic = {
   key: "candidate-data", name: "Candidate data", docs: ["policy"],
-  match: /\b(candidate data|applicant data|candidate privacy|data retention|retention)\b/i,
+  match: /\b(candidate|applicant) (data|privacy|records?)\b/i,
   strong: /\b(candidate|applicant) (data|privacy)\b/i,
   vars: { subject: "personal information about job candidates" },
   slots: {
@@ -380,7 +380,7 @@ const CANDIDATE_DATA: Topic = {
 
 const CANDIDATES: Topic = {
   key: "candidates", name: "Candidate questions", docs: ["faq"],
-  match: /\bcandidates?\b/i,
+  match: /\bcandidate (experience|questions?)\b/i,
   strong: /\bcandidate experience\b/i,
   vars: { subject: "applying and interviewing with {{company}}" },
   slots: {

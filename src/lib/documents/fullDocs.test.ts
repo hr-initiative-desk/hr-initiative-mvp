@@ -42,6 +42,14 @@ describe("full documents from the demo cards", () => {
     expect(pickTopic("sop", card({ title: "Write the badge printing SOP", detail: "So new hires get a badge in their first week." }))).toBeNull();
     expect(pickTopic("agreement", card({ title: "Draft the NDA for the payroll vendor", detail: "The vendor handles sourcing too." }))).toBeNull();
     expect(pickTopic("sop", card({ title: "Write the parking pass SOP" }))).toBeNull();
+    // Broad words never pull in a pack written for something narrower (review, Dec 6).
+    expect(pickTopic("sop", card({ title: "Write the interview scheduling SOP", detail: "So new hires meet the panel in their first week." }))).toBeNull();
+    expect(pickTopic("sop", card({ title: "Write the interview scorecard SOP" }))).toBeNull();
+    expect(pickTopic("sop", card({ title: "Write the accounts payable SOP" }))).toBeNull();
+    expect(pickTopic("sop", card({ title: "Write the new hire payroll setup SOP" }))).not.toBe("payroll");
+    expect(pickTopic("policy", card({ title: "Write the policy on who is eligible for PTO" }))).toBeNull();
+    expect(pickTopic("policy", card({ title: "Write the payroll data retention policy" }))).toBeNull();
+    expect(pickTopic("faq", card({ title: "Write the FAQ for candidates about relocation" }))).toBeNull();
   });
   it("every other demo card picks a pack written for it (Mo, Dec 6: the demo is document work)", () => {
     const want: [CardDocType, string, string][] = [

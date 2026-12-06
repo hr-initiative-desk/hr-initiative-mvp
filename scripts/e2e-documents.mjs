@@ -126,8 +126,9 @@ async function run(browser, width) {
   const groups = await page.locator("[data-testid=doc-card] optgroup").evaluateAll((gs) => gs.map((g) => g.getAttribute("label")));
   check(`${tag}: the card list is grouped by document type`, groups.length >= 4 && groups.includes("Policies") && groups.includes("Procedures (SOPs)") && groups.includes("Checklists"), groups.join(", "));
   const listed = cardsNow.filter((t) => t !== "Pick a card");
-  check(`${tag}: no listed card is a message, a booking or a chore`, listed.length >= 8 && !listed.filter((t) => !/^Send the offer to /.test(t)).some((t) => /^(Send|Book|Post|Order|Set up|Find|Make sure|Email|Remind|Schedule)\b/.test(t)), listed.join(" | "));
-  check(`${tag}: the fallback is gone`, (await page.locator("[data-testid=doc-nofit]").count()) === 0 && !(await panel.innerText()).includes("anyway"));
+  check(`${tag}: no listed card is a message, a booking or a chore`, listed.length >= 12 && !listed.filter((t) => !/^Send the offer to /.test(t)).some((t) => /^(Send|Book|Post|Order|Set up|Find|Make sure|Email|Remind|Schedule)\b/.test(t)), listed.join(" | "));
+  const under = async (label) => page.locator(`[data-testid=doc-card] optgroup[label="${label}"] option`).allInnerTexts();
+  check(`${tag}: each card sits under the document it needs`, (await under("Policies")).includes("Write the dependent eligibility policy") && (await under("Procedures (SOPs)")).includes("Write the IT access request SOP") && (await under("Checklists")).includes("Write the equipment checklist for the four January starts") && (await under("FAQs")).includes("Write the candidate experience FAQ"), groups.join(", "));
   const access = "Write the IT access request SOP";
   if (cardsNow.includes(access)) {
     await page.locator("[data-testid=doc-card]").selectOption({ label: access });

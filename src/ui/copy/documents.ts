@@ -28,6 +28,8 @@ export const documents = {
   } as Record<DocType, string>,
   groups: { policy: "Policies", sop: "Procedures (SOPs)", agreement: "Agreements", faq: "FAQs", checklist: "Checklists", offer_letter: "Offer letters", policy_ack: "Acknowledgments" } as Record<OfferedDoc, string>,
   noCards: "No open card needs a document yet",
+  noType: "Nothing to draft yet",
+  noCardsHint: "A card shows up here once its work is a document, for example \"Write the remote work policy\" or \"Draft the contractor NDA\".",
   autoDraft: "Auto is on: picking a card drafts the best fit for you. It stays a draft until you approve it.",
   autoDrafting: (name: string, card: string) => `Auto picked a ${name} for ${card}.`,
   draftReport: "Draft the status report",
