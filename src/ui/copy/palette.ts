@@ -19,6 +19,8 @@ export const palette = {
     sample: "Read the sample meeting",
     sampleHint: "Fills Intake with the open enrollment kickoff notes",
     demo: "Load the demo desk",
+    resetDemo: "Reset demo",
+    resetDemoHint: "Back to the light demo: four fictional projects, dated from today",
     tour: "Start the quick tour",
     tourFull: "Start the full walkthrough",
     aiLog: "See what the AI did",

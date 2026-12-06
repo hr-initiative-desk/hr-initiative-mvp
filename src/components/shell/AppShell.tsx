@@ -66,7 +66,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           className={`relative flex min-h-[42px] min-w-0 shrink-0 items-center rounded-lg border font-semibold no-underline transition-colors ${
             compact ? "flex-col justify-center gap-0.5 px-1 py-1 text-xs sm:flex-row sm:gap-3 sm:px-2.5 sm:py-0 sm:text-base" : "gap-3 px-2.5"
           } ${
-            current === key ? "border-rail-line bg-rail-sel text-on-rail" : "border-transparent text-on-rail-muted hover:bg-rail-2 hover:text-on-rail"
+            current === key ? "border-rail-line bg-rail-sel text-on-rail" : "border-transparent text-on-rail-muted hover:bg-rail-hover hover:text-on-rail"
           }`}
         >
           <Icon size={18} aria-hidden className="rail-icon shrink-0" style={{ color: NAV_HUE[key] }} />
@@ -116,7 +116,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
     </div>
   );
 
-  const railBtn = "inline-flex min-h-[38px] flex-1 items-center justify-center gap-2 rounded-lg border border-[#2E3239] text-sm text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45";
+  const railBtn = "inline-flex min-h-[38px] flex-1 items-center justify-center gap-2 rounded-lg border border-[#2E3239] text-sm text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45";
   const tools = (
     <div className="flex flex-wrap gap-2">
       <button className={`${railBtn} basis-full`} onClick={startTour} data-tour-start title={copy.tour.buttonLabel}><Compass size={16} aria-hidden />{copy.tour.button}</button>
@@ -168,7 +168,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             {who ? <p className="mt-1 text-[0.8125rem] font-medium text-on-rail-muted">{who}</p> : null}
           </div>
           <A11yMenu />
-          <button onClick={openPalette} title={palette.open} aria-keyshortcuts="Control+K Meta+K" className="flex min-h-[38px] w-full cursor-pointer items-center gap-2.5 rounded-lg border border-[#2E3239] px-2.5 text-sm text-on-rail-muted transition-colors duration-150 hover:bg-rail-2 hover:text-on-rail active:bg-rail-sel">
+          <button onClick={openPalette} title={palette.open} aria-keyshortcuts="Control+K Meta+K" className="flex min-h-[38px] w-full cursor-pointer items-center gap-2.5 rounded-lg border border-[#2E3239] px-2.5 text-sm text-on-rail-muted transition-colors duration-150 hover:bg-rail-hover hover:text-on-rail active:bg-rail-sel">
             <Search size={16} aria-hidden />{palette.railButton}<kbd aria-hidden className="ml-auto rounded border border-[#3A3D44] px-1.5 font-sans text-xs">{palette.railKey}</kbd>
           </button>
           {nav(false)}
@@ -194,10 +194,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <p className="font-display text-base font-bold text-[#D9B45E]">{copy.appName}</p>
             <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
               <A11yMenu compact />
-              <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel" onClick={openPalette} aria-label={palette.open}><Search size={16} aria-hidden /></button>
-              <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel" onClick={() => setView(view === "full" ? "simple" : "full")} aria-label={viewCopy.fullToggle} aria-pressed={view === "full"}>{view === "full" ? <LayoutList size={16} aria-hidden /> : <LayoutGrid size={16} aria-hidden />}</button>
-              <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45" onClick={startTour} data-tour-start aria-label={copy.tour.buttonLabel}><Compass size={16} aria-hidden /></button>
-              <Link href="/settings" aria-label={copy.settings.nav} aria-current={path.startsWith("/settings") ? "page" : undefined} className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45"><Settings size={16} aria-hidden /></Link>
+              <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel" onClick={openPalette} aria-label={palette.open}><Search size={16} aria-hidden /></button>
+              <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel" onClick={() => setView(view === "full" ? "simple" : "full")} aria-label={viewCopy.fullToggle} aria-pressed={view === "full"}>{view === "full" ? <LayoutList size={16} aria-hidden /> : <LayoutGrid size={16} aria-hidden />}</button>
+              <button className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45" onClick={startTour} data-tour-start aria-label={copy.tour.buttonLabel}><Compass size={16} aria-hidden /></button>
+              <Link href="/settings" aria-label={copy.settings.nav} aria-current={path.startsWith("/settings") ? "page" : undefined} className="inline-flex size-9 items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45"><Settings size={16} aria-hidden /></Link>
               {backendMode ? <AuthControls /> : null}
             </div>
           </div>
@@ -207,8 +207,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
               {viewer}
               <div className="flex gap-2">
-                <button className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-[#2E3239] px-3 text-sm text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45" disabled={desk.demoBusy} onClick={() => desk.loadDemo()} aria-label={copy.demo.load}><Sparkles size={16} aria-hidden /><span className="sr-only sm:not-sr-only">{copy.demo.short}</span></button>
-                <button className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-[#2E3239] px-3 text-sm text-on-rail-muted hover:bg-rail-2 hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45" onClick={() => desk.reset()}><RotateCcw size={16} aria-hidden />{copy.desk.reset}</button>
+                <button className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-[#2E3239] px-3 text-sm text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45" disabled={desk.demoBusy} onClick={() => desk.loadDemo()} aria-label={copy.demo.load}><Sparkles size={16} aria-hidden /><span className="sr-only sm:not-sr-only">{copy.demo.short}</span></button>
+                <button className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-[#2E3239] px-3 text-sm text-on-rail-muted hover:bg-rail-hover hover:text-on-rail cursor-pointer transition-colors duration-150 active:bg-rail-sel disabled:pointer-events-none disabled:opacity-45" onClick={() => desk.reset()}><RotateCcw size={16} aria-hidden />{copy.desk.reset}</button>
               </div>
             </div>
           ) : null}

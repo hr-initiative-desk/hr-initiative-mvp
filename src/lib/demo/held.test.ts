@@ -1,4 +1,4 @@
-// Thread "Fix demo desk loading empty": at Line up, Intake landed the demo's six waiting proposals after its hold, so
+// Thread "Fix demo desk loading empty": at Line up, Intake landed the demo's waiting proposals after its hold, so
 // "Needs your yes" emptied a few seconds after loading, and a second load said "0 proposals waiting".
 import { describe, it, expect } from "vitest";
 import { createLocalRepo } from "@/lib/data/local";
@@ -32,12 +32,12 @@ describe("demo proposals wait for a person", () => {
     expect(meetings.find((x) => x.id === pasted.id)?.demo).toBeUndefined();
   });
 
-  it("keeps six proposals open from demo meetings; Suggest and Fill in never land one, Line up would", async () => {
+  it("keeps four proposals open from demo meetings; Suggest and Fill in never land one, Line up would", async () => {
     const { repo, ws, r } = await loaded();
-    expect(r.waiting).toBe(6);
+    expect(r.waiting).toBe(4);
     const meetings = await repo.listMeetings(ME, ws);
     const open = await repo.listProposals(ME, ws, { status: "open" });
-    expect(open).toHaveLength(6);
+    expect(open).toHaveLength(4);
     for (const p of open) expect(meetings.find((m) => m.id === p.meetingId)?.demo).toBe(true);
     for (const level of LEVELS) {
       const auto = open.filter((p) => gate(level, band(approveRisk(p.data, { owner: p.data.owner.name ?? "Someone", due: p.data.due.date ?? "2026-12-31", filled: !p.data.owner.name || !p.data.due.date }))) === "auto");
@@ -47,8 +47,8 @@ describe("demo proposals wait for a person", () => {
     }
   });
 
-  it("a second load still reports the six waiting", async () => {
+  it("a second load still reports the four waiting", async () => {
     const { repo, ws } = await loaded();
-    expect((await loadDemo(repo, ME, ws)).waiting).toBe(6);
+    expect((await loadDemo(repo, ME, ws)).waiting).toBe(4);
   });
 });

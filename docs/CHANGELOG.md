@@ -487,3 +487,9 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Card drawer: move a card to another project (or a new one), set or change its owner (with the suggestion from People titles and areas and a Use button) and its due date. Project and owner: the card's creator or a desk owner; due date: anyone who can read the card. Each writes one event and has Undo.
 - The goal date is now called the project due date in the UI (same data, same rules).
 - Tests: contract R27 on both adapters, demo titles unit tests, `npm run e2e:projects` (34 checks at 1280 and 390 px).
+
+## Lighter demo, Reset demo, warm scrollbars (2026-12-06)
+- Demo desk is lighter: four fictional projects (Open enrollment 2027, Handbook refresh, Q1 hiring and onboarding, Candidate experience), 13 cards, 2 sealed, one proposal per project waiting (4). Year-end reviews and Benefits vendor RFP are gone from new loads; desks loaded before keep what they have.
+- Demo dates follow the load day (`src/lib/demo/dates.ts`): the script is written for Dec 6 and every date moves by the same days, so a fresh demo has nothing late and two cards due within three days. The Intake sample moves the same way. SEED_MEETING (the eval fixture) is unchanged.
+- Reset demo returns to the light demo instead of an empty desk. Guests: clears the browser desk, loads the demo, Undo brings the old desk back. Signed in: owners press Reset demo in Settings (was "Start a fresh desk"): archives the old desk (nothing deleted) and loads the demo on the fresh one. Also in the command palette.
+- Scrollbars are thin, rounded and laurel tinted in light, dark and the Accessibility tones; forced colors uses the system. Rail hovers are a warm step toward the selected tone instead of gray.

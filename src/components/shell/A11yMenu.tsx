@@ -51,8 +51,8 @@ export default function A11yMenu({ compact = false }: { compact?: boolean }) {
         }}
         aria-label={compact ? a11y.buttonLabel(size, modeName ?? "", tone === "standard" ? "" : a11y.tone[tone]) : undefined} title={a11y.button}
         className={compact
-          ? "inline-flex size-9 cursor-pointer items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted transition-colors duration-150 hover:bg-rail-2 hover:text-on-rail active:bg-rail-sel aria-expanded:border-rail-line aria-expanded:bg-rail-sel aria-expanded:text-on-rail"
-          : "flex min-h-[38px] w-full cursor-pointer items-center gap-2.5 rounded-lg border border-[#2E3239] px-2.5 text-sm text-on-rail-muted transition-colors duration-150 hover:bg-rail-2 hover:text-on-rail active:bg-rail-sel aria-expanded:border-rail-line aria-expanded:bg-rail-sel aria-expanded:text-on-rail"}>
+          ? "inline-flex size-9 cursor-pointer items-center justify-center rounded-lg border border-[#2E3239] text-on-rail-muted transition-colors duration-150 hover:bg-rail-hover hover:text-on-rail active:bg-rail-sel aria-expanded:border-rail-line aria-expanded:bg-rail-sel aria-expanded:text-on-rail"
+          : "flex min-h-[38px] w-full cursor-pointer items-center gap-2.5 rounded-lg border border-[#2E3239] px-2.5 text-sm text-on-rail-muted transition-colors duration-150 hover:bg-rail-hover hover:text-on-rail active:bg-rail-sel aria-expanded:border-rail-line aria-expanded:bg-rail-sel aria-expanded:text-on-rail"}>
         <Accessibility size={16} aria-hidden />
         {compact ? null : <><span>{a11y.button}</span> <span className="ml-auto rounded border border-[#3A3D44] px-1.5 text-xs tabular-nums">{size}%</span></>}
       </button>
