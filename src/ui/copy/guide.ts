@@ -94,7 +94,7 @@ export const guide = {
         notes: "Or just paste your notes in this box. Any meeting notes will do.",
         sample: "No notes handy? No worries, I'll fill in a sample meeting for you.",
         read: "Now the desk reads the notes and suggests some to-dos. Press Read, or tap Press it for me.",
-        yes: "Ta-da! Here's what it found. The ring shows the first one. And nothing hits the board until you say yes.",
+        yes: "Ta-da! Here's what it found. The ring shows the first one. At this AI help level, nothing hits the board until you say yes.",
       },
     },
     approve: {
