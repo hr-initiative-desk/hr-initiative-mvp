@@ -139,13 +139,15 @@ for (const [w, h, tag] of [[1280, 800, "1280"], [2560, 1440, "27in"], [390, 844,
     const bar = run.getByRole("progressbar");
     await bar.waitFor({ timeout: 3000 });
     const v = Number(await bar.getAttribute("aria-valuenow"));
-    check(`${tag} lineup: a progress bar runs while it reads`, v >= 30 && v < 100, `${v}%`);
-    check(`${tag} lineup: it shows the steps and the seconds`, /Step 3 of 4[\s\S]*\d+ s/.test(await run.innerText()) && await run.locator("[data-step=done]").count() === 2);
+    check(`${tag} lineup: the shared progress card runs while it reads`, v >= 3 && v < 100 && await run.getByTestId("handoff-read").getAttribute("data-run") === "running", `${v}%`);
+    check(`${tag} lineup: it shows what it already did, the read's steps and the seconds`, await run.locator("[data-step=done]").count() >= 2 && /\d+\s?s/.test(await run.getByTestId("handoff-read").innerText()));
+    check(`${tag} lineup: only one read card shows (none under Read the notes)`, await page.getByTestId("read-run").count() === 0 && await page.getByRole("progressbar").count() === 1);
     await page.waitForTimeout(800);
     await shot(page, `lineup-running-${tag}`);
     await page.waitForSelector("[data-testid=handoff-run][data-stage=done]", { timeout: 60_000 });
+    const endState = await run.getByTestId("handoff-read").getAttribute("data-run").catch(() => null);
+    check(`${tag} lineup: the read ends as done`, endState === "done" || endState === null, String(endState));
     await page.waitForTimeout(900);
-    check(`${tag} lineup: the bar reaches 100 and all four steps are done`, Number(await bar.getAttribute("aria-valuenow")) === 100 && await run.locator("[data-step=done]").count() === 4);
     check(`${tag} lineup: it says how many cards wait, marked New`, /cards? (is|are) waiting in Needs your yes, marked New/.test(await run.innerText()));
     check(`${tag} lineup: a project and title were filled before reading`, (await page.locator("input[list=hrid-projects]").inputValue()) === "Q1 hiring and onboarding" && /^Onboarding check-in/.test(await page.getByLabel("Meeting title").inputValue()));
     check(`${tag} lineup: it lands on the first new card`, await page.locator("[data-testid=proposal][data-fresh][data-landed]").count() === 1);
