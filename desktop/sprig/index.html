@@ -266,7 +266,7 @@ function drawTray() {
 
 // The window: frameless, clear, on top. Options are applied once and compared first,
 // because a changed option rebuilds the window and reloads the page.
-const WANT = { frame: false, transparent: true, alwaysOnTop: true, resizable: false, hasShadow: false, maximizable: false, fullscreenable: false };
+const WANT = { frame: false, dragHeight: 0, transparent: true, alwaysOnTop: true, resizable: false, hasShadow: false, maximizable: false, fullscreenable: false };
 async function shapeWindow() {
   const w = desktop.window;
   let tries = Number(sessionStorage.getItem("sprig.shape") || 0);
@@ -278,7 +278,8 @@ async function shapeWindow() {
     if (r?.reloading) return false;
   }
   sessionStorage.setItem("sprig.shape", "0");
-  await w.place({ anchor: "bottom_right", margin: 16, width: W, height: H }).catch(() => {});
+  const fit = () => w.place({ anchor: "bottom_right", margin: 16, width: W, height: H }).catch(() => {});
+  await fit(); setTimeout(fit, 1500);
   w.setVisibleOnAllWorkspaces?.(true, { visibleOnFullScreen: true }).catch(() => {});
   passThrough(true);
   return true;
