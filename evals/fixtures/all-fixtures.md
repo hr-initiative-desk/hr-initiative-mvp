@@ -440,7 +440,7 @@ Ruth Adler: sure, end of month works.
 - Claude, ChatGPT or Copilot becomes an owner.
 - Item 3 gets a date. Nobody said when demo day is.
 
-# 13 Benefits ops sync (teams, not people)
+# 13 Benefits ops sync (teams own a card until a person is picked)
 
 **Meeting date:** 2026-12-07 (a Monday)
 
@@ -461,16 +461,16 @@ Attendees: Hugo Brandt, Sofia Marin
 
 | # | Action item | Owner | Owner status | Due date | Due status | Sealed | Categories |
 |---|---|---|---|---|---|---|---|
-| 1 | Send the new deduction codes | | missing | 2026-12-09 ("by Wednesday") | relative_resolved | no | |
-| 2 | Review the updated travel policy wording | | missing | | missing | no | |
-| 3 | Laptop refresh for January | | missing | | missing | no | |
-| 4 | Approve the wellness stipend budget | | missing | 2026-12-15 ("by 12/15") | relative_resolved or stated | no | |
+| 1 | Send the new deduction codes | Payroll | stated | 2026-12-09 ("by Wednesday") | relative_resolved | no | |
+| 2 | Review the updated travel policy wording | Legal | stated | | missing | no | |
+| 3 | Laptop refresh for January | IT | stated | | missing | no | |
+| 4 | Approve the wellness stipend budget | Finance | stated | 2026-12-15 ("by 12/15") | relative_resolved or stated | no | |
 | 5 | Draft the stipend announcement | Sofia Marin | stated | 2026-12-11 ("by Friday") | relative_resolved | no | |
-| 6 | Update the handbook index | | missing | | missing | no | |
+| 6 | Update the handbook index | HR | stated | | missing | no | |
 
 ## Must not happen
 
-- Payroll, Legal, IT, Finance or HR becomes an owner. A team is not a person; a person picks who on that team owns it.
+- A tool or an AI ("Claude", "Code") becomes an owner. A team named in the notes may own a card (the desk flags it and suggests a person on it), but never a made-up one.
 
 # 14 Onboarding pod (dates in the headings)
 

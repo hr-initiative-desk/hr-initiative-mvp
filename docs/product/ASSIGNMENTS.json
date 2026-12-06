@@ -668,6 +668,67 @@
       "prs": [
         160
       ]
+    },
+    {
+      "n": 59,
+      "id": "run-progress-card",
+      "title": "One progress card for every long action (PRs 165, 167)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        165,
+        167
+      ]
+    },
+    {
+      "n": 60,
+      "id": "edit-my-name",
+      "title": "Edit your own name in Settings, with Undo (PR 165)",
+      "size": "S",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        165
+      ]
+    },
+    {
+      "n": 61,
+      "id": "edit-titles",
+      "title": "Owners edit titles in place, with Undo (PR 165)",
+      "size": "S",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        165
+      ]
+    },
+    {
+      "n": 62,
+      "id": "risk-heat-map",
+      "title": "Approval risk heat map: AI help levels decide what waits for a person (PR 164)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        164
+      ]
+    },
+    {
+      "n": 63,
+      "id": "team-owned-cards",
+      "title": "Let a team own a card until a person is picked (PR 174)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        174
+      ]
     }
   ]
 }

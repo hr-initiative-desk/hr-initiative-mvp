@@ -15,6 +15,9 @@ export const profiles = {
   titlePlaceholder: "For example: Benefits partner",
   areas: "Areas they own",
   areasHint: "Pick the areas this person answers for. When a card in one of them has no owner, the desk suggests this person.",
+  lead: "Team lead",
+  leadHint: "Mark this person as the lead of their team. When a card is given to the whole team, the desk suggests the lead first. It never guesses who is senior.",
+  leadChip: "Lead",
   start: "Start date",
   startHint: "Shown as time with the team, for context. The desk never ranks or assigns by it.",
   save: "Save profile",
@@ -46,6 +49,17 @@ export const profiles = {
   tie: (names: readonly string[]) => names.length === 2
     ? `Could be ${names[0]} or ${names[1]}. They both own this area, so the desk does not pick.`
     : `Could be ${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}. They all own this area, so the desk does not pick.`,
+  // A card the notes gave to a team (R26): the team owns it until a person is picked.
+  teamOwner: {
+    owns: (team: string) => `${team} owns this until you pick a person.`,
+    lead: (team: string, name: string) => `${name}, team lead of ${team}`,
+    member: (team: string, name: string) => `${name}, the one person on ${team}`,
+    any: (team: string, names: readonly string[]) => names.length === 2
+      ? `On ${team}: ${names[0]} or ${names[1]}. No lead is marked, so the desk does not pick.`
+      : `On ${team}: ${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}. No lead is marked, so the desk does not pick.`,
+    none: (team: string) => `No one on ${team} is on the desk yet. It stays with the team, so someone outside the desk can step in.`,
+    rule: "Suggested from the Team lead mark on the People page only. Never from seniority guesses, workload or anything a person did.",
+  },
   suggestRule: "Suggested from titles and areas on the People page only. Never from workload, history or anything a person did.",
   // Views of the accountability data
   views: "Views",

@@ -2,6 +2,7 @@
 // Which commitments get a nudge, what a nudge may say, and what the overnight desk reports as changed.
 // Red lines: only shareable cards (never sealed), never a card whose words trip the sensitivity net, drafts only to the card's
 // own owner, every draft quotes the notes the card came from, and a draft talks about the work, never rates or ranks the person.
+import { teamOf } from "@/lib/people/teams";
 import { scanSensitivity } from "@/lib/sensitivity";
 import { COMPARE, JUDGING, URLISH } from "@/lib/agent/tools";
 
@@ -41,9 +42,10 @@ export const firstName = (n: string) => n.trim().split(/\s+/)[0];
 export const touchesSensitive = (c: CardIn) =>
   scanSensitivity([c.title, c.ownerName ?? "", c.project ?? "", c.sourceQuote].join(" \n ")).categories.length > 0;
 
+// A team owner has no one to nudge: a draft would go to "Payroll". It waits for a person to be picked.
 /** A card a person may be nudged about at all: shareable, still open, named owner, a date, a quote, and nothing sensitive. */
 export function nudgeable(c: CardIn): boolean {
-  return c.sealed === false && c.status !== "done" && !!c.ownerName?.trim() && !!c.dueDate && ISO.test(c.dueDate) &&
+  return c.sealed === false && c.status !== "done" && !!c.ownerName?.trim() && !teamOf(c.ownerName) && !!c.dueDate && ISO.test(c.dueDate) &&
     !!c.sourceQuote?.trim() && !touchesSensitive(c);
 }
 

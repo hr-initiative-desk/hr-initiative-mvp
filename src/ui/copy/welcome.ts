@@ -34,7 +34,7 @@ export const welcome = {
   promises: [
     { title: "Sealed stays sealed", body: "Anything about a named person's health, pay, leave or conduct is sealed to the person who wrote it. Summaries never read it." },
     { title: "No scores on people", body: "The desk counts cards, never people. Nothing rates or ranks an employee." },
-    { title: "Nothing lands on its own", body: "The AI only proposes. A person approves every card, and every change keeps a history." },
+    { title: "You choose how much it does", body: "Set AI help to how much you want done for you. Sealed and personal work always waits for a person, and routine work waits a moment so you can stop it." },
   ],
   closing: "See it with a full desk",
 } as const;

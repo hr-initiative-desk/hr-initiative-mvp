@@ -1,9 +1,10 @@
 "use client";
 
 // The agentic dial, beside the Guide switch: Suggest, Fill in, Line up. Each stop says its name in words;
-// the chosen one is an AI-blue fill inside a full hairline. Rules: src/lib/agentic/level.ts.
+// the chosen one is an AI-blue fill inside a full hairline. Line up acts without asking, so it turns danger red and says
+// so in words beside the dial (Mo, 2026-12-06). Rules: src/lib/agentic/level.ts and src/lib/agentic/risk.ts.
 import type React from "react";
-import { Sparkles } from "lucide-react";
+import { Sparkles, TriangleAlert } from "lucide-react";
 import { LEVELS } from "@/lib/agentic/level";
 import { agentic as a } from "@/ui/copy/agentic";
 import { useAgentic } from "./useAgentic";
@@ -25,7 +26,7 @@ export function AgenticDial({ compact = false }: { compact?: boolean }) {
     go(to, e.currentTarget);
   };
   return (
-    <div className="flex items-center gap-2" data-guide="agentic" title={a.rule}>
+    <div className="flex flex-wrap items-center gap-2" data-guide="agentic" title={a.rule}>
       <span className={`inline-flex items-center gap-1.5 text-sm font-semibold ${compact ? "text-on-rail-muted" : "text-ink"}`}>
         <Sparkles size={16} aria-hidden className={compact ? "" : "text-ai-mark"} />{a.label}
       </span>
@@ -33,16 +34,23 @@ export function AgenticDial({ compact = false }: { compact?: boolean }) {
         onKeyDown={onKey}>
         {LEVELS.map((l) => {
           const on = l === level;
+          const hot = on && l === "lineup";
           return (
             <button key={l} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} data-agentic={l} title={a.levels[l].hint} onClick={() => setLevel(l)}
-              className={`min-h-8 cursor-pointer rounded-md border px-2.5 text-sm font-semibold transition-colors duration-150 ${on
-                ? "border-ai-mark bg-ai text-ai-ink"
+              className={`min-h-8 cursor-pointer rounded-md border px-2.5 text-sm font-semibold transition-colors duration-150 ${hot
+                ? "border-danger bg-danger-soft text-danger"
+                : on ? "border-ai-mark bg-ai text-ai-ink"
                 : compact ? "border-transparent text-on-rail-muted hover:bg-rail-2 hover:text-on-rail active:bg-rail-sel" : "border-transparent text-muted hover:bg-raised hover:text-ink active:bg-stone-2"}`}>
               {a.levels[l].name}
             </button>
           );
         })}
       </div>
+      {level === "lineup" ? (
+        <span data-testid="lineup-risk" title={a.riskLong} className="inline-flex items-center gap-1 rounded-[2px] border border-danger bg-danger-soft px-1.5 py-0.5 text-xs font-semibold text-danger">
+          <TriangleAlert size={14} aria-hidden />{a.risk}<span className="sr-only">. {a.riskLong}</span>
+        </span>
+      ) : null}
     </div>
   );
 }

@@ -5,7 +5,7 @@
 // the server (convex/briefSlack.ts K1 to K7); the link is never sent back to this page.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BellOff, Eye, EyeOff, Hash, Send, TriangleAlert } from "lucide-react";
-import { useDesk, type BriefSlackSetup } from "@/components/desk/DeskProvider";
+import { useDesk, type BriefSlackSetup, type DeskBriefSlack } from "@/components/desk/DeskProvider";
 import { Button, Chip, Empty, Field, fieldClass, Panel, RunWhile } from "@/ui/kit";
 import { runs } from "@/ui/copy/progress";
 import { clock } from "@/ui/format";
@@ -27,16 +27,17 @@ function Mrk({ text }: { text: string }) {
 }
 type Blk = { type: string; text?: { text: string }; fields?: { text: string }[]; elements?: { text?: { text: string } | string; type?: string }[] };
 
-export default function BriefSlackPanel({ deskName }: { deskName: string }) {
+/** `api` lets Settings show a read-only preview with sample data to guests (src/lib/settings/preview.ts). */
+export default function BriefSlackPanel({ deskName, api: given }: { deskName: string; api?: DeskBriefSlack | null }) {
   const desk = useDesk();
-  const api = desk.live?.briefSlack ?? null;
+  const api = given ?? desk.live?.briefSlack ?? null;
   const [data, setData] = useState<BriefSlackSetup | null>(null);
   const [hook, setHook] = useState("");
   const [label, setLabel] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   // Why the last send failed, so its progress card ends failed instead of done.
   const [nowErr, setNowErr] = useState<string | null>(null);
-  const [preview, setPreview] = useState(false);
+  const [preview, setPreview] = useState(Boolean(given)); // the guest preview opens it, since its toggle is disabled
   const typing = useRef(false);
   const tz = useMemo(() => browserZone(), []);
 
