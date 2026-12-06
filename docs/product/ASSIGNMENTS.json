@@ -1163,6 +1163,30 @@
       "prs": [
         226
       ]
+    },
+    {
+      "n": 100,
+      "id": "features-page",
+      "title": "Features page with playable cards; richer welcome page (PR 230)",
+      "size": "S",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        230
+      ]
+    },
+    {
+      "n": 101,
+      "id": "responsive-sweep",
+      "title": "Responsive sweep and overflow check (PR 227)",
+      "size": "S",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        227
+      ]
     }
   ]
 }
