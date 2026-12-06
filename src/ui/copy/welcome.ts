@@ -111,6 +111,7 @@ export const welcome = {
   },
   nevers: ["Rate an employee", "Rank the team", "Recommend action on a person", "Read sealed work for a summary"],
   never: "Never",
+  // Not shown until after Dec 7 (Mo, Dec 6). See docs/product/landing-credit.md.
   credit: "Originated and built by Mohales Deis of CrackedHR, with ideas from the HR Initiative Desk team. Open source under the MIT License.",
   closingHint: "Every cleared day grows a leaf. Opens with made up meetings, no sign in.",
   plantAlt: "Sprig's plant growing from a clay pot",
