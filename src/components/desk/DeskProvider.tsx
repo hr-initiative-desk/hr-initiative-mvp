@@ -29,6 +29,7 @@ import { DESK_HANDOFF_KEY } from "@/lib/room/transcript";
 import { handNotes, handProposal, type HandInput } from "@/lib/extraction/hand";
 import { NO_PROJECT, summarize, type ProjectSummary } from "@/lib/projects/summary";
 import type { BriefFilter } from "@/lib/brief/filter";
+import { usageOf } from "@/lib/ai/usage";
 import { readWho, saveWho, tabStore } from "@/lib/viewer/stored";
 
 const DATA_KEY = "hrid-data-v1";
@@ -457,7 +458,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       });
       const out = (await res.json()) as ExtractResult & { reader?: Reader; requested?: Reader; fellBack?: boolean; guestLimited?: boolean };
       if (!out.ok) {
-        logAi({ kind: "read", ok: false, ms: Date.now() - t0, by: null, fellBack: false }); logged = true;
+        logAi({ kind: "read", ok: false, ms: Date.now() - t0, by: null, fellBack: false, usage: usageOf(out) }); logged = true;
         if (out.code === "no_answer") setHandOpen(true);
         setNotice({ tone: "warn", text: outage ? copy.desk.outageNotice : out.message });
         return false;
@@ -493,7 +494,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
         signal: m.signal,
       });
       const out = (await res.json()) as ExtractResult & { reader?: Reader; requested?: Reader; fellBack?: boolean; guestLimited?: boolean };
-      if (!out.ok) { logAi({ kind: "sync", ok: false, ms: Date.now() - t0, by: null, fellBack: false }); logged = true; return { ok: false, why: out.message }; }
+      if (!out.ok) { logAi({ kind: "sync", ok: false, ms: Date.now() - t0, by: null, fellBack: false, usage: usageOf(out) }); logged = true; return { ok: false, why: out.message }; }
       // The key is the source's own meeting id, so a second sync of the same meeting reuses the first one (R11).
       const meeting = await repo.saveMeeting(actor.id, meta.workspaceId, { title: m.title || out.meeting.title || copy.regions.paste.title, notes, meetingDate: m.date, clientKey: m.key, project: null });
       const saved = await repo.saveProposals(actor.id, meeting.id, out.proposals).catch(() => [] as StoredProposal[]); // already read once
@@ -715,6 +716,7 @@ function readMeta(out: { proposals: { sensitivity: { level: string }; flags: unk
     sealed: out.proposals.filter((p) => p.sensitivity.level === "sealed").length,
     flagged: out.proposals.filter((p) => p.flags.length > 0).length,
     proposalIds: saved.map((p) => p.id),
+    usage: usageOf(out),
   };
 }
 

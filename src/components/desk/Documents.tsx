@@ -18,6 +18,7 @@ import { CARD_TYPES, TEMPLATES, type CardDocType, type DocType } from "@/lib/doc
 import type { Item } from "@/lib/data/types";
 import { Button, Chip, Panel, fieldClass, selectClass } from "@/ui/kit";
 import { documents as c } from "@/ui/copy/documents";
+import { usageOf } from "@/lib/ai/usage";
 
 export const DOCUMENTS_EVENT = "hrid:documents";
 export type OpenDetail = { type: DocType; itemId?: string } | { docId: string };
@@ -298,7 +299,7 @@ export function DocumentStudio() {
         }
         by = j.by === "claude" || j.by === "openai" ? j.by : "local"; dropped = Number(j.dropped) || 0;
       } else if (j?.code === "sealed" || j?.code === "sensitive") { if (my === token.current) setNote(c.studio.refused[j.code]); return; }
-      desk.logAi({ kind: "document", ok: Boolean(fields), ms: Date.now() - t0, by: by === "board" ? null : by, fellBack: by === "local" && canAi, found: fields ? Object.values(fields).filter((f) => f.value).length : undefined });
+      desk.logAi({ kind: "document", ok: Boolean(fields), ms: Date.now() - t0, by: by === "board" ? null : by, fellBack: by === "local" && canAi, found: fields ? Object.values(fields).filter((f) => f.value).length : undefined, usage: usageOf(j) });
     } catch { /* the built-in reader below still fills what it can */ }
     if (my !== token.current) return;
     if (!fields) {

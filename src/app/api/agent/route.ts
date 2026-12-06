@@ -2,6 +2,7 @@
 // The desk agent. The browser sends only the shareable board (never a sealed card); the server drops anything the net flags,
 // runs the bounded tool loop, and returns proposals for a person to approve. Same reader rules and limits as /api/extract.
 import { NextResponse } from "next/server";
+import { metered } from "@/lib/ai/meter";
 import { z } from "zod";
 import { allow } from "@/lib/rateLimit";
 import { pickReader } from "@/lib/ai/select";
@@ -41,5 +42,6 @@ export async function POST(req: Request) {
     const ok = user ? allow(`agent:${user}`, 6, 60_000) && allow(`agent:day:${user}`, 120, 86_400_000) : allow(`agent:guest:${ip}`, 4, 3_600_000) && allow("agent:guest:all", 60, 86_400_000);
     if (!ok) reader = "local";
   }
-  return NextResponse.json(await runAgent(body.data.goal, board, body.data.today, reader));
+  const { value, usage } = await metered(() => runAgent(body.data.goal, board, body.data.today, reader));
+  return NextResponse.json({ ...value, usage });
 }

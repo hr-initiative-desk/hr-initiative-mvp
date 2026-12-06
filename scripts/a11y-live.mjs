@@ -37,9 +37,12 @@ for (const mode of ["light", "dark"]) {
     await page.getByRole("button", { name: "Load sample notes" }).click();
     await page.getByRole("button", { name: "Read the notes" }).click();
     await page.waitForTimeout(3000);
-    await page.goto(`${BASE}/settings`);
-    await page.waitForTimeout(1500);
-    await scan(page, `${mode} ${width} AI activity`);
+    // Settings shows one section at a time: scan each one (AI activity sits in "AI and rules").
+    for (const sec of ["ai", "usage", "insights", "connections", "team", "demo"]) {
+      await page.goto(`${BASE}/settings#${sec}`);
+      await page.waitForTimeout(sec === "ai" ? 1500 : 600);
+      await scan(page, `${mode} ${width} settings ${sec}`);
+    }
     // Earned autonomy: a full clean streak in Total rewards shows the offer, then the quick yes list.
     await page.evaluate(() => { const m = JSON.parse(localStorage.getItem("hrid-desk-v1")); localStorage.setItem(`hrid-trust-v1:${m.workspaceId}:demo-you`, JSON.stringify({ TR: { outcomes: Array(5).fill("clean"), on: false, strikes: 0 } })); });
     await page.goto(`${BASE}/intake`);
