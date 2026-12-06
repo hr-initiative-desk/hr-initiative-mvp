@@ -93,6 +93,11 @@ export interface Repo {
    *  (one more: AccessDenied). An archived Convex desk throws Conflict. Returns the new list. A goal is about a project,
    *  never a person: it has no owner, score or note. */
   listGoals(actor: UserId, workspaceId: string): Promise<Goal[]>;
+  /** The company the desk works for (Mo, Dec 6), printed on every document. getCompany: members get it ("" when none is set,
+   *  or for non-members). setCompany: owners only (members: AccessDenied); the name is cleaned by companyName, and a blank or
+   *  over-long name is AccessDenied. Returns the saved name. */
+  getCompany(actor: UserId, workspaceId: string): Promise<string>;
+  setCompany(actor: UserId, workspaceId: string, name: string): Promise<string>;
   setGoal(actor: UserId, workspaceId: string, project: string, date: string | null): Promise<Goal[]>;
   /** R27 Project basics (Mo, Dec 6). Everything here writes history or can be put back, and respects roles:
    *  setItemProject: the card's creator or a desk owner moves a readable card to another project (or none, with null); anyone

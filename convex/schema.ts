@@ -11,6 +11,7 @@ export default defineSchema({
     // R22 goal dates: one critical date per named project, set by an owner. About a project, never a person.
     goals: v.optional(v.array(v.object({ project: v.string(), date: v.string() }))),
     // R27 project basics: status, a short note and a lead per named project, set by an owner. About a project, never a score of a person.
+    company: v.optional(v.string()),
     projectInfo: v.optional(v.array(v.object({ project: v.string(), status: v.union(v.literal("not_started"), v.literal("active"), v.literal("at_risk"), v.literal("on_hold"), v.literal("done")), note: v.union(v.string(), v.null()), lead: v.union(v.string(), v.null()) }))) }).index("by_demo", ["demo"]),
   members: defineTable({ workspaceId: v.id("workspaces"), userId: v.string(), role: v.union(v.literal("owner"), v.literal("member")) })
     .index("by_ws_user", ["workspaceId", "userId"])

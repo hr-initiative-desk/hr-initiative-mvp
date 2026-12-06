@@ -28,6 +28,7 @@ import { useAiLog } from "@/components/desk/aiLog";
 import { useSync } from "@/components/desk/MeetingSync";
 import { LEVELS } from "@/lib/agentic/level";
 import { computeTokenomics, money, sampleLog } from "@/lib/ai/tokenomics";
+import { CompanyPanel } from "@/components/desk/Company";
 import { previewBriefMail, previewBriefSlack, previewConnect } from "@/lib/settings/preview";
 import { agentic } from "@/ui/copy/agentic";
 import { settingsHub as h } from "@/ui/copy/settingsHub";
@@ -219,6 +220,8 @@ export default function SettingsPage() {
 
         <div ref={contentRef} className="min-w-0 scroll-mt-20">
           {pane("overview", (
+            <>
+            <div className="mb-4"><CompanyPanel /></div>
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-3" data-testid="settings-overview">
               <Glance icon={ShieldCheck} title={h.sections.ai.label} line={`${h.glance.readers(readers.length)}. ${h.glance.level(agentic.levels[level].name)}.`} onOpen={() => go("ai")} />
               <Glance icon={Coins} title={h.sections.usage.label} line={spend.real ? spend.text : h.glance.spendSample} onOpen={() => go("usage")} chip={spend.real ? undefined : <Chip tone="laurel">{h.usage.sample}</Chip>} />
@@ -227,6 +230,7 @@ export default function SettingsPage() {
               <Glance icon={Users} title={h.sections.team.label} line={admin ? h.glance.team(people.length || 1) : h.glance.teamGuest} onOpen={() => go("team")} />
               <Glance icon={Sparkles} title={h.sections.demo.label} line={h.glance.demo(visible)} onOpen={() => go("demo")} />
             </ul>
+            </>
           ))}
 
           {pane("ai", (

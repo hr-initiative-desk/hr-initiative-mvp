@@ -1412,6 +1412,20 @@ export function repoContract(label: string, make: () => Repo): void {
     });
   });
 
+  describe(`${label}: company name`, () => {
+    it("members read, only owners set, the name is cleaned", async () => {
+      const w = await world(make());
+      expect(await w.repo.getCompany(OWNER, w.ws.id)).toBe("");
+      await rejects(w.repo.setCompany(COLLEAGUE, w.ws.id, "Acme"), AccessDenied);
+      await rejects(w.repo.setCompany(STRANGER, w.ws.id, "Acme"), AccessDenied, NotFound);
+      await rejects(w.repo.setCompany(OWNER, w.ws.id, "   "), AccessDenied);
+      await rejects(w.repo.setCompany(OWNER, w.ws.id, "x".repeat(121)), AccessDenied);
+      expect(await w.repo.setCompany(OWNER, w.ws.id, "  Northwind   Outfitters ")).toBe("Northwind Outfitters");
+      expect(await w.repo.getCompany(COLLEAGUE, w.ws.id)).toBe("Northwind Outfitters");
+      expect(await w.repo.getCompany(STRANGER, w.ws.id)).toBe("");
+    });
+  });
+
   describe(`${label}: R22 goal dates`, () => {
     it("members read, only owners set, names and dates are checked", async () => {
       const w = await world(make());

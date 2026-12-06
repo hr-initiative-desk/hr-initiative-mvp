@@ -79,3 +79,16 @@ describe("demo script", () => {
     expect(got.publish).toBe("Noor Haddad");
   });
 });
+
+describe("demo company", () => {
+  it("names the demo company on a desk with none, and never replaces one an owner set", async () => {
+    const repo = createLocalRepo();
+    const a = await repo.createWorkspace(ME, "Demo");
+    await loadDemo(repo, ME, a.id);
+    expect(await repo.getCompany(ME, a.id)).toBe("Outskill International");
+    const b = await repo.createWorkspace(ME, "Mine");
+    await repo.setCompany(ME, b.id, "Acme Corp");
+    await loadDemo(repo, ME, b.id);
+    expect(await repo.getCompany(ME, b.id)).toBe("Acme Corp");
+  });
+});

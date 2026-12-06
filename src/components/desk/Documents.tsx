@@ -420,8 +420,9 @@ export function DocumentStudio() {
       fields = localFill(type, sourcesOf(item)); by = "local";
       setNote(c.studio.failed);
     }
-    // The company name a person typed once comes back on every new document, marked as theirs.
-    if (kept.company && "company" in fields && !fields.company.value) fields = typed(fields, "company", kept.company);
+    // The desk's company (Settings) fills every new document; a name typed once in this browser is the fallback.
+    const co = desk.company || kept.company;
+    if (co && "company" in fields && !fields.company.value) fields = typed(fields, "company", co);
     // Reading the card again keeps everything the person typed.
     if (keep) for (const [k, f] of Object.entries(keep.fields)) if (f.from === "you" && f.value && k in fields) fields = typed(fields, k, f.value);
     if (keep) writeKept(scope, (k) => ({ ...k, docs: k.docs.filter((x) => x.id !== keep.id) }));
@@ -453,7 +454,7 @@ export function DocumentStudio() {
     const report = buildReport(desk.shareableItems.filter((i) => i.sealed === false), today);
     let fields: Fields = Object.fromEntries(TEMPLATES.status_report.fields.map((f) => [f.key, { value: "", from: null }]));
     if (desk.personName) fields = typed(fields, "prepared_by", desk.personName);
-    if (kept.company) fields = typed(fields, "company", kept.company);
+    if (desk.company || kept.company) fields = typed(fields, "company", desk.company || kept.company);
     const rec: DocRecord = { id: newId(), type: "status_report", cardId: null, cardTitle: null, fields, status: "draft", createdAt: new Date().toISOString(), approvedAt: null, by: "board", dropped: 0, today, report };
     save(rec); setNote(null); setOpenId(rec.id);
   };

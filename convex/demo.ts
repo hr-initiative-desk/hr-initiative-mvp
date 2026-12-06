@@ -44,7 +44,7 @@ export const resetDesk = mutation({
     if (!m || m.role !== "owner") return fail("AccessDenied");
     // Two owners pressing Reset at once: the second sees a new current desk and changes nothing.
     if (expected !== (ws._id as string)) return fail("Conflict");
-    const id = await ctx.db.insert("workspaces", { name: ws.name, ownerId: ws.ownerId, demo: true, generation: (ws.generation ?? 0) + 1 });
+    const id = await ctx.db.insert("workspaces", { name: ws.name, ownerId: ws.ownerId, demo: true, generation: (ws.generation ?? 0) + 1, ...(ws.company ? { company: ws.company } : {}) });
     const members = await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", ws._id)).collect();
     for (const row of members) await ctx.db.insert("members", { workspaceId: id, userId: row.userId, role: row.role });
     // Archive, never delete: the old desk and everything on it stay readable under the same rules.

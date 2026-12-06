@@ -100,6 +100,7 @@ export default function WelcomePage() {
             <img className="wl-pot" src="/sprig/plant/sprig-pot-1.png" alt={w.plantAlt} width={110} height={113} />
           </div>
         </section>
+        <p className="mb-10 text-center text-sm text-muted" data-testid="welcome-credit">{w.credit}</p>
       </main>
     </div>
   );

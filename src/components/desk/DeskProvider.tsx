@@ -15,6 +15,7 @@ import { toast } from "@/ui/copy/toast";
 import { profiles as profilesCopy } from "@/ui/copy/profiles";
 import { withDemoTitles } from "@/lib/demo/titles";
 import { mine as mineCopy } from "@/ui/copy/mine";
+import { company as companyCopy } from "@/ui/copy/company";
 import { myNames } from "@/lib/people/mine";
 import { createLocalRepo } from "@/lib/data/local";
 import type { InviteApi } from "@/lib/team/client";
@@ -267,6 +268,10 @@ export type DeskState = {
   claimName(name: string, claim: boolean): Promise<boolean>;
   /** Moves a card to another area; written to history and undoable. */
   setArea(i: Item, area: string): Promise<boolean>;
+  /** The company the desk works for, printed on every document ("" until an owner sets it). */
+  company: string;
+  /** Owners set the company name; the server checks. */
+  saveCompany(name: string): Promise<boolean>;
   /** R22 goal dates per project (everyone reads; owners set). */
   goals: Goal[];
   /** Sets or clears a project's goal date, with an Undo that puts back exactly the old date. Owners only; the server checks. */
@@ -352,6 +357,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   const [areas, setAreasState] = useState<string[]>([]);
   const [storedProfiles, setProfilesState] = useState<Profile[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
+  const [company, setCompany] = useState("");
   const [projectInfo, setProjectInfoState] = useState<ProjectInfo[]>([]);
   const [role, setRole] = useState<"owner" | "member" | null>(null);
   const [items, setItems] = useState<Item[]>([]);
@@ -378,7 +384,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     return () => { alive = false; };
   }, [live, joining]);
 
-  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: Item[]; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[]; ar: string[]; role: "owner" | "member" | null; pf: Profile[]; gl: Goal[]; pi: ProjectInfo[]; scope: string; seq: number };
+  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: Item[]; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[]; ar: string[]; role: "owner" | "member" | null; pf: Profile[]; gl: Goal[]; pi: ProjectInfo[]; co: string; scope: string; seq: number };
   // Snapshots are numbered when their load starts; an older one that lands late (a slow poll) is dropped, so a decided card
   // never comes back for a moment, or comes back marked New.
   const loadSeq = useRef(0);
@@ -386,7 +392,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   const load = useCallback(async (): Promise<Snap | null> => {
     if (!repo || !meta) return null;
     const seq = ++loadSeq.current;
-    const [ms, ps, is, sh, ar, role, pf, gl, pi] = await Promise.all([
+    const [ms, ps, is, sh, ar, role, pf, gl, pi, co] = await Promise.all([
       repo.listMeetings(actor.id, meta.workspaceId),
       repo.listProposals(actor.id, meta.workspaceId, { status: "open" }),
       repo.listItems(actor.id, meta.workspaceId),
@@ -398,6 +404,8 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       repo.listGoals(actor.id, meta.workspaceId).catch(() => [] as Goal[]),
       // Older backends without project status answer with an error: no status shown.
       repo.listProjectInfo(actor.id, meta.workspaceId).catch(() => [] as ProjectInfo[]),
+      // Older backends without a company answer with an error: no company yet.
+      repo.getCompany(actor.id, meta.workspaceId).catch(() => ""),
     ]);
     const evs: Record<string, ItemEvent | undefined> = {};
     const all: Record<string, ItemEvent[]> = {};
@@ -410,7 +418,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       if (list.some((e) => e.action === "invited")) inv.add(i.id);
     });
     const [mem, pend] = live ? await Promise.all([live.listMembers(), live.myInvites()]) : [[], []];
-    return { ms, ps, is, evs, all, sh, inv, mem, pend, ar, role, pf, gl, pi, scope: `${meta.workspaceId}:${actor.id}`, seq };
+    return { ms, ps, is, evs, all, sh, inv, mem, pend, ar, role, pf, gl, pi, co, scope: `${meta.workspaceId}:${actor.id}`, seq };
   }, [repo, meta, actor.id, live]);
   // New arrivals: each snapshot is compared with the last one for the same desk and viewer.
   const [fresh, setFresh] = useState<Map<string, number>>(new Map());
@@ -434,7 +442,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       added.forEach((id) => n.set(id, at));
       return n.size === m.size && [...n].every(([id, t]) => m.get(id) === t) ? m : n;
     });
-    setMeetings(s.ms); setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setHistory(s.all); setShareable(s.sh.length); setShareableItems(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend); setAreasState(s.ar); setRole(s.role); setProfilesState(s.pf); setGoals(s.gl); setProjectInfoState(s.pi);
+    setMeetings(s.ms); setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setHistory(s.all); setShareable(s.sh.length); setShareableItems(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend); setAreasState(s.ar); setRole(s.role); setProfilesState(s.pf); setGoals(s.gl); setProjectInfoState(s.pi); setCompany(s.co);
   }, []);
   const refresh = useCallback(async () => apply(await load()), [apply, load]);
 
@@ -796,6 +804,8 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       return ok;
     },
     setArea: (i, area) => act(() => repo!.setArea(actor.id, i.id, area), undefined, `i:${i.id}`),
+    company,
+    saveCompany: (name) => act(async () => { if (meta) setCompany(await repo!.setCompany(actor.id, meta.workspaceId, name)); }, companyCopy.saved, "company"),
     goals, plans,
     setGoal: async (project, date) => {
       const prev = goals.find((g) => g.project.toLowerCase() === project.trim().toLowerCase())?.date ?? null;

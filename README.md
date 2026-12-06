@@ -8,7 +8,7 @@
 
 **Watch the 80 second intro:** [media/hr-initiative-desk-intro.mp4](https://github.com/hr-initiative-desk/hr-initiative-mvp/blob/main/media/hr-initiative-desk-intro.mp4) (plays in the browser, narrated, fictional data only).
 
-Built for the Outskill hackathon, Task Management App track.
+Built for the Outskill hackathon, Task Management App track. Originated by Mohales Deis of CrackedHR (credit in [Team](#team)).
 
 ## The problem
 
@@ -114,4 +114,4 @@ It runs the typecheck, lint, the no-long-dash check, the assignments check and t
 
 [Group 40 Cohort EST]
 
-Built by Mohales Deis and the HR Initiative Desk contributors. MIT License.
+HR Initiative Desk was originated, designed and built by **Mohales Deis** (CrackedHR, Deus Labs). Teammates in the cohort contributed ideas and feedback. MIT License: if you reuse or fork it, please keep this credit and the copyright notice.

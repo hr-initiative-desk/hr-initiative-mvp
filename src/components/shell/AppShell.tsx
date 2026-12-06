@@ -13,6 +13,7 @@ import FeedbackDialog, { openFeedback } from "@/components/legal/FeedbackDialog"
 import { BookOpen, Compass, Inbox, KanbanSquare, LayoutGrid, LayoutList, Radio, RotateCcw, Search, Settings, Sparkles, SunMedium, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
+import { CompanyAsk } from "@/components/desk/Company";
 import AuthControls from "@/components/AuthControls";
 import { RailProjects } from "@/components/desk/Projects";
 import { DocumentStudio } from "@/components/desk/Documents";
@@ -153,6 +154,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       <button type="button" onClick={openWhatsNew} aria-haspopup="dialog" className="cursor-pointer font-semibold text-muted underline-offset-2 hover:text-ink hover:underline">{whatsNew.open}</button>
       <FeedbackDialog />
       <WhatsNew />
+      <CompanyAsk />
     </footer>
   );
 
