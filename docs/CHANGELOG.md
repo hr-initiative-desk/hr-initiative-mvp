@@ -412,6 +412,17 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - The Claude agent loop no longer sends a forced `tool_choice`, which Claude Sonnet 5.5 rejects with a 400 (so every Claude run fell back to the built-in planner). It uses `auto`, low effort, a nudge when a turn has no tool call, and a last-turn system message to call finish.
 - New check: `npm run e2e:agent-lineup`.
 
+## Cheaper AI models per feature (2026-12-06)
+- One place sets the model and effort for each AI feature: `src/lib/ai/models.ts`. Server overrides `AI_MODEL_EXTRACT`, `AI_MODEL_AGENT`, `AI_MODEL_FOLLOWUP`, `AI_MODEL_DOCUMENT`, `AI_MODEL_POLISH` (Claude ids only).
+- Follow-up drafts, documents and Tidy with AI move from Sonnet 5.5 (effort high by default) to Haiku 5.5 at low effort. The agent stays on Sonnet 5.5 at low effort. Reading notes stays on Opus 5.5 until a paid eval on a cheaper model passes the safety bar.
+- The refusal fallback beta is sent only to models that support it (not Haiku).
+- Price list adds Sonnet 4.6, Haiku 4.5 and OpenAI Sol, Terra and Luna. The guest sample month uses the real defaults.
+- Audit, cost table and the eval commands for the next step: `docs/AI_MODELS.md`.
+
+## Model picker and no Opus (2026-12-06)
+- Settings, AI and rules: "AI models" picks Haiku 5.5 or Sonnet 5.5 for each AI job. Kept in this browser, sent as `x-ai-models`, cleaned on the server, ignored for guests.
+- Reading notes defaults to Sonnet 5.5 (was Opus 5.5). No default is Opus now; Opus is not pickable.
+- Docs: `docs/AI_MODELS.md` updated (picker, Luna vs Haiku).
 ## Sprig is a she (2026-12-06)
 - Pronouns for Sprig are she and her everywhere: the Pop out Sprig promo ("Pop her out and she floats over your other windows."), the pop-out window copy and comments, the installed-app prototype, AGENTIC.md and the e2e checks. The Tour and Sprig daily speak as "I", so they needed no change. Earlier entries above keep their original wording (append-only).
 

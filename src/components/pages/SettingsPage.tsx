@@ -21,6 +21,7 @@ import BriefEmailPanel from "@/components/desk/BriefEmailPanel";
 import BriefSlackPanel from "@/components/desk/BriefSlackPanel";
 import InvitePanel from "@/components/desk/InvitePanel";
 import UsagePanel from "@/components/desk/UsagePanel";
+import ModelPicker from "@/components/desk/ModelPicker";
 import { AgenticDial } from "@/components/desk/AgenticDial";
 import { useAgentic } from "@/components/desk/useAgentic";
 import { useAiLog } from "@/components/desk/aiLog";
@@ -257,6 +258,7 @@ export default function SettingsPage() {
                 </ul>
                 <p className="mt-3 text-sm text-muted">{h.levelsNote}</p>
               </Panel>
+              <ModelPicker guest={guest} />
               <AiActivity />
             </>
           ))}

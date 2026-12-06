@@ -5,6 +5,7 @@ import { NextResponse, connection } from "next/server";
 import { z } from "zod";
 import { runExtraction } from "@/lib/ai/extract";
 import { readWithFallback, sharedBreaker, type Named } from "@/lib/ai/chain";
+import { enterModels } from "@/lib/ai/modelScope";
 import { metered } from "@/lib/ai/meter";
 import { localProvider } from "@/lib/ai/local";
 import { allow } from "@/lib/rateLimit";
@@ -55,6 +56,7 @@ export async function POST(req: Request) {
   // Claude and OpenAI cost money. Signed-in users get a per-minute limit; guests get a smaller hourly limit, a shorter notes cap
   // and a daily ceiling, and only ever the default model.
   const user = await signedInUser();
+  enterModels(req, Boolean(user));
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
   if (user) {
     if (!allow(`extract:${user}`, Number(process.env.EXTRACT_PER_MINUTE ?? 6), 60_000)) {

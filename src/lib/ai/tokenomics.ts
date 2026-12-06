@@ -3,6 +3,7 @@
 // Desk-level numbers only. Nothing here is keyed by a person, and the log holds no note text.
 import { outcomes, type Entry, type Kind } from "./activity";
 import { costOf, type Price } from "./pricing";
+import { MODEL_DEFAULTS } from "./models";
 import type { Usage } from "./usage";
 
 export const USAGE_WINDOWS = [7, 30, 90] as const;
@@ -119,17 +120,17 @@ export function usageCsv(log: Entry[], prices: (u: Usage) => number | null = cos
   return [head, ...lines].join("\n");
 }
 
-/** A month of believable sample calls, for the guest demo when this browser has no metered calls yet. Labelled as sample on screen. */
+/** A month of believable sample calls, on today's default model for each feature (./models), for the guest demo when this browser has no metered calls yet. Labelled as sample on screen. */
 export function sampleLog(now: Date): Entry[] {
   const out: Entry[] = [];
   let seed = 7;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
   const plan: { kind: Kind; model: string; per: number; inp: [number, number]; outp: [number, number]; ms: number }[] = [
-    { kind: "read", model: "claude-opus-5-5", per: 1.6, inp: [5200, 9800], outp: [1400, 3600], ms: 14000 },
-    { kind: "sync", model: "claude-opus-5-5", per: 0.9, inp: [6400, 12800], outp: [1600, 4200], ms: 17000 },
-    { kind: "agent", model: "claude-sonnet-5-5", per: 0.7, inp: [9000, 22000], outp: [900, 2400], ms: 9000 },
-    { kind: "followup", model: "claude-sonnet-5-5", per: 0.5, inp: [2600, 4800], outp: [700, 1800], ms: 6000 },
-    { kind: "document", model: "claude-sonnet-5-5", per: 0.3, inp: [1800, 3200], outp: [300, 800], ms: 4000 },
+    { kind: "read", model: MODEL_DEFAULTS.extract.model, per: 1.6, inp: [5200, 9800], outp: [1400, 3600], ms: 14000 },
+    { kind: "sync", model: MODEL_DEFAULTS.extract.model, per: 0.9, inp: [6400, 12800], outp: [1600, 4200], ms: 17000 },
+    { kind: "agent", model: MODEL_DEFAULTS.agent.model, per: 0.7, inp: [9000, 22000], outp: [900, 2400], ms: 9000 },
+    { kind: "followup", model: MODEL_DEFAULTS.followup.model, per: 0.5, inp: [2600, 4800], outp: [700, 1800], ms: 6000 },
+    { kind: "document", model: MODEL_DEFAULTS.document.model, per: 0.3, inp: [1800, 3200], outp: [300, 800], ms: 4000 },
   ];
   for (let d = 29; d >= 0; d--) {
     const weekday = new Date(now.getTime() - d * 86_400_000).getUTCDay();

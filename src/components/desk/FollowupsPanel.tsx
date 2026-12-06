@@ -3,6 +3,7 @@
 // The follow-up agent: finds late and soon due commitments on the shareable board, drafts a kind nudge to each card's owner, and holds
 // every draft in a "for your yes" queue. Nothing is sent from here: a person approves a draft, then copies it or opens it in their own
 // mail app. The overnight desk runs the same pass once a day on the first visit and lists what changed. Rules: src/lib/followups/rules.ts.
+import { aiHeaders } from "@/lib/ai/modelPrefs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, ClipboardCopy, Clock, Mail, MailCheck, MoonStar, RotateCcw, Send, Sparkles, X } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
@@ -169,7 +170,7 @@ export default function FollowupsPanel({ now }: { now: Date }) {
     const byId = new Map(cards.map((i) => [i.id, i]));
     try {
       const res = await fetch("/api/followups", {
-        method: "POST", headers: { "content-type": "application/json" },
+        method: "POST", headers: aiHeaders(),
         body: JSON.stringify({
           today, tone: kept.tone, channel: kept.channel, owners, local: desk.outage || undefined,
           cards: list.map((f) => ({ id: f.id, title: f.title, owner: f.owner, due: f.due, status: byId.get(f.id)?.status === "in_progress" ? "in_progress" : "open", quote: f.quote, project: f.project })),

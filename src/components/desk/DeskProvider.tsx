@@ -3,6 +3,7 @@
 // One place for the desk's data and actions, shared by every page (Today, Intake, Work, People, Room).
 // Guest mode runs on the local adapter (browser storage) with a "Viewing as" switch, so judges never need to sign in.
 // Live mode runs on Convex as the signed-in Clerk user; the server enforces the sealed lane, the client only displays it.
+import { aiHeaders } from "@/lib/ai/modelPrefs";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { canGraduate } from "@/lib/trust/ledger";
 import type { Entry as AiEntry } from "@/lib/ai/activity";
@@ -521,7 +522,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       const clientKey = readKey.current.key;
       const res = await fetch("/api/extract", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: aiHeaders(),
         body: JSON.stringify({ notes, reader, simulate: outage ? "outage" : undefined, meetingDate: date || null, knownPeople: deskPeople() }),
         signal: ctl.signal,
       });
@@ -567,7 +568,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     try {
       const res = await fetch("/api/extract", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: aiHeaders(),
         body: JSON.stringify({ notes, reader, meetingDate: m.date, knownPeople: deskPeople() }),
         signal: m.signal,
       });
