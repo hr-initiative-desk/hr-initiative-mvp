@@ -1019,6 +1019,42 @@
       "prs": [
         211
       ]
+    },
+    {
+      "n": 88,
+      "id": "google-calendar-sync",
+      "title": "Google Calendar sync, off until switched on (PR 212)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        212
+      ]
+    },
+    {
+      "n": 89,
+      "id": "room-invites-real",
+      "title": "Real join the room invites for signed in teammates (PR 215)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        215
+      ]
+    },
+    {
+      "n": 90,
+      "id": "roadmap-page",
+      "title": "Roadmap page at /roadmap (PR 216)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        216
+      ]
     }
   ]
 }
