@@ -1223,6 +1223,30 @@
       "prs": [
         238
       ]
+    },
+    {
+      "n": 105,
+      "id": "landing-polish",
+      "title": "Landing page polish: sage band close, sage hovers (PR 240)",
+      "size": "S",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        240
+      ]
+    },
+    {
+      "n": 106,
+      "id": "brand-assets-logo-sprig",
+      "title": "Brand assets: logo and Sprig in public/brand (PR 241)",
+      "size": "S",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        241
+      ]
     }
   ]
 }
