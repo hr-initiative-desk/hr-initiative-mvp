@@ -83,11 +83,11 @@ export function PlantRail() {
         <img src={POTS[pot]} alt="" aria-hidden draggable={false} className="pointer-events-none absolute bottom-0 left-1/2 w-[104px] -translate-x-1/2"
           style={{ clipPath: "inset(13% 0 0 0)" }} />
 
-        <button type="button" aria-label={p.tagLabel(nowLabel)} data-testid="plant-skip"
+        <button type="button" data-testid="plant-skip"
           onClick={() => { setStage((stage + 1) % STAGES.length); setLeaf(null); say(); }}
           className="absolute bottom-6 right-0 flex -rotate-6 flex-col items-start rounded-[4px_10px_10px_4px] border border-[#b79a5a] bg-[#f4e7c4] px-2 py-1 text-left text-[11px] font-semibold leading-tight text-[#5a4413] shadow-1 hover:rotate-0 focus-visible:outline-2 focus-visible:outline-laurel-ink motion-safe:transition-transform">
-          <span>{nowLabel}</span>
-          <span className="font-normal">{p.tag.skip}</span>
+          <span>{nowLabel}</span>{" "}
+          <span className="font-normal">{p.tag.skip}<span className="sr-only"> {p.tag.skipHint}</span></span>
         </button>
       </div>
 

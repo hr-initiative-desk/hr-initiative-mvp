@@ -6,6 +6,7 @@
 export const guides = {
   nav: "Guides",
   navHint: "Guides, tips and answers about the desk",
+  palette: "Open the guides",
   title: "Guides",
   lede: "Everything the desk does, shown on the demo desk. Start with the four steps, or search for what you need.",
   hello: "Hi, I'm Sprig. Pick a guide, or type a question and I'll find it.",
