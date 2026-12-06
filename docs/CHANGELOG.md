@@ -306,3 +306,27 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - New favicon: a gold tile with an ink tray and a check (notes go in, approved work comes out), replacing the default Next.js mark. SVG, 32 px PNG, a 16/32/48 ICO, a 180 px Apple touch icon, 192 and 512 px icons, and `site.webmanifest`. Theme color matches the ink rail.
 - Every screen has its own tab title ("Work · HR Initiative Desk"); pages give only their short name and the root layout adds the product.
 - `node scripts/brand/make-brand.mjs` regenerates the whole set from `public/favicon.svg` and `scripts/brand/og-card.html` (`--shot` refreshes the screenshot). Change the card's file name (home-v2.jpg) when it changes, so share caches refetch.
+
+## Tap targets and 404 tab title (2026-12-05)
+- On a touch screen or a window 640 px wide or less, every button, select, text field, summary and standalone link is at least 44 x 44 px (a mouse keeps the denser 36 to 40 px sizes). One rule at the end of `globals.css`. The pre-launch audit at 390 px now finds no control under 44 px except the hidden skip link, check boxes (24 px, their label is the target) and one link inside a sentence.
+- The "Nothing here" page now names itself in the tab ("Nothing here · HR Initiative Desk"). Next applies no metadata to its not-found page and rewrites the home title after hydration, so the page sets the title and holds it while it is showing.
+
+## Invite links land on sign-up (2026-12-05)
+- Invited teammates clicked the Clerk email and landed on the guest demo: Clerk sends the person to the invite's redirect address with a sign-up ticket, and nothing on the home page read it.
+- New `/join` page renders Clerk's sign-up (or sign-in) form, which reads the ticket and fills in the invited email. After sign-up the desk accepts the invite and the person lands with the role the owner picked.
+- New invites point at `/join?invite=...`. Links already emailed (`/?invite=...&__clerk_ticket=...`) forward to `/join`, so teammates can click the same email again.
+- `scripts/e2e-invites.mjs` checks the join page and the forward (24 checks).
+
+## Sprig: the Tour presenter and Sprig daily (2026-12-06)
+- Two separate things, one character. The **Tour** is Sprig presenting how the app works (14 stops, read aloud, it presses nothing) and it ends on the AI help dial (Suggest means you do it by hand) and on Sprig daily. **Guide mode is renamed Sprig daily** (Mo's pick): the agentic daily helper.
+- Sprig daily opens with **Today**: proposals waiting for your yes, then your own late, due-soon and undated cards (max 4), read from the Yours rule. "Walk me through it" points at each one; changes are still yours to press, or tap "Press it for me". A moved card is rung "Just moved". A sealed card is only pointed at, never opened or read. A new day opens the list once.
+- Sprig (src/components/desk/Sprig.tsx): an office plant in a mug with a staff badge, drawn in SVG. Mascot idea by David Keys (Group 40), from his Sprig video tour. Idle motion (sway, blink) on the presenter only; the small switch copy stays still; all of it is off under reduced motion.
+- Shared presenter card (Presenter.tsx): tinted surface with a full hairline, Sprig on the left. placeCard (src/lib/presenter/place.ts) puts it where it covers none of its target on wide screens and docks it top or bottom on phones; it re-places on resize.
+- Checks: `npm run e2e:tour` (new, 30 checks at 390, 1280 and 2560), `e2e:guide` 67 checks, a11y:live scans the tour stop and Sprig daily.
+
+## Sprig redrawn as the folder buddy (2026-12-06)
+- Mo picked option C: Sprig is now a manila folder with a sprout on its tab, a pencil and a paperclip, in the same SVG with the same motion (leaves sway, eyes blink, the paperclip swings, the mouth moves while talking). Mascot idea by David Keys.
+
+## Sprig sounds like a person (2026-12-06)
+- Mo: the voice was too fast and the script too dry. Voice settings: speed 0.92 to 0.86, stability 0.6 to 0.42, style 0 to 0.3 (same model, same credits per character). Browser fallback rate 0.88. A longer beat between lines in the Tour (2.2 s) and Sprig daily (2.2 s).
+- Every Tour and Sprig daily line rewritten: contractions, short sentences, warmth, small wins ("Nice!", "Ta-da!"). Sealed topics get a hushed "Shh..." that is fixed copy and never says a sealed card's words. Lines run about a third longer, so voice credits per tour rise about the same.

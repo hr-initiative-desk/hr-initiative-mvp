@@ -31,7 +31,7 @@ describe("handleInvite", () => {
     const f = fakes();
     const r = await handleInvite({ op: "create", email: "nia@example.com", name: "Nia", role: "owner", title: null }, f.d);
     expect(r).toEqual({ status: 200, body: { id: "abc123", link: "https://accounts.example/sign-up?__clerk_ticket=t", emailed: true, existing: false } });
-    expect(f.provider).toEqual(["create:false:https://desk.example/?invite=inv_TOKEN"]);
+    expect(f.provider).toEqual(["create:false:https://desk.example/join?invite=inv_TOKEN"]);
     expect(f.calls.map((c) => c.fn)).toEqual(["team:startInvite", "team:attachInvite"]);
     expect(f.calls[0].args.role).toBe("owner");
   });
@@ -43,7 +43,7 @@ describe("handleInvite", () => {
   it("someone with an account already gets our own link and no email", async () => {
     const f = fakes({ createErr: [{ errors: [{ code: "form_identifier_exists" }] }] });
     const r = await handleInvite({ op: "create", email: "a@b.co", name: "A" }, f.d);
-    expect(r.body).toMatchObject({ emailed: false, existing: true, link: "https://desk.example/?invite=inv_TOKEN" });
+    expect(r.body).toMatchObject({ emailed: false, existing: true, link: "https://desk.example/join?invite=inv_TOKEN" });
   });
   it("an older provider invitation is replaced by a fresh one", async () => {
     const f = fakes({ createErr: [{ errors: [{ code: "duplicate_record" }] }] });
@@ -61,7 +61,7 @@ describe("handleInvite", () => {
     const f = fakes();
     await handleInvite({ op: "resend", id: "abc123" }, f.d);
     await handleInvite({ op: "revoke", id: "abc123" }, f.d);
-    expect(f.provider).toEqual(["revoke:inv_old", "create:false:https://desk.example/?invite=inv_NEW", "revoke:inv_old"]);
+    expect(f.provider).toEqual(["revoke:inv_old", "create:false:https://desk.example/join?invite=inv_NEW", "revoke:inv_old"]);
   });
   it("a provider that fails to revoke is reported, not hidden", async () => {
     const f = fakes();
@@ -102,6 +102,6 @@ describe("invite helpers", () => {
     expect(msg).toContain("Hi Nia");
     expect(msg).toContain("https://x.example/a");
     expect(msg).not.toMatch(/[\u2013\u2014]/);
-    expect(landingUrl("https://d.example/", "inv_a")).toBe("https://d.example/?invite=inv_a");
+    expect(landingUrl("https://d.example/", "inv_a")).toBe("https://d.example/join?invite=inv_a");
   });
 });

@@ -15,6 +15,7 @@
     "verify": "npm run typecheck && npm run lint && npm run check:dashes && npm run check:conflicts && npm run check:assignments && npm test",
     "e2e:live": "node scripts/e2e-live.mjs",
     "e2e:undo": "node scripts/e2e-undo.mjs",
+    "e2e:deadlines": "node scripts/e2e-deadlines.mjs",
     "e2e:progress": "node scripts/e2e-progress.mjs",
     "e2e:room": "node scripts/e2e-room.mjs",
     "e2e:room-multi": "node scripts/e2e-room-multi.mjs",
@@ -29,7 +30,8 @@
     "video:future": "bash media/future/build.sh",
     "eval": "vitest run --config evals/vitest.eval.config.mts",
     "e2e:polish": "node scripts/e2e-polish.mjs",
-    "e2e:agentic": "node scripts/e2e-agentic.mjs"
+    "e2e:agentic": "node scripts/e2e-agentic.mjs",
+    "e2e:tour": "node scripts/e2e-tour.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

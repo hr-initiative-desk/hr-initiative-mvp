@@ -20,7 +20,8 @@ export const agentic = {
   changeOwner: "Change the owner",
   changeDue: "Change the due date",
   ownerWhy: (w: OwnerWhy, area: string) => w.kind === "area" ? `owns ${area} on the People page` : w.kind === "area_title" ? `owns ${area}, and their title says ${w.word}` : `their title says ${w.word}`,
-  dueWhy: (w: DueWhy, days: number) => w.kind === "none" ? `no date was said, so ${days} working days out, the desk default`
+  dueWhy: (w: DueWhy, days: number) => w.kind === "goal" ? `the desk default lands after ${w.project}'s goal date, so the goal date`
+    : w.kind === "none" ? `no date was said, so ${days} working days out, the desk default`
     : w.kind === "asap" ? `notes said "${w.raw}", so ${days} working days out`
     : w.kind === "soon" ? `notes said "${w.raw}", so ${days} working days out`
     : `notes said "${w.raw}", which has no exact date, so ${days} working days out`,

@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-05",
+  "updated": "2026-12-06",
   "how": "Each item has a number. Up to 2 owners per item (GitHub handles). Claim by saying the number to Claude (\"I'm taking 4\"), or by putting [item:4] or [item:ID] in a PR title, PR body or commit message. Merged PRs tagged with an item move it to done. Each item carries a MoSCoW priority for the Sunday submission (Must, Should, Could, Won't).",
   "items": [
     {
@@ -512,6 +512,103 @@
       "moscow": "Should",
       "prs": [
         128
+      ]
+    },
+    {
+      "n": 49,
+      "id": "ai-help-dial",
+      "title": "AI help dial: Suggest, Fill in, Line up (PR 134)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        134
+      ]
+    },
+    {
+      "n": 50,
+      "id": "launch-kit",
+      "title": "Launch kit: share card, description, favicon, tab titles (PR 133)",
+      "size": "S",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        133
+      ]
+    },
+    {
+      "n": 51,
+      "id": "brief-email",
+      "title": "Weekly Monday brief email, owner opt in (PR 136)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        136
+      ]
+    },
+    {
+      "n": 52,
+      "id": "phone-tap-targets",
+      "title": "Phone tap targets at 44 px, 404 tab title (PR 138)",
+      "size": "S",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        138
+      ]
+    },
+    {
+      "n": 53,
+      "id": "goal-deadlines",
+      "title": "Goal dates and suggested deadlines with a trace (PR 141)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        141
+      ]
+    },
+    {
+      "n": 54,
+      "id": "yours-this-is-me",
+      "title": "Yours on Today and This is me (PR 145)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        145
+      ]
+    },
+    {
+      "n": 55,
+      "id": "brief-slack",
+      "title": "Monday brief to Slack, owner connects one channel (PR 148)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        148
+      ]
+    },
+    {
+      "n": 56,
+      "id": "sprig-tour-daily",
+      "title": "Sprig: the Tour presenter, Sprig daily and the folder buddy (PRs 151, 153)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        151,
+        153
       ]
     }
   ]

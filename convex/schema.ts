@@ -14,7 +14,9 @@ export default defineSchema({
     // F1: the company this desk belongs to. Absent on the demo desk and on desks made before accounts.
     accountId: v.optional(v.id("accounts")),
     // R19 profiles: a role description per name (title, owned areas, start date). Never a score or a note.
-    profiles: v.optional(v.array(v.object({ name: v.string(), title: v.union(v.string(), v.null()), areas: v.array(v.string()), startDate: v.union(v.string(), v.null()), userId: v.optional(v.union(v.string(), v.null())) }))) }).index("by_demo", ["demo"]).index("by_account", ["accountId"]),
+    profiles: v.optional(v.array(v.object({ name: v.string(), title: v.union(v.string(), v.null()), areas: v.array(v.string()), startDate: v.union(v.string(), v.null()), userId: v.optional(v.union(v.string(), v.null())) }))),
+    // R22 goal dates: one critical date per named project, set by an owner. About a project, never a person.
+    goals: v.optional(v.array(v.object({ project: v.string(), date: v.string() }))) }).index("by_demo", ["demo"]).index("by_account", ["accountId"]),
   members: defineTable({ workspaceId: v.id("workspaces"), userId: v.string(), role: v.union(v.literal("owner"), v.literal("member")) })
     .index("by_ws_user", ["workspaceId", "userId"])
     .index("by_user", ["userId"]),
@@ -70,6 +72,28 @@ export default defineSchema({
     clerkId: v.union(v.string(), v.null()), link: v.union(v.string(), v.null()), emailed: v.boolean(),
     acceptedBy: v.union(v.string(), v.null()), acceptedAt: v.union(v.string(), v.null()),
   }).index("by_hash", ["tokenHash"]).index("by_ws", ["workspaceId"]).index("by_ws_status", ["workspaceId", "status"]).index("by_email", ["email"]),
+  // Weekly Monday brief email (convex/briefMail.ts). One row per desk, set by an owner. `email` is the one address that owner
+  // typed. `token` is the unsubscribe capability carried in each email (it can only turn the email off). Never a note or a score.
+  briefMail: defineTable({
+    workspaceId: v.id("workspaces"), email: v.string(), enabled: v.boolean(), tz: v.string(), offsetMinutes: v.number(),
+    token: v.string(), setBy: v.string(), updatedAt: v.string(), lastWeek: v.union(v.string(), v.null()),
+    // Addresses that turned the email off from their own link. An owner cannot switch them back on (only the person, signed in with that email).
+    optedOut: v.optional(v.array(v.string())),
+  }).index("by_ws", ["workspaceId"]).index("by_token", ["token"]).index("by_enabled", ["enabled"]),
+  // Weekly Monday brief to one Slack channel (convex/briefSlack.ts). One row per desk, set by an owner. `webhook` is a Slack
+  // incoming webhook URL the owner pasted: a secret, never sent back to the browser (only `label` and the last 4 characters).
+  briefSlack: defineTable({
+    workspaceId: v.id("workspaces"), webhook: v.string(), label: v.string(), enabled: v.boolean(), tz: v.string(), offsetMinutes: v.number(),
+    setBy: v.string(), updatedAt: v.string(), lastWeek: v.union(v.string(), v.null()),
+  }).index("by_ws", ["workspaceId"]).index("by_enabled", ["enabled"]),
+  // What the desk emailed or posted: when, why, where, how many cards, and how it went. Counts only, never card text.
+  // `channel` is absent on email rows made before Slack existed; for Slack rows `email` holds the channel label.
+  briefMailLog: defineTable({
+    channel: v.optional(v.union(v.literal("email"), v.literal("slack"))),
+    workspaceId: v.id("workspaces"), kind: v.union(v.literal("scheduled"), v.literal("now"), v.literal("off")),
+    status: v.union(v.literal("pending"), v.literal("sent"), v.literal("dry_run"), v.literal("failed"), v.literal("off")),
+    email: v.string(), cards: v.number(), held: v.number(), at: v.number(), actor: v.string(), error: v.union(v.string(), v.null()),
+  }).index("by_ws_at", ["workspaceId", "at"]),
   // Admin audit trail: who did what to which invite, and when. Ids and actions only: no email, name or title.
   auditLog: defineTable({ workspaceId: v.id("workspaces"), actor: v.string(), action: v.string(), ref: v.string(), at: v.number() })
     .index("by_actor_at", ["actor", "at"]).index("by_ws", ["workspaceId"]),

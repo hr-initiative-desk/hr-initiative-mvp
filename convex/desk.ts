@@ -19,7 +19,9 @@ import { Item as ItemSchema } from "../src/lib/extraction/schema";
 import { scanSensitivity } from "../src/lib/sensitivity";
 import { projectName, rolesOf, sourceIdOf, sourceOf } from "../src/lib/data/projects";
 import { cleanAreas, isArea } from "../src/lib/data/areas";
+import { isDay, withGoal } from "../src/lib/data/goals";
 import { cleanProfile, cleanProfiles, upsertProfile as upsertInto } from "../src/lib/people/profiles";
+import { claimInto } from "../src/lib/people/mine";
 import { MAX_PROJECT } from "../src/lib/data/types";
 import { applyInvite, inviteForEmail, nameFromInvite } from "./team";
 import { canRead, deskMemberRows, fail, isMember, load, loadMaybe, memberRow, memberWorkspace, readableItem, who, whoMaybe } from "./lib/access";
@@ -570,12 +572,70 @@ export const upsertProfile = mutation({
     const ws = await memberWorkspace(ctx, me, workspaceId);
     if ((await roleIn(ctx, me, ws._id)) !== "owner") return fail("AccessDenied");
     if (ws.archivedAt !== undefined) return fail("Conflict");
-    const p = tooBig(profile) ? null : cleanProfile(profile);
-    if (!p) return fail("AccessDenied");
+    const raw = tooBig(profile) ? null : cleanProfile(profile);
+    if (!raw) return fail("AccessDenied");
+    // R23: no userId field means "leave the link as it is", so an owner's edit never wipes a teammate's "This is me".
+    const kept = (ws.profiles ?? []).find((x) => x.name.toLowerCase() === raw.name.toLowerCase())?.userId;
+    const p = profile.userId === undefined && kept ? { ...raw, userId: kept } : raw;
     // Read and write in one transaction: an edit to one person never drops another owner's edit to someone else.
     const list = upsertInto(ws.profiles ?? [], p);
     await ctx.db.patch(ws._id, { profiles: list });
     return list;
+  },
+});
+
+// R23 "This is me": a member ties a name on the cards to their own account, or lets go of it (src/lib/people/mine.ts claimInto).
+export const claimProfile = mutation({
+  args: { workspaceId: v.string(), name: v.string(), claim: v.boolean() },
+  handler: async (ctx, { workspaceId, name, claim }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    if (ws.archivedAt !== undefined) return fail("Conflict");
+    const cards = await ctx.db.query("items").withIndex("by_ws", (q) => q.eq("workspaceId", ws._id)).collect();
+    const list = claimInto(ws.profiles ?? [], cards, me, name, claim, (code) => fail(code));
+    await ctx.db.patch(ws._id, { profiles: list });
+    return list;
+  },
+});
+
+// R21 due dates: anyone who can read the card (same reach as move); one "due" event, undoable.
+export const setDue = mutation({
+  args: { itemId: v.string(), dueDate: v.union(v.string(), v.null()) },
+  handler: async (ctx, { itemId, dueDate }) => {
+    const me = await who(ctx);
+    const i = await readableItem(ctx, me, itemId);
+    if (dueDate !== null && !isDay(dueDate)) return fail("AccessDenied");
+    if (i.dueDate === dueDate) return itemFor(ctx, me, i);
+    const before = pick(i, ["dueDate"]);
+    await ctx.db.patch(i._id, { dueDate });
+    const after = (await ctx.db.get(i._id))!;
+    await log(ctx, { itemId: i._id, actor: me, action: "due", before, after: pick(after, ["dueDate"]) });
+    return itemFor(ctx, me, after);
+  },
+});
+
+// R22 goal dates: members read, owners set. Read and written in one transaction, so two owners never drop each other's goal.
+export const listGoals = query({
+  args: { workspaceId: v.string() },
+  handler: async (ctx, { workspaceId }) => {
+    const me = await whoMaybe(ctx);
+    const ws = me ? await loadMaybe(ctx, "workspaces", workspaceId) : null;
+    if (!me || !ws || !(await isMember(ctx, me, ws._id))) return [];
+    return ws.goals ?? [];
+  },
+});
+export const setGoal = mutation({
+  args: { workspaceId: v.string(), project: v.string(), date: v.union(v.string(), v.null()) },
+  handler: async (ctx, { workspaceId, project, date }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    if ((await roleIn(ctx, me, ws._id)) !== "owner") return fail("AccessDenied");
+    if (ws.archivedAt !== undefined) return fail("Conflict");
+    if (project.length > 200) return fail("AccessDenied");
+    let goals;
+    try { goals = withGoal(ws.goals ?? [], project, date); } catch { return fail("AccessDenied"); }
+    await ctx.db.patch(ws._id, { goals });
+    return goals;
   },
 });
 

@@ -12,6 +12,8 @@ import BriefPanel from "@/components/desk/BriefPanel";
 import { WelcomeBanner } from "@/components/desk/Tour";
 import DeskPanel from "@/components/desk/DeskPanel";
 import FollowupsPanel from "@/components/desk/FollowupsPanel";
+import YoursPanel from "@/components/desk/YoursPanel";
+import { mine as mineCopy } from "@/ui/copy/mine";
 import DocumentsPanel from "@/components/desk/Documents";
 import { useNow } from "@/components/desk/useNow";
 import { ProjectPicker, ProjectsPanel } from "@/components/desk/Projects";
@@ -60,10 +62,11 @@ export default function TodayPage() {
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="flex flex-col gap-5">
           {now && !empty ? <DeskPanel now={now} /> : null}
+          {now && !empty ? <YoursPanel now={now} /> : null}
           {now && !empty ? <FollowupsPanel now={now} /> : null}
           {now && !empty ? <DocumentsPanel /> : null}
           <Panel title={copy.today.waiting} icon={Check} meta={desk.loaded ? copy.today.waitingCount(proposals.length) : undefined} id="waiting">
-            {proposals.length === 0 ? <DeskEmpty>{copy.today.waitingEmpty}</DeskEmpty> : (
+            {proposals.length === 0 ? <DeskEmpty>{copy.today.waitingEmpty}{desk.live ? <span className="mt-1 block text-xs">{mineCopy.intakeNote}</span> : null}</DeskEmpty> : (
               <Rows label={copy.today.waiting}>
                 {proposals.slice(0, 8).map((p) => {
                   const d = p.data;

@@ -10,7 +10,7 @@ Deadline: Sun Dec 6, 10:00 AM ET. Team target: submit by 9:30 AM ET.
 |---|---|---|
 | Live demo (open, no sign in) | https://hr-initiative-mvp.vercel.app/?demo=1 | Live |
 | Code | https://github.com/hr-initiative-desk/hr-initiative-mvp | Public |
-| Loom walkthrough, about 5 min | [Loom link] | Recorded Sat night |
+| Loom walkthrough, 2 min 3 s | https://www.loom.com/share/a5f90f8d7ad84fafa8c90112b0fed9c1 | Recorded Sat Dec 5 on the live demo, AI narration |
 | Deck, 8 slides | [Deck link] | Final Sat night |
 
 Track: Task Management App.

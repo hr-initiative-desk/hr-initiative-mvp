@@ -17,6 +17,7 @@ import { useNow } from "@/components/desk/useNow";
 import { canFill, fillFor, ready as isReady, type Fill } from "@/lib/agentic/level";
 import { agentic as ac } from "@/ui/copy/agentic";
 import type { Edits } from "@/components/desk/DeskProvider";
+import { goalFor } from "@/lib/deadlines/suggest";
 import HandItem from "@/components/desk/HandItem";
 import ImportFile, { useImport } from "@/components/desk/ImportFile";
 import DueRadar from "@/components/desk/DueRadar";
@@ -27,6 +28,7 @@ import { MAX_PROJECT } from "@/lib/data/types";
 import { Button, Field, PageHeader, Panel, Stat, fieldClass } from "@/ui/kit";
 import type { Reader } from "@/lib/ai/select";
 import { copy } from "@/ui/copy";
+import { mine as mineCopy } from "@/ui/copy/mine";
 
 export default function IntakePage() {
   const desk = useDesk();
@@ -46,7 +48,7 @@ export default function IntakePage() {
   const now = useNow();
   const today = now ? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}` : null;
   const meetingDate = new Map(desk.meetings.map((m) => [m.id, m.meetingDate]));
-  const fills = new Map<string, Fill>(proposals.map((p) => [p.id, today ? fillFor({ ...p.data, hr_function: (picks[p.id]?.area ?? p.data.hr_function) as typeof p.data.hr_function }, { level, profiles: desk.profiles, meetingDate: meetingDate.get(p.meetingId), today }) : {}]));
+  const fills = new Map<string, Fill>(proposals.map((p) => [p.id, today ? fillFor({ ...p.data, hr_function: (picks[p.id]?.area ?? p.data.hr_function) as typeof p.data.hr_function }, { level, profiles: desk.profiles, meetingDate: meetingDate.get(p.meetingId), today, goal: goalFor(desk.goals, proposalProject(p, desk.meetings)) }) : {}]));
   const shown = (p: (typeof proposals)[number]) => {
     const f = fills.get(p.id) ?? {}, k = picks[p.id] ?? {};
     return { owner: k.owner ?? p.data.owner.name ?? f.owner?.name ?? "", due: k.due ?? p.data.due.date ?? f.due?.date ?? "" };
@@ -142,8 +144,8 @@ export default function IntakePage() {
               </label>
             </div>
             {!desk.live && desk.reader === "claude" ? <p className="mt-2 text-xs text-muted">{copy.desk.guestReaderNote}</p> : null}
-            <label className="mt-3 inline-flex items-center gap-2 text-sm text-muted">
-              <input type="checkbox" checked={desk.outage} onChange={(e) => desk.setOutage(e.target.checked)} className="size-4 accent-[var(--laurel)]" />
+            <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-muted">
+              <input type="checkbox" checked={desk.outage} onChange={(e) => desk.setOutage(e.target.checked)} className="size-5 accent-[var(--laurel)]" />
               {copy.desk.simulateOutage}
             </label>
             <HandItem open={desk.handOpen} onToggle={desk.setHandOpen} onAdd={desk.addHand} busy={desk.busy} />
@@ -190,7 +192,7 @@ export default function IntakePage() {
           <TrustOffer tr={tr} />
           <QuickYes tr={tr} list={quick} onReview={(id) => { setPulled((s) => new Set(s).add(id)); setAt(0); }} />
           {each.length === 0 ? (
-            proposals.length ? null : <DeskEmpty>{desk.viewerIsColleague ? copy.desk.colleagueProposals : copy.regions.review.empty}</DeskEmpty>
+            proposals.length ? null : <DeskEmpty>{desk.viewerIsColleague ? copy.desk.colleagueProposals : copy.regions.review.empty}{desk.live ? <span className="mt-1 block text-xs" data-testid="intake-teammate-note">{mineCopy.intakeNote}</span> : null}</DeskEmpty>
           ) : (
             <>
             {each.length > 1 ? (
@@ -210,6 +212,7 @@ export default function IntakePage() {
                   n={k + 1}
                   p={p}
                   areas={desk.areas}
+                  goal={p.data.sensitivity.level === "standard" ? goalFor(desk.goals, proposalProject(p, desk.meetings)) : null}
                   busy={desk.pending.has(`p:${p.id}`) || desk.pending.has("approve-all") || (readyIds.has(p.id) && desk.pending.has("approve-quick"))}
                   fill={fills.get(p.id)}
                   picks={picks[p.id]}

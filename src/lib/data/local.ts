@@ -2,7 +2,9 @@
 import type { Repo } from "./repo";
 import { projectName, rolesOf, sourceIdOf, sourceOf } from "./projects";
 import { cleanAreas, isArea } from "./areas";
+import { isDay, withGoal } from "./goals";
 import { cleanProfile, cleanProfiles, upsertProfile } from "@/lib/people/profiles";
+import { claimInto } from "@/lib/people/mine";
 import { AccessDenied, Conflict, MAX_PROJECT, NotFound, type Item, type ItemEvent, type Meeting, type StoredProposal, type UserId, type Workspace } from "./types";
 
 export type KV = { getItem(k: string): string | null; setItem(k: string, v: string): void };
@@ -299,10 +301,20 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
     async upsertProfile(actor, workspaceId, profile) {
       requireMember(actor, workspaceId);
       if (roleOf(actor, workspaceId) !== "owner") throw new AccessDenied("Only owners edit profiles");
-      const p = cleanProfile(profile);
-      if (!p) throw new AccessDenied();
+      const raw = cleanProfile(profile);
+      if (!raw) throw new AccessDenied();
       const ws = s.workspaces.find((w) => w.id === workspaceId)!;
+      const kept = (ws.profiles ?? []).find((x) => x.name.toLowerCase() === raw.name.toLowerCase())?.userId;
+      const p = profile.userId === undefined && kept ? { ...raw, userId: kept } : raw;
       ws.profiles = upsertProfile(ws.profiles ?? [], p);
+      save();
+      return clone(ws.profiles);
+    },
+    async claimProfile(actor, workspaceId, name, claim) {
+      requireMember(actor, workspaceId);
+      const ws = s.workspaces.find((w) => w.id === workspaceId)!;
+      const cards = s.items.filter((i) => i.workspaceId === workspaceId);
+      ws.profiles = claimInto(ws.profiles ?? [], cards, actor, name, claim, (code) => { throw code === "Conflict" ? new Conflict() : new AccessDenied(); });
       save();
       return clone(ws.profiles);
     },
@@ -316,6 +328,28 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
         // Only meetings with a standard approved card are listed; a sealed-only meeting stays with its creator.
         return firsts[0] ? [{ at: m.createdAt, firstApprovedAt: firsts[0] }] : [];
       });
+    },
+    async setDue(actor, itemId, dueDate) {
+      const i = readable(actor, itemId);
+      if (dueDate !== null && !isDay(dueDate)) throw new AccessDenied("Not a date");
+      if (i.dueDate === dueDate) return out(actor, i);
+      const before = pick(i, ["dueDate"]);
+      i.dueDate = dueDate;
+      log({ itemId, actor, action: "due", before, after: pick(i, ["dueDate"]) });
+      save();
+      return out(actor, i);
+    },
+    async listGoals(actor, workspaceId) {
+      if (!isMember(actor, workspaceId)) return [];
+      return clone(s.workspaces.find((w) => w.id === workspaceId)?.goals ?? []);
+    },
+    async setGoal(actor, workspaceId, project, date) {
+      requireMember(actor, workspaceId);
+      if (roleOf(actor, workspaceId) !== "owner") throw new AccessDenied("Only owners set goal dates");
+      const ws = s.workspaces.find((w) => w.id === workspaceId)!;
+      try { ws.goals = withGoal(ws.goals ?? [], project, date); } catch { throw new AccessDenied(); }
+      save();
+      return clone(ws.goals);
     },
     async boardShareable(actor, workspaceId) {
       if (!isMember(actor, workspaceId)) return [];
