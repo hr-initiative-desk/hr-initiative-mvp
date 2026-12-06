@@ -814,6 +814,42 @@
       "prs": [
         186
       ]
+    },
+    {
+      "n": 71,
+      "id": "ai-model-picker",
+      "title": "Cheaper AI models per feature with a model picker in Settings (PR 182)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        182
+      ]
+    },
+    {
+      "n": 72,
+      "id": "invite-links-signup",
+      "title": "Invite links sign people up with a Clerk ticket (PR 190)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        190
+      ]
+    },
+    {
+      "n": 73,
+      "id": "sprig-watch",
+      "title": "Sprig daily on watch: reads the page and steps in by itself (PR 170)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        170
+      ]
     }
   ]
 }
