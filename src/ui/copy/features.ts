@@ -51,11 +51,11 @@ export const features = {
       note: "On the demo, set AI help to Auto and read new notes in Intake to see the hold; the demo's own sample meetings always wait. AI can make mistakes, so Auto shows in red. A card on the board cannot be un-approved yet, so the hold with Stop is the way to stop one.",
     },
     {
-      id: "mcp", kicker: "MCP server", title: "Ask your desk from Claude",
+      id: "mcp", kicker: "MCP server", title: "Ask your desk from Claude or ChatGPT",
       line: "Connect the desk to Claude or ChatGPT. Ask what is waiting on you, draft the Monday email, or propose cards from notes.",
       steps: [
-        "You ask Claude a plain question about your week.",
-        "Claude calls the desk's whats_waiting_on_me tool. Only shared cards come back.",
+        "You ask Claude or ChatGPT a plain question about your week.",
+        "The app calls the desk's whats_waiting_on_me tool. Only shared cards come back.",
         "The answer quotes the notes behind each card, and says sealed work stays in the desk.",
         "Paste notes and ask for a dry run: the desk shows what it would propose and how many items it would seal, and saves nothing. This needs a connection made with Read and propose.",
         "A real propose waits under Needs your yes. Nothing reaches the board until a person approves.",
@@ -192,7 +192,7 @@ export const features = {
       sprig: ["I will propose. You decide.", "I suggested an owner from People.", "Routine and complete, so I am landing it.", "These always wait for you."],
     },
     mcp: {
-      app: "Claude",
+      app: "Claude or ChatGPT",
       ask: "What is waiting on me this week?",
       tool: "whats_waiting_on_me",
       answer: ["Needs your yes: 2 proposals.", "Your cards others are waiting on:", "Send the updated benefits FAQ, Priya, due Fri", "From the notes: \"Priya will send the updated benefits FAQ by Friday.\""],
@@ -309,8 +309,8 @@ export const features = {
 
   // The MCP showcase below the cards: the real tools and the slash command workflows, with prompts to copy.
   mcp: {
-    title: "Commands to try in Claude",
-    lede: "Once the desk is connected, type these in Claude. Every tool returns shared cards only, and every workflow ends with a draft or proposals that wait for a person, never a send.",
+    title: "Commands to try in Claude or ChatGPT",
+    lede: "Once the desk is connected, type these in Claude or ChatGPT. Every tool returns shared cards only, and every workflow ends with a draft or proposals that wait for a person, never a send.",
     toolsHead: "Tools the desk offers",
     tools: [
       { name: "whats_waiting_on_me", body: "Proposals that need your yes, and cards that wait on yours." },
@@ -329,7 +329,7 @@ export const features = {
       "Read these notes and propose cards, as a dry run: Priya will send the updated benefits FAQ by Friday. Someone should book the enrollment kickoff room. Marcus asked about Ana's leave paperwork.",
     ],
     workflowsHead: "Slash commands",
-    workflowsNote: "In Claude on the web and the desktop app, pick these from the desk's connector menu. In Claude Code, type them as /mcp__ followed by the server name and the command, for example /mcp__hrdesk__monday_email if you named the desk hrdesk.",
+    workflowsNote: "The five slash commands are listed by Claude. In Claude on the web and the desktop app, pick these from the desk's connector menu. In Claude Code, type them as /mcp__ followed by the server name and the command, for example /mcp__hrdesk__monday_email if you named the desk hrdesk.",
     workflows: [
       { name: "monday_email", body: "Drafts the weekly status email from shared cards." },
       { name: "project_status", body: "A status update for one project: done, in progress, blocked, missing an owner." },
