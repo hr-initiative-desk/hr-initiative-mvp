@@ -26,6 +26,7 @@ import { DEMO_USERS, SEED_MEETING } from "@/lib/data/seed";
 import type { ExtractResult } from "@/lib/ai/extract";
 import type { Reader } from "@/lib/ai/select";
 import { DESK_HANDOFF_KEY } from "@/lib/room/transcript";
+import { arrivals, type Seen } from "@/lib/handoff/fresh";
 import { handNotes, handProposal, type HandInput } from "@/lib/extraction/hand";
 import { NO_PROJECT, summarize, type ProjectSummary } from "@/lib/projects/summary";
 import type { BriefFilter } from "@/lib/brief/filter";
@@ -200,13 +201,22 @@ export type DeskState = {
   notice: Notice;
   say(n: Notice): void;
 
-  readNotes(): Promise<boolean>;
+  /** over: values to read with instead of the draft's (the Line up run sets the title and project and reads in one go). */
+  readNotes(over?: Partial<Draft>): Promise<boolean>;
   /** The Intake read's progress card (steps: read, save meeting, add proposals). Null when nothing ran recently. */
   readRun: RunView | null;
   /** Stops a read while the reader still has it (nothing saved yet). Later steps cannot be stopped half way. */
   cancelRead(): void;
   /** The demo load's progress card. */
   demoRun: RunView | null;
+  /** Proposals that arrived since this viewer's first snapshot (any source), with the time each batch arrived.
+   *  Intake highlights them as New until the person leaves Intake or acts on them (src/lib/handoff/fresh.ts). */
+  fresh: ReadonlyMap<string, number>;
+  /** Marks these arrivals as seen, so they are no longer New. */
+  seeFresh(ids: readonly string[]): void;
+  /** When notes from the live room were handed to the desk (ms), until Intake picks them up. */
+  handoff: number | null;
+  clearHandoff(): void;
   /** Where this person's AI activity log is kept (desk and person). */
   aiScope: string;
   loaded: boolean;
@@ -344,9 +354,14 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     return () => { alive = false; };
   }, [live, joining]);
 
-  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: Item[]; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[]; ar: string[]; role: "owner" | "member" | null; pf: Profile[]; gl: Goal[] };
+  type Snap = { ms: Meeting[]; ps: StoredProposal[]; is: Item[]; evs: Record<string, ItemEvent | undefined>; all: Record<string, ItemEvent[]>; sh: Item[]; inv: Set<string>; mem: Member[]; pend: { itemId: string; from: string }[]; ar: string[]; role: "owner" | "member" | null; pf: Profile[]; gl: Goal[]; scope: string; seq: number };
+  // Snapshots are numbered when their load starts; an older one that lands late (a slow poll) is dropped, so a decided card
+  // never comes back for a moment, or comes back marked New.
+  const loadSeq = useRef(0);
+  const appliedSeq = useRef(0);
   const load = useCallback(async (): Promise<Snap | null> => {
     if (!repo || !meta) return null;
+    const seq = ++loadSeq.current;
     const [ms, ps, is, sh, ar, role, pf, gl] = await Promise.all([
       repo.listMeetings(actor.id, meta.workspaceId),
       repo.listProposals(actor.id, meta.workspaceId, { status: "open" }),
@@ -369,11 +384,30 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       if (list.some((e) => e.action === "invited")) inv.add(i.id);
     });
     const [mem, pend] = live ? await Promise.all([live.listMembers(), live.myInvites()]) : [[], []];
-    return { ms, ps, is, evs, all, sh, inv, mem, pend, ar, role, pf, gl };
+    return { ms, ps, is, evs, all, sh, inv, mem, pend, ar, role, pf, gl, scope: `${meta.workspaceId}:${actor.id}`, seq };
   }, [repo, meta, actor.id, live]);
+  // New arrivals: each snapshot is compared with the last one for the same desk and viewer.
+  const [fresh, setFresh] = useState<Map<string, number>>(new Map());
+  const seen = useRef<Seen>(null);
+  const seeFresh = useCallback((ids: readonly string[]) => setFresh((m) => {
+    if (!ids.some((id) => m.has(id))) return m;
+    const n = new Map(m); ids.forEach((id) => n.delete(id)); return n;
+  }), []);
   const apply = useCallback((s: Snap | null) => {
-    if (!s) return;
+    if (!s || s.seq < appliedSeq.current) return;
+    appliedSeq.current = s.seq;
     setLoaded(true);
+    const scope = s.scope;
+    const { added, next } = arrivals(seen.current, scope, s.ps.map((p) => p.id));
+    const viewerChanged = seen.current?.scope !== scope;
+    seen.current = next;
+    const open = new Set(next!.ids);
+    setFresh((m) => {
+      const n = new Map(viewerChanged ? [] : [...m].filter(([id]) => open.has(id)));
+      const at = Date.now();
+      added.forEach((id) => n.set(id, at));
+      return n.size === m.size && [...n].every(([id, t]) => m.get(id) === t) ? m : n;
+    });
     setMeetings(s.ms); setProposals(s.ps); setItems(s.is); setLastEvent(s.evs); setHistory(s.all); setShareable(s.sh.length); setShareableItems(s.sh); setInvited(s.inv); setMembers(s.mem); setInvites(s.pend); setAreasState(s.ar); setRole(s.role); setProfilesState(s.pf); setGoals(s.gl);
   }, []);
   const refresh = useCallback(async () => apply(await load()), [apply, load]);
@@ -399,13 +433,16 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     return () => { alive = false; };
   }, [live]);
 
-  // Notes sent from the room arrive once, prefilled, for the person to read and approve as usual.
+  // Notes sent from the room arrive once, prefilled, for the person to read and approve as usual. Intake then lands on them
+  // and, at Line up, reads them on its own (IntakePage).
+  const [handoff, setHandoff] = useState<number | null>(null);
+  const clearHandoff = useCallback(() => setHandoff(null), []);
   const takeHandoff = useCallback(() => {
     let handed: string | null = null;
     try { handed = sessionStorage.getItem(DESK_HANDOFF_KEY); sessionStorage.removeItem(DESK_HANDOFF_KEY); } catch { handed = null; }
     if (!handed) return;
     const text = handed;
-    queueMicrotask(() => { setDraftState({ notes: text, title: copy.room.deskTitle, date: new Date().toISOString().slice(0, 10), project: "" }); setNotice({ tone: "ok", text: copy.desk.fromRoom }); });
+    queueMicrotask(() => { setDraftState({ notes: text, title: copy.room.deskTitle, date: new Date().toISOString().slice(0, 10), project: "" }); setNotice({ tone: "ok", text: copy.desk.fromRoom }); setHandoff(Date.now()); });
   }, []);
   useEffect(() => {
     takeHandoff();
@@ -462,12 +499,13 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
   // Everyone the reader may match an owner to: signed-in members and the desk's People profiles (teammates who never sign in).
   const deskPeople = () => [...new Set([...(live ? members.map((x) => x.name) : [DEMO_USERS.you.name, DEMO_USERS.colleague.name]), ...profiles.map((p) => p.name)])].slice(0, 200);
 
-  const readNotes = async (): Promise<boolean> => {
+  const readNotes = async (over?: Partial<Draft>): Promise<boolean> => {
     if (!repo || !meta || inFlight.current.has("read")) return false;
     inFlight.current.add("read");
     setBusy(true); setNotice(null);
-    const { notes, title, date } = draft;
-    const proj = draft.project.trim() || pickedName;
+    const use = { ...draft, ...over };
+    const { notes, title, date } = use;
+    const proj = use.project.trim() || pickedName;
     const t0 = Date.now();
     let logged = false;
     const ctl = new AbortController();
@@ -593,7 +631,8 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
       setNotice({ tone: "ok", text: copy.demo.loaded(r.approved, r.waiting) });
       demoApi.done(null);
     } catch { setNotice({ tone: "warn", text: copy.demo.failed }); demoApi.fail(copy.demo.failed); }
-    finally { setDemoBusy(false); await refresh().catch(() => { /* next poll retries */ }); }
+    // The demo's seeded cards are not "new arrivals": the next snapshot is a fresh baseline.
+    finally { setDemoBusy(false); seen.current = null; await refresh().catch(() => { /* next poll retries */ }); }
   }, [repo, meta, live, refresh, setWhoState, demoApi]);
 
   // Guests can open /?demo=1 to land on a filled desk (showcase links and recordings).
@@ -619,7 +658,7 @@ export function DeskCore({ live, joining = false, startNotice = null, children }
     loadSample: () => setDraftState({ notes: SEED_MEETING.notes, title: SEED_MEETING.title, date: SEED_MEETING.meetingDate, project: copy.projects.sampleProject }),
     readers, reader, setReader, outage, setOutage, handOpen, setHandOpen,
     busy, pending, notice, say: setNotice,
-    readNotes, ingest, addHand, aiScope, logAi, loaded,
+    readNotes, ingest, addHand, aiScope, logAi, loaded, fresh, seeFresh, handoff, clearHandoff,
     readRun: readRun.run, demoRun: demoRun.run,
     cancelRead: () => { if (readAbort.current) { readRun.cancelling(); readAbort.current.abort(); } },
     approve: (p, edits) => act(() => repo!.acceptProposal(actor.id, p.id, edits), copy.desk.approvedToast, `p:${p.id}`),

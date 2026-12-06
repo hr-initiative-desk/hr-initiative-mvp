@@ -92,3 +92,11 @@ test("replaceSnap swaps only the SNAP line", () => {
   assert.equal(replaceSnap(html, { y: 2 }), 'a\nconst SNAP={"y":2};\nb');
   assert.throws(() => replaceSnap("nothing", {}));
 });
+
+test("the merged list keeps the latest 15", () => {
+  const recent = Array.from({ length: 20 }, (_, k) => ({ number: 100 - k, title: `t${k}`, user: "u" }));
+  const md = renderMarkdown({ data: data(), recent, repo: "o/r" });
+  assert.match(md, /## Merged in the last 24 hours \(latest 15 of 20\)/);
+  assert.match(md, /#86\]/);
+  assert.doesNotMatch(md, /#85\]/);
+});
