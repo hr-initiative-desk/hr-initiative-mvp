@@ -558,3 +558,10 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Features is linked from the footer, `/map`, `sitemap.xml`, `/roadmap` and What's new. Check: `npm run e2e:features` (at 390, 1280, 2560 and reduced motion, against a local `next start`).
 ## Brand assets (2026-12-06)
 - `public/brand/` holds the app logo (gold checkmark over an inbox, SVG and 4096 px PNG with transparent corners) and Sprig (SVG and 4096 px PNG on a transparent background), plus 120 px PNGs for the Google OAuth consent screen. Indexed in `docs/BRAND.md`, and pointed to from `CLAUDE.md` and the README so anyone's Claude can find them. Also served at `/brand/...`.
+
+## Google Calendar health and sync fix (2026-12-06)
+- First live sync wrote some events and failed others ("8 failed"). Writes now go 2 at a time, retry Google's rate limits and server errors with backoff, stop starting writes after 45 s so the route answers inside 60 s, and keep Google's own reason for the first failure.
+- Settings > Connections has a Google Calendar card: status chip, signals (sign-in accepted, stays signed in, calendar reachable, events on the calendar, last sync, last error), Sync now, Check now, Resync everything, Disconnect.
+- Options, kept in this browser per person: sync automatically, all open cards or only mine, Google reminder (day before 9 AM, two days before 9 AM, none). Changing an option resyncs once.
+- `GET /api/calendar/google?health=1` reads Google live and writes nothing. One sync at a time per tab. Sealed cards are still never sent.
+- Check: `node scripts/e2e-gcal-health.mjs <url>` (Google stubbed).

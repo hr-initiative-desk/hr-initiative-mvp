@@ -35,3 +35,11 @@ export const nextDay = (iso: string) => {
   const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
   return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
 };
+
+/** The sync options a browser may send: a reminder lead in minutes (or none) and whether to rewrite every event. */
+export function parseSyncOptions(v: unknown): { alarm: number | null; force: boolean } {
+  const o = (v && typeof v === "object" ? (v as { options?: unknown }).options : null) as { alarm?: unknown; force?: unknown } | null;
+  const a = o?.alarm;
+  const alarm = a === null ? null : typeof a === "number" && Number.isInteger(a) && a >= 0 && a <= 40_320 ? a : 15 * 60;
+  return { alarm, force: o?.force === true };
+}

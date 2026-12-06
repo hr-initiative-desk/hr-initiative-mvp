@@ -111,18 +111,40 @@ async function scopeTag(origin: string): Promise<string> {
 }
 
 async function call(token: string, url: string, init: RequestInit = {}) {
-  return fetch(url, { ...init, headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...(init.headers ?? {}) } });
+  return fetch(url, { signal: AbortSignal.timeout(8_000), ...init, headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...(init.headers ?? {}) } });
 }
 
 type GEvent = { id: string; summary?: string; description?: string; status?: string; start?: { date?: string } };
 
-async function upsert(token: string, id: string, body: Record<string, unknown>): Promise<boolean> {
+/** Why Google refused, in a few words (its reason code when it gives one). Never includes card text. */
+async function whyNot(r: Response): Promise<string> {
+  const j = (await r.json().catch(() => null)) as { error?: { message?: string; errors?: { reason?: string }[] } } | null;
+  const reason = j?.error?.errors?.[0]?.reason ?? j?.error?.message ?? "";
+  return `${r.status}${reason ? ` ${String(reason).slice(0, 80)}` : ""}`;
+}
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Google answers a burst of writes with 403 rateLimitExceeded or 429; waiting and trying again clears it. */
+const retryable = (status: number, why: string) => status === 429 || status >= 500 || (status === 403 && /rate|quota/i.test(why));
+
+/** Null when the event is in place, else why not. */
+async function upsert(token: string, id: string, body: Record<string, unknown>, until: number): Promise<string | null> {
   // status confirmed brings back an event the person deleted (Google keeps deleted ids as cancelled).
   const b = JSON.stringify({ ...body, status: "confirmed" });
-  const put = await call(token, `${API}/${id}`, { method: "PUT", body: b });
-  if (put.ok) return true;
-  if (put.status !== 404) return false;
-  return (await call(token, API, { method: "POST", body: JSON.stringify({ ...body, id }) })).ok;
+  let why = "";
+  for (let n = 0; n < 4; n++) {
+    if (n) { if (Date.now() > until) break; await wait(500 * 2 ** (n - 1) + Math.random() * 300); }
+    let res: Response;
+    try {
+      res = await call(token, `${API}/${id}`, { method: "PUT", body: b });
+      if (res.status === 404) res = await call(token, API, { method: "POST", body: JSON.stringify({ ...body, id, status: "confirmed" }) });
+      // Two writes at once can both miss on the PUT; the second create then answers 409, so update once more.
+      if (res.status === 409) res = await call(token, `${API}/${id}`, { method: "PUT", body: b });
+    } catch { why = "timeout"; continue; }
+    if (res.ok) return null;
+    why = await whyNot(res);
+    if (!retryable(res.status, why)) break;
+  }
+  return why;
 }
 
 async function listTagged(token: string, tag: string): Promise<GEvent[] | null> {
@@ -146,11 +168,12 @@ async function pool<T>(list: T[], n: number, f: (x: T) => Promise<void>) {
   await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => { while (i < list.length) await f(list[i++]); }));
 }
 
-export type SyncResult = { ok: true; added: number; removed: number; failed: number } | { ok: false; why: "off" | "reconnect" | "down" };
+export type SyncOptions = { /** Minutes before the all-day event to pop up a reminder; null for none. */ alarm: number | null; /** Rewrite every event, not just the ones that changed (after a setting changes). */ force?: boolean };
+export type SyncResult = { ok: true; added: number; removed: number; failed: number; reason?: string; unchanged: number } | { ok: false; why: "off" | "reconnect" | "down" };
 
 /** Makes the person's calendar match these cards: adds or updates only what changed, and removes this site's desk events
  *  for cards no longer in the list. An empty list never prunes (a desk still loading must not wipe the calendar). */
-export async function syncDueDates(cards: SyncCard[], origin: string): Promise<SyncResult> {
+export async function syncDueDates(cards: SyncCard[], origin: string, opts: SyncOptions = { alarm: 15 * 60 }): Promise<SyncResult> {
   if (!googleEnabled()) return { ok: false, why: "off" };
   const token = await accessToken();
   if (!usable(token)) return { ok: false, why: token as "reconnect" | "down" };
@@ -161,20 +184,24 @@ export async function syncDueDates(cards: SyncCard[], origin: string): Promise<S
   if (!have) return { ok: false, why: "down" };
   const byId = new Map(have.map((e) => [e.id, e]));
   let added = 0, failed = 0, removed = 0;
-  const changed = [...want].filter(([id, c]) => { const e = byId.get(id); return !e || e.summary !== c.title || e.start?.date !== c.date || (e.description ?? "") !== (c.description ?? ""); });
-  await pool(changed, 5, async ([id, c]) => {
-    const ok = await upsert(token, id, {
+  let reason: string | undefined;
+  // Stay inside the route's 60 s: stop starting writes after 45 s and count the rest as failed, so the browser still hears why.
+  const until = Date.now() + 45_000;
+  const changed = [...want].filter(([id, c]) => { const e = byId.get(id); return !!opts.force || !e || e.summary !== c.title || e.start?.date !== c.date || (e.description ?? "") !== (c.description ?? ""); });
+  await pool(changed, 2, async ([id, c]) => {
+    if (Date.now() > until) { failed++; reason ??= "time: Google was slow, press Sync now again"; return; }
+    const bad = await upsert(token, id, {
       summary: c.title, description: c.description ?? "", start: { date: c.date }, end: { date: nextDay(c.date) }, transparency: "transparent",
-      reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 15 * 60 }] },
+      reminders: opts.alarm === null ? { useDefault: false, overrides: [] } : { useDefault: false, overrides: [{ method: "popup", minutes: opts.alarm }] },
       extendedProperties: { private: { [TAG]: tag } },
-    });
-    if (ok) added++; else failed++;
+    }, until);
+    if (!bad) added++; else { failed++; reason ??= bad; }
   });
-  if (want.size) {
+  if (want.size && Date.now() < until) {
     const stale = have.filter((e) => !want.has(e.id));
     await pool(stale, 5, async (e) => { if ((await call(token, `${API}/${e.id}`, { method: "DELETE" })).ok) removed++; });
   }
-  return { ok: true, added, removed, failed };
+  return { ok: true, added, removed, failed, unchanged: want.size - changed.length, ...(reason ? { reason } : {}) };
 }
 
 export type NewEvent = { title: string; start: string; end?: string; description?: string; url?: string;
@@ -212,4 +239,29 @@ export async function createCalendarEvent(e: NewEvent): Promise<{ id: string; ht
   if (!res.ok) return null;
   const j = (await res.json()) as { id: string; htmlLink: string };
   return { id: j.id, htmlLink: j.htmlLink };
+}
+
+export type GoogleHealth = {
+  enabled: boolean; connected: boolean; connectedAt: string | null;
+  /** Google accepted our sign-in (refreshing it if it had expired). */
+  access: "ok" | "reconnect" | "down" | null;
+  /** A refresh token is held, so the connection survives past the hour. */
+  refreshable: boolean;
+  /** Could read this desk's events back from the calendar. */
+  calendar: boolean | null;
+  /** How many events this site has put on the calendar for this person. */
+  events: number | null;
+};
+
+/** A read-only check of the connection: sign-in, calendar reach and how many events the desk has placed. Writes nothing. */
+export async function googleHealth(origin: string): Promise<GoogleHealth> {
+  const base: GoogleHealth = { enabled: googleEnabled(), connected: false, connectedAt: null, access: null, refreshable: false, calendar: null, events: null };
+  if (!base.enabled) return base;
+  const t = await current();
+  if (!t) return base;
+  const h = { ...base, connected: true, connectedAt: t.connectedAt, refreshable: !!t.refresh };
+  const token = await accessToken();
+  if (!usable(token)) return { ...h, access: token as "reconnect" | "down" };
+  const have = await listTagged(token, await scopeTag(origin));
+  return { ...h, access: "ok", calendar: have !== null, events: have ? have.length : null };
 }

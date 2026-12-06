@@ -6,15 +6,16 @@ import { syncDueDates } from "@/lib/calendar/google";
 import { currentOwner } from "@/lib/connectors/session";
 
 export const maxDuration = 60;
-import { parseSyncCards } from "@/lib/calendar/googleIds";
+import { parseSyncCards, parseSyncOptions } from "@/lib/calendar/googleIds";
 import { allow } from "@/lib/rateLimit";
 
 export async function POST(req: NextRequest) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
   const who = await currentOwner();
   if (!allow(`gcal-sync:${who === "guest" ? ip : who}`, 30, 600_000)) return NextResponse.json({ ok: false, why: "busy" }, { status: 429 });
-  const cards = parseSyncCards(await req.json().catch(() => null));
+  const body = await req.json().catch(() => null);
+  const cards = parseSyncCards(body);
   if (!cards) return NextResponse.json({ ok: false, why: "bad" }, { status: 400 });
-  const r = await syncDueDates(cards, req.nextUrl.origin);
+  const r = await syncDueDates(cards, req.nextUrl.origin, parseSyncOptions(body));
   return NextResponse.json(r, { status: r.ok ? 200 : r.why === "off" ? 404 : r.why === "down" ? 503 : 401 });
 }
