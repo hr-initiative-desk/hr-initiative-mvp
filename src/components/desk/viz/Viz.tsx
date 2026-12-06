@@ -294,6 +294,13 @@ function VizBody(p: Props & { now: Date; expanded: boolean }) {
     },
   });
 
+  // A row or dot that vanishes under the cursor (live sync, a filter) never fires leave or blur: drop its highlight.
+  useEffect(() => {
+    if (!hot) return;
+    const n = byId.get(hot);
+    if (!n || !shown(n)) queueMicrotask(() => setHot((h) => (h === hot ? null : h)));
+  }, [hot, byId, shown]);
+
   const visible = p.nodes.filter(shown);
   const tipNode = tip ? byId.get(tip.id) : undefined;
   const sel = last ? byId.get(last) : undefined;
@@ -466,7 +473,7 @@ function BlastPanel({ sel, k, blast, byId, numberOf, only, setOnly, onClear, onO
     </div>
   ) : null;
   return (
-    <div className="rounded-xl border border-line bg-raised p-3.5">
+    <div data-blast-panel className="rounded-xl border border-line bg-raised p-3.5">
       <div className="flex items-center gap-2">
         <Crosshair size={16} aria-hidden className="text-muted" />
         <h3 className="text-sm font-semibold text-ink">{B.title}</h3>
@@ -508,15 +515,19 @@ function BlastPanel({ sel, k, blast, byId, numberOf, only, setOnly, onClear, onO
 
 /* ---------- Row hover that cannot flicker ----------
    A row's hover only lights its dot. It never changes anything that takes up space, so nothing moves under a resting cursor
-   and the pointer cannot bounce between two rows. Only a mouse or pen hovers (a tap never leaves a row lit), and a row only
+   and the pointer cannot bounce between two rows. Only a mouse or pen hovers, and only keyboard focus lights a row on focus, so a tap never leaves one lit, and a row only
    clears the highlight if it is still the one that set it. Rows sit in a [data-row-list], which keeps a 4 px gap between them
    (globals.css), so no pixel belongs to two rows. */
+function keyboardFocus(el: HTMLElement) {
+  try { return el.matches(":focus-visible"); } catch { return false; } // older engines without :focus-visible
+}
 function rowHover(id: string, onHot: (id: string) => void, onCool: (id: string) => void, onPick?: (id: string) => void) {
   return {
     onPointerEnter: (e: RPointerEvent) => { if (e.pointerType !== "touch") onHot(id); },
     onPointerLeave: () => onCool(id),
     // Keyboard focus also fills the blast radius panel. A mouse click focuses too, but must not reflow the list mid click.
-    onFocus: (e: React.FocusEvent<HTMLElement>) => { onHot(id); if (onPick && e.currentTarget.matches(":focus-visible")) onPick(id); },
+    // A tap or click also focuses, so only keyboard focus (focus-visible) lights the row; the pointer already did.
+    onFocus: (e: React.FocusEvent<HTMLElement>) => { if (!keyboardFocus(e.currentTarget)) return; onHot(id); onPick?.(id); },
     onBlur: () => onCool(id),
   };
 }
@@ -554,7 +565,7 @@ function VizList({ groups, byId, numberOf, shown, now, holds, hot, onHot, onCool
                     </span>
                   </>
                 );
-                const ev = { ...rowHover(n.id, onHot, onCool, onPick), "data-row": n.id, "data-hot": hot === n.id ? "" : undefined };
+                const ev = { ...rowHover(n.id, onHot, onCool, onPick), "data-hot": hot === n.id ? "" : undefined };
                 return (
                   <li key={n.id}>
                     {n.kind === "card"

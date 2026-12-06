@@ -275,7 +275,7 @@ body {
 /* Rows with a hover state never share a pixel. Any list of hoverable rows sets [data-row-list]: the rows stack with a 4 px gap,
    so the cursor on a seam is over one row or over nothing, never two, and hover never changes a row's size.
    e2e:hover-seams checks every [data-row-list] at 390, 1280 and 2560 px. */
-[data-row-list] { display: flex; flex-direction: column; gap: 4px; }
+@layer components { [data-row-list] { display: flex; flex-direction: column; gap: 4px; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
