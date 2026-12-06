@@ -98,11 +98,11 @@ export const helpTips = {
     },
     documents: {
       title: "Documents",
-      body: "Drafts a document from one card, with the types that fit that card offered first.",
+      body: "Drafts a full document from a card that really needs one: a policy, an SOP, an agreement, an FAQ, a checklist or an offer letter.",
       steps: [
-        "Open a card and press Draft a document.",
-        "The best fit for the card is offered first. Others are one click away.",
-        "The AI only fills blanks it can quote from the card. Pay is never AI.",
+        "In Documents on Today, pick a card. Work that only needs a message gets no document.",
+        "Pick from the types that fit this card, best first.",
+        "The AI fills only blanks it can quote from the card. Pay and the other party are typed by you.",
         "Fill what is left, then approve it. Nothing is final until you do.",
       ],
       guide: "documents",

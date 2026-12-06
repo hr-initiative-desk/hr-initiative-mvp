@@ -10,6 +10,7 @@ import { useDesk } from "@/components/desk/DeskProvider";
 import type { Back } from "@/components/desk/DeskProvider";
 import type { ItemEvent } from "@/lib/data/types";
 import { toast } from "@/ui/copy/toast";
+import { DrawnCheck } from "@/ui/kit";
 
 const LIFETIME_MS = 10_000;
 
@@ -17,12 +18,12 @@ export default function UndoToast() {
   const desk = useDesk();
   const n = desk.notice;
   // Keyed by event, so a new change starts a fresh timer and a toast that vanished under the pointer cannot stay paused.
-  if (n?.undo) return <Toast key={n.undo.id} text={n.text} ev={n.undo} />;
+  if (n?.undo) return <Toast key={n.undo.id} text={n.text} ev={n.undo} ok={n.tone === "ok"} />;
   // Any other one-click reversal (a reject, a skipped meeting, a clear) uses the same toast with its own put-back.
-  return n?.back ? <Toast key={n.back.id} text={n.text} back={n.back} /> : null;
+  return n?.back ? <Toast key={n.back.id} text={n.text} back={n.back} ok={n.tone === "ok"} /> : null;
 }
 
-function Toast({ text, ev, back }: { text: string; ev?: ItemEvent; back?: Back }) {
+function Toast({ text, ev, back, ok }: { text: string; ev?: ItemEvent; back?: Back; ok?: boolean }) {
   const desk = useDesk();
   const [paused, setPaused] = useState(false);
   const say = useRef(desk.say);
@@ -49,8 +50,10 @@ function Toast({ text, ev, back }: { text: string; ev?: ItemEvent; back?: Back }
       onPointerLeave={(e) => { if (e.pointerType !== "touch") setPaused(false); }}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className="fixed inset-x-3 bottom-4 z-40 mx-auto flex max-w-[560px] items-center gap-3 rounded-xl border border-rail-line bg-rail px-4 py-2.5 text-sm text-on-rail shadow-2 lg:left-[240px]"
+      className="toast-in fixed inset-x-3 bottom-4 z-40 mx-auto flex max-w-[560px] items-center gap-3 rounded-xl border border-rail-line bg-rail px-4 py-2.5 text-sm text-on-rail shadow-2 lg:left-[240px]"
     >
+      {/* A done change gets a check that draws itself in, so the toast reads as "done" before the words do. */}
+      {ok ? <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-[#D9B45E] text-rail"><DrawnCheck delay={120} /></span> : null}
       <span className="min-w-0 flex-1">{text}</span>
       <button
         onClick={run}

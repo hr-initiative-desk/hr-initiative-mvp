@@ -369,7 +369,7 @@ export const guides = {
         { demo: "work", title: "Work", spots: [
           { target: "views", title: "Views", body: "Board, Cards or Map. The map shows who is accountable for what." },
           { target: "filters", title: "Filters", body: "Narrow to a project, an area or a person." },
-          { target: "card", title: "A card", body: "Open it for the quote, history and Draft a document. Drag it to another lane." },
+          { target: "card", title: "A card", body: "Open it for the quote from the notes and its history. Move it to another lane." },
         ] },
         { note: "Every move writes a step in the card's history, and undo adds a new step. Nothing is erased." },
         { try: "/work", label: "Open Work" },
@@ -419,12 +419,13 @@ export const guides = {
     },
     {
       id: "documents", shelf: "guides", topic: "output", mins: 2,
-      title: "Draft a document from a card",
+      title: "Draft a real document from a card",
       blocks: [
-        { p: "Documents drafts from one card. The types that fit the card come first, such as a policy update memo, a team announcement, an offer letter or a one page brief. The weekly status report comes from the whole shareable board." },
+        { p: "Documents drafts full, print-ready documents from one card: a policy, a standard operating procedure, a confidentiality agreement, an FAQ, a checklist, an offer letter or a policy acknowledgment. A policy runs about four pages, with purpose, scope, numbered rules, roles, review and a signature block." },
+        { p: "The desk offers only the documents a card really needs. A card that only needs an email or a message gets no document, so the list stays short and fits the work." },
         { shot: "documents", caption: "Documents on Today", alt: "The Documents panel with a card picker and the document types that fit it." },
-        { list: ["The AI only fills blanks it can quote from the card, and shows where each value came from.", "Pay, company and policy text are never AI. You type them.", "Sealed and flagged cards are refused.", "Nothing is final until you approve it."] },
-        { try: "/", label: "Open Documents" },
+        { list: ["The AI fills only blanks it can quote from the card, and shows where each value came from.", "Pay, the other party and the governing law are typed by you, never AI.", "Sealed and flagged cards are refused.", "Nothing is final until you approve it. The weekly status report comes from the whole shareable board."] },
+        { try: "/#documents", label: "Open Documents" },
       ],
       related: ["board", "followups"],
     },
