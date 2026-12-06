@@ -75,7 +75,7 @@ function ItemCard({ i, dnd }: { i: Item; dnd?: DnD }) {
         <p className="min-w-0 flex-1 truncate text-center text-sm text-muted">
           {i.ownerName ?? copy.desk.noOwner}{i.dueDate ? `, ${shortDate(i.dueDate)}` : ""}
         </p>
-        {on ? <Button variant="icon" size="sm" icon={ArrowRight} aria-label={copy.desk.moveOn(laneName(on))} title={copy.desk.moveOn(laneName(on))} disabled={busy} onClick={() => desk.move(i, on)} /> : null}
+        {on ? <Button data-guide="move-on" variant="icon" size="sm" icon={ArrowRight} aria-label={copy.desk.moveOn(laneName(on))} title={copy.desk.moveOn(laneName(on))} disabled={busy} onClick={() => desk.move(i, on)} /> : null}
       </div>
       {mine ? (
         <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line pt-2">

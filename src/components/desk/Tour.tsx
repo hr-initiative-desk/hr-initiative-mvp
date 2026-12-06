@@ -1,40 +1,54 @@
 "use client";
 
-// The guided tour and the welcome banner from the Version 3 mockup. A small store (no context) so the rail button,
-// the phone top bar and the Today banner can all start it. The overlay finds each stop's target on its page, rings it
-// with a 2 px hairline (no glow), and places a card beside it, or along the bottom on a phone. Escape closes it;
-// the arrow keys step. Motion stays off under reduced motion.
+// The Tour: Sprig presents how the app works, the first time someone walks in (the Version 3 mockup's tour, turned
+// into an in-app presenter after David Keys's Sprig video tour). It only points and explains; it never presses
+// anything. It ends on the two controls that matter after it: the AI help dial and Sprig daily, the helper that clicks
+// through today's work (src/components/desk/Guide.tsx). The two stay separate on purpose: different jobs, one character.
+//
+// A small store (no context) so the rail button, the phone bar and the Today banner can all start it. Each stop finds
+// its target, rings it with a 2 px hairline, and places Sprig's card where it covers none of it (placeCard). With the
+// voice on, Sprig reads each stop and moves on a beat after the line ends; Pause holds it. Escape ends it; arrows step.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Compass } from "lucide-react";
+import { ArrowLeft, ArrowRight, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { useDesk } from "@/components/desk/DeskProvider";
+import { preloadVoice, useVoice } from "@/components/desk/useVoice";
+import { Presenter } from "@/components/desk/Presenter";
+import { Sprig } from "@/components/desk/Sprig";
 import { Button } from "@/ui/kit";
 import { TOUR_SEEN_KEY, TOUR_STEPS } from "@/lib/tour/steps";
+import { WIDE, fitRing, placeCard } from "@/lib/presenter/place";
 import { copy } from "@/ui/copy";
 import { setView } from "@/components/shell/useView";
+import { setGuide } from "@/components/desk/Guide";
 
-type State = { on: boolean; k: number; seen: boolean };
-let state: State = { on: false, k: 0, seen: true };
+type State = { on: boolean; k: number; seen: boolean; paused: boolean; voice: boolean };
+const VOICE_KEY = "hrid-tour-voice";
+let state: State = { on: false, k: 0, seen: true, paused: false, voice: true };
 let booted = false;
 const subs = new Set<() => void>();
-const emit = (next: Partial<State>) => { state = { ...state, ...next }; subs.forEach((f) => f()); };
+const emit = (next: Partial<State>) => {
+  state = { ...state, ...next };
+  if ("voice" in next) { try { window.localStorage.setItem(VOICE_KEY, state.voice ? "1" : "0"); } catch { /* blocked storage */ } }
+  subs.forEach((f) => f());
+};
 const subscribe = (f: () => void) => {
   subs.add(f);
   if (!booted) {
     booted = true;
-    let seen = true;
-    try { seen = !!window.localStorage.getItem(TOUR_SEEN_KEY); } catch { seen = false; }
-    queueMicrotask(() => emit({ seen }));
+    let seen = true, voice = true;
+    try { seen = !!window.localStorage.getItem(TOUR_SEEN_KEY); voice = window.localStorage.getItem(VOICE_KEY) !== "0"; } catch { seen = false; }
+    queueMicrotask(() => emit({ seen, voice }));
   }
   return () => { subs.delete(f); };
 };
-const SERVER: State = { on: false, k: 0, seen: true };
+const SERVER: State = { on: false, k: 0, seen: true, paused: false, voice: true };
 const markSeen = () => { try { window.localStorage.setItem(TOUR_SEEN_KEY, "1"); } catch { /* private mode: the banner just comes back */ } };
 
 // The tour visits every panel, so it switches to the Full view first.
-export const startTour = () => { setView("full"); markSeen(); emit({ on: true, k: 0, seen: true }); };
+export const startTour = () => { setView("full"); markSeen(); emit({ on: true, k: 0, seen: true, paused: false }); };
 export const skipTour = () => { markSeen(); emit({ seen: true }); };
-/** Guide mode takes over the screen: it closes a running tour first so the two never overlap. */
+/** Sprig daily takes over the screen: it closes a running tour first so the two never overlap. */
 export const stopTour = () => { if (state.on) emit({ on: false }); };
 const endTour = () => {
   emit({ on: false });
@@ -44,13 +58,13 @@ const endTour = () => {
 
 export function useTour() { return useSyncExternalStore(subscribe, () => state, () => SERVER); }
 
-/** The banner on Today until the tour is started or skipped once. */
+/** The banner on Today until the tour is started or skipped once: Sprig says hello. */
 export function WelcomeBanner() {
   const t = useTour();
   if (t.seen || t.on) return null;
   return (
-    <section aria-labelledby="welcome-title" className="mb-5 grid grid-cols-[44px_minmax(0,1fr)] items-center gap-4 rounded-xl border border-laurel/35 bg-laurel-soft px-[18px] py-4 sm:grid-cols-[56px_minmax(0,1fr)_auto]">
-      <span aria-hidden className="grid size-11 place-items-center rounded-xl border border-line bg-raised text-laurel sm:size-14"><Compass size={24} /></span>
+    <section aria-labelledby="welcome-title" className="mb-5 grid grid-cols-[56px_minmax(0,1fr)] items-center gap-4 rounded-xl border border-laurel/45 bg-laurel-soft px-[18px] py-4 sm:grid-cols-[64px_minmax(0,1fr)_auto]">
+      <Sprig size={56} />
       <div className="min-w-0">
         <h2 id="welcome-title" className="font-bold text-ink">{copy.tour.welcomeTitle}</h2>
         <p className="text-sm text-ink-body">{copy.tour.welcomeBody}</p>
@@ -64,7 +78,10 @@ export function WelcomeBanner() {
 }
 
 const visible = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)].find((el) => el.getClientRects().length > 0 && el.getBoundingClientRect().width > 0) ?? null;
-type Box = { ring: { left: number; top: number; width: number; height: number } | null; card: { left: number; top?: number; bottom?: number } };
+const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+type Box = { ring: { left: number; top: number; width: number; height: number } | null; card: { left: number; top: number } };
+/** Pacing, in ms: Sprig starts talking once the card has landed, and moves on a beat after the line ends. */
+const PACE = { talkAfterLand: 450, afterLine: 1600 };
 
 /** The overlay: rendered once in the app frame. */
 export function TourOverlay() {
@@ -74,27 +91,28 @@ export function TourOverlay() {
   const desk = useDesk();
   const path = usePathname();
   const router = useRouter();
+  const voice = useVoice();
   const card = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<Box | null>(null);
+  const [placedKey, setPlacedKey] = useState<string | null>(null);
   const reached = useRef<string | null>(null);
+  const heard = useRef<string | null>(null);
+  const voiceRef = useRef(voice);
+  useEffect(() => { voiceRef.current = voice; });
   const steps = desk.mode === "guest" ? TOUR_STEPS : TOUR_STEPS.filter((s) => s.key !== "try");
   const k = Math.min(t.k, steps.length - 1);
   const step = steps[k];
+  const words = step ? copy.tour.steps[step.key as keyof typeof copy.tour.steps] : null;
+  const last = k === steps.length - 1;
+  const placed = !!step && placedKey === `${k}:${step.key}`;
 
   const place = useCallback((el: HTMLElement | null) => {
     const W = window.innerWidth, H = window.innerHeight;
-    const cw = card.current?.offsetWidth ?? 360, ch = card.current?.offsetHeight ?? 220;
-    const wide = W >= 861;
-    if (!el) { setBox({ ring: null, card: wide ? { left: W - cw - 24, bottom: 24 } : { left: 12, bottom: 12 } }); return; }
+    const cw = card.current?.offsetWidth ?? 372, ch = card.current?.offsetHeight ?? 220;
+    if (!el) { setBox({ ring: null, card: placeCard(null, cw, ch, W, H) }); return; }
     const r = el.getBoundingClientRect(), pad = 6;
-    const ring = { left: r.left - pad, top: r.top - pad, width: r.width + pad * 2, height: r.height + pad * 2 };
-    if (!wide) { setBox({ ring, card: { left: 12, bottom: 12 } }); return; }
-    let x = r.right + 16, y = Math.max(r.top, 12);
-    if (x + cw > W - 12) {
-      if (r.left - cw - 16 >= 12) x = r.left - cw - 16;
-      else { x = Math.max(12, Math.min(W - cw - 12, r.left)); y = r.bottom + 14; if (y + ch > H - 12) y = r.top - ch - 14; if (y < 12) { x = W - cw - 16; y = H - ch - 16; } }
-    }
-    setBox({ ring, card: { left: x, top: Math.max(12, Math.min(H - ch - 12, y)) } });
+    const ring = fitRing({ left: r.left - pad, top: r.top - pad, width: r.width + pad * 2, height: r.height + pad * 2 }, ch, W, H);
+    setBox({ ring, card: placeCard(ring, cw, ch, W, H) });
   }, []);
 
   // Go to the stop's page, wait for its target, bring it into view, then keep the ring on it while the page moves.
@@ -108,21 +126,23 @@ export function TourOverlay() {
     }
     reached.current = step.key;
     let frame = 0, focusFrame = 0, followFrame = 0, tries = 0, el: HTMLElement | null = null, found = false;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const find = () => {
-      el = visible(step.target);
-      if (!el && tries++ < 240) { frame = requestAnimationFrame(find); return; }
+      el = step.target ? visible(step.target) : null;
+      if (step.target && !el && tries++ < 240) { frame = requestAnimationFrame(find); return; }
       found = true;
       if (el) {
-        const behavior = reduce ? "auto" : "smooth";
-        // On a phone the card sits along the bottom, so the target goes near the top with room for its ring.
-        if (window.innerWidth >= 861) el.scrollIntoView({ block: "center", behavior });
+        const behavior = reduced() ? "auto" : "smooth";
+        // On a phone the card docks top or bottom, so the target goes near the top with room for its ring.
+        if (window.innerWidth >= WIDE) el.scrollIntoView({ block: "center", behavior });
         else window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - 16), behavior });
       }
+      // Let a smooth scroll settle, then place the card (hidden until placed) and focus Next.
       frame = requestAnimationFrame(() => {
-        place(el);
-        // The card is hidden until placed, so focus Next on the frame after it shows.
-        focusFrame = requestAnimationFrame(() => card.current?.querySelector<HTMLButtonElement>("[data-tour-next]")?.focus({ preventScroll: true }));
+        setTimeout(() => {
+          place(el);
+          setPlacedKey(`${k}:${step.key}`);
+          focusFrame = requestAnimationFrame(() => card.current?.querySelector<HTMLButtonElement>("[data-tour-next]")?.focus({ preventScroll: true }));
+        }, el && !reduced() ? 360 : 0);
       });
     };
     frame = requestAnimationFrame(find);
@@ -131,9 +151,29 @@ export function TourOverlay() {
     window.addEventListener("scroll", follow, { passive: true });
     window.addEventListener("resize", follow);
     return () => { cancelAnimationFrame(frame); cancelAnimationFrame(focusFrame); cancelAnimationFrame(followFrame); window.removeEventListener("scroll", follow); window.removeEventListener("resize", follow); };
-  }, [t.on, step, path, router, place]);
+  }, [t.on, step, k, path, router, place]);
 
-  const go = useCallback((n: number) => emit({ k: n }), []);
+  // Sprig reads the stop once it has landed, and warms up the next line so there is no gap.
+  useEffect(() => {
+    if (!t.on || !placed || !words || t.paused || !t.voice) return;
+    const id = `${k}:${step.key}`;
+    if (heard.current === id) return;
+    const timer = setTimeout(() => { heard.current = id; voiceRef.current.speak(words.b); }, reduced() ? 0 : PACE.talkAfterLand);
+    const next = steps[k + 1];
+    if (next) void preloadVoice(copy.tour.steps[next.key as keyof typeof copy.tour.steps].b);
+    return () => clearTimeout(timer);
+  }, [t.on, placed, words, t.paused, t.voice, k, step, steps]);
+  // With the voice on, the tour plays itself: a beat after the line ends it moves on. The last stop waits for Done.
+  useEffect(() => {
+    if (!t.on || !placed || t.paused || !t.voice || last || voice.state !== "idle" || heard.current !== `${k}:${step.key}`) return;
+    const timer = setTimeout(() => emit({ k: k + 1 }), PACE.afterLine);
+    return () => clearTimeout(timer);
+  }, [t.on, placed, t.paused, t.voice, last, voice.state, k, step]);
+  // Ending the tour (or turning the voice off) stops the voice.
+  const stopVoice = voice.stop;
+  useEffect(() => { if (!t.on || !t.voice) stopVoice(); }, [t.on, t.voice, stopVoice]);
+
+  const go = useCallback((n: number) => { voiceRef.current.stop(); emit({ k: n }); }, []);
   useEffect(() => {
     if (!t.on) return;
     const key = (e: KeyboardEvent) => {
@@ -150,32 +190,41 @@ export function TourOverlay() {
     return () => window.removeEventListener("keydown", key);
   }, [t.on, k, steps.length, go]);
 
-  if (!t.on || !step) return null;
-  const words = copy.tour.steps[step.key as keyof typeof copy.tour.steps];
-  const last = k === steps.length - 1;
+  if (!t.on || !step || !words) return null;
+  const pausePlay = () => {
+    if (!t.paused) { voice.stop(); emit({ paused: true }); return; }
+    heard.current = null; // play again reads the stop from the top
+    emit({ paused: false });
+  };
+  const toggleVoice = () => { if (t.voice) voice.stop(); else heard.current = null; emit({ voice: !t.voice }); };
   return (
     <>
-      {box?.ring ? <div aria-hidden className="pointer-events-none fixed z-[85] rounded-xl border-2 border-laurel motion-safe:transition-all motion-safe:duration-300" style={box.ring} /> : null}
-      <div
-        ref={card}
-        role="dialog"
-        aria-modal="false"
-        aria-labelledby="tour-title"
-        className="fixed z-[86] w-[min(360px,calc(100vw-24px))] rounded-xl border border-line bg-raised p-[18px] shadow-2"
-        style={box ? box.card : { left: 12, bottom: 12, visibility: "hidden" }}
-      >
-        <p className="text-[0.8125rem] font-semibold text-muted">{copy.tour.stepOf(k + 1, steps.length)}</p>
-        <h2 id="tour-title" className="mb-2 mt-1 font-display text-xl font-bold text-ink">{words.h}</h2>
-        <p className="text-[0.9375rem] leading-relaxed text-ink-body">{words.b}</p>
-        <div className="mt-4 flex items-center gap-2">
-          <Button size="sm" onClick={endTour}>{copy.tour.close}</Button>
+      {box?.ring && placed ? <div aria-hidden data-testid="tour-ring" className="pointer-events-none fixed z-[85] rounded-xl border-2 border-laurel motion-safe:transition-all motion-safe:duration-300" style={box.ring} /> : null}
+      <Presenter ref={card} labelledBy="tour-title" testId="tour-card" z={86} talking={voice.state !== "idle"} stepKey={`${k}:${step.key}`}
+        style={box && placed ? box.card : { left: 12, bottom: 12, visibility: "hidden" }}>
+        <p className="text-[0.8125rem] font-semibold text-muted"><span>{copy.tour.label}</span> <span aria-hidden>·</span> <span data-testid="tour-step">{copy.tour.stepOf(k + 1, steps.length)}</span></p>
+        <h2 id="tour-title" className="mt-0.5 font-display text-lg font-bold leading-snug text-ink">{words.h}</h2>
+        <p aria-live="polite" className="mt-1 text-[0.9375rem] leading-relaxed text-ink-body">{words.b}</p>
+        <ol aria-label={copy.tour.label} className="mt-3 flex flex-wrap gap-1">
+          {steps.map((s, i) => (
+            <li key={s.key} aria-current={i === k ? "step" : undefined} className={`h-1.5 rounded-full motion-safe:transition-all motion-safe:duration-300 ${i === k ? "w-5 bg-laurel" : i < k ? "w-1.5 bg-laurel/60" : "w-1.5 bg-line-strong"}`} />
+          ))}
+        </ol>
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <Button size="sm" icon={t.paused ? Play : Pause} onClick={pausePlay} aria-pressed={t.paused} data-state={t.paused ? "paused" : "playing"}>{t.paused ? copy.tour.play : copy.tour.pause}</Button>
+          <Button size="sm" icon={t.voice ? Volume2 : VolumeX} onClick={toggleVoice} aria-pressed={t.voice} data-state={t.voice ? "on" : "off"}>{`${copy.tour.voice}: ${t.voice ? copy.tour.voiceOn : copy.tour.voiceOff}`}</Button>
+        </div>
+        <div className="mt-3 flex items-center gap-2 border-t border-laurel/30 pt-3">
+          <button type="button" onClick={endTour} className="cursor-pointer text-sm font-semibold text-muted underline-offset-2 hover:text-ink hover:underline active:text-ink">{copy.tour.close}</button>
           <span className="flex-1" />
-          {k > 0 ? <Button size="sm" icon={ArrowLeft} onClick={() => go(k - 1)}>{copy.tour.back}</Button> : null}
+          {k > 0 ? <Button size="sm" variant="icon" icon={ArrowLeft} aria-label={copy.tour.back} onClick={() => go(k - 1)} /> : null}
+          {last ? <Button size="sm" data-tour-daily onClick={() => { voice.stop(); emit({ on: false }); setGuide(true); }}>{copy.tour.tryDaily}</Button> : null}
           <Button size="sm" variant="primary" data-tour-next onClick={() => (last ? endTour() : go(k + 1))}>
             {last ? copy.tour.done : copy.tour.next}{last ? null : <ArrowRight size={16} aria-hidden />}
           </Button>
         </div>
-      </div>
+        {voice.note ? <p className="mt-2 text-xs text-muted">{voice.note}</p> : null}
+      </Presenter>
     </>
   );
 }

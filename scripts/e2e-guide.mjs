@@ -1,4 +1,4 @@
-// Guide mode check against a running site (default: live). Fakes the speaker and the microphone so it runs headless.
+// Sprig daily (was Guide mode) check against a running site (default: live). Fakes the speaker and the microphone so it runs headless.
 // Turns the guide on, runs tasks end to end, proves the hand never presses Approve or Seal for you, proves nothing
 // spoken carries a sealed category word, and checks the switch remembers its state.
 // Usage: node scripts/e2e-guide.mjs [url] [shotDir]
@@ -40,13 +40,14 @@ async function run(browser, width) {
   await page.route("**/api/speak", (r) => (r.request().method() === "GET" ? r.fulfill({ json: { voice: "browser" } }) : r.fulfill({ status: 503, body: "" })));
   await page.goto(`${BASE}/?demo=1`, { waitUntil: "networkidle" });
   // Close the welcome tour banner if it is there, so it does not cover anything.
-  const sw = page.getByRole("switch", { name: /Guide/ }).locator("visible=true");
+  const sw = page.getByRole("switch", { name: /Sprig daily/ }).locator("visible=true");
   await sw.waitFor({ timeout: 30_000 });
   check(`${tag}: switch starts Off, in words`, (await sw.getAttribute("aria-checked")) === "false" && /Off/.test(await sw.innerText()));
   await sw.click();
   check(`${tag}: switch shows On, in words`, (await sw.getAttribute("aria-checked")) === "true" && /On|Talking/.test(await sw.innerText()));
   const picker = page.getByTestId("guide-picker");
-  check(`${tag}: picker opens with what-next and the tasks`, await picker.isVisible() && await picker.getByText("What should I do next?").isVisible());
+  check(`${tag}: picker opens with today's list and the tasks`, await picker.isVisible() && await picker.getByTestId("sprig-day").isVisible() && (await picker.locator("[data-day-pick]").count()) > 0);
+  check(`${tag}: today's list names kinds and counts, never a card's words`, !SEALED.test(await picker.getByTestId("sprig-day").innerText()));
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/guide-picker-${width}.png` });
 
   // Task 1: look inside a card. The guide walks to Work and opens a card by itself (a safe screen move).
@@ -99,14 +100,14 @@ async function run(browser, width) {
   await page.getByTestId("guide-picker").getByRole("button", { name: /^Ask the desk a question/ }).click();
   await page.locator('[data-testid="guide-ring"][data-marked="answer"]').waitFor({ timeout: 40_000 }).catch(() => {});
   check(`${tag}: the guide asked a question and rings the answer`, (await page.locator('[data-guide="answer"]').count()) === 1 && (await page.locator('[data-testid="guide-ring"][data-marked="answer"]').count()) === 1);
-  await page.getByRole("button", { name: "End guide" }).click();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
 
   // Task 4: who owes what. The guide opens the pressure map by itself.
   await page.getByRole("button", { name: /Tasks|Pick a task/ }).locator("visible=true").first().click();
   await page.getByTestId("guide-picker").getByRole("button", { name: /^Find who owes what/ }).click();
   await page.locator('[data-guide="map"]').waitFor({ timeout: 60_000 }).catch(() => {});
   check(`${tag}: the guide opened the pressure map for you`, (await page.locator('[data-guide="map"]').count()) === 1);
-  await page.getByRole("button", { name: "End guide" }).click();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
 
   // Ask by voice: "how do I keep a card private" starts the seal task.
   await page.getByRole("button", { name: /Tasks|Pick a task/ }).locator("visible=true").first().click();
@@ -125,13 +126,37 @@ async function run(browser, width) {
     await page.locator('[data-testid="guide-ring"][data-marked="sealed"]').waitFor({ timeout: 15_000 }).catch(() => {});
     check(`${tag}: after your yes, the hand seals and rings the sealed card`, (await page.locator('[data-testid="guide-ring"][data-marked="sealed"]').count()) === 1 && (await page.getByRole("button", { name: "Unseal" }).count()) === sealedBefore + 1);
   }
-  await page.getByRole("button", { name: "End guide" }).click();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
 
-  // What should I do next? runs a task picked from the desk's own counts.
+  // Sprig daily: one of your own cards. Sprig takes you to it, points at its move arrow and waits; your tap moves it.
   await page.getByRole("button", { name: /Tasks|Pick a task/ }).locator("visible=true").first().click();
-  await page.getByRole("button", { name: /What should I do next/ }).click();
+  const mineLate = page.getByTestId("guide-picker").locator('[data-day-pick="late"], [data-day-pick="soon"]').first();
+  check(`${tag}: today's list has one of your own cards`, (await mineLate.count()) === 1);
+  if (await mineLate.count()) {
+    await mineLate.click();
+    await page.waitForURL("**/work", { timeout: 15_000 }).catch(() => {});
+    await page.getByText("Your turn").first().waitFor({ timeout: 45_000 }).catch(() => {});
+    const target = await page.evaluate(() => { const r = document.querySelector('[data-testid="guide-ring"]'); const c = document.querySelector('[data-testid="guide-card"]'); if (!r || !c) return null; const a = r.getBoundingClientRect(), b = c.getBoundingClientRect(); return { overlap: Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) }; });
+    check(`${tag}: Sprig's card does not cover the arrow it points at`, !!target && target.overlap === 0, JSON.stringify(target));
+    const lanesBefore = await page.evaluate(() => [...document.querySelectorAll("[data-item]")].map((e) => e.closest("section,ul")?.getAttribute("aria-label") ?? "").join("|"));
+    await page.waitForTimeout(5000);
+    const lanesWait = await page.evaluate(() => [...document.querySelectorAll("[data-item]")].map((e) => e.closest("section,ul")?.getAttribute("aria-label") ?? "").join("|"));
+    check(`${tag}: Sprig did not move the card by itself`, lanesBefore === lanesWait);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/daily-move-${width}.png` });
+    await card.getByRole("button", { name: "Press it for me" }).click();
+    await page.locator('[data-testid="guide-ring"][data-marked="moved"]').waitFor({ timeout: 20_000 }).catch(() => {});
+    check(`${tag}: after your yes, Sprig moves it and rings it Just moved`, (await page.locator('[data-testid="guide-ring"][data-marked="moved"]').count()) === 1);
+    if (SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: `${SHOTS}/daily-moved-${width}.png` }); }
+    await page.getByRole("button", { name: "Stop", exact: true }).click();
+  }
+
+  // Walk me through it: the whole day, from the top.
+  await page.getByRole("button", { name: /Tasks|Pick a task/ }).locator("visible=true").first().click();
+  await page.getByTestId("guide-picker").getByRole("button", { name: "Walk me through it" }).click();
   await card.waitFor({ state: "visible", timeout: 15_000 }).catch(() => {});
-  check(`${tag}: what-next starts a task`, await card.isVisible());
+  check(`${tag}: walk me through it starts today's walk`, await card.isVisible() && /Today/.test(await card.innerText()));
+  check(`${tag}: Sprig is on the card`, (await card.locator(".sprig").count()) === 1);
+  if (SHOTS) { await page.waitForTimeout(900); await page.screenshot({ path: `${SHOTS}/daily-hello-${width}.png` }); }
 
   const spoken = await page.evaluate(() => window.__spoken.slice());
   // The switch turns it all off, and remembers.
@@ -139,7 +164,7 @@ async function run(browser, width) {
   check(`${tag}: switch off hides the hand and caption`, (await page.getByTestId("guide-card").count()) === 0 && (await sw.getAttribute("aria-checked")) === "false");
   await sw.click();
   await page.reload({ waitUntil: "networkidle" });
-  const sw2 = page.getByRole("switch", { name: /Guide/ }).locator("visible=true");
+  const sw2 = page.getByRole("switch", { name: /Sprig daily/ }).locator("visible=true");
   await sw2.waitFor();
   await page.waitForTimeout(300);
   check(`${tag}: switch remembers On after a reload`, (await sw2.getAttribute("aria-checked")) === "true");
