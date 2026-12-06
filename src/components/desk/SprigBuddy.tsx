@@ -89,10 +89,12 @@ export function SprigWatch() {
   const today = now ? localDay(now) : null;
 
   const picks = useMemo(() => today ? planDay({ proposals: desk.proposals.length, items: desk.items, mine: (o) => isMine(o, desk.myNames), today }) : [], [today, desk.proposals.length, desk.items, desk.myNames]);
+  // Sealed proposals stay out of Sprig's counts, like sealed cards.
+  const openProposals = useMemo(() => desk.proposals.filter((p) => p.data.sensitivity.level !== "sealed").length, [desk.proposals]);
   const snap: SprigSnap | null = useMemo(() => !today || !desk.loaded ? null : sprigSnap({
-    proposals: desk.proposals.length, items: desk.items, plans: desk.plans.values(), notes: desk.meetings.some((m) => m.notes.trim() === desk.draft.notes.trim()) ? "" : desk.draft.notes, today, now: now ? now.getTime() : 0,
+    proposals: openProposals, items: desk.items, plans: desk.plans.values(), notes: desk.meetings.some((m) => m.notes.trim() === desk.draft.notes.trim()) ? "" : desk.draft.notes, today, now: now ? now.getTime() : 0,
     lastChange: (id) => desk.lastEvent[id]?.at, picks: picks.length,
-  }), [now, today, desk.loaded, desk.proposals.length, desk.items, desk.plans, desk.draft.notes, desk.meetings, desk.lastEvent, picks.length]);
+  }), [now, today, desk.loaded, openProposals, desk.items, desk.plans, desk.draft.notes, desk.meetings, desk.lastEvent, picks.length]);
   const read = useMemo(() => snap ? readPage(path, snap) : [], [path, snap]);
 
   /** Runs one thing Sprig can do. Desk changes go through the desk's own calls, so history and Undo come with them. */
@@ -139,7 +141,9 @@ export function SprigWatch() {
     const v = sprigMay(x.level, BLAST[n.act]);
     // Only desk changes Sprig may make alone start on their own, and always after a hold. Screen moves wait for a tap:
     // Sprig never pulls the person to another page uninvited.
-    emit({ nudge: n, said: null, hold: actsAlone(v) && BLAST[n.act] !== "screen" ? { act: n.act, until: t + HOLD_MS } : null });
+    // Nudges that come from the person going quiet (idle, back) never start anything: nobody may be watching the Stop.
+    const holds = actsAlone(v) && BLAST[n.act] !== "screen" && n.kind !== "idle" && n.kind !== "back";
+    emit({ nudge: n, said: null, hold: holds ? { act: n.act, until: t + HOLD_MS } : null });
     return true;
   }, []);
 
@@ -147,11 +151,12 @@ export function SprigWatch() {
   const pending = useRef<Nudge | null>(null);
   useEffect(() => {
     if (!snap) return;
+    if (!g.on) { prev.current = snap; pending.current = null; return; }
     const n = changeNudge(prev.current, snap);
     prev.current = snap;
     // New proposals on Intake are already in view there: no need to point at them.
     if (n && !(n.kind === "arrivals" && path === "/intake") && !offer(n)) pending.current = n;
-  }, [snap, offer, path]);
+  }, [snap, offer, path, g.on]);
 
   useEffect(() => {
     if (!g.on) { emit({ panel: false, nudge: null, hold: null }); return; }
@@ -183,12 +188,23 @@ export function SprigWatch() {
     const count = () => setLeft(Math.max(0, Math.ceil((h.until - Date.now()) / 1000)));
     count();
     const t = setInterval(count, 250);
-    const go = setTimeout(() => { if (state.hold === h) void run(h.act); }, Math.max(0, h.until - Date.now()));
+    const go = setTimeout(() => {
+      if (state.hold !== h) return;
+      const x = ctx.current;
+      // The level or the switch may have changed during the countdown, or the person left the tab: then nothing runs.
+      if (!x.g.on || document.hidden || sprigMay(x.level, BLAST[h.act]) !== "hold") { emit({ nudge: null, hold: null }); return; }
+      // One run per kind per day, so a failed read never loops into more model calls.
+      if (state.nudge && x.today) snooze(state.nudge.kind, x.today);
+      void run(h.act);
+    }, Math.max(0, h.until - Date.now()));
     return () => { clearInterval(t); clearTimeout(go); };
   }, [s.hold, run]);
 
   // The tour, a guided task, today's list or an open card takes the front: the read and the nudge step back.
   useEffect(() => { if ((tour.on || g.task || g.picker) && (state.panel || state.nudge)) emit({ panel: false, nudge: null, hold: null }); }, [tour.on, g.task, g.picker]);
+  // Moving to another page or opening a card cancels a countdown and puts the nudge away: Sprig never acts on a page
+  // the person has left.
+  useEffect(() => { if (state.nudge || state.hold) emit({ nudge: null, hold: null }); }, [path, desk.openId]);
   // A short "I did it" line clears itself.
   useEffect(() => { if (!s.said) return; const t = setTimeout(() => emit({ said: null }), 9000); return () => clearTimeout(t); }, [s.said]);
   // Opening the read says one fixed line, when the voice is on.
@@ -248,14 +264,14 @@ export function SprigWatch() {
         <div className="grid grid-cols-[40px_minmax(0,1fr)_auto] items-start gap-3">
           <Sprig size={40} step={n?.kind ?? "said"} />
           <p className="min-w-0 pt-1 text-[0.9375rem] text-ink">{n ? c.nudge[n.kind](n.n) : s.said}</p>
-          <Button variant="icon" size="sm" icon={X} aria-label={c.close} onClick={() => emit({ nudge: null, hold: null, said: null })} />
+          <Button variant="icon" size="sm" icon={X} aria-label={c.close} onClick={() => { if (n && today) snooze(n.kind, today); emit({ nudge: null, hold: null, said: null }); }} />
         </div>
         {n ? (
           <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
             {s.hold ? (
               <>
                 <span data-sprig-hold className="mr-auto rounded-[2px] border border-ai-mark bg-ai px-1.5 text-xs leading-5 text-ai-ink">{c.holding(left)}</span>
-                <Button size="sm" onClick={() => emit({ nudge: null, hold: null, said: c.did.stopped })}>{c.stop}</Button>
+                <Button size="sm" onClick={() => { if (today) snooze(n.kind, today); emit({ nudge: null, hold: null, said: c.did.stopped }); }}>{c.stop}</Button>
                 <Button size="sm" variant="primary" onClick={() => void run(n.act)}>{c.doNow}</Button>
               </>
             ) : (
