@@ -17,6 +17,7 @@ import AreasPanel from "@/components/desk/AreasPanel";
 import AiActivity from "@/components/desk/AiActivity";
 import InsightsPanel from "@/components/desk/InsightsPanel";
 import ConnectApps from "@/components/desk/ConnectApps";
+import GoogleCalendarSettings from "@/components/desk/GoogleCalendarSettings";
 import BriefEmailPanel from "@/components/desk/BriefEmailPanel";
 import BriefSlackPanel from "@/components/desk/BriefSlackPanel";
 import InvitePanel from "@/components/desk/InvitePanel";
@@ -274,6 +275,7 @@ export default function SettingsPage() {
           {pane("connections", (
             <>
               <MeetingSources />
+              <GoogleCalendarSettings />
               {guest ? (
                 <ReadOnly>
                   <ConnectApps api={previewConnect} />

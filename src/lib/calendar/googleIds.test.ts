@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Item } from "@/lib/data/types";
-import { cardsForGoogle, googleEventId, nextDay, parseSyncCards } from "./googleIds";
+import { cardsForGoogle, googleEventId, nextDay, parseSyncCards, parseSyncOptions } from "./googleIds";
 
 const item = (o: Partial<Item>): Item => ({ id: "i", workspaceId: "w", createdBy: "u", proposalId: null, title: "T", detail: null, status: "open", ownerName: null, dueDate: "2026-12-09", hrFunction: "benefits", sealed: false, sourceQuote: "q", project: "P", ...o });
 
@@ -33,5 +33,15 @@ describe("parseSyncCards", () => {
   });
   it("nextDay rolls months and years", () => {
     expect(nextDay("2026-12-31")).toBe("2027-01-01");
+  });
+});
+
+describe("parseSyncOptions", () => {
+  it("keeps a sane reminder lead, allows none, and defaults otherwise", () => {
+    expect(parseSyncOptions({ options: { alarm: 900, force: true } })).toEqual({ alarm: 900, force: true });
+    expect(parseSyncOptions({ options: { alarm: null } })).toEqual({ alarm: null, force: false });
+    expect(parseSyncOptions({ options: { alarm: -5 } }).alarm).toBe(900);
+    expect(parseSyncOptions({ options: { alarm: 99999999 } }).alarm).toBe(900);
+    expect(parseSyncOptions(null)).toEqual({ alarm: 900, force: false });
   });
 });
