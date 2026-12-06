@@ -378,3 +378,10 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Each listed meeting's title is checked for HR work (`src/lib/connectors/hrFit.ts`): clear HR words count, weaker ones like onboarding or policy count only next to a word about staff, and customer, sales, security or incident titles never do. Auto-read now reads only meetings that look like HR; webinars, classes, sales and investor calls (even about HR) and unclear titles wait on the pick list, and a note says how many were held.
 - The pick list sorts HR first, marks "Looks like HR" or "Probably not HR (webinar)", and has "Select the N HR ones".
 - Sample Tactiq gains a fictional benefits webinar so the gate shows without an account. New check: `npm run e2e:hrgate`.
+
+## Sprig voice: Jessica on Eleven v4 (2026-12-06)
+- Mo picked the voice from five samples (Sarah v4, Sarah v3, Jessica v4, Jessica v2, Jaclyn v4): Jessica (premade, playful and warm) on Eleven v4.
+- v4 reads tone cues. The server adds `[whispers]` to the fixed "Shh..." sealed copy and `[warmly]` to every other line, after the sensitivity net has passed it. Older models get the plain text (they would read brackets aloud).
+- v4 takes no speed setting and only stability steps 0, 0.5 or 1, so it gets 0.5 and the speed knob applies only to the older models.
+- Cost: same 1 credit per character as Multilingual v2 (measured); the cue adds about 10 characters per line.
+- `/api/speak` audio now carries `x-sprig-voice: <voice id>/<model>` so a live check can confirm the voice without listening.
