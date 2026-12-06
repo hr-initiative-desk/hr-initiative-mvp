@@ -1,6 +1,6 @@
 # Submission pack
 
-Ready-to-paste answers for the hackathon submission form, plus everything the backup submitter needs. Items in [brackets] are still to fill. Check every answer against the live app on Saturday night before freeze, and cut anything that is not true on the day.
+Ready-to-paste answers for the hackathon submission form, plus everything the backup submitter needs. Items in [brackets] are still to fill. Refreshed Sun Dec 6 at 7 AM ET from `main`. Check every answer against the live app before submitting, and cut anything that is not true on the day.
 
 Deadline: Sun Dec 6, 10:00 AM ET. Team target: submit by 9:30 AM ET.
 
@@ -10,8 +10,10 @@ Deadline: Sun Dec 6, 10:00 AM ET. Team target: submit by 9:30 AM ET.
 |---|---|---|
 | Live demo (open, no sign in) | https://hr-initiative-mvp.vercel.app/?demo=1 | Live |
 | Code | https://github.com/hr-initiative-desk/hr-initiative-mvp | Public |
-| Loom walkthrough, 2 min 3 s | https://www.loom.com/share/a5f90f8d7ad84fafa8c90112b0fed9c1 | Recorded Sat Dec 5 on the live demo, AI narration |
-| Deck, 8 slides | https://docs.google.com/presentation/d/1SQxb4uNz1HPSFjCTtLstcqkKGM50Qs7L2axXxb0A8j0/edit?usp=sharing | PDF copy in `docs/deck/`, exported Sat Dec 5 |
+| Loom walkthrough (2 to 3 minutes) | [Mo pastes the new Loom link here after recording] | The Dec 5 Loom is retired: it predates the AI help dial, Sprig and MCP. Script: `docs/DEMO_SCRIPT.md` |
+| Deck, 8 slides | https://docs.google.com/presentation/d/1SQxb4uNz1HPSFjCTtLstcqkKGM50Qs7L2axXxb0A8j0/edit?usp=sharing | PDF copy in `docs/deck/`, exported Sat Dec 5. Slides may need a refresh for Sprig, the dial and MCP |
+| Landing page | https://hr-initiative-mvp.vercel.app/welcome | The playable desk, in one page |
+| Features page | https://hr-initiative-mvp.vercel.app/features | Every feature as a card you can play |
 
 Track: Task Management App.
 
@@ -21,11 +23,11 @@ HR Initiative Desk
 
 ## Tagline (one line)
 
-Meeting notes in, approved HR action items out, with sensitive items sealed.
+Meeting notes in, HR action items out, with sensitive work sealed and AI doing as much as you allow.
 
 ## Short description (about 50 words)
 
-HR meetings end with a dozen promises and nobody writing them down. HR Initiative Desk reads the meeting, drafts the action items, fills an owner or date only when someone said it, seals anything sensitive automatically, and puts routine items on the team board at the AI help level you choose, while sensitive ones always wait for a person.
+HR meetings end with a dozen promises and nobody writing them down. HR Initiative Desk reads the meeting, drafts the action items, fills an owner or date only when someone said it, and seals sensitive items automatically. You set how much the AI does; sealed and one person work always waits for a person.
 
 ## The problem
 
@@ -35,48 +37,61 @@ HR is the only team whose meetings mix routine work and protected information in
 
 One meeting moves through five stations:
 
-1. **Capture:** paste meeting notes, or type them in the meeting room.
-2. **Read:** the AI proposes action items. It fills an owner or due date only when the notes state one, and shows the sentence each item came from.
+1. **Capture:** paste meeting notes, import a transcript file, pull a meeting from Granola or Tactiq, or run the meeting in the live room.
+2. **Read:** the AI proposes action items. It fills an owner or due date only when the notes state one, and shows the sentence each item came from. A blank owner is flagged, never guessed.
 3. **Check:** anything about one person's pay, leave, health, discipline or an investigation is sealed automatically. A keyword net double checks the AI and can only make an item more private.
-4. **Approve:** a person reviews every proposal, fills the blanks and approves.
-5. **Board:** approved items land on the board. Every move is logged and can be undone.
+4. **Approve:** the AI help dial decides how much happens by itself (see below). Routine items can land on the board with a hold and a Stop button; sealed, one person, flagged and outbound items always wait for a person.
+5. **Board:** approved items land on the board. Every move is logged and can be undone, and undo is a new event, never an erase.
 
-Around that flow:
-- **Live meeting sources:** the desk connects to Granola and Tactiq over their MCP servers, signed in as the user, lists new meetings every five minutes, and reads only the ones the person ticks.
-- **A desk agent:** give it a goal ("clear the bottlenecks"). It reads the shareable board with its own tools, plans next steps and drafts check-ins, and every step waits for a person's yes.
-- **Earned autonomy:** after five clean approvals in an HR area, the desk offers a quick yes for that area. Sealed and personal items always stay one at a time, and two rejections switch it off.
-- **Ask the desk by voice**, a Monday brief that never reads sealed work, a pressure map and top three for the week, an accountability web (counts of cards, never ratings), "What the AI did" (every AI call and what people decided), Ctrl K search, and a guided tour.
+The features, in the order we would show them:
+
+- **Sealed lane and "Viewing as":** switch to a colleague and sealed work disappears on every page. It is filtered where the data is read, not hidden on screen.
+- **Sprig and the AI help dial (Suggest, Fill in, Auto):** Sprig is the desk's guide and does the work she is allowed to. At Suggest she walks you through. At Fill in she asks one yes. At Auto she approves routine cards one at a time after an 8 second hold with Stop, and fills dates with Undo. A risk heat map decides what always waits (`docs/product/approval-heat-map.md`). Sprig can also pop out as her own window or an installable desktop app.
+- **The desk is an MCP server:** connect Claude or ChatGPT in Settings and ask "what do I owe this week?". It reads shared cards only, never a sealed one, and anything it suggests waits for a person's yes. It cannot approve, seal, assign or send. Five slash workflows (`prompts/mcp-workflows.md`) draft check-ins and briefs. See `docs/MCP.md`.
+- **Meeting sources:** the desk connects to Granola and Tactiq over their MCP servers, signed in as the user, lists new meetings every five minutes, and reads only the ones the person ticks. HR looking meetings are shortlisted so a week of webinars never floods the desk.
+- **Desk box and Desk agent:** plain questions are answered instantly from shareable cards. A job like "clear the bottlenecks" goes to the agent, which reads the shareable board with its own tools, plans steps and drafts check-ins, with voice answers that never read sealed work.
+- **Live room:** LiveKit audio with one mic per person and every line credited by name, room invites for signed-in teammates, scheduling a room ahead with a calendar file, and one click to send the notes to the desk. Guests get a two screen walkthrough.
+- **Settings ROI:** usage and cost from real token counts, cost per approved card, and estimated time saved. Counts only, never a per-person view.
+- **Monday brief by Slack and email:** every Monday at 8 AM in the owner's time zone, built from shareable work only, off until an owner turns it on.
+- **Follow-ups and the overnight desk:** late or soon due work gets a kind drafted nudge that quotes its notes. Drafts wait for a yes and the desk never sends one.
+- **Documents:** each card that needs a document gets a real 1 to 9 page template (policy update, SOP, offer letter, NDA and more), not a stub.
+- **Reminders and calendar:** a bell, calendar file downloads, and Google Calendar sync that stays off until switched on.
+- **Around the edges:** pressure map and top three for the week, an accountability web (counts of cards, never ratings), "What the AI did" (every AI call and what people decided), Ctrl K search, a quick or full guided tour, Guides with real screenshots, a Roadmap page and a sitemap.
 
 ## What makes it different
 
 - **Every owner and date the AI fills has a source sentence.** If nobody said it, the field stays blank and is flagged for a person.
-- **Proof that sealed stays sealed.** Switch "Viewing as" to a colleague and the sealed work disappears on every page. It is filtered where the data is read, not hidden on screen.
-- **Red lines built into the data model.** No field exists to score or rank an employee. What lands by itself is set by the AI help level and a risk heat map: routine cards after a hold with Stop, while sealed, one person, flagged and outbound work always waits for a person, and nothing is sent without a yes.
-- **Built not to break.** If the AI fails, a built-in reader takes over, and nobody loses their notes.
+- **Proof that sealed stays sealed.** The colleague view, the brief, the voice, MCP and the AI summaries all read the shareable board only. No sealed id appears in an AI summary call.
+- **AI help you set yourself.** The dial moves from "suggest" to "do it for me", and a risk heat map keeps the dangerous work with a person at every level. Auto shows a red "AI can make mistakes" so nobody is surprised.
+- **Red lines built into the data model.** No field exists to score or rank an employee, and nothing is sent anywhere without a yes.
+- **Built not to break.** If the AI fails, a built-in reader takes over, and nobody loses their notes. By default Sonnet reads notes and Haiku does light jobs; the app never uses Opus.
 
 ## How we built it
 
-Next.js on Vercel, Convex for live data and the sealed rule in every query, Clerk for sign in with an open guest demo, OpenAI reading on the live demo (Anthropic Claude works too when a key is set, with a free built-in reader as the fallback), ElevenLabs for the desk voice, Granola and Tactiq over MCP, and LiveKit for the live audio room (live for signed-in users). Safety rules were written as tests first. Every feature got a fresh code review. 1631 tests passing on Sat Dec 5 (CI on PR 186), 0 accessibility violations across 108 axe scans of every page and state, light and dark, laptop and phone, an eval runner with a CI ratchet, and the 60 check demo flow runs end to end at laptop and phone width.
+Next.js on Vercel, Convex for live data and the sealed rule in every query, Clerk for sign in with an open guest demo, OpenAI reading on the live demo (Anthropic Claude works too when a key is set, with a free built-in reader as the fallback), ElevenLabs for the desk voice, Granola and Tactiq over MCP, our own MCP server for Claude and ChatGPT, LiveKit for the live audio room, and Resend and Slack for the Monday brief. Safety rules were written as tests first, and every feature got a fresh code review. 1,864 unit tests pass on main, 0 accessibility violations in the latest axe sweep of every page and state (light and dark, laptop and phone), an eval runner with a CI ratchet, and end to end checks run at phone, laptop and 27 inch widths.
 
 ## How judges should test it
 
-1. Open the live demo link. The demo desk loads with five fictional HR projects.
-2. On **Intake**, load the sample notes and read them. Look for the blank owner, the source sentence and the sealed proposal.
-3. Approve an item, then move a card on **Work** and undo it.
+1. Open the live demo link. The demo desk loads with four fictional HR projects.
+2. On **Intake**, open Meeting sources, try the sample meetings, and read them. Look for the blank owner, the source sentence and the sealed proposal.
+3. Set **AI help** to Auto in the header, go to **Today** and press Sprig, do it. Watch her approve routine cards one at a time. Press Stop at any point.
 4. On **People**, switch "Viewing as" to a colleague. The sealed work is gone everywhere.
-5. Back on **Today**, switch back to You and press **Clear the bottlenecks** in the Desk agent. Approve a step or copy a check-in draft.
+5. On **Work**, move a card and undo it. Then on Today, press **Clear the bottlenecks** in the Desk agent.
+6. Open **Settings** to see Connect Claude or ChatGPT (the MCP server), the Monday brief, and Usage and cost.
+7. Open **/features** and **/welcome** for the rest of the tour.
 
-All data in the demo is fictional.
+All data in the demo is fictional. If the desk looks used, Settings, Reset demo, then Load the demo desk.
 
 ## Challenges
 
 - Stopping the AI from guessing. Its output passes through code checks that blank any owner or date the notes don't support.
-- Keeping sealed items sealed in every view, the brief and the AI summaries, not just on the board.
+- Keeping sealed items sealed in every view, the brief, MCP, the voice and the AI summaries, not just on the board.
+- Making the desk agentic without making it reckless: the heat map decides what runs by itself, and the hold, Stop and Undo make a mistake cheap.
 - Making sure two people acting at once, or a double tap, never creates duplicates or overwrites newer work.
 
 ## What's next
 
-Otter, Fireflies and Fathom as meeting sources; the quick yes and AI activity record kept on the server so they follow a person across browsers; HR playbooks and an HR calendar; and a multi-client mode for HR consultants.
+Otter, Fireflies and Fathom as meeting sources; the quick yes and AI activity record kept on the server so they follow a person across browsers; HR playbooks; company accounts for HR consultants with many clients (open as PR 143, held until after submission); and un-approving an approval.
 
 ## Market and business model
 
