@@ -19,6 +19,7 @@ import ProposalCard, { type Picks } from "@/components/desk/ProposalCard";
 import { useAgentic } from "@/components/desk/useAgentic";
 import { useNow } from "@/components/desk/useNow";
 import { canFill, fillFor, ready as isReady, type Fill } from "@/lib/agentic/level";
+import { approveRisk, band, gate } from "@/lib/agentic/risk";
 import { agentic as ac } from "@/ui/copy/agentic";
 import type { Edits } from "@/components/desk/DeskProvider";
 import { goalFor } from "@/lib/deadlines/suggest";
@@ -33,6 +34,9 @@ import { Button, Field, PageHeader, Panel, RunProgress, Stat, fieldClass } from 
 import type { Reader } from "@/lib/ai/select";
 import { copy } from "@/ui/copy";
 import { mine as mineCopy } from "@/ui/copy/mine";
+
+/** How long Line up holds routine cards, with Stop, before they land. */
+const HOLD_MS = 8000;
 
 // How many Intake pages are mounted: leaving Intake marks its New cards seen, but a quick remount (React's dev double
 // mount, or a same-page navigation) must not.
@@ -72,6 +76,47 @@ export default function IntakePage() {
   const forget = (id: string) => setPicks((x) => { if (!(id in x)) return x; const { [id]: _gone, ...rest } = x; void _gone; return rest; });
   // How many AI-filled owners and dates a batch approve would save: said on the button's line, since a phone shows one card at a time.
   const aiCount = (list: typeof proposals) => list.reduce((n, p) => { const f = fills.get(p.id) ?? {}, k = picks[p.id] ?? {}; return n + (f.owner && k.owner === undefined && !p.data.owner.name ? 1 : 0) + (f.due && k.due === undefined && !p.data.due.date ? 1 : 0); }, 0);
+  // The heat map (src/lib/agentic/risk.ts): at Line up, low and medium risk cards (standard, complete, nothing flagged
+  // or ambiguous, owner and date stated or AI filled) go to the board on their own after a hold the person can stop.
+  // High and critical still wait for a person one at a time: blanks, flags, other apps' notes, one-person, sealed.
+  const autoList = today && desk.loaded && !desk.viewerIsColleague ? proposals.filter((p) => {
+    const v = shown(p), k = picks[p.id];
+    if (k && Object.keys(k).length) return false; // a person is working on this card: it is theirs to approve
+    const filled = !p.data.owner.name || !p.data.due.date;
+    const m = desk.meetings.find((x) => x.id === p.meetingId);
+    const outside = !m || !!m.source || !!m.fromApp;
+    return gate(level, band(approveRisk(p.data, { owner: v.owner, due: v.due, filled, outside }))) === "auto";
+  }) : [];
+  const autoRef = useRef({ list: autoList, editsFor, desk });
+  useEffect(() => { autoRef.current = { list: autoList, editsFor, desk }; });
+  // A hold before anything lands: the cards wait HOLD_MS with a Stop button, so the person can always say no first.
+  // Stopped cards stay in the Ready list for one press. Each card is held once: never a retry loop.
+  const tried = useRef(new Set<string>());
+  const [hold, setHold] = useState<{ ids: string[]; key: number } | null>(null);
+  const autoKey = autoList.map((p) => p.id).join(",");
+  useEffect(() => {
+    const fresh = autoRef.current.list.filter((p) => !tried.current.has(p.id));
+    if (!fresh.length) return;
+    fresh.forEach((p) => tried.current.add(p.id));
+    queueMicrotask(() => setHold((h) => ({ ids: [...(h?.ids ?? []), ...fresh.map((p) => p.id)], key: Date.now() })));
+  }, [autoKey]);
+  useEffect(() => {
+    if (!hold) return;
+    const t = setTimeout(() => {
+      // Read again when the hold ends: a card that changed, or a dial moved off Line up, no longer lands.
+      const { list, editsFor: edits, desk: d } = autoRef.current;
+      const go = list.filter((p) => hold.ids.includes(p.id));
+      setHold(null);
+      if (!go.length) return;
+      void d.approveMany(go, edits).then((ok) => { if (ok) d.say({ tone: "ok", text: ac.autoAdded(go.length) }); });
+    }, HOLD_MS);
+    return () => clearTimeout(t);
+  }, [hold]);
+  // Moving the dial off Line up cancels the hold without counting it as a Stop, so the cards can be held again later.
+  useEffect(() => {
+    if (level === "lineup") return;
+    queueMicrotask(() => setHold((h) => { h?.ids.forEach((id) => tried.current.delete(id)); return null; }));
+  }, [level]);
   const readyIds = new Set(level === "lineup" ? proposals.filter((p) => { const v = shown(p); return isReady(p.data, v.owner, v.due); }).map((p) => p.id) : []);
   // New arrivals first (newest first), then Ready at "Line up", then the order the notes gave (src/lib/handoff/fresh.ts).
   const each = arrivalOrder(proposals.filter((p) => !quick.includes(p)), desk.fresh, readyIds);
@@ -229,8 +274,14 @@ export default function IntakePage() {
               ) : null}
             </div>
           ) : null}
-          {standard.length > 1 || readyList.length ? (
+          {standard.length > 1 || readyList.length || hold?.ids.length ? (
             <div className="mb-2 grid gap-2">
+              {level === "lineup" && hold && hold.ids.length ? (
+                <div data-testid="auto-hold" role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ai-mark/60 bg-ai px-3 py-2">
+                  <p className="text-sm text-ai-ink">{ac.holding(hold.ids.length, HOLD_MS / 1000)}</p>
+                  <Button size="sm" onClick={() => setHold(null)}>{ac.stop}</Button>
+                </div>
+              ) : null}
               {readyList.length ? (
                 <div data-testid="ready-bar" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ai-mark/60 bg-ai px-3 py-2">
                   <p className="text-sm text-ai-ink">{ac.readyNote(readyList.length)}</p>

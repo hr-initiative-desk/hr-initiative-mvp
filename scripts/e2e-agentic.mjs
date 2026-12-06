@@ -141,9 +141,29 @@ for (const [w, h, tag] of [[1280, 800, "1280"], [2560, 1440, "27in"], [390, 844,
   check("dial: the choice is remembered after a reload", (await dial("suggest").getAttribute("aria-checked")) === "true");
   await shot(page, "dial-suggest");
 
-  // Line up: Ready marks, ready first, one button approves the checked list; sealed is never Ready.
+  // Line up (heat map, D-006): complete safe cards wait in a hold with Stop, then land by themselves; a sealed card
+  // stated in full never does. First round: Stop, so they stay Ready for one press.
+  const inject = (ids) => page.evaluate((ids) => {
+    const s = JSON.parse(localStorage.getItem("hrid-data-v1"));
+    const base = s.proposals.find((p) => p.data.sensitivity.level === "standard" && p.data.sensitivity.categories.length === 0);
+    for (const [id, sealed] of ids) { const p = JSON.parse(JSON.stringify(base)); p.id = id; p.status = "open"; p.data.title = `Stated in full ${id}`; p.data.flags = [];
+      p.data.owner = { name: "Priya Shah", status: "stated", evidence: "Priya" }; p.data.due = { date: "2026-12-18", raw: "Dec 18", status: "stated" };
+      if (sealed) p.data.sensitivity = { level: "sealed", categories: ["leave"], reason: "About one person's leave." };
+      s.proposals.push(p); }
+    localStorage.setItem("hrid-data-v1", JSON.stringify(s));
+  }, ids);
+  const data = () => page.evaluate(() => JSON.parse(localStorage.getItem("hrid-data-v1")));
+  await inject([["stated1", false], ["stated2", true]]);
+  await page.reload(); await page.waitForTimeout(1500);
   await dial("lineup").click();
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(800);
+  check("Line up: the dial turns red and warns in words", (await page.locator("[data-testid=lineup-risk]:visible").count()) === 1 && /danger/.test(await dial("lineup").getAttribute("class")));
+  check("Line up: complete cards wait in a hold with Stop first", await page.locator("[data-testid=auto-hold]").getByRole("button").count() === 1);
+  check("Line up: nothing lands during the hold", !(await data()).items.some((i) => i.proposalId === "stated1"));
+  await page.locator("[data-testid=auto-hold]").getByRole("button").click();
+  await page.waitForTimeout(9000);
+  check("Line up: Stop keeps them off the board", !(await data()).items.some((i) => i.proposalId === "stated1"));
+  // Ready marks, ready first, one button approves the checked list; sealed is never Ready.
   const readyN = await page.locator("[data-testid=ready]").count();
   check("Line up: complete safe cards are marked Ready", readyN > 0, `${readyN} ready`);
   check("Line up: sealed card is never Ready", (await sealed.locator("[data-testid=ready]").count()) === 0);
@@ -159,6 +179,18 @@ for (const [w, h, tag] of [[1280, 800, "1280"], [2560, 1440, "27in"], [390, 844,
   check("Line up: the sealed card still waits", after.proposals.some((p) => p.id === "sealed1" && p.status === "open"));
   const lined = after.items.filter((i) => readyIds.includes(i.proposalId));
   check("Line up: approved ready cards keep their filled owner and date", lined.length === readyN && lined.every((i) => !!i.ownerName && !!i.dueDate));
+  // Second round: no Stop, so complete safe cards land by themselves when the hold ends; sealed still waits.
+  await dial("fill").click();
+  await inject([["stated3", false], ["stated4", true]]);
+  await page.reload(); await page.waitForTimeout(1500);
+  await dial("lineup").click();
+  await page.waitForTimeout(9500);
+  {
+    const s = await data();
+    check("Line up: a complete safe card lands by itself after the hold", s.items.some((i) => i.proposalId === "stated3"));
+    check("Line up: a sealed card stated in full still waits", s.proposals.some((p) => p.id === "stated4" && p.status === "open"));
+    check("Line up: says how many it put on the board", (await page.getByText(/Line up put \d+ card/).count()) > 0);
+  }
   await dial("fill").click();
   await page.close();
 }

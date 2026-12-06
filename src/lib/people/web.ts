@@ -1,6 +1,7 @@
 // The accountability web on People: who is named on which open card, and in which role (RASCI from the meeting notes).
 // It is built only from items the viewer can already read. It shows links and counts of cards; it never scores, rates or ranks anyone.
 import type { Item } from "@/lib/data/types";
+import { normName } from "./mine";
 
 export type WebRole = "responsible" | "approve" | "support" | "consult" | "inform";
 export const ROLE_ORDER: WebRole[] = ["responsible", "approve", "support", "consult", "inform"];
@@ -12,10 +13,12 @@ export function buildWeb(items: Item[]): Web {
   const links: WebLink[] = [];
   // One person per spelling: "dana  reyes" and "Dana Reyes" are the same name; the first spelling seen is shown.
   const display = new Map<string, string>();
-  const canon = (n: string) => { const t = n.replace(/\s+/g, " ").trim(); const k = t.toLowerCase(); if (!display.has(k)) display.set(k, t); return display.get(k)!; };
+  const canon = (n: string) => { const t = n.replace(/\s+/g, " ").trim(); const k = normName(t); if (!display.has(k)) display.set(k, t); return display.get(k)!; };
   for (const i of cards) {
-    const r = i.roles ?? { responsible: i.ownerName, approve: null, consult: [], support: [], inform: [] };
-    const named: Record<WebRole, (string | null)[]> = { responsible: [r.responsible], approve: [r.approve], support: r.support, consult: r.consult, inform: r.inform };
+    const r = i.roles ?? { responsible: null, approve: null, consult: [], support: [], inform: [] };
+    // The card's owner is the responsible person. roles.responsible is the meeting's RASCI guess, copied once at approval: an owner
+    // picked or filled in on Intake, or changed later, never reaches it, so it is only a fallback for a card with no owner.
+    const named: Record<WebRole, (string | null)[]> = { responsible: [i.ownerName ?? r.responsible], approve: [r.approve], support: r.support, consult: r.consult, inform: r.inform };
     const seen = new Set<string>();
     for (const role of ROLE_ORDER) for (const n of named[role]) {
       const name = n ? canon(n) : "";

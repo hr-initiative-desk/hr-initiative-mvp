@@ -2,11 +2,11 @@
 //   suggest  The desk names a likely owner; the person presses "Use".
 //   fill     The desk fills a blank owner and a blank due date itself, marked "AI filled" with its reason,
 //            with a dropdown to change it and an Undo that leaves the field blank.
-//   lineup   Everything "fill" does, plus cards that are complete and safe are lined up first with a
-//            "Ready" mark, and one button approves that checked list. A person still presses it.
-// Red lines, enforced here and nowhere else: a person approves every card; sealed cards and cards about one
-// person are never filled or lined up; every fill carries a reason and can be undone; the dial changes
-// proposals only, never an approved card. There is no auto-approve level: that needs Mo's yes first.
+//   lineup   Everything "fill" does, plus low risk cards (stated in full by the notes, nothing flagged) go to the
+//            board by themselves after a hold with Stop, and the rest that are complete wait first, marked "Ready", for one press.
+// What runs by itself is decided by risk, not a blanket rule: src/lib/agentic/risk.ts (Mo, 2026-12-06, D-006).
+// Still enforced here: sealed cards and cards about one person are never filled or lined up; every fill carries a
+// reason and can be undone; the dial changes proposals only, never an approved card.
 // Pure functions only: the hook that stores the setting lives in src/components/desk/useAgentic.ts.
 import type { Proposal } from "@/lib/extraction/postpass";
 import type { Profile } from "@/lib/people/profiles";
