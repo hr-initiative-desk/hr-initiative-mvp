@@ -1,6 +1,6 @@
 # Demo script (Loom, 2 minutes 50 seconds)
 
-Updated Sun Dec 6, 2026, 7 AM ET, to match `main`. The submission Loom is 2 to 3 minutes (Hackathon Handbook, "How to submit your project"). This script follows the ranked plan in the HRID Loom plan doc: one meeting end to end, the sealed proof, Sprig with the AI help dial, then Claude over MCP. The short narrated intro video (about 80 seconds) is described in `docs/VIDEO.md`.
+Updated Sun Dec 6, 2026, 8:30 AM ET, to match `main`. The submission Loom is 2 to 3 minutes (Hackathon Handbook, "How to submit your project"). This script follows the ranked plan in the HRID Loom plan doc: one meeting end to end, the sealed proof, Sprig with the AI help dial, then Claude over MCP. The short narrated intro video (about 80 seconds) is described in `docs/VIDEO.md`.
 
 Window A is the guest desk, a private window at 1440 x 900 in light mode: https://hr-initiative-mvp.vercel.app/?demo=1, so every person and meeting on screen is fictional. Window B is Claude Desktop with the desk connected over MCP (see `docs/demo/MCP_DEMO_SHEET.md`). Record B separately and cut it in, or keep it on a second screen. Backup screenshots of each station are in `/mnt/project-files/hrid-build/dec5/stations/`.
 

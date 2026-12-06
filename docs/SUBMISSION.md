@@ -1,6 +1,6 @@
 # Submission pack
 
-Ready-to-paste answers for the hackathon submission form, plus everything the backup submitter needs. Items in [brackets] are still to fill. Refreshed Sun Dec 6 at 7 AM ET from `main`. Check every answer against the live app before submitting, and cut anything that is not true on the day.
+Ready-to-paste answers for the hackathon submission form, plus everything the backup submitter needs. Items in [brackets] are still to fill. Refreshed Sun Dec 6 at 8:30 AM ET from `main`. Check every answer against the live app before submitting, and cut anything that is not true on the day.
 
 Deadline: Sun Dec 6, 10:00 AM ET. Team target: submit by 9:30 AM ET.
 
@@ -54,7 +54,7 @@ The features, in the order we would show them:
 - **Settings ROI:** usage and cost from real token counts, cost per approved card, and estimated time saved. Counts only, never a per-person view.
 - **Monday brief by Slack and email:** every Monday at 8 AM in the owner's time zone, built from shareable work only, off until an owner turns it on.
 - **Follow-ups and the overnight desk:** late or soon due work gets a kind drafted nudge that quotes its notes. Drafts wait for a yes and the desk never sends one.
-- **Documents:** each card that needs a document gets a real 1 to 9 page template (policy update, SOP, offer letter, NDA and more), not a stub.
+- **Documents:** each card that needs a document gets a real 1 to 9 page template (policy update, SOP, offer letter, NDA and more), not a stub. The desk asks for the company name once and prints it on every document.
 - **Reminders and calendar:** a bell, calendar file downloads, and Google Calendar sync that stays off until switched on.
 - **Around the edges:** pressure map and top three for the week, an accountability web (counts of cards, never ratings), "What the AI did" (every AI call and what people decided), Ctrl K search, a quick or full guided tour, Guides with real screenshots, a Roadmap page and a sitemap.
 
@@ -68,7 +68,7 @@ The features, in the order we would show them:
 
 ## How we built it
 
-Next.js on Vercel, Convex for live data and the sealed rule in every query, Clerk for sign in with an open guest demo, OpenAI reading on the live demo (Anthropic Claude works too when a key is set, with a free built-in reader as the fallback), ElevenLabs for the desk voice, Granola and Tactiq over MCP, our own MCP server for Claude and ChatGPT, LiveKit for the live audio room, and Resend and Slack for the Monday brief. Safety rules were written as tests first, and every feature got a fresh code review. 1,864 unit tests pass on main, 0 accessibility violations in the latest axe sweep of every page and state (light and dark, laptop and phone), an eval runner with a CI ratchet, and end to end checks run at phone, laptop and 27 inch widths.
+Next.js on Vercel, Convex for live data and the sealed rule in every query, Clerk for sign in with an open guest demo, OpenAI reading on the live demo (Anthropic Claude works too when a key is set, with a free built-in reader as the fallback), ElevenLabs for the desk voice, Granola and Tactiq over MCP, our own MCP server for Claude and ChatGPT, LiveKit for the live audio room, and Resend and Slack for the Monday brief. Safety rules were written as tests first, and every feature got a fresh code review. 1,869 unit tests pass on main, 0 accessibility violations in the latest axe sweep of every page and state (light and dark, laptop and phone), an eval runner with a CI ratchet, and end to end checks run at phone, laptop and 27 inch widths.
 
 ## How judges should test it
 

@@ -41,7 +41,7 @@ It is **not** for scoring or evaluating employees. Ever.
 - **Follow-ups and the overnight desk:** late or soon due work on the shareable board gets a kind nudge to its owner, quoting the notes it came from. Each draft waits for your Approve, and you send it yourself. Once a day the overnight desk lines up the drafts and lists what changed since your last visit.
 - **Connect Claude or ChatGPT:** the desk is a remote MCP server (`/api/mcp`). Make a revocable key in Settings and ask Claude "what do I owe this week?". It reads shared cards only (never sealed ones), and anything it suggests waits for your yes. See [docs/MCP.md](docs/MCP.md).
 - **Usage, cost and time saved:** Settings shows real token counts, cost per approved card and estimated time saved. Counts only, never a per-person view.
-- **Documents, reminders and calendar:** cards that need a document get a real 1 to 9 page template; a bell lists reminders, with calendar file downloads and optional Google Calendar sync.
+- **Documents, reminders and calendar:** cards that need a document get a real 1 to 9 page template with your company name on it; a bell lists reminders, with calendar file downloads and optional Google Calendar sync.
 - **Guides, Roadmap, sitemap:** `/guides` has real screenshots and tips, `/roadmap` shows where the build stands, `/map` lists every page.
 - **Meeting sources:** connect Granola or Tactiq once (over their MCP servers, signed in as you). The desk lists new meetings every five minutes; you tick the ones worth reading. Nothing is read without your pick unless you turn auto-read on.
 - **Intake:** paste notes or import a file (Tactiq, Granola, captions, Markdown), review proposals, and a due radar of open work. After five clean approvals in an HR area, the desk offers a quick yes for that area; sealed and personal items always stay one at a time.
@@ -80,7 +80,7 @@ If something looks off, open Settings, reset the demo, then load the demo desk a
 | MCP | Our own server at `/api/mcp` | Claude and ChatGPT read shared cards and suggest work; they cannot approve, seal or send. |
 | Live audio | LiveKit | One mic track per person, so every line is credited to the right speaker. Live for signed-in users; the notes-only room is the guest fallback. |
 
-**Quality checks:** safety rules are written as tests first, then the code is made to pass. Every feature gets a fresh code review. The suite has 1,864 passing tests on main (Dec 6), the latest accessibility sweep found 0 violations on every page and state (light and dark, laptop and phone), the end-to-end demo flow and the Sprig, settings, polish and deadline checks run at phone, laptop and 27 inch widths, and an eval runner (`npm run eval`) scores the reader against fixtures with a CI ratchet.
+**Quality checks:** safety rules are written as tests first, then the code is made to pass. Every feature gets a fresh code review. The suite has 1,869 passing tests on main (Dec 6), the latest accessibility sweep found 0 violations on every page and state (light and dark, laptop and phone), the end-to-end demo flow and the Sprig, settings, polish and deadline checks run at phone, laptop and 27 inch widths, and an eval runner (`npm run eval`) scores the reader against fixtures with a CI ratchet.
 
 ## Run it locally
 
