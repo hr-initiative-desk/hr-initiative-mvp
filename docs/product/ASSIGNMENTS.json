@@ -656,6 +656,18 @@
       "prs": [
         95
       ]
+    },
+    {
+      "n": 58,
+      "id": "meeting-to-intake",
+      "title": "Meeting to Intake handoff: land on the work, suggest project and title, New arrivals (PR 160)",
+      "size": "M",
+      "status": "done",
+      "owners": [],
+      "moscow": "Should",
+      "prs": [
+        160
+      ]
     }
   ]
 }
