@@ -34,6 +34,7 @@ export const agentic = {
   readyHint: "Owner and date set, nothing flagged, not sealed. Waiting for your yes.",
   approveReady: (n: number) => (n === 1 ? "Approve the 1 ready card" : `Approve the ${n} ready cards`),
   readyNote: (n: number) => `${n} ${n === 1 ? "card is" : "cards are"} complete and safe. One press approves ${n === 1 ? "it" : "them"} with the filled owners and dates shown.`,
+  demoHeld: "Demo proposals wait for you at every level, so you can try each one. Auto acts on notes you read in.",
   autoAdded: (n: number) => (n === 1 ? "Auto put 1 card on the board." : `Auto put ${n} cards on the board.`),
   holding: (n: number, secs: number) => (n === 1 ? `Auto adds 1 card to the board in ${secs} seconds, with the owner and date shown on it.` : `Auto adds ${n} cards to the board in ${secs} seconds, with the owners and dates shown on them.`),
   stop: "Stop, I will check them",

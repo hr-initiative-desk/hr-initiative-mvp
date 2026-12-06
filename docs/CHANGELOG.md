@@ -491,3 +491,17 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Fixed: Auto words for every step Sprig presses; Stop and Pause say plainly what happens; the walk reads each card's band from Intake (one `riskOf` for the hold and the walk); "already on the board" moves the walk on; the Tour's dial and yes stops follow the level; the desk agent intro, the live room hand-off hint and Sprig's approve line say what Auto does.
 - Line up is called Auto on every screen and in the living docs. The stored value stays `lineup`, so nobody's level resets; a saved `auto` (any casing, or `Line up`) reads as Auto and is written back as `lineup`. The dial follows a change made in another tab, the Sprig pop-out or the /sprig app.
 - Checks: `src/lib/agentic/aiHelp.test.ts`, `npm run e2e:guide-auto` (24 checks at 1280 and 390).
+## Sprig desktop 0.1.1: same demo in the browser, sign in from Sprig, publisher name (2026-12-06)
+- The desktop app keeps its own demo desk, so its links (Live Room, Needs your yes, AI help, the sent-note link) now open the browser with `?demo=1`: the browser shows the same fictional demo and the same counts instead of an empty guest desk.
+- Guests on `/sprig` or in the desktop app see a demo note at the top of Sprig's menu and **Sign in for live sync** (Clerk's sign-in card). The desktop window grows to 440 by 720 to make room for it.
+- The installers name **HR Initiative Desk** as publisher and copyright (Windows installed-apps list and file details). The Windows and Mac first-open prompts still say unknown or unverified until the builds are code signed.
+- Release page and `desktop/sprig-app/README.md` now show Sprig floating over the desk, her menu, and a download table. Pictures in `docs/media/sprig-desktop/`. The site links `releases/latest`.
+
+
+## Project basics and demo titles (2026-12-06)
+- Demo team titles: every fictional demo person (Sam, Dana, Priya, Jordan, Elena, Ravi, Maya, Noor) always shows a title and areas, so owner suggestions by title or area work on any demo desk, including desks loaded before profiles existed or loaded by a member. Only those fictional names are filled, and only where the desk has no title and no areas; real people keep exactly what the desk says (`src/lib/demo/titles.ts`). Loading the demo now also fills a bare demo profile.
+- R27 project basics: a project has a status (Not started, Active, At risk, On hold, Done), a one-line status note and a lead, set by a desk owner on the project page, and shown as tags (status, due date, lead) on Today's Projects panel and the project page. Colours, rings and progress bars are unchanged. The note goes through the sensitivity net because everyone reads it.
+- Rename a project (owners): every card, meeting, due date and status follows, each card writes a "project" event, a taken name is refused, Undo renames it back.
+- Card drawer: move a card to another project (or a new one), set or change its owner (with the suggestion from People titles and areas and a Use button) and its due date. Project and owner: the card's creator or a desk owner; due date: anyone who can read the card. Each writes one event and has Undo.
+- The goal date is now called the project due date in the UI (same data, same rules).
+- Tests: contract R27 on both adapters, demo titles unit tests, `npm run e2e:projects` (34 checks at 1280 and 390 px).

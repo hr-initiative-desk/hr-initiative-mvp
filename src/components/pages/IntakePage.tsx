@@ -88,6 +88,8 @@ export default function IntakePage() {
     if (k && Object.keys(k).length) return "high"; // a person is working on this card: it is theirs to approve
     const filled = !p.data.owner.name || !p.data.due.date;
     const m = desk.meetings.find((x) => x.id === p.meetingId);
+    // The demo's waiting proposals are the demo of this list: they wait for a person at every level (src/lib/data/projects.ts).
+    if (m?.demo) return "high";
     const outside = !m || !!m.source || !!m.fromApp;
     return band(approveRisk(p.data, { owner: v.owner, due: v.due, filled, outside }));
   };
@@ -286,6 +288,9 @@ export default function IntakePage() {
                   <p className="text-sm text-ai-ink">{ac.holding(hold.ids.length, HOLD_MS / 1000)}</p>
                   <Button size="sm" onClick={() => setHold(null)}>{ac.stop}</Button>
                 </div>
+              ) : null}
+              {level === "lineup" && proposals.some((p) => desk.meetings.find((m) => m.id === p.meetingId)?.demo) ? (
+                <p data-testid="demo-held" className="text-sm text-muted">{ac.demoHeld}</p>
               ) : null}
               {readyList.length ? (
                 <div data-testid="ready-bar" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ai-mark/60 bg-ai px-3 py-2">
