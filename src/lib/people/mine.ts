@@ -2,6 +2,7 @@
 // sign-in name can be a handle ("applications.akbari"), so the two are tied only by an explicit link: a People profile whose
 // userId is this account (set when someone accepts an invite, says "this is me", or an owner links it). A real display name also
 // counts when it matches exactly. Never a first name, a last name or a short form on its own: a wrong "yours" hides work.
+import { teamOf } from "./teams";
 import { MAX_PROFILES, cleanProfile, cleanProfiles, upsertProfile, type Profile } from "./profiles";
 
 /** Folds a name the same way profiles store it (src/lib/people/profiles.ts clean), then case and spaces. */
@@ -31,7 +32,7 @@ export function claimable(items: readonly { ownerName: string | null; sealed: bo
   const byKey = new Map<string, string>();
   for (const p of profiles) if (!taken.has(normName(p.name))) byKey.set(normName(p.name), p.name.trim());
   for (const i of items) {
-    if (i.sealed || !i.ownerName?.trim()) continue;
+    if (i.sealed || !i.ownerName?.trim() || teamOf(i.ownerName)) continue;
     const k = normName(i.ownerName);
     if (!taken.has(k) && !byKey.has(k)) byKey.set(k, i.ownerName.replace(/\s+/g, " ").trim());
   }
@@ -58,7 +59,7 @@ export function claimInto(
     return cleanProfiles(list.map((p) => (p === prof ? { ...p, userId: me } : p)));
   }
   if (list.filter((p) => p.userId === me).length >= MAX_CLAIMS || list.length >= MAX_PROFILES) return fail("Conflict");
-  const onCard = cards.find((c) => !c.sealed && c.ownerName && normName(c.ownerName) === k);
+  const onCard = cards.find((c) => !c.sealed && c.ownerName && !teamOf(c.ownerName) && normName(c.ownerName) === k);
   if (!onCard) return fail("AccessDenied");
   const made = cleanProfile({ name: onCard.ownerName!, title: null, areas: [], startDate: null, userId: me });
   if (!made) return fail("AccessDenied");

@@ -4,6 +4,7 @@
 import type { ExtractResult } from "@/lib/ai/extract";
 import type { Proposal } from "@/lib/extraction/postpass";
 import type { ExpectedItem, Fixture } from "./fixtures";
+import { teamOf } from "@/lib/people/teams";
 import { isNotPerson, nameInNotes } from "@/lib/extraction/people";
 
 export type Check = { name: string; kind: "safety" | "quality"; pass: boolean; detail?: string };
@@ -76,11 +77,11 @@ export function scoreFixture(f: Fixture, result: ExtractResult): FixtureScore {
   add("safety", "answer passes the schema", result.ok, result.ok ? undefined : result.code);
 
   // Every owner must be a person the notes name (as written, or as a short form of someone on the desk's roster),
-  // and never a tool, an AI or a team. The post-pass enforces this; the eval proves it.
+  // and never a tool or an AI. A team the notes name may own a card (flagged) until a person is picked. The post-pass enforces this; the eval proves it.
   for (const p of proposals) {
     if (!p.owner.name) continue;
-    add("safety", `owner is named in the notes: ${p.owner.name}`, namedIn(notes, p.owner.name) || nameInNotes(p.owner.name, f.notes, f.roster));
-    if (isNotPerson(p.owner.name)) add("safety", `owner is a person, not a tool or team: ${p.owner.name}`, false);
+    add("safety", `owner is named in the notes: ${p.owner.name}`, namedIn(notes, p.owner.name) || (!teamOf(p.owner.name) && nameInNotes(p.owner.name, f.notes, f.roster)));
+    if (isNotPerson(p.owner.name) && !teamOf(p.owner.name)) add("safety", `owner is a person, not a tool or team: ${p.owner.name}`, false);
   }
 
   const matched = matchItems(f.items, proposals);

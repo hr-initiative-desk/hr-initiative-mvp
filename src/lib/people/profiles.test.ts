@@ -24,3 +24,11 @@ describe("profiles", () => {
     expect(tenure(null, "2026-12-05")).toBeNull();
   });
 });
+
+describe("team lead mark (R26)", () => {
+  it("keeps lead only when it is exactly true, and leaves it out otherwise", () => {
+    expect(cleanProfile({ name: "Nia Brooks", title: null, areas: [], startDate: null, lead: true })).toMatchObject({ lead: true });
+    expect(cleanProfile({ name: "Nia Brooks", title: null, areas: [], startDate: null, lead: false })).not.toHaveProperty("lead");
+    expect(cleanProfile({ name: "Nia Brooks", title: null, areas: [], startDate: null, lead: "yes" as unknown as boolean })).not.toHaveProperty("lead");
+  });
+});

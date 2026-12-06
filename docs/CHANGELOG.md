@@ -358,3 +358,10 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Line up shows in danger red with "AI can make mistakes" beside the dial (Mo, Dec 6); the long form says to understand the risk. A link to guidelines comes later.
 - Meetings proposed over MCP carry `fromApp`, so another app's proposals never land by themselves.
 - Dial hints, the dial's rule, the welcome page and the privacy page say the new policy. Docs: `docs/product/approval-heat-map.md`, CLAUDE.md law, product brief v2.9, handoff red lines.
+
+## Teams as a fallback owner (2026-12-06)
+- A card the notes hand to a team ("Payroll will send the codes") now keeps the team as its owner instead of going blank. The post-pass (step 0) keeps a team only when the notes name it, stores its label, and adds the flag `owner_is_team` ("A team owns this until you pick a person"), so the card is not "lined up" until someone chooses. Tools and AI names ("Claude", "Code") are still removed. Prompt `extract-v4` allows a named department; "the team", "everyone" and "we" still give no owner.
+- New `src/lib/people/teams.ts`: `teamOf` (what counts as a team) and `routeTeam` (who on it could take the card). Order: the one person marked **Team lead**, else the only member, else everyone on the team listed and no one picked. Members are people whose title names the team or who own an area it maps to (Payroll to PY, Recruiting and Talent to TA, Benefits to TR). The inputs are title, areas and the lead mark only; never seniority guesses, workload, tenure or anything a person did.
+- Profiles gain an optional `lead` mark (a "Team lead" checkbox on the profile dialog and a Lead chip on People). The proposal card shows the suggestion with Use buttons; nothing is assigned until a person approves.
+- Teams are not people elsewhere: follow-up drafts skip a card owned by a team, and "This is me" never offers a team name.
+- Not done: custom areas as teams, and a path for someone outside the desk to be named for a team.
