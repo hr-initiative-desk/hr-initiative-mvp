@@ -15,6 +15,9 @@ Mode: Fast. Build type: Micro. Tags: project: hrid.
 - Only server routes hold secrets. Prompts are files with a version line.
 - No em or en dashes in UI strings, docs or commits. UI strings live in `src/ui/copy.ts`.
 
+## Brand assets
+Logo and Sprig (vector and high-resolution transparent PNG) live in `public/brand/`, indexed in `docs/BRAND.md`. Use them as they are for slides, decks and images; never redraw them.
+
 ## Prompts
 - `prompts/product.md` is the product brief: read it before planning a feature. Part 2 is the original kickoff prompt (trimmed to the product ask); do not rewrite it.
 - `prompts/README.md` lists every prompt, what kind it is and who reads it.
