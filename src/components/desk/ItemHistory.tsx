@@ -19,6 +19,8 @@ export function eventText(e: ItemEvent): string {
     case "linked": return copy.events.linked(Boolean(e.after?.waitsOn));
     case "area": return copy.events.area(areaName(e.after?.hrFunction ?? ""));
     case "due": return copy.events.due(shortDate(e.after?.dueDate ?? null));
+    case "project": return copy.events.project(e.after?.project ?? null);
+    case "owner": return copy.events.owner(e.after?.ownerName ?? null);
   }
 }
 

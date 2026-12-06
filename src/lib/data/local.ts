@@ -1,8 +1,9 @@
 // Local adapter: in-memory, optionally persisted to a Storage (localStorage in the browser). Enforces Repo rules in code.
 import type { Repo } from "./repo";
-import { projectName, rolesOf, sourceIdOf, sourceOf } from "./projects";
+import { isDemoKey, projectName, rolesOf, sourceIdOf, sourceOf } from "./projects";
 import { cleanAreas, isArea } from "./areas";
 import { isDay, withGoal } from "./goals";
+import { checkedProject, ownerName as cleanOwner, renameIn, takenBy, withInfo } from "./projectInfo";
 import { cleanProfile, cleanProfiles, upsertProfile } from "@/lib/people/profiles";
 import { claimInto } from "@/lib/people/mine";
 import { AccessDenied, Conflict, MAX_PROJECT, NotFound, type Item, type ItemEvent, type Meeting, type StoredProposal, type UserId, type Workspace } from "./types";
@@ -114,7 +115,7 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
         if (prior) return clone(prior);
       }
       const project = projectName(input.project);
-      const m: Meeting = { id: id(), workspaceId, createdBy: actor, title: input.title, notes: input.notes, meetingDate: input.meetingDate ?? null, createdAt: now(), project, source: sourceOf(ck), sourceId: sourceIdOf(ck) };
+      const m: Meeting = { id: id(), workspaceId, createdBy: actor, title: input.title, notes: input.notes, meetingDate: input.meetingDate ?? null, createdAt: now(), project, source: sourceOf(ck), sourceId: sourceIdOf(ck), ...(isDemoKey(ck) ? { demo: true } : {}) };
       s.meetings.push(m);
       if (slot) s.meetingKeys[slot] = m.id;
       save();
@@ -122,7 +123,9 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
     },
     async listMeetings(actor, workspaceId) {
       if (!isMember(actor, workspaceId)) return [];
-      return clone(s.meetings.filter((m) => m.workspaceId === workspaceId && m.createdBy === actor));
+      // Desks saved before the demo flag existed: read it off the stored keys, so their demo proposals wait too.
+      const demo = new Set(Object.entries(s.meetingKeys ?? {}).filter(([slot]) => isDemoKey((JSON.parse(slot) as string[])[2])).map(([, mid]) => mid));
+      return clone(s.meetings.filter((m) => m.workspaceId === workspaceId && m.createdBy === actor).map((m) => (demo.has(m.id) && !m.demo ? { ...m, demo: true } : m)));
     },
     async saveProposals(actor, meetingId, proposals) {
       const m = s.meetings.find((x) => x.id === meetingId);
@@ -246,6 +249,7 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
       if (!e.before || e.action === "created" || e.action === "invited") throw new AccessDenied("This change cannot be undone");
       const fields = Object.keys(e.before) as (keyof Item)[];
       if (fields.includes("sealed") && i.createdBy !== actor) throw new AccessDenied("Only the creator can change sealing");
+      if ((fields.includes("project") || fields.includes("ownerName")) && i.createdBy !== actor && roleOf(actor, i.workspaceId) !== "owner") throw new AccessDenied("Only the creator or an owner can change this");
       if (s.events.some((x) => x.undoes === e.id)) throw new Conflict("Already undone");
       const after = (e.after ?? {}) as Record<string, unknown>;
       if (fields.some((f) => ((i as Record<string, unknown>)[f] ?? null) !== (after[f] ?? null))) throw new Conflict();
@@ -350,6 +354,62 @@ export function createLocalRepo(opts: { storage?: KV; key?: string; now?: () => 
       try { ws.goals = withGoal(ws.goals ?? [], project, date); } catch { throw new AccessDenied(); }
       save();
       return clone(ws.goals);
+    },
+    async setItemProject(actor, itemId, project) {
+      const i = readable(actor, itemId);
+      if (i.createdBy !== actor && roleOf(actor, i.workspaceId) !== "owner") throw new AccessDenied("Only the creator or an owner can move a card to another project");
+      let next: string | null = null;
+      if (project !== null && project.trim()) { try { next = checkedProject(project); } catch { throw new AccessDenied(); } }
+      if ((i.project ?? null) === next) return out(actor, i);
+      const before = { project: i.project ?? null };
+      i.project = next;
+      log({ itemId, actor, action: "project", before, after: { project: next } });
+      save();
+      return out(actor, i);
+    },
+    async setOwner(actor, itemId, name) {
+      const i = readable(actor, itemId);
+      if (i.createdBy !== actor && roleOf(actor, i.workspaceId) !== "owner") throw new AccessDenied("Only the creator or an owner can change the owner");
+      let next: string | null;
+      try { next = cleanOwner(name); } catch { throw new AccessDenied(); }
+      if (i.ownerName === next) return out(actor, i);
+      const before = pick(i, ["ownerName"]);
+      i.ownerName = next;
+      log({ itemId, actor, action: "owner", before, after: pick(i, ["ownerName"]) });
+      save();
+      return out(actor, i);
+    },
+    async listProjectInfo(actor, workspaceId) {
+      if (!isMember(actor, workspaceId)) return [];
+      return clone(s.workspaces.find((w) => w.id === workspaceId)?.projectInfo ?? []);
+    },
+    async setProjectInfo(actor, workspaceId, project, info) {
+      requireMember(actor, workspaceId);
+      if (roleOf(actor, workspaceId) !== "owner") throw new AccessDenied("Only owners set a project's status");
+      const ws = s.workspaces.find((w) => w.id === workspaceId)!;
+      try { ws.projectInfo = withInfo(ws.projectInfo ?? [], project, info); } catch { throw new AccessDenied(); }
+      save();
+      return clone(ws.projectInfo);
+    },
+    async renameProject(actor, workspaceId, from, to) {
+      requireMember(actor, workspaceId);
+      if (roleOf(actor, workspaceId) !== "owner") throw new AccessDenied("Only owners rename a project");
+      let a: string, b: string;
+      try { a = checkedProject(from); b = checkedProject(to); } catch { throw new AccessDenied(); }
+      const ws = s.workspaces.find((w) => w.id === workspaceId)!;
+      const cards = s.items.filter((i) => i.workspaceId === workspaceId);
+      const meets = s.meetings.filter((m) => m.workspaceId === workspaceId);
+      // Only names this owner can see count, so a Conflict never reveals a sealed card or someone else's meeting.
+      const names = [...cards.filter((i) => canRead(actor, i)).map((i) => i.project), ...meets.filter((m) => m.createdBy === actor).map((m) => m.project), ...(ws.goals ?? []).map((g) => g.project), ...(ws.projectInfo ?? []).map((x) => x.project)];
+      if (takenBy(names, a, b)) throw new Conflict("That name is another project already");
+      const hit = (p: string | null | undefined) => !!p && p.toLowerCase() === a.toLowerCase();
+      // Every card that changes writes its own "project" event, so the law (every change to a card is in its history) holds.
+      for (const i of cards) if (hit(i.project) && i.project !== b) { const before = { project: i.project ?? null }; i.project = b; log({ itemId: i.id, actor, action: "project", before, after: { project: b } }); }
+      for (const m of meets) if (hit(m.project)) m.project = b;
+      ws.goals = renameIn(ws.goals ?? [], a, b);
+      ws.projectInfo = renameIn(ws.projectInfo ?? [], a, b);
+      save();
+      return b;
     },
     async boardShareable(actor, workspaceId) {
       if (!isMember(actor, workspaceId)) return [];

@@ -1,5 +1,6 @@
 // R-Tier 1 contract for every data adapter (docs/contracts/sealed-lane.md, enforced in code for adapters without row level security).
-import type { Goal, Item, ItemEvent, ItemStatus, Meeting, Profile, StoredProposal, UserId, Workspace } from "./types";
+import type { ProjectInfoInput } from "./projectInfo";
+import type { Goal, Item, ItemEvent, ItemStatus, Meeting, Profile, ProjectInfo, StoredProposal, UserId, Workspace } from "./types";
 import type { Proposal } from "@/lib/extraction/postpass";
 
 /**
@@ -93,4 +94,23 @@ export interface Repo {
    *  never a person: it has no owner, score or note. */
   listGoals(actor: UserId, workspaceId: string): Promise<Goal[]>;
   setGoal(actor: UserId, workspaceId: string, project: string, date: string | null): Promise<Goal[]>;
+  /** R27 Project basics (Mo, Dec 6). Everything here writes history or can be put back, and respects roles:
+   *  setItemProject: the card's creator or a desk owner moves a readable card to another project (or none, with null); anyone
+   *  else: AccessDenied; a card they cannot read: NotFound. The name is cleaned like R16 (blank: none; flagged or longer than
+   *  80 characters: AccessDenied). One "project" event with before {project} and after {project}, which undoEvent reverses;
+   *  the same project writes nothing.
+   *  setOwner: the card's creator or a desk owner sets or clears the card's owner name (at most 80 characters, with a letter,
+   *  else AccessDenied). One "owner" event with before {ownerName} and after {ownerName}, undoable; the same name writes nothing.
+   *  listProjectInfo: members get the desk's project status, note and lead ([] for non-members).
+   *  setProjectInfo: owners only (members AccessDenied, non-members AccessDenied or NotFound). Status is one of
+   *  PROJECT_STATUSES; the note (at most 160 characters) is refused when the sensitivity net flags it, since everyone reads it.
+   *  null removes the info. An archived Convex desk throws Conflict. Returns the new list.
+   *  renameProject: owners only. Renames the project on every card and meeting of the desk that carries it (sealed ones
+   *  too: only the label changes, nothing is revealed), and on its goal date and info. A new name that is another project
+   *  already: Conflict, changing nothing. Returns the new name. Undo is a rename back. */
+  setItemProject(actor: UserId, itemId: string, project: string | null): Promise<Item>;
+  setOwner(actor: UserId, itemId: string, ownerName: string | null): Promise<Item>;
+  listProjectInfo(actor: UserId, workspaceId: string): Promise<ProjectInfo[]>;
+  setProjectInfo(actor: UserId, workspaceId: string, project: string, info: ProjectInfoInput | null): Promise<ProjectInfo[]>;
+  renameProject(actor: UserId, workspaceId: string, from: string, to: string): Promise<string>;
 }

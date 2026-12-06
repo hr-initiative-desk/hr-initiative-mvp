@@ -8,7 +8,7 @@
 // it starts on a press of Talk and ends on Stop, after 60 seconds, or when the window closes.
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Bell, BellOff, Gauge, Inbox, Mic, PenLine, PictureInPicture2, Radio, Send, Square, X, type LucideIcon } from "lucide-react";
+import { Bell, BellOff, Gauge, Inbox, LogIn, Mic, PenLine, PictureInPicture2, Radio, Send, Square, X, type LucideIcon } from "lucide-react";
 import { Sprig } from "@/components/desk/Sprig";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { canListen, useListen } from "@/components/desk/useVoice";
@@ -19,6 +19,8 @@ import { sprigPop as t } from "@/ui/copy/sprigPop";
 import { COMPACT, sizeFor, type SprigHost } from "@/lib/sprig/shell";
 import { useAgentic } from "@/components/desk/useAgentic";
 import { agentic } from "@/ui/copy/agentic";
+import { SignInButton } from "@clerk/nextjs";
+import { backendMode } from "@/lib/config";
 
 type DocPip = { requestWindow(o?: { width?: number; height?: number }): Promise<Window> };
 const pipApi = (): DocPip | undefined => (typeof window === "undefined" ? undefined : (window as unknown as { documentPictureInPicture?: DocPip }).documentPictureInPicture);
@@ -137,6 +139,17 @@ const words = { clear: t.chipClear, quiet: t.chipQuiet, sealed: t.chipSealed, ne
 const item = "inline-flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-lg border border-line-strong bg-surface px-3 text-[0.9375rem] font-semibold text-ink no-underline transition-colors duration-150 hover:border-muted hover:bg-stone active:bg-stone-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laurel";
 
 type OpenLink = (url: string) => void;
+
+/** Clerk's sign-in card, opened from Sprig. Only rendered in backend mode, where ClerkProvider wraps the app. */
+function SprigSignIn({ onOpen }: { onOpen?: () => void }) {
+  return (
+    <SignInButton mode="modal">
+      <button type="button" data-testid="sprig-pop-signin" onClick={onOpen} className="inline-flex min-h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-laurel bg-laurel px-3 text-sm font-semibold text-surface transition-colors duration-150 hover:border-laurel-ink hover:bg-laurel-ink active:bg-ink/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laurel">
+        <LogIn size={16} aria-hidden />{t.app.signIn}
+      </button>
+    </SignInButton>
+  );
+}
 function LinkRow({ href, icon: Icon, testId, title, openLink, children }: { href: string; icon: LucideIcon; testId?: string; title?: string; openLink?: OpenLink; children: ReactNode }) {
   // Absolute, so it opens the desk even though this document is not the desk's own page.
   const abs = typeof window === "undefined" ? href : new URL(href, window.location.origin).href;
@@ -147,7 +160,7 @@ function LinkRow({ href, icon: Icon, testId, title, openLink, children }: { href
 
 /** Sprig herself: the speech line, the menu and the note box. The same face in the pop-out window, on /sprig and in the
  *  desktop app; `host` changes only the frame around her (see src/lib/sprig/shell.ts). */
-export function SprigFace({ host, onClose, onMenu, openLink, onGrab }: {
+export function SprigFace({ host, onClose, onMenu, openLink, onGrab, onSignIn }: {
   host: SprigHost;
   onClose: () => void;
   /** Called on every press that opens or closes the menu, so the window can grow or shrink. */
@@ -155,8 +168,14 @@ export function SprigFace({ host, onClose, onMenu, openLink, onGrab }: {
   openLink?: OpenLink;
   /** Desktop app: a press and drag on Sprig moves the window. */
   onGrab?: (e: React.PointerEvent) => void;
+  /** Desktop app: called just before the sign-in card opens, so the window can make room for it. */
+  onSignIn?: () => void;
 }) {
   const desk = useDesk();
+  // The desktop app keeps its own demo desk. Its links open the person's browser, which has a different (often empty) guest
+  // desk, so they carry ?demo=1 and the browser opens the same fictional demo, with the same counts.
+  const guest = desk.mode === "guest";
+  const href = (path: string) => (host === "desktop" && guest ? `${path}?demo=1` : path);
   const { level } = useAgentic();
   const { shared, sealed } = waitingCounts(desk.proposals);
   const [quiet, setQuietState] = useState(() => { try { return localStorage.getItem(QUIET_KEY) === "1"; } catch { return false; } });
@@ -203,7 +222,7 @@ export function SprigFace({ host, onClose, onMenu, openLink, onGrab }: {
     if (ok) { setText(""); setMsg("sent"); } else setMsg("failed");
   };
 
-  const intakeHref = typeof window === "undefined" ? "/intake" : new URL("/intake", window.location.origin).href;
+  const intakeHref = typeof window === "undefined" ? href("/intake") : new URL(href("/intake"), window.location.origin).href;
   return (
     <div
       data-testid="sprig-pop" role="region" aria-label={t.windowLabel}
@@ -230,7 +249,15 @@ export function SprigFace({ host, onClose, onMenu, openLink, onGrab }: {
       {menu ? (
         <div id="sp-menu" data-testid="sprig-pop-menu" role="region" aria-label={t.menuLabel} className="sprig-bubble absolute inset-x-3 z-10 rounded-xl border border-line-strong bg-raised shadow-[0_6px_18px_rgba(22,24,44,.14)]" style={{ bottom: SPRIG_PX + 18 }}>
           <div className="grid gap-1.5 overflow-y-auto p-2" style={{ maxHeight: `calc(100dvh - ${SPRIG_PX + 18 + 12}px)` }}>
-            <LinkRow href="/room" icon={Radio} testId="sprig-pop-room" openLink={openLink}>{t.room}</LinkRow>
+            {/* Guests on Sprig's own page or the desktop app: say plainly this is the demo desk, and offer sign-in for the real one. */}
+            {guest && backendMode && host !== "pip" ? (
+              <section data-testid="sprig-pop-demo-note" aria-label={t.app.demoLabel} className="grid gap-1.5 rounded-lg border border-warn bg-warn-soft p-2 text-sm text-ink">
+                <p>{t.app.demoNote}</p>
+                <SprigSignIn onOpen={onSignIn} />
+              </section>
+            ) : null}
+
+            <LinkRow href={href("/room")} icon={Radio} testId="sprig-pop-room" openLink={openLink}>{t.room}</LinkRow>
 
             <button type="button" data-testid="sprig-pop-note-toggle" aria-expanded={noteOpen} aria-controls="sp-note" onClick={() => setNoteOpen((o) => !o)} title={t.noteToggleHint} className={item}>
               <PenLine size={18} aria-hidden />{t.noteOpen}
@@ -254,13 +281,13 @@ export function SprigFace({ host, onClose, onMenu, openLink, onGrab }: {
               </section>
             ) : null}
 
-            <LinkRow href="/intake" icon={Inbox} testId="sprig-pop-intake" openLink={openLink}>
+            <LinkRow href={href("/intake")} icon={Inbox} testId="sprig-pop-intake" openLink={openLink}>
               {t.needsYes}
               {!quiet ? <Chip tone={shared > 0 ? "seal" : "neutral"} className="ml-auto border border-current"><span data-testid="sprig-pop-count">{shared}</span></Chip> : null}
             </LinkRow>
 
             {/* The AI help level she works under: a note sent from here becomes proposals that follow the same heat map. */}
-            <LinkRow href="/" icon={Gauge} testId="sprig-pop-level" title={t.app.aiHelpHint} openLink={openLink}>
+            <LinkRow href={href("/")} icon={Gauge} testId="sprig-pop-level" title={t.app.aiHelpHint} openLink={openLink}>
               {t.app.aiHelp}
               <span data-testid="sprig-pop-level-name" data-level={level} className={`ml-auto rounded-[2px] border px-1.5 text-xs leading-5 ${level === "lineup" ? "border-porphyry-line bg-porphyry-soft text-porphyry" : "border-line-strong text-muted"}`}>{agentic.levels[level].name}</span>
             </LinkRow>

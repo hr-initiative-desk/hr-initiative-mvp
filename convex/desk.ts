@@ -17,9 +17,10 @@ import { z } from "zod";
 import type { Doc, Id } from "./_generated/dataModel";
 import { Item as ItemSchema } from "../src/lib/extraction/schema";
 import { scanSensitivity } from "../src/lib/sensitivity";
-import { projectName, rolesOf, sourceIdOf, sourceOf } from "../src/lib/data/projects";
+import { isDemoKey, projectName, rolesOf, sourceIdOf, sourceOf } from "../src/lib/data/projects";
 import { cleanAreas, isArea } from "../src/lib/data/areas";
 import { isDay, withGoal } from "../src/lib/data/goals";
+import { PROJECT_STATUSES, checkedProject, ownerName as cleanOwner, renameIn, takenBy, withInfo } from "../src/lib/data/projectInfo";
 import { cleanProfile, cleanProfiles, upsertProfile as upsertInto } from "../src/lib/people/profiles";
 import { claimInto, cleanDisplayName, nameTaken, normName } from "../src/lib/people/mine";
 import { MAX_PROJECT } from "../src/lib/data/types";
@@ -31,7 +32,7 @@ const proposalStatus = v.union(v.literal("open"), v.literal("approved"), v.liter
 const FLAGS = ["owner_not_in_text", "due_not_in_text", "quote_not_found", "date_unresolved", "sealed_by_net", "rasci_dropped", "review_meeting"] as const;
 const ProposalSchema = ItemSchema.extend({ flags: z.array(z.enum(FLAGS)) }).strict();
 const ITEM_FIELDS = ["title", "status", "ownerName", "dueDate", "sealed"] as const;
-const UNDO_FIELDS = [...ITEM_FIELDS, "waitsOn", "hrFunction"] as const;
+const UNDO_FIELDS = [...ITEM_FIELDS, "waitsOn", "hrFunction", "project"] as const;
 type ItemField = (typeof UNDO_FIELDS)[number];
 const now = () => new Date().toISOString();
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -41,7 +42,7 @@ const tooLong = (s: string | null | undefined, n: number) => typeof s === "strin
 
 // Domain shapes (id, not _id), matching src/lib/data/types.ts.
 const wsOut = (w: Doc<"workspaces">) => ({ id: w._id as string, name: w.name, ownerId: w.ownerId });
-const meetingOut = (m: Doc<"meetings">) => ({ id: m._id as string, workspaceId: m.workspaceId as string, createdBy: m.createdBy, title: m.title, notes: m.notes, meetingDate: m.meetingDate, createdAt: m.createdAt, project: m.project ?? null, source: sourceOf(m.clientKey), sourceId: sourceIdOf(m.clientKey), ...(m.clientKey?.startsWith("mcp:") ? { fromApp: true } : {}) });
+const meetingOut = (m: Doc<"meetings">) => ({ id: m._id as string, workspaceId: m.workspaceId as string, createdBy: m.createdBy, title: m.title, notes: m.notes, meetingDate: m.meetingDate, createdAt: m.createdAt, project: m.project ?? null, source: sourceOf(m.clientKey), sourceId: sourceIdOf(m.clientKey), ...(m.clientKey?.startsWith("mcp:") ? { fromApp: true } : {}), ...(isDemoKey(m.clientKey) ? { demo: true } : {}) });
 const proposalOut = (p: Doc<"proposals">) => ({ id: p._id as string, meetingId: p.meetingId as string, workspaceId: p.workspaceId as string, createdBy: p.createdBy, status: p.status, data: p.data });
 const itemOut = (i: Doc<"items">) => ({
   id: i._id as string, workspaceId: i.workspaceId as string, createdBy: i.createdBy, proposalId: i.proposalId as string | null,
@@ -497,6 +498,8 @@ export const undoEvent = mutation({
     const restore = e.before as Record<string, unknown>;
     const fields = Object.keys(restore).filter((f): f is ItemField => (UNDO_FIELDS as readonly string[]).includes(f));
     if (fields.includes("sealed") && i.createdBy !== me) return fail("AccessDenied");
+    // R27: a card's project and owner are changed (and so put back) only by its creator or a desk owner.
+    if ((fields.includes("project") || fields.includes("ownerName")) && i.createdBy !== me && (await roleIn(ctx, me, i.workspaceId)) !== "owner") return fail("AccessDenied");
     // R15: never undo twice, and never undo over a newer change.
     if (await ctx.db.query("events").withIndex("by_undoes", (q) => q.eq("undoes", e._id)).first()) return fail("Conflict");
     const changed = (e.after ?? {}) as Record<string, unknown>;
@@ -715,6 +718,98 @@ export const setGoal = mutation({
     try { goals = withGoal(ws.goals ?? [], project, date); } catch { return fail("AccessDenied"); }
     await ctx.db.patch(ws._id, { goals });
     return goals;
+  },
+});
+
+// R27 project basics (see src/lib/data/repo.ts). Card changes: the creator or an owner, one undoable event each.
+// Project changes: owners only, read and written in one transaction.
+export const setItemProject = mutation({
+  args: { itemId: v.string(), project: v.union(v.string(), v.null()) },
+  handler: async (ctx, { itemId, project }) => {
+    const me = await who(ctx);
+    const i = await readableItem(ctx, me, itemId);
+    if (i.createdBy !== me && (await roleIn(ctx, me, i.workspaceId)) !== "owner") return fail("AccessDenied");
+    if (project !== null && project.length > 200) return fail("AccessDenied");
+    let next: string | null = null;
+    if (project !== null && project.trim()) { try { next = checkedProject(project); } catch { return fail("AccessDenied"); } }
+    if ((i.project ?? null) === next) return itemFor(ctx, me, i);
+    const before = { project: i.project ?? null };
+    await ctx.db.patch(i._id, { project: next });
+    await log(ctx, { itemId: i._id, actor: me, action: "project", before, after: { project: next } });
+    return itemFor(ctx, me, (await ctx.db.get(i._id))!);
+  },
+});
+export const setOwner = mutation({
+  args: { itemId: v.string(), ownerName: v.union(v.string(), v.null()) },
+  handler: async (ctx, { itemId, ownerName }) => {
+    const me = await who(ctx);
+    const i = await readableItem(ctx, me, itemId);
+    if (i.createdBy !== me && (await roleIn(ctx, me, i.workspaceId)) !== "owner") return fail("AccessDenied");
+    if (ownerName !== null && ownerName.length > 200) return fail("AccessDenied");
+    let next: string | null;
+    try { next = cleanOwner(ownerName); } catch { return fail("AccessDenied"); }
+    if (i.ownerName === next) return itemFor(ctx, me, i);
+    const before = pick(i, ["ownerName"]);
+    await ctx.db.patch(i._id, { ownerName: next });
+    const after = (await ctx.db.get(i._id))!;
+    await log(ctx, { itemId: i._id, actor: me, action: "owner", before, after: pick(after, ["ownerName"]) });
+    return itemFor(ctx, me, after);
+  },
+});
+export const listProjectInfo = query({
+  args: { workspaceId: v.string() },
+  handler: async (ctx, { workspaceId }) => {
+    const me = await whoMaybe(ctx);
+    const ws = me ? await loadMaybe(ctx, "workspaces", workspaceId) : null;
+    if (!me || !ws || !(await isMember(ctx, me, ws._id))) return [];
+    return ws.projectInfo ?? [];
+  },
+});
+const infoArg = v.union(v.null(), v.object({ status: v.string(), note: v.union(v.string(), v.null()), lead: v.union(v.string(), v.null()) }));
+export const setProjectInfo = mutation({
+  args: { workspaceId: v.string(), project: v.string(), info: infoArg },
+  handler: async (ctx, { workspaceId, project, info }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    if ((await roleIn(ctx, me, ws._id)) !== "owner") return fail("AccessDenied");
+    if (ws.archivedAt !== undefined) return fail("Conflict");
+    if (project.length > 200 || (info && ((info.note?.length ?? 0) > 1000 || (info.lead?.length ?? 0) > 200))) return fail("AccessDenied");
+    if (info && !(PROJECT_STATUSES as readonly string[]).includes(info.status)) return fail("AccessDenied");
+    let list;
+    try { list = withInfo(ws.projectInfo ?? [], project, info as Parameters<typeof withInfo>[2]); } catch { return fail("AccessDenied"); }
+    await ctx.db.patch(ws._id, { projectInfo: list });
+    return list;
+  },
+});
+export const renameProject = mutation({
+  args: { workspaceId: v.string(), from: v.string(), to: v.string() },
+  handler: async (ctx, { workspaceId, from, to }) => {
+    const me = await who(ctx);
+    const ws = await memberWorkspace(ctx, me, workspaceId);
+    if ((await roleIn(ctx, me, ws._id)) !== "owner") return fail("AccessDenied");
+    if (ws.archivedAt !== undefined) return fail("Conflict");
+    if (from.length > 200 || to.length > 200) return fail("AccessDenied");
+    let a: string, b: string;
+    try { a = checkedProject(from); b = checkedProject(to); } catch { return fail("AccessDenied"); }
+    const cards = await ctx.db.query("items").withIndex("by_ws", (q) => q.eq("workspaceId", ws._id)).collect();
+    const meets = await ctx.db.query("meetings").withIndex("by_ws_creator", (q) => q.eq("workspaceId", ws._id)).collect();
+    // The taken-name check counts only names this owner can see (readable cards, own meetings), so a Conflict never reveals
+    // a sealed card or someone else's meeting. Hidden rows with the old name are still renamed below.
+    const seen: (string | null | undefined)[] = [];
+    for (const i of cards) if (await canRead(ctx, me, i)) seen.push(i.project);
+    const names = [...seen, ...meets.filter((m) => m.createdBy === me).map((m) => m.project), ...(ws.goals ?? []).map((g) => g.project), ...(ws.projectInfo ?? []).map((x) => x.project)];
+    if (takenBy(names, a, b)) return fail("Conflict");
+    const hit = (p: string | null | undefined) => !!p && p.toLowerCase() === a.toLowerCase();
+    // Every card that changes writes its own "project" event (the law: every change to a card is in its history).
+    for (const i of cards) {
+      if (!hit(i.project) || i.project === b) continue;
+      const before = { project: i.project ?? null };
+      await ctx.db.patch(i._id, { project: b });
+      await log(ctx, { itemId: i._id, actor: me, action: "project", before, after: { project: b } });
+    }
+    for (const m of meets) if (hit(m.project)) await ctx.db.patch(m._id, { project: b });
+    await ctx.db.patch(ws._id, { goals: renameIn(ws.goals ?? [], a, b), projectInfo: renameIn(ws.projectInfo ?? [], a, b) });
+    return b;
   },
 });
 

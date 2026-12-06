@@ -75,6 +75,9 @@ export const sprigPop = {
     aiHelp: "AI help",
     aiHelpHint: "What the desk may do by itself. Change it in the desk's top bar; a note from Sprig follows the same rule.",
     grip: "Drag Sprig",
+    demoLabel: "Demo desk",
+    demoNote: "You are on the demo desk: sample data, kept on this computer. Sign in to sync Sprig with your team's real desk and join the Live Room.",
+    signIn: "Sign in for live sync",
     offline: "Sprig needs the internet to reach the desk. Check your connection and open her again.",
   },
 } as const;

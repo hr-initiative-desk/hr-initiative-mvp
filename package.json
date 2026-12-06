@@ -16,6 +16,7 @@
     "e2e:live": "node scripts/e2e-live.mjs",
     "e2e:undo": "node scripts/e2e-undo.mjs",
     "e2e:deadlines": "node scripts/e2e-deadlines.mjs",
+    "e2e:projects": "node scripts/e2e-projects.mjs",
     "e2e:progress": "node scripts/e2e-progress.mjs",
     "e2e:room": "node scripts/e2e-room.mjs",
     "e2e:room-multi": "node scripts/e2e-room-multi.mjs",
@@ -43,7 +44,8 @@
     "e2e:hrgate": "node scripts/e2e-hrgate.mjs",
     "e2e:settings": "node scripts/e2e-settings.mjs",
     "e2e:agent-lineup": "node scripts/e2e-agent-lineup.mjs",
-    "e2e:sprig-app": "node scripts/e2e-sprig-app.mjs"
+    "e2e:sprig-app": "node scripts/e2e-sprig-app.mjs",
+    "e2e:demo": "node scripts/e2e-demo.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
