@@ -26,6 +26,7 @@ import { backendMode } from "@/lib/config";
 import { copy } from "@/ui/copy";
 import CommandPalette, { openPalette } from "@/components/shell/CommandPalette";
 import UndoToast from "@/components/shell/UndoToast";
+import RoomCallToast from "@/components/shell/RoomCallToast";
 import Landing from "@/components/shell/Landing";
 import A11yMenu from "@/components/shell/A11yMenu";
 import OfflinePill from "@/components/shell/OfflinePill";
@@ -250,6 +251,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <GuideOverlay />
           <CommandPalette />
           <UndoToast />
+          <RoomCallToast />
           <SprigPopHost />
           <Landing />
         </div>

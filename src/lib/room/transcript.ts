@@ -6,7 +6,7 @@ export const MAX_LINE = 2000;
 export const HIDDEN = "[sensitive, hidden]";
 export const DESK_HANDOFF_KEY = "hrid-room-notes-v1";
 
-export type Line = { id: string; who: string; name: string; text: string; at: number; mine: boolean; typed: boolean; raw?: string };
+export type Line = { id: string; who: string; name: string; text: string; at: number; mine: boolean; typed: boolean; raw?: string; sample?: boolean };
 
 const newId = () => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `l${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`);
 export const clean = (s: string) => s.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_LINE);
@@ -22,5 +22,6 @@ export const shown = (l: Line) => (l.mine ? l.text : maskSensitive(l.text, HIDDE
 
 /** Transcript text for the desk's notes box, one "Name: words" line per entry. */
 export function toDeskNotes(lines: Line[]): string {
-  return lines.map((l) => `${clean(l.name)}: ${shown(l)}`).join("\n");
+  // A sample teammate (the demo invite) is named as a sample, so nothing on the desk passes for a real person's words.
+  return lines.map((l) => `${clean(l.name)}${l.sample ? " (sample)" : ""}: ${shown(l)}`).join("\n");
 }
