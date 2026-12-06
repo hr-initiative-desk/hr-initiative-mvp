@@ -15,6 +15,8 @@ import type { PolishRow } from "@/lib/room/polish";
 import { dictationState, shouldListen } from "@/lib/room/controls";
 import { DESK_HANDOFF_KEY, MAX_LINE, shown, toDeskNotes, typedLine, type Line } from "@/lib/room/transcript";
 import { connectLiveKit, connectTestRelay, type Peer, type RoomLink } from "@/lib/room/link";
+import { useAgentic } from "@/components/desk/useAgentic";
+import { handoff as hc } from "@/ui/copy/handoff";
 
 type SpeechRec = { continuous: boolean; interimResults: boolean; lang: string; start(): void; stop(): void; abort?(): void; onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
 type Phase = "consent" | "joining" | "in" | "solo" | "error";
@@ -39,6 +41,8 @@ export default function Room({ liveReady, relay = null }: { liveReady: boolean; 
   const gone = useRef(false);
   const [presenceKey, setPresenceKey] = useState(0);
   const router = useRouter();
+  // What Send does next depends on the AI help dial: open Intake on the notes, fill a project and title, or read them too.
+  const { level } = useAgentic();
   const [phase, setPhase] = useState<Phase>("consent");
   const [error, setError] = useState("");
   const [people, setPeople] = useState<Peer[]>([]);
@@ -343,7 +347,7 @@ export default function Room({ liveReady, relay = null }: { liveReady: boolean; 
             </div>
           ) : null}
         </div>
-        {lines.length ? <p className="mt-1 text-sm text-muted"><span className="font-semibold text-ink">{g.summary(lines.length, speakers)}</span> {g.sendHint}</p> : null}
+        {lines.length ? <p className="mt-1 text-sm text-muted"><span className="font-semibold text-ink">{g.summary(lines.length, speakers)}</span> {g.sendHint} <span data-testid="room-send-next" className="text-ai-ink">{hc.roomHint[level]}</span></p> : null}
         {tidy ? (
           <div className="mt-3 rounded-xl border border-laurel bg-laurel-soft p-4" role="region" aria-label={copy.room.tidyTitle}>
             <h3 className="text-sm font-semibold text-ink">{copy.room.tidyTitle}</h3>

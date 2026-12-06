@@ -27,5 +27,6 @@ export function useAgentic() {
     try { localStorage.setItem(key(who), level); } catch { /* blocked storage: works for this visit */ }
     set({ who, level });
   }, [who]);
-  return { level: s.level, setLevel };
+  // loaded: this person's saved level has been read (until then `level` is the default), so a one-time action can wait for it.
+  return { level: s.level, setLevel, loaded: s.who === who };
 }
