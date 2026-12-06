@@ -27,6 +27,7 @@ import { copy } from "@/ui/copy";
 import CommandPalette, { openPalette } from "@/components/shell/CommandPalette";
 import UndoToast from "@/components/shell/UndoToast";
 import RoomCallToast from "@/components/shell/RoomCallToast";
+import RoomCallsSync from "@/components/shell/RoomCallsSync";
 import Landing from "@/components/shell/Landing";
 import A11yMenu from "@/components/shell/A11yMenu";
 import OfflinePill from "@/components/shell/OfflinePill";
@@ -151,7 +152,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   );
 
   // Sprig as her own app (/sprig, the installed app and the desktop app's window): just Sprig, no rail or bars.
-  if (path === "/sprig" || path.startsWith("/sprig/")) return <>{children}<SprigPopHost /></>;
+  if (path === "/sprig" || path.startsWith("/sprig/")) return <>{children}<SprigPopHost /><RoomCallsSync /></>;
 
   // The landing page stands on its own, without the rail.
   if (path === "/welcome" || path.startsWith("/oauth/")) {
@@ -261,6 +262,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <UndoToast />
           <ReminderEngine />
           <RoomCallToast />
+          <RoomCallsSync />
           <SprigPopHost />
           <Landing />
         </div>

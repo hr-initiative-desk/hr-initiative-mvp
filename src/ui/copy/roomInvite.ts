@@ -62,6 +62,7 @@ export const roomInvite = {
   send: (n: number) => (n === 1 ? "Send 1 invite" : `Send ${n} invites`),
   sent: (names: string) => `Invite sent to ${names}.`,
   failed: "The invite did not go out. Try again.",
+  tooMany: "Too many invites for now. Try again in a little while.",
   sampleTag: "Sample",
   sampleAlready: "Already invited. Pick someone else.",
   sampleAfterConsent: "They join once you are in the room. Pick how you want to join below.",
