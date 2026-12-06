@@ -1,4 +1,4 @@
-// The /welcome landing page, checked against a running site (default: live) at phone, laptop and 27 inch widths,
+// The /welcome landing page, checked against a running site (default: live, so pass a local URL to test a branch) at small phone, phone, laptop and 27 inch widths,
 // and once more with reduced motion. Proves: no sideways scroll, the line loops and can be paused and stepped,
 // the playable desk keeps its promise (only the routine card lands by itself, only at Auto, and Stop stops it),
 // the colleague view counts zero sealed rows, and the hero card can be approved and undone.
@@ -10,6 +10,9 @@ const { chromium } = require("playwright");
 const BASE = process.argv[2] ?? "https://hr-initiative-mvp.vercel.app";
 const SHOTS = process.argv[3] ?? null;
 const results = [];
+// The page clips sideways overflow, so scrollWidth cannot show it. Measure instead: nothing outside the line's stage
+// (which clips its own track on purpose) may reach past the right edge of the window.
+const fits = () => [...document.querySelectorAll("main *, header *")].filter((el) => !el.closest(".wl-stage") && el.getClientRects().length && el.getBoundingClientRect().right > window.innerWidth + 1).map((el) => el.className || el.tagName).slice(0, 3);
 const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`); };
 
 async function run(browser, width, height, still) {
@@ -17,16 +20,18 @@ async function run(browser, width, height, still) {
   const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: still ? "reduce" : "no-preference" });
   const page = await ctx.newPage();
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
   await page.goto(`${BASE}/welcome`, { waitUntil: "networkidle" });
   check(`${tag}: the title reads as one sentence`, (await page.locator("h1").getAttribute("aria-label")) === "Meeting notes in. Approved action items out.");
-  check(`${tag}: no sideways scroll`, await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  let wide = await page.evaluate(fits);
+  check(`${tag}: nothing reaches past the right edge`, wide.length === 0, wide.join(", "));
 
   // Hero card: approve, then undo.
   const hero = page.getByTestId("welcome-hero-card");
   await hero.getByRole("button", { name: "Approve" }).click();
-  check(`${tag}: the hero card lands on the board and offers Undo`, (await hero.getByRole("button", { name: "On the board" }).count()) === 1 && (await hero.getByRole("button", { name: "Undo" }).count()) === 1);
-  await hero.getByRole("button", { name: "Undo" }).click();
-  check(`${tag}: Undo puts the hero card back`, (await hero.getByRole("button", { name: "Approve" }).count()) === 1);
+  check(`${tag}: the hero card lands on the board`, (await hero.getByRole("button", { name: "On the board" }).count()) === 1 && (await hero.getByText("Approved and on the board").count()) === 1);
+  await hero.getByRole("button", { name: "Show it again" }).click();
+  check(`${tag}: the hero card can be shown again`, (await hero.getByRole("button", { name: "Approve" }).count()) === 1);
 
   // The line.
   const line = page.getByTestId("welcome-line");
@@ -67,19 +72,34 @@ async function run(browser, width, height, still) {
   check(`${tag}: at Auto, the routine card holds first`, (await state("routine")) === "holding" && (await play.getByRole("button", { name: "Stop" }).count()) === 1);
   await play.getByRole("button", { name: "Stop" }).click();
   check(`${tag}: Stop puts it back to waiting`, (await state("routine")) === "proposed" && (await count("waiting")) === 3 && (await count("board")) === 0);
-  await page.waitForTimeout(1500);
-  check(`${tag}: a stopped card does not land later`, (await state("routine")) === "proposed");
+  check(`${tag}: after Stop, focus is on the card`, await page.evaluate(() => document.activeElement?.getAttribute("data-card") === "routine"));
   await play.getByRole("button", { name: "Start over" }).click();
+  // Leaving Auto during the hold cancels it, and waiting past the hold proves nothing lands later.
+  await play.getByRole("button", { name: /^Sentence 1/ }).click();
+  await page.waitForTimeout(1200);
+  await play.getByRole("button", { name: /^Sentence 2/ }).click();
+  check(`${tag}: pressing another sentence does not restart the countdown`, /Lands in [1-7]\b/.test(await play.locator('[data-card="routine"]').innerText()));
+  await play.getByRole("button", { name: "Suggest", exact: true }).click();
+  check(`${tag}: moving the dial off Auto cancels the hold`, (await state("routine")) === "proposed");
+  await page.waitForTimeout(9000);
+  check(`${tag}: a cancelled card does not land later`, (await state("routine")) === "proposed" && (await count("board")) === 0);
+  await play.getByRole("button", { name: "Start over" }).click();
+  await play.getByRole("button", { name: "Fill in", exact: true }).click();
+  await play.getByRole("button", { name: /^Sentence 1/ }).click();
+  check(`${tag}: at Fill in nothing lands by itself`, (await state("routine")) === "proposed" && (await page.getByTestId("welcome-filled-at").innerText()) === "Filled, waits for your yes");
+  await play.getByRole("button", { name: "Start over" }).click();
+  await play.getByRole("button", { name: "Auto", exact: true }).click();
   await play.getByRole("button", { name: /^Sentence 3/ }).click();
+  await play.getByRole("button", { name: /^Sentence 2/ }).click();
   await play.getByRole("button", { name: /^Sentence 1/ }).click();
   await page.waitForFunction(() => document.querySelector('[data-card="routine"]')?.getAttribute("data-state") === "approved", null, { timeout: 12000 }).catch(() => {});
-  check(`${tag}: left alone, the routine card lands after the hold and the sealed one still waits`, (await state("routine")) === "approved" && (await state("sealed")) === "proposed" && (await count("board")) === 1 && (await count("sealed")) === 1);
+  check(`${tag}: left alone, the routine card lands after the hold and the sealed and blank ones still wait`, (await state("routine")) === "approved" && (await state("sealed")) === "proposed" && (await state("blank")) === "proposed" && (await count("board")) === 1 && (await count("sealed")) === 1);
   await play.getByRole("button", { name: "Approve, keep sealed" }).click();
   check(`${tag}: an approved sealed card stays off the shared board`, (await count("board")) === 1 && (await count("sealed")) === 1);
   await play.getByRole("button", { name: "Start over" }).click();
   await play.getByRole("button", { name: "Suggest", exact: true }).click();
   await play.getByRole("button", { name: /^Sentence 1/ }).click();
-  check(`${tag}: at Suggest nothing lands by itself`, (await state("routine")) === "proposed" && (await page.getByTestId("welcome-routine-at").innerText()) === "Waits for your yes");
+  check(`${tag}: at Suggest nothing lands by itself`, (await state("routine")) === "proposed" && (await page.getByTestId("welcome-stated-at").innerText()) === "Waits for your yes");
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/welcome-play-${width}${still ? "-still" : ""}.png` });
 
   // The colleague view.
@@ -90,14 +110,15 @@ async function run(browser, width, height, still) {
   await page.waitForTimeout(still ? 100 : 1300);
   check(`${tag}: a colleague's view counts zero sealed rows`, (await page.getByTestId("welcome-sealed-count").innerText()) === "0 sealed rows in this view" && !(await col.locator("[data-sealed]").isVisible()));
 
-  check(`${tag}: still no sideways scroll after everything`, await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  wide = await page.evaluate(fits);
+  check(`${tag}: still nothing past the right edge after everything`, wide.length === 0, wide.join(", "));
   check(`${tag}: no page errors`, errors.length === 0, errors.join(" | "));
   if (SHOTS) { await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: `${SHOTS}/welcome-full-${width}${still ? "-still" : ""}.png`, fullPage: true }); }
   await ctx.close();
 }
 
 const browser = await chromium.launch();
-for (const [w, h] of [[390, 844], [1280, 800], [2560, 1440]]) await run(browser, w, h, false);
+for (const [w, h] of [[320, 640], [390, 844], [1280, 800], [2560, 1440]]) await run(browser, w, h, false);
 await run(browser, 1280, 800, true);
 await run(browser, 390, 844, true);
 await browser.close();

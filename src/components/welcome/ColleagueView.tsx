@@ -24,7 +24,7 @@ export function ColleagueView() {
       </div>
       <ul className="wl-tb list-none p-4">
         {c.board.map((row) => {
-          const sealed = "sealed" in row;
+          const sealed = "sealed" in row && row.sealed;
           return (
             <li key={row.title} className={`wl-row ${sealed ? "wl-row-sealed" : ""}`} aria-hidden={sealed && asColleague ? true : undefined} data-sealed={sealed ? "" : undefined}>
               {sealed ? <Lock size={16} aria-hidden /> : null}{row.title}<small>{row.meta}</small>

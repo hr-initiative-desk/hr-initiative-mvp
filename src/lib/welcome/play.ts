@@ -28,6 +28,16 @@ export function stop(p: Play): Play {
   return p.routine === "holding" ? { ...p, routine: "proposed" } : p;
 }
 
+/** The dial moved. Leaving Auto cancels a hold, as on the desk: the card goes back to waiting for a yes. */
+export function turn(p: Play, to: Level): Play {
+  return to === "auto" ? p : stop(p);
+}
+
+/** True when this press would start a hold, so the countdown starts from the top. */
+export function startsHold(p: Play, which: Which, level: Level): boolean {
+  return which === "routine" && level === "auto" && p.routine === "none";
+}
+
 /** The hold ran out with no Stop. */
 export function land(p: Play): Play {
   return p.routine === "holding" ? { ...p, routine: "approved" } : p;

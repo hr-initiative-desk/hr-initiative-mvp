@@ -5,7 +5,7 @@
 // complete card may land by itself, only at Auto, and only after a hold with Stop. Nothing here touches the real desk.
 import { useEffect, useState } from "react";
 import { Sprig } from "@/components/desk/Sprig";
-import { HOLD_SECONDS, LEVELS, START, approve, counts, land, press, sprigLine, stop, type Level, type Play, type Which } from "@/lib/welcome/play";
+import { HOLD_SECONDS, LEVELS, START, approve, counts, land, press, sprigLine, startsHold, stop, turn, type Level, type Play, type Which } from "@/lib/welcome/play";
 import { welcome as w } from "@/ui/copy/welcome";
 import { useStill } from "./useStill";
 
@@ -29,11 +29,18 @@ function useDesk() {
     const t = setTimeout(() => { if (left <= 1) setPlay(land); else setLeft(left - 1); }, 1000);
     return () => clearTimeout(t);
   }, [holding, left]);
+  // After a press that removes its own button (Stop, Approve), focus moves to the card so the keyboard is not dropped.
+  const toCard = (which: Which) => requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-testid="welcome-play"] [data-card="${which}"]`)?.focus());
   return {
-    level, setLevel, play, left,
-    press: (which: Which) => { setLeft(HOLD_SECONDS); setPlay((p) => press(p, which, level)); },
-    approve: (which: Which) => setPlay((p) => approve(p, which)),
-    stop: () => setPlay(stop),
+    level, play, left,
+    setLevel: (to: Level) => { setLevel(to); setPlay((p) => turn(p, to)); },
+    press: (which: Which) => {
+      if (play[which] !== "none") return;
+      if (startsHold(play, which, level)) setLeft(HOLD_SECONDS);
+      setPlay((p) => press(p, which, level));
+    },
+    approve: (which: Which) => { setPlay((p) => approve(p, which)); toCard(which); },
+    stop: () => { setPlay(stop); toCard("routine"); },
     reset: () => setPlay(START),
   };
 }
@@ -61,7 +68,7 @@ export function Playable() {
             {SENTENCES.map((s, i) => {
               const used = play[s.which] !== "none";
               return (
-                <button key={s.which} type="button" className={`wl-sen ${s.which === "sealed" ? "wl-sen-sealed" : ""}`} aria-disabled={used} aria-label={d.press(i + 1, s.text)} onClick={() => desk.press(s.which)}>
+                <button key={s.which} type="button" className={`wl-sen ${s.which === "sealed" ? "wl-sen-sealed" : ""}`} aria-disabled={used || undefined} aria-label={d.press(i + 1, s.text)} onClick={() => desk.press(s.which)}>
                   <i aria-hidden>{i + 1}</i>{s.text}
                 </button>
               );
@@ -72,7 +79,7 @@ export function Playable() {
             <p className="wl-lab">{d.outHead}</p>
             {nothing ? <p className="wl-empty">{d.empty}</p> : null}
             {play.routine !== "none" ? (
-              <div className={`wl-k ${play.routine === "approved" ? "wl-k-done" : ""}`} data-card="routine" data-state={play.routine}>
+              <div className={`wl-k ${play.routine === "approved" ? "wl-k-done" : ""}`} data-card="routine" data-state={play.routine} tabIndex={-1}>
                 <div className="wl-kt">{l.cards.routine.title}
                   {play.routine === "proposed" ? <span className="wl-kstate wl-state-pr">{w.proposed}</span> : null}
                   {play.routine === "holding" ? <span className="wl-kstate wl-state-hd">{l.holding}</span> : null}
@@ -80,22 +87,20 @@ export function Playable() {
                 </div>
                 <div className="wl-kq">{quote(l.notes[1])}</div>
                 <div className="wl-km">
-                  {level === "suggest" && play.routine === "proposed"
-                    ? <><span className="wl-tag wl-tag-maybe">{d.maybeOwner}</span><span className="wl-tag wl-tag-maybe">{d.maybeDue}</span></>
-                    : <><span className="wl-tag wl-tag-fill">{l.cards.routine.owner}</span><span className="wl-tag wl-tag-fill">{l.cards.routine.due}</span></>}
+                  <span className="wl-tag">{l.cards.routine.owner}</span><span className="wl-tag">{l.cards.routine.due}</span>
                   {play.routine === "holding" ? (
                     <>
                       <span className="wl-hold"><svg viewBox="0 0 28 28" aria-hidden><circle cx="14" cy="14" r="11" /><circle cx="14" cy="14" r="11" /></svg>{d.holdLeft(desk.left)}</span>
                       <button type="button" className="wl-go wl-go-stop" onClick={desk.stop}>{l.stop}</button>
                     </>
                   ) : null}
-                  {play.routine === "proposed" ? <button type="button" className="wl-go" onClick={() => desk.approve("routine")}>{level === "fill" ? d.confirm : w.approve}</button> : null}
+                  {play.routine === "proposed" ? <button type="button" className="wl-go" onClick={() => desk.approve("routine")}>{w.approve}</button> : null}
                   {play.routine === "approved" ? <span className="wl-after">{d.landed}</span> : null}
                 </div>
               </div>
             ) : null}
             {play.blank !== "none" ? (
-              <div className={`wl-k ${play.blank === "approved" ? "wl-k-done" : ""}`} data-card="blank" data-state={play.blank}>
+              <div className={`wl-k ${play.blank === "approved" ? "wl-k-done" : ""}`} data-card="blank" data-state={play.blank} tabIndex={-1}>
                 <div className="wl-kt">{l.cards.blank.title}
                   {play.blank === "approved" ? <span className="wl-kstate wl-state-ok">{w.approved}</span> : <span className="wl-kstate wl-state-wt">{l.waits}</span>}
                 </div>
@@ -108,7 +113,7 @@ export function Playable() {
               </div>
             ) : null}
             {play.sealed !== "none" ? (
-              <div className="wl-k wl-k-sealed" data-card="sealed" data-state={play.sealed}>
+              <div className="wl-k wl-k-sealed" data-card="sealed" data-state={play.sealed} tabIndex={-1}>
                 <div className="wl-kt">{l.cards.sealed.title}<span className="wl-kstate wl-state-se">{w.sealed}</span></div>
                 <div className="wl-kq">{quote(l.notes[3])}</div>
                 <div className="wl-km">
@@ -130,10 +135,11 @@ export function Playable() {
 
       <h3 className="mb-3 mt-8 text-lg font-bold text-ink">{d.tableTitle}</h3>
       <div className="wl-tb">
-        <div className="wl-tr">{d.rows[0]}<span key={level} className={`wl-fix wl-fix-live ${level === "fill" ? "wl-fix-fill" : level === "auto" ? "wl-fix-auto" : ""}`} data-testid="welcome-routine-at">{d.routineAt[level]}</span></div>
-        <div className="wl-tr">{d.rows[1]}<span className="wl-fix">{d.always}</span></div>
-        <div className="wl-tr">{d.rows[2]}<span className="wl-fix wl-fix-sealed">{d.always}</span></div>
+        <div className="wl-tr">{d.rows[0]}<span key={level} className={`wl-fix wl-fix-live ${level === "auto" ? "wl-fix-auto" : ""}`} data-testid="welcome-stated-at">{d.statedAt[level]}</span></div>
+        <div className="wl-tr">{d.rows[1]}<span key={level} className={`wl-fix wl-fix-live ${level === "fill" ? "wl-fix-fill" : level === "auto" ? "wl-fix-auto" : ""}`} data-testid="welcome-filled-at">{d.filledAt[level]}</span></div>
+        <div className="wl-tr">{d.rows[2]}<span className="wl-fix">{d.always}</span></div>
         <div className="wl-tr">{d.rows[3]}<span className="wl-fix wl-fix-sealed">{d.always}</span></div>
+        <div className="wl-tr">{d.rows[4]}<span className="wl-fix wl-fix-sealed">{d.always}</span></div>
       </div>
     </div>
   );

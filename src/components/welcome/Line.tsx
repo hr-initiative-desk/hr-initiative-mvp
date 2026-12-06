@@ -9,26 +9,29 @@ import { Lock, Pause, Play } from "lucide-react";
 import { Sprig } from "@/components/desk/Sprig";
 import { LINE_LAST, LINE_MS, lineClass } from "@/lib/welcome/play";
 import { welcome as w } from "@/ui/copy/welcome";
-import { useStill } from "./useStill";
+import { useHydrated, useStill } from "./useStill";
 
 const l = w.line;
 const at = (i: number) => ({ "--i": i }) as CSSProperties;
 const quote = (s: string) => `"${s}"`;
 
-/** The step shown, and whether it is advancing by itself. Reduced motion shows the finished board and never loops. */
+/** The step shown, and whether it is advancing by itself. Reduced motion shows the finished board and never loops.
+ *  Picking a step pauses the loop, so the step stays put until Play. */
 function useLine() {
   const still = useStill();
   const [step, setStep] = useState(0);
   const [picked, setPicked] = useState(false);
   const [wanted, setWanted] = useState(true);
+  // The server and the first paint show step 0, so nothing slides backwards when the page comes alive.
+  const live = useHydrated();
   const playing = wanted && !still;
-  const shown = still && !picked ? LINE_LAST : step;
+  const shown = live && still && !picked ? LINE_LAST : step;
   useEffect(() => {
     if (!playing) return;
     const t = setTimeout(() => setStep((s) => (s >= LINE_LAST ? 0 : s + 1)), LINE_MS[step]);
     return () => clearTimeout(t);
   }, [playing, step]);
-  return { step: shown, playing, still, go: (n: number) => { setPicked(true); setStep(n); }, toggle: () => setWanted((p) => !p) };
+  return { step: shown, playing, still, go: (n: number) => { setPicked(true); setWanted(false); setStep(n); }, toggle: () => setWanted((p) => !p) };
 }
 
 export function Line() {

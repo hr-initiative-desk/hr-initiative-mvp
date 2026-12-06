@@ -4,8 +4,11 @@
    All motion is switched off under reduced motion at the end of this file. */
 .wl { --wl-ease: cubic-bezier(.22, .8, .2, 1); --wl-spring: cubic-bezier(.3, 1.6, .5, 1); overflow-x: clip; }
 .wl-dark { --d-bg: #16181c; --d-raised: #202329; --d-deep: #14161a; --d-line: #3a3428; --d-line-2: #454a53; --d-ink: #f2eee6; --d-body: #d7d3cb; --d-muted: #a7a9ae; --d-gold: #d9b45e; --d-gold-ink: #e9cf8e; --d-gold-soft: #2e2614; --d-rose: #d697a8; --d-rose-soft: #2a1c21; --d-rose-line: #5e2a38; --d-rose-pale: #d9b9c2; --d-red: #ff9d8c; --d-red-deep: #9e2a1e; color: var(--d-ink); }
-.wl-focus:focus-visible, .wl button:focus-visible, .wl a:focus-visible { outline: 2px solid var(--laurel); outline-offset: 2px; }
+.wl button:focus-visible, .wl a:focus-visible { outline: 2px solid var(--laurel); outline-offset: 2px; }
 .wl-dark button:focus-visible { outline-color: var(--d-gold); }
+.wl-dark .wl-k button:focus-visible { outline-color: #16181c; }
+.wl-dark .wl-k-sealed button:focus-visible { outline-color: var(--d-gold); }
+.wl-k:focus-visible { outline: 2px solid var(--d-gold); outline-offset: 2px; }
 
 /* Buttons */
 .wl-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 999px; border: 1.5px solid var(--ink); color: var(--ink); font-weight: 700; text-decoration: none; cursor: pointer; transition: transform .3s var(--wl-spring), background .2s; }
@@ -143,7 +146,7 @@
 .wl-lab { font: 600 .8125rem/1 var(--font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--d-gold-ink); margin: 0 0 12px; }
 .wl-sen { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; min-height: 52px; padding: 10px 14px; margin-bottom: 8px; border-radius: 12px; border: 1px dashed var(--d-line-2); background: transparent; color: var(--d-ink); font-size: 1rem; cursor: pointer; transition: transform .3s var(--wl-spring), background .3s, border-color .3s, opacity .3s; }
 .wl-sen:hover { transform: translateX(6px); background: #262a31; border-color: var(--d-gold); }
-.wl-sen i { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--d-gold); color: var(--d-gold); display: grid; place-items: center; font-style: normal; font-weight: 700; animation: wl-ping 2s ease-out infinite; }
+.wl-sen i { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--d-gold); color: var(--d-gold); display: grid; place-items: center; font-style: normal; font-weight: 700; animation: wl-ping 2s ease-out 3; }
 @keyframes wl-ping { from { box-shadow: 0 0 0 0 rgb(217 180 94 / .5); } to { box-shadow: 0 0 0 10px rgb(217 180 94 / 0); } }
 .wl-sen[aria-disabled="true"] { border-style: solid; border-color: var(--d-line); background: var(--d-gold-soft); opacity: .8; cursor: default; transform: none; }
 .wl-sen[aria-disabled="true"] i { animation: none; background: var(--d-gold); color: #16181c; }
@@ -157,7 +160,6 @@
 .wl-kq { font-size: .8125rem; font-style: italic; color: #5a5d64; border-left: 2px solid #85620f; padding-left: 8px; margin: 6px 0 8px; }
 .wl-k-sealed .wl-kq { color: var(--d-rose-pale); border-color: var(--d-rose); }
 .wl-km { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .75rem; font-weight: 600; min-height: 44px; }
-.wl-tag-maybe { background: transparent; outline: 1px dashed #5a5d64; }
 .wl-tag-fill { background: #e1ecf5; color: #164a6c; }
 .wl-kstate { flex: none; font-size: .75rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
 .wl-kstate.wl-state-ok { background: #1f5a3a; color: #fff; animation: wl-stamp .5s var(--wl-spring) both; }
@@ -226,6 +228,7 @@
   .wl-rv { animation: wl-in linear both; animation-timeline: view(); animation-range: entry 0% entry 55%; }
   @keyframes wl-in { from { opacity: 0; transform: translateY(28px); } }
 }
+@container (max-width: 380px) { .wl-sth small { display: none; } }
 @media (max-width: 720px) {
   .wl-notes { border-right: 0; border-bottom: 1px solid #2e3239; }
   .wl-stage { border-radius: 14px; }

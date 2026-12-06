@@ -1,7 +1,7 @@
 "use client";
 
 // The top of /welcome: the title rises in a word at a time, a soft light follows the pointer, and one sample
-// proposal leans toward it. The visitor can approve that card and undo it, which is the whole product in one press.
+// proposal leans toward it. The visitor can approve that card, which is the whole product in one press.
 import { useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { ArrowRight } from "lucide-react";
 import { Sprig } from "@/components/desk/Sprig";
@@ -9,7 +9,6 @@ import { welcome as w } from "@/ui/copy/welcome";
 import { useStill } from "./useStill";
 
 const WORDS = w.title.split(" ");
-const MARKED = "Approved";
 
 export function Hero() {
   const ref = useRef<HTMLElement>(null);
@@ -31,7 +30,7 @@ export function Hero() {
         <h1 className="font-display text-[clamp(34px,4.6vw,60px)] font-bold leading-[1.06] tracking-[-0.01em] text-ink" aria-label={`${w.title}.`}>
           {WORDS.map((word, i) => (
             <span key={i} aria-hidden>
-              <span className={`wl-w ${word === MARKED ? "wl-mark" : ""}`} style={{ "--i": i } as CSSProperties}>{word}{i === WORDS.length - 1 ? <span className="text-laurel">.</span> : null}</span>{" "}
+              <span className={`wl-w ${word === w.hero.markWord ? "wl-mark" : ""}`} style={{ "--i": i } as CSSProperties}>{word}{i === WORDS.length - 1 ? <span className="text-laurel">.</span> : null}</span>{" "}
             </span>
           ))}
         </h1>
@@ -48,17 +47,18 @@ export function Hero() {
         <div className="wl-pc">
           <div className="flex items-center justify-between gap-3">
             <span className="text-[0.8125rem] font-semibold text-muted">{w.hero.meeting}</span>
-            <span className="wl-pill" aria-live="polite"><span aria-hidden={ok}>{w.proposed}</span><span aria-hidden={!ok}>{w.approved}</span></span>
+            <span className="wl-pill" aria-hidden><span>{w.proposed}</span><span>{w.approved}</span></span>
+            <span className="sr-only" aria-live="polite">{ok ? w.hero.saidApproved : w.hero.saidProposed}</span>
           </div>
           <p className="mt-2.5 text-xl font-bold text-ink">{w.cardA.title}</p>
           <p className="wl-q"><small>{w.hero.from}</small>&quot;{w.hero.quoteA}&quot;</p>
           <div className="flex flex-wrap gap-2"><span className="wl-chip"><i aria-hidden />{w.cardA.owner}</span><span className="wl-chip"><i aria-hidden />{w.cardA.due}</span></div>
           <div className="mt-4 flex items-center gap-2">
-            <button type="button" className="wl-yes" onClick={() => setOk(true)} aria-disabled={ok}>
+            <button type="button" className="wl-yes" onClick={() => setOk(true)} aria-disabled={ok || undefined}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 13l4 4L19 7" /></svg>
               {ok ? w.hero.onBoard : w.approve}
             </button>
-            {ok ? <button type="button" className="wl-undo" onClick={() => setOk(false)}>{w.hero.undo}</button> : null}
+            {ok ? <button type="button" className="wl-undo" onClick={() => setOk(false)}>{w.hero.again}</button> : null}
           </div>
         </div>
       </div>
