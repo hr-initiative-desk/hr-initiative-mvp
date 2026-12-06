@@ -5,6 +5,7 @@ export const errors = {
     body: "This page does not exist, or the link is old. Your desk is fine.",
     home: "Go to Today",
     search: "Search the desk",
+    asked: "You asked for",
   },
   crash: {
     title: "This page hit a snag",

@@ -524,3 +524,14 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Tour: pressing Tour asks Quick (8 stops, about two minutes) or Full (15 stops, about five). Quick adds the Desk, the board and pressure map, and meetings in, the PRD's main jobs.
 - Sprig daily sounds less canned: over 60 wordings rotate (never the same line twice in a row, a new opener each day), and the stop lines rotate too. At Auto the countdown starts only after Sprig finishes talking, and she never talks over herself.
 - Checks: `src/lib/sprig/stops.test.ts`, `src/lib/guide/day.test.ts` (rotation), `src/lib/tour/steps.test.ts`; `npm run e2e:guide` (countdown after talk, no cut off), `e2e:guide-auto`, `e2e:tour`, `e2e:sprig`, `e2e:agentic` on a local build.
+
+## What's new, from Builder Journal (2026-12-06)
+- A version chip at the foot of the rail and a "What's new" link in the footer open a dialog of dated highlights, newest day first, with a link to this changelog. Ported from Builder Journal's version badge and release history. Highlights live in `src/ui/copy/whatsNew.ts`; add a line when a change is worth a judge's eye.
+- Loading panels now show ghost rows shaped like the cards that are coming (`Pending` in `src/ui/kit`), so a panel keeps its size while the desk loads. From Builder Journal's skeletons.
+- An Offline pill sits at the left of the top bar (and in the phone bar) while the browser has no connection, then says "Back online" for three seconds (only after a real drop). From Builder Journal's offline indicator. It listens to the browser's online and offline events and never polls.
+
+## Sitemap page (2026-12-06)
+- New `/map` page, after Talent Brand Studio's sitemap: every page and section of the desk in five groups (the desk, On Today, Settings, Sprig, About), each with its path and one line on what it is for. A search narrows it as you type; "/" jumps to the search. Rows arrive one at a time and their arrows lean toward where they go, both off under reduced motion.
+- Linked from the footer on every page, from the command palette ("Open the sitemap"), and from the page not found screen, which now also shows the path that was asked for.
+- `/sitemap.xml` (for search engines) lists `/map` too. Copy in `src/ui/copy/sitemap.ts`; a new page or Settings section gets a row there in the same PR.
+- Fix (found while testing the sitemap): a link to a part of Today (`/#projects-title` and the like) scrolled there, then the page settled and pulled the view back to the top. Landing now checks again after 1.6 s and puts the target back in view, unless the person has scrolled, typed or tapped since; a newer landing or leaving the page cancels the check (`src/components/shell/Landing.tsx`).
