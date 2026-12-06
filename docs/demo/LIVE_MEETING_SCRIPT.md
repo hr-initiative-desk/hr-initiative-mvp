@@ -55,7 +55,7 @@ Sam Okafor: Right. Theo on the support team asked for a leave of absence startin
 Sam Okafor: That's the list. Good meeting, and it's nice to start January with a plan for once. Thanks, both.
 ```
 
-## What the desk should show after Sync
+## What the desk should show after it reads the meeting
 
 The reading is done by a model, so wording varies a little. Expect about seven proposals in **Needs your yes** (the built-in reader gives exactly these seven):
 
