@@ -6,9 +6,9 @@ import { speakable } from "@/lib/voice/script";
 const keys = (kind: "quick" | "full") => TOUR_STEPS[kind].map((s) => s.key);
 
 describe("the tour with Sprig", () => {
-  it("comes in two lengths: a quick tour of five stops and a full walkthrough of eight", () => {
-    expect(TOUR_STEPS.quick).toHaveLength(5);
-    expect(TOUR_STEPS.full).toHaveLength(8);
+  it("comes in two lengths: a quick tour of eight stops and the full walkthrough of fifteen", () => {
+    expect(TOUR_STEPS.quick).toHaveLength(8);
+    expect(TOUR_STEPS.full).toHaveLength(15);
     for (const kind of ["quick", "full"] as const) {
       expect(new Set(keys(kind)).size).toBe(TOUR_STEPS[kind].length);
       for (const s of TOUR_STEPS[kind]) {
@@ -21,10 +21,11 @@ describe("the tour with Sprig", () => {
     }
   });
 
-  it("the quick tour hits the big ideas: say yes, the sealed secret, the dial, Sprig daily", () => {
-    expect(keys("quick")).toEqual(["hi", "yes", "sealed", "dial", "daily"]);
+  it("the quick tour covers the PRD's jobs: the Desk, bring in a meeting, say yes, run the work, sealed work, the dial, Sprig daily", () => {
+    expect(keys("quick")).toEqual(["hi", "ask", "sources", "yes", "views", "sealed", "dial", "daily"]);
     expect(copy.tour.steps.sealed.b).toMatch(/secret/);
-    expect(copy.tour.steps.hi.b.toLowerCase()).toMatch(/five/);
+    expect(copy.tour.quickLen).toMatch(/8 stops/);
+    expect(copy.tour.fullLen).toMatch(/15 stops/);
   });
 
   it("flows forward: once the tour leaves a page it never comes back to it", () => {
@@ -73,5 +74,6 @@ describe("the tour with Sprig", () => {
     expect(all).not.toMatch(/granola|tactiq|openai|claude|elevenlabs/);
     expect(all).toMatch(/never a rating/);
     expect(copy.tour.steps.sealed.b.toLowerCase()).toMatch(/i stay out of it/);
+    expect(copy.tour.steps.ask.b.toLowerCase()).toMatch(/never reads sealed/);
   });
 });

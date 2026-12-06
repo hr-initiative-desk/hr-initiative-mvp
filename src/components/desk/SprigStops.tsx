@@ -1,17 +1,21 @@
 "use client";
 
 // The top of Today: Sprig sits on the top left corner of a card (Mo's folder sketch) next to the greeting,
-// and lays out up to three stops for today. Each stop is a count from the desk and a "Show me" that scrolls to the real
-// panel and rings it for a moment. It presses nothing: approving, sending and editing stay in those panels, so this adds
-// no new way for work to move. Wording follows the AI help level. Sealed work is a count only and is never a stop.
+// and lays out up to three stops for today. Each stop is a count from the desk and a button that makes Sprig do it
+// (src/components/desk/SprigDo.tsx): at Auto she does the routine work while you watch, at Fill in she gets it ready for one
+// confirm, at Suggest she shows you. A stop is done only when the work is done. Sealed work is a count only, never a stop.
 import { useState, type ReactNode } from "react";
 import { Check, Lock } from "lucide-react";
 import { Sprig } from "@/components/desk/Sprig";
 import { useAgentic } from "@/components/desk/useAgentic";
 import { Button, Chip } from "@/ui/kit";
+import { sprigDo as dc } from "@/ui/copy/sprigDo";
+import type { StopKey } from "@/lib/sprig/stops";
 import { sprigTop as p } from "@/ui/copy/sprigTop";
 
-export type Stop = { key: string; title: string; why: string; target: string; done: boolean };
+export type Stop = { key: StopKey; title: string; why: string; target: string; done: boolean };
+/** `mark` is what Sprig left after working a stop: done, or still with the person. `active` is the stop she is on now. */
+export type StopRun = { mark: Partial<Record<StopKey, "done" | "yours">>; active: StopKey | null; onRun: (key: StopKey) => void; onRunAll: (keys: StopKey[]) => void };
 
 /** Scrolls to a panel's heading and rings its panel for a moment. Reduced motion jumps instead of gliding. */
 export function pointAt(headingId: string) {
@@ -25,12 +29,12 @@ export function pointAt(headingId: string) {
 }
 
 /** `sprig` replaces the plain mascot, so a Sprig with its own behavior (Sprig daily) can sit in the same corner. */
-export function SprigStops({ title, subtitle, actions, stops, sealed, sprig }: { title: string; subtitle: ReactNode; actions?: ReactNode; stops: Stop[]; sealed: number; sprig?: ReactNode }) {
+export function SprigStops({ title, subtitle, actions, stops, sealed, sprig, run }: { title: string; subtitle: ReactNode; actions?: ReactNode; stops: Stop[]; sealed: number; sprig?: ReactNode; run: StopRun }) {
   const { level } = useAgentic();
-  const [seen, setSeen] = useState<Record<string, boolean>>({});
-  const done = stops.filter((s) => s.done || seen[s.key]).length;
+  const done = stops.filter((s) => s.done).length;
   const open = stops.length - done;
-  const next = stops.find((s) => !(s.done || seen[s.key]));
+  const next = stops.find((s) => !s.done);
+  const todo = stops.filter((s) => !s.done).map((s) => s.key);
   const [talk, setTalk] = useState(false);
 
   return (
@@ -45,6 +49,7 @@ export function SprigStops({ title, subtitle, actions, stops, sealed, sprig }: {
           </h1>
           <p className="mt-2 text-lg text-ink-body" aria-live="polite">{stops.length && open === 0 ? p.stops.clear : p.stops.lead[level](stops.length)}</p>
           {subtitle ? <p className="mt-1 max-w-[68ch] text-sm text-muted">{subtitle}</p> : null}
+          {todo.length > 1 && level !== "suggest" ? <Button className="mt-3" variant="primary" disabled={run.active !== null} data-stop-run-all title={dc.allHint} onClick={() => run.onRunAll(todo)}>{dc.all}</Button> : null}
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
@@ -59,7 +64,8 @@ export function SprigStops({ title, subtitle, actions, stops, sealed, sprig }: {
           </div>
           <ol className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))]">
             {stops.map((s, i) => {
-              const isDone = s.done || !!seen[s.key];
+              const isDone = s.done;
+              const mark = run.mark[s.key];
               const cur = next?.key === s.key;
               return (
                 <li key={s.key} data-testid={`stop-${s.key}`} data-state={isDone ? "done" : "open"}
@@ -74,11 +80,12 @@ export function SprigStops({ title, subtitle, actions, stops, sealed, sprig }: {
                   {isDone ? (
                     <Chip tone="ok" icon={Check}>{p.stops.done}</Chip>
                   ) : (
-                    <Button variant={cur ? "primary" : "quiet"} onClick={() => {
-                      pointAt(s.target);
-                      setSeen((m) => ({ ...m, [s.key]: true }));
-                      setTalk(true); window.setTimeout(() => setTalk(false), 1200);
-                    }}>{p.stops.show}</Button>
+                    <>
+                      {mark === "yours" && run.active !== s.key ? <Chip tone="warn">{dc.yoursChip}</Chip> : null}
+                      {run.active === s.key ? <Chip tone="ok">{dc.workingChip}</Chip> : (
+                        <Button variant={cur ? "primary" : "quiet"} disabled={run.active !== null} data-stop-run={s.key} onClick={() => { run.onRun(s.key); setTalk(true); window.setTimeout(() => setTalk(false), 1200); }}>{dc.button[level]}</Button>
+                      )}
+                    </>
                   )}
                 </li>
               );

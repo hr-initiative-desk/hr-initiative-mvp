@@ -12,6 +12,7 @@ import BriefPanel from "@/components/desk/BriefPanel";
 import { WelcomeBanner } from "@/components/desk/Tour";
 import { SprigPromo } from "@/components/desk/SprigPromo";
 import { SprigStops, type Stop } from "@/components/desk/SprigStops";
+import { startStop, startStops, useSprigDo } from "@/components/desk/SprigDo";
 import { PlantRail } from "@/components/desk/PlantRail";
 import { useAgentic } from "@/components/desk/useAgentic";
 import { useWide } from "@/components/desk/useWide";
@@ -39,6 +40,7 @@ export default function TodayPage() {
   const router = useRouter();
   const now = useNow();
   const guide = useGuide();
+  const doing = useSprigDo();
   // The picked project focuses the lists; the Projects panel always shows every project.
   const items = inProject(desk.items, desk.project);
   const proposals = desk.project === null ? desk.proposals : desk.proposals.filter((p) => proposalProject(p, desk.meetings) === desk.project);
@@ -55,18 +57,18 @@ export default function TodayPage() {
   const empty = desk.meetings.length === 0 && desk.items.length === 0 && desk.proposals.length === 0;
   const { level } = useAgentic();
   const wide = useWide();
-  // Today's stops point at the real panels below; they press nothing themselves.
+  // Today's stops are work Sprig does (SprigDo.tsx): at Auto she does it while you watch. A stop is done only when the work is.
   const t = sprigTop.stops;
   const stops: Stop[] = !desk.loaded || empty ? [] : [
-    { key: "waiting", title: t.waiting.title(proposals.length), why: t.waiting.why[level], target: "waiting-title", done: proposals.length === 0 },
-    ...(gaps.length ? [{ key: "gaps", title: t.gaps.title(gaps.length), why: t.gaps.why, target: "needs-person-title", done: false }] : []),
-    { key: "followups", title: t.followups.title, why: t.followups.why, target: "followups-title", done: false },
-    { key: "brief", title: t.brief.title, why: t.brief.why, target: "brief-title", done: false },
+    { key: "waiting" as const, title: t.waiting.title(proposals.length), why: t.waiting.why[level], target: "waiting-title", done: proposals.length === 0 },
+    ...(gaps.length ? [{ key: "gaps" as const, title: t.gaps.title(gaps.length), why: t.gaps.why, target: "needs-person-title", done: gaps.length === 0 }] : []),
+    { key: "followups" as const, title: t.followups.title, why: t.followups.why, target: "followups-title", done: false },
+    { key: "brief" as const, title: t.brief.title, why: t.brief.why, target: "brief-title", done: false },
   ].slice(0, 3);
 
   return (
     <>
-      <SprigStops title={title} subtitle={subtitle} actions={<ProjectPicker />} stops={stops} sealed={desk.loaded ? sealed : 0} sprig={now && guide.on ? <GreetingSprig /> : undefined} />
+      <SprigStops title={title} subtitle={subtitle} actions={<ProjectPicker />} stops={stops} sealed={desk.loaded ? sealed : 0} sprig={now && guide.on ? <GreetingSprig /> : undefined} run={{ mark: doing.marks, active: doing.phase === "working" || doing.phase === "confirm" ? doing.stop : null, onRun: startStop, onRunAll: startStops }} />
       <SprigPromo />
       <WelcomeBanner />
       {empty && desk.mode !== "loading" && desk.mode !== "joining" ? (
