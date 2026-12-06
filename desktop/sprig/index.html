@@ -5,291 +5,322 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sprig</title>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["overlay", "shortcuts", "notifications", "menu-bar"]}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: a quiet desk companion; says little, points to the desk.
-   IDEA: a folder buddy sitting on the corner of your screen.
-   PICTURE: Sprig itself, which is also the drag handle.
-   COLOUR and TYPE: desk palette, laurel #1f5a3a and porphyry #5b2333 on paper; Source Sans 3.
-   LAYOUT: one narrow column; Sprig, status line, three actions, size row. */
-:root{color-scheme:light dark;--bg:light-dark(#fbf8f1,#16181c);--card:light-dark(#ffffff,#1f2227);--ink:light-dark(#16181c,#efe9dc);--soft:light-dark(#5d5a52,#b9b2a3);--line:light-dark(#e3dccb,#33363d);--laurel:light-dark(#1f5a3a,#9fd2ae);--laurel-soft:light-dark(#e3f0e5,#1d3326);--por:light-dark(#5b2333,#e7a9b8);--por-soft:light-dark(#f5e6ea,#3a2129);--amber-soft:light-dark(#fbf0d8,#3a3020);--amber:light-dark(#7a5408,#f0cf86)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* VOICE: a quiet desk buddy who never interrupts; he changes his face, you decide when to talk.
+   IDEA: the folder buddy himself standing on your desktop, no window around him.
+   PICTURE: Sprig, large, alive: bob, blink, leaf sway, paperclip swing, laugh on click.
+   COLOUR and TYPE: desk palette, laurel #1f5a3a and porphyry #5b2333 on paper bubbles; Source Sans 3.
+   LAYOUT: Sprig bottom right; speech bubble and menu bubble float up and left of him. */
+html,body{margin:0;height:100%;background:transparent!important;overflow:hidden}
+:root{--paper:#fffdf8;--ink:#16181c;--soft:#5d5a52;--line:#d9cfba;--laurel:#1f5a3a;--laurel-soft:#e3f0e5;--por:#5b2333;--por-soft:#f5e6ea;--amber:#7a5408;--amber-soft:#fbf0d8}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Source Sans 3",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
-.drag{app-region:drag;-webkit-app-region:drag;display:flex;align-items:center;gap:10px;padding:10px 12px 6px;cursor:grab}
-.drag *{app-region:no-drag;-webkit-app-region:no-drag}
-.drag .me{app-region:drag;-webkit-app-region:drag}
-.me{width:var(--s,64px);height:var(--s,64px);flex:none}
-.who{display:grid;gap:2px}
-.who b{font-size:16px}
-.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:2px;padding:2px 7px;font-size:13px;font-weight:600;width:max-content}
-.chip.live{background:var(--laurel-soft);color:var(--laurel);border-color:currentColor}
-.chip.need{background:var(--por-soft);color:var(--por);border-color:currentColor}
-.chip.quiet{background:var(--amber-soft);color:var(--amber);border-color:currentColor}
-.chip.off{color:var(--soft)}
-.dot{width:7px;height:7px;border-radius:50%;background:currentColor}
-main{flex:1;overflow:auto;padding:4px 12px 10px;display:grid;gap:8px;align-content:start}
-.btn{app-region:no-drag;-webkit-app-region:no-drag;display:flex;align-items:center;gap:9px;width:100%;min-height:40px;padding:8px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-weight:600;text-decoration:none;cursor:pointer;text-align:left;transition:background .15s,border-color .15s}
-.btn:hover{background:var(--laurel-soft);border-color:var(--laurel)}
-.btn:active{background:light-dark(#d2e7d6,#24402f)}
-.btn:focus-visible,textarea:focus-visible,.mini:focus-visible{outline:2px solid var(--laurel);outline-offset:2px}
-.btn[aria-pressed=true]{background:var(--amber-soft);border-color:var(--amber);color:var(--amber)}
-.btn svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.btn small{margin-left:auto;font-weight:400;color:var(--soft);font-size:13px}
-.note{display:none;gap:8px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px}
-.note.open{display:grid}
-textarea{width:100%;min-height:72px;resize:vertical;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-family:inherit;font-size:16px;line-height:1.4;padding:8px}
-@media (max-width:300px){.btn small{display:none}textarea{min-height:56px}}
+[hidden]{display:none!important}
+body{font:15px/1.4 "Source Sans 3",system-ui,sans-serif;color:var(--ink);user-select:none;-webkit-user-select:none}
+body.page{background:linear-gradient(#eef3ee,#e6ece6)!important}
+#stage{position:fixed;inset:0}
+#buddy{position:absolute;right:8px;bottom:6px;width:var(--s,132px);height:var(--s,132px);cursor:grab;touch-action:none;filter:drop-shadow(0 6px 8px rgba(22,24,44,.28))}
+#buddy:active{cursor:grabbing}
+#buddy svg{width:100%;height:100%;overflow:visible}
+#buddy:focus-visible{outline:2px solid var(--laurel);outline-offset:4px;border-radius:12px}
+.bubble{position:absolute;right:calc(var(--s,132px) + 4px);bottom:calc(var(--s,132px) * .55);max-width:250px;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:9px 12px;box-shadow:0 6px 18px rgba(22,24,44,.18);font-weight:600;transform-origin:bottom right}
+.bubble::after{content:"";position:absolute;right:-7px;bottom:12px;width:12px;height:12px;background:var(--paper);border-right:1px solid var(--line);border-bottom:1px solid var(--line);transform:rotate(-45deg)}
+.bubble[hidden]{display:none}
+.bubble.in{animation:pop .35s ease-out}
+#say.need{color:var(--por)}
+#say.quiet{color:var(--amber)}
+#menu{bottom:12px;width:250px;padding:8px;display:grid;gap:6px;font-weight:400}
+#menu::after{bottom:30px}
+.item{display:flex;align-items:center;gap:9px;width:100%;min-height:38px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-weight:600;text-decoration:none;cursor:pointer;text-align:left}
+.item:hover{background:var(--laurel-soft);border-color:var(--laurel)}
+.item:active{background:#d2e7d6}
+.item:focus-visible,textarea:focus-visible,.mini:focus-visible{outline:2px solid var(--laurel);outline-offset:2px}
+.item svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.item small{margin-left:auto;font-weight:600;font-size:12px;border:1px solid currentColor;border-radius:2px;padding:0 5px}
+.item small.on{background:var(--amber-soft);color:var(--amber)}
+.item small.off{color:var(--soft)}
+.item small.need{background:var(--por-soft);color:var(--por)}
+#note{display:none;gap:6px}
+#note.open{display:grid}
+textarea{width:100%;min-height:64px;resize:none;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font-family:inherit;font-size:15px;padding:7px;user-select:text;-webkit-user-select:text}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.mini{app-region:no-drag;-webkit-app-region:no-drag;min-height:34px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.mini{min-height:32px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
 .mini:hover{border-color:var(--laurel);background:var(--laurel-soft)}
-.mini.go{background:var(--laurel);border-color:var(--laurel);color:light-dark(#fff,#10241a)}
-.mini.go:hover{filter:brightness(1.1)}
-.mini.rec{background:var(--por-soft);border-color:var(--por);color:var(--por)}
-.mini[disabled]{opacity:.5;cursor:not-allowed}
+.mini.go{background:var(--laurel);border-color:var(--laurel);color:#fff}
 .mini[aria-pressed=true]{background:var(--laurel-soft);border-color:var(--laurel);color:var(--laurel)}
-.say{font-size:13px;color:var(--soft);margin:0}
-.say a{color:var(--laurel)}
-.banner{display:none;font-size:13px;border:1px solid var(--por);background:var(--por-soft);color:var(--por);border-radius:8px;padding:6px 8px}
-.banner.on{display:block}
-footer{display:flex;gap:6px;align-items:center;padding:6px 12px 10px;border-top:1px solid var(--line);font-size:13px;color:var(--soft)}
-footer .row{margin-left:auto}
-#install{display:none}
-body.tiny main,body.tiny footer,body.tiny .who{display:none}
-body.tiny .drag{justify-content:center;padding:8px}
-@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.12)}100%{transform:scale(1)}}
-.chip.bump{animation:pop .5s ease-out}
-@keyframes sway{0%,100%{transform:rotate(0)}50%{transform:rotate(-4deg)}}
-.leaves{transform-origin:20px 23px;animation:sway 5s ease-in-out infinite}
-.listening .leaves{animation-duration:1.2s}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.fine{margin:0;font-size:12.5px;color:var(--soft)}
+.fine a{color:var(--laurel)}
+#install{position:absolute;left:16px;top:16px;max-width:320px}
+#install[hidden]{display:none}
+/* Sprig's life */
+.bob{animation:bob 3.6s ease-in-out infinite;transform-origin:32px 58px}
+.eyes{animation:blink 4.8s infinite;transform-box:fill-box;transform-origin:center}
+.leaf-l{animation:swayl 4.2s ease-in-out infinite;transform-origin:19.6px 16.5px}
+.leaf-r{animation:swayr 3.8s ease-in-out infinite;transform-origin:20.4px 14px}
+.clip{animation:swing 2.8s ease-in-out infinite;transform-origin:51.5px 16px}
+.laugh-face{opacity:0}
+.laughing .laugh-face{opacity:1}.laughing .smile-face{opacity:0}
+.laughing .bob{animation:laugh .9s ease-in-out}
+.waving .bob{animation:hop .6s ease-out}
+.listening .leaf-l,.listening .leaf-r{animation-duration:1.1s}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.2px)}}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}
+@keyframes swayl{0%,100%{transform:rotate(0)}50%{transform:rotate(-7deg)}}
+@keyframes swayr{0%,100%{transform:rotate(0)}50%{transform:rotate(8deg)}}
+@keyframes swing{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(5deg)}}
+@keyframes laugh{0%{transform:none}15%{transform:translateY(-4px) scale(1.04,.96)}30%{transform:rotate(-4deg)}45%{transform:rotate(4deg) translateY(-2px)}60%{transform:rotate(-3deg)}75%{transform:rotate(2deg)}100%{transform:none}}
+@keyframes hop{0%{transform:none}35%{transform:translateY(-7px) scale(.97,1.03)}70%{transform:translateY(0) scale(1.03,.97)}100%{transform:none}}
+@keyframes pop{0%{transform:scale(.85);opacity:0}100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
 <body>
-<div class="drag">
-  <svg class="me" viewBox="0 0 64 64" aria-label="Sprig, drag to move" role="img">
-    <g transform="rotate(-8 9 38)"><rect x="6.5" y="28" width="5" height="20" rx="1" fill="#b9822a" stroke="#16181c" stroke-width="1.4"/><path d="M6.5 28 L9 21.5 L11.5 28 Z" fill="#ecdcbc" stroke="#16181c" stroke-width="1.4" stroke-linejoin="round"/><rect x="6.5" y="51.2" width="5" height="2.8" rx="1" fill="#5b2333" stroke="#16181c" stroke-width="1.2"/></g>
-    <path d="M22 21 H51 C53 21 54.5 22.5 54.5 24.5 V53.5 C54.5 55.5 53 57 51 57 H22 Z" fill="#d9bf8c" stroke="#16181c" stroke-width="1.6" stroke-linejoin="round"/>
-    <rect x="24" y="18.5" width="22" height="12" rx="1" fill="#fff" stroke="#16181c" stroke-width="1.3"/>
-    <g class="leaves"><path d="M20 23 C20 19 20 16 20 12.5" stroke="#1f5a3a" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M19.6 16.5 C14 17 10 14 9 8.5 C14.5 8.2 18.8 11 19.6 16.5 Z" fill="#bfe0c3" stroke="#16181c" stroke-width="1.5" stroke-linejoin="round"/><path d="M20.4 14 C21.5 8.5 26 5.5 31.5 6 C30.5 11.5 26 14.5 20.4 14 Z" fill="#cfe8cf" stroke="#16181c" stroke-width="1.5" stroke-linejoin="round"/></g>
-    <path d="M11 26 C11 24 12.5 22.5 14.5 22.5 H25.5 C27 22.5 28 23.3 28.7 24.6 L30.2 27.5 H47.5 C49.5 27.5 51 29 51 31 V54 C51 56 49.5 57.5 47.5 57.5 H14.5 C12.5 57.5 11 56 11 54 Z" fill="#e8d2a3" stroke="#16181c" stroke-width="2" stroke-linejoin="round"/>
-    <circle cx="25.5" cy="40" r="1.9" fill="#16181c"/><circle cx="36.5" cy="40" r="1.9" fill="#16181c"/>
-    <circle cx="21.5" cy="44.5" r="2" fill="#e9a99a" opacity=".55"/><circle cx="40.5" cy="44.5" r="2" fill="#e9a99a" opacity=".55"/>
-    <path d="M27.5 44.5 C29.5 47 32.5 47 34.5 44.5" stroke="#16181c" stroke-width="1.8" stroke-linecap="round" fill="none"/>
-    <path d="M51 20 V33.5 C51 35.3 54 35.3 54 33.5 V17.5 C54 14.5 49 14.5 49 17.5 V31.5" stroke="#5b2333" stroke-width="1.9" stroke-linecap="round" fill="none"/>
-  </svg>
-  <div class="who">
-    <b>Sprig</b>
-    <span id="status" class="chip off" role="status"><span class="dot"></span><span id="statusText">Checking the desk</span></span>
+<div id="stage">
+  <div class="bubble" id="install" hidden></div>
+
+  <p class="bubble" id="sayBubble" hidden><span id="say" role="status"></span></p>
+
+  <div class="bubble" id="menu" hidden role="menu" aria-label="Sprig">
+    <a class="item" id="room" href="https://hr-initiative-mvp.vercel.app/room" target="_blank" rel="noopener" role="menuitem">
+      <svg viewBox="0 0 24 24"><path d="m16 13 5.2 3.1a.5.5 0 0 0 .8-.4V8.3a.5.5 0 0 0-.8-.4L16 11"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>Join the Live Room</a>
+    <button class="item" id="noteBtn" role="menuitem" aria-expanded="false">
+      <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>Note to the desk</button>
+    <div id="note">
+      <textarea id="text" maxlength="4000" placeholder="What was agreed?"></textarea>
+      <div class="row">
+        <button class="mini go" id="send">Send as a proposal</button>
+        <a class="mini" href="https://hr-initiative-mvp.vercel.app/intake" target="_blank" rel="noopener">Talk in the desk</a>
+      </div>
+      <p class="fine" id="noteSay" aria-live="polite">Nothing goes on the board until someone says yes.</p>
+    </div>
+    <a class="item" id="intake" href="https://hr-initiative-mvp.vercel.app/intake" target="_blank" rel="noopener" role="menuitem">
+      <svg viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>Needs your yes<small id="needChip" class="off">0</small></a>
+    <button class="item" id="quiet" role="menuitemcheckbox" aria-checked="false">
+      <svg viewBox="0 0 24 24"><path d="M10.27 21a2 2 0 0 0 3.46 0"/><path d="M17 17H4a1 1 0 0 1-.74-1.67C4.59 13.96 6 12.5 6 8a6 6 0 0 1 8.75-5.33"/><path d="m2 2 20 20"/></svg>Quiet mode<small id="quietChip" class="off">Off</small></button>
+    <div class="row" role="group" aria-label="Size">
+      <span class="fine">Size</span>
+      <button class="mini" data-size="96">Small</button>
+      <button class="mini" data-size="132">Medium</button>
+      <button class="mini" data-size="180">Large</button>
+      <button class="mini" id="hide" title="Bring him back from the menu bar or Alt+Shift+S">Hide</button>
+    </div>
+    <button class="item" id="connect" hidden><svg viewBox="0 0 24 24"><path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><path d="M8 12h8"/></svg>Let Sprig read desk counts</button>
+  </div>
+
+  <div id="buddy" tabindex="0" role="button" aria-label="Sprig. Click for the menu, drag to move." aria-haspopup="menu" aria-expanded="false">
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <g class="bob">
+        <g transform="rotate(-8 9 38)"><rect x="6.5" y="28" width="5" height="20" rx="1" fill="#b9822a" stroke="#16181c" stroke-width="1.4"/><path d="M6.5 28 L9 21.5 L11.5 28 Z" fill="#ecdcbc" stroke="#16181c" stroke-width="1.4" stroke-linejoin="round"/><path d="M8.2 23.6 L9 21.5 L9.8 23.6 Z" fill="#16181c"/><rect x="6.5" y="48" width="5" height="3.2" fill="#cbc3b3" stroke="#16181c" stroke-width="1.2"/><rect x="6.5" y="51.2" width="5" height="2.8" rx="1" fill="#5b2333" stroke="#16181c" stroke-width="1.2"/></g>
+        <path d="M22 21 H51 C53 21 54.5 22.5 54.5 24.5 V53.5 C54.5 55.5 53 57 51 57 H22 Z" fill="#d9bf8c" stroke="#16181c" stroke-width="1.6" stroke-linejoin="round"/>
+        <rect x="24" y="18.5" width="22" height="12" rx="1" fill="#fff" stroke="#16181c" stroke-width="1.3"/>
+        <path d="M20 23 C20 19 20 16 20 12.5" stroke="#1f5a3a" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+        <path class="leaf-l" d="M19.6 16.5 C14 17 10 14 9 8.5 C14.5 8.2 18.8 11 19.6 16.5 Z" fill="#bfe0c3" stroke="#16181c" stroke-width="1.5" stroke-linejoin="round"/>
+        <path class="leaf-r" d="M20.4 14 C21.5 8.5 26 5.5 31.5 6 C30.5 11.5 26 14.5 20.4 14 Z" fill="#cfe8cf" stroke="#16181c" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M11 26 C11 24 12.5 22.5 14.5 22.5 H25.5 C27 22.5 28 23.3 28.7 24.6 L30.2 27.5 H47.5 C49.5 27.5 51 29 51 31 V54 C51 56 49.5 57.5 47.5 57.5 H14.5 C12.5 57.5 11 56 11 54 Z" fill="#e8d2a3" stroke="#16181c" stroke-width="2" stroke-linejoin="round"/>
+        <g class="smile-face">
+          <g class="eyes"><circle cx="25.5" cy="40" r="1.9" fill="#16181c"/><circle cx="36.5" cy="40" r="1.9" fill="#16181c"/></g>
+          <path d="M27.5 44.5 C29.5 47 32.5 47 34.5 44.5" stroke="#16181c" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+        </g>
+        <g class="laugh-face">
+          <path d="M23.6 40.6 L25.5 38.6 L27.4 40.6" stroke="#16181c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          <path d="M34.6 40.6 L36.5 38.6 L38.4 40.6" stroke="#16181c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          <path d="M27 43.6 H35 C35 47.6 27 47.6 27 43.6 Z" fill="#5b2333" stroke="#16181c" stroke-width="1.4" stroke-linejoin="round"/>
+        </g>
+        <circle cx="21.5" cy="44.5" r="2" fill="#e9a99a" opacity=".6"/><circle cx="40.5" cy="44.5" r="2" fill="#e9a99a" opacity=".6"/>
+        <path class="clip" d="M51 20 V33.5 C51 35.3 54 35.3 54 33.5 V17.5 C54 14.5 49 14.5 49 17.5 V31.5" stroke="#5b2333" stroke-width="1.9" stroke-linecap="round" fill="none"/>
+      </g>
+    </svg>
   </div>
 </div>
-
-<main>
-  <a class="btn" id="room" href="https://hr-initiative-mvp.vercel.app/room" target="_blank" rel="noopener">
-    <svg viewBox="0 0 24 24"><path d="m16 13 5.2 3.1a.5.5 0 0 0 .8-.4V8.3a.5.5 0 0 0-.8-.4L16 11"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>
-    Join the Live Room<small>opens your browser</small>
-  </a>
-  <button class="btn" id="noteBtn" aria-expanded="false" aria-controls="note">
-    <svg viewBox="0 0 24 24"><path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></svg>
-    Note to the desk<small id="hotkeyHint"></small>
-  </button>
-  <section class="note" id="note" aria-label="Note to the desk">
-    <p class="banner" id="banner" role="alert">Listening. Only while this is lit. Press Stop or the shortcut again to stop.</p>
-    <textarea id="text" placeholder="Say or type what was agreed. Nothing goes on the board until someone says yes in the desk." maxlength="4000"></textarea>
-    <div class="row">
-      <button class="mini" id="mic" aria-pressed="false" hidden>Talk</button>
-      <button class="mini go" id="send">Send as a proposal</button>
-      <button class="mini" id="cancel">Clear</button>
-    </div>
-    <p class="say" id="noteSay" aria-live="polite"></p>
-  </section>
-  <a class="btn" id="intake" href="https://hr-initiative-mvp.vercel.app/intake" target="_blank" rel="noopener">
-    <svg viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
-    Open Needs your yes<small id="needSmall"></small>
-  </a>
-  <button class="btn" id="quiet" aria-pressed="false">
-    <svg viewBox="0 0 24 24"><path d="M10.27 21a2 2 0 0 0 3.46 0"/><path d="M17 17H4a1 1 0 0 1-.74-1.67C4.59 13.96 6 12.5 6 8a6 6 0 0 1 8.75-5.33"/><path d="M18 8a6 6 0 0 1 .4 2.2"/><path d="m2 2 20 20"/></svg>
-    <span id="quietLabel">Quiet mode is off</span><small>for screen share</small>
-  </button>
-  <button class="btn" id="install"><svg viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 10 5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>Install Sprig on your desktop</button>
-  <button class="btn" id="connect" hidden><svg viewBox="0 0 24 24"><path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><path d="M8 12h8"/></svg>Let Sprig read desk counts</button>
-  <p class="say" id="say"></p>
-</main>
-
-<footer>
-  <span>Size</span>
-  <div class="row" role="group" aria-label="Size">
-    <button class="mini" data-size="tiny" aria-pressed="false">Tiny</button>
-    <button class="mini" data-size="small" aria-pressed="true">Small</button>
-    <button class="mini" data-size="large" aria-pressed="false">Large</button>
-  </div>
-</footer>
 
 <script type="module">
 {
 const DESK = "https://hr-initiative-mvp.vercel.app";
 const SERVER = "HR Initiative Desk";
 const HOTKEY = "Alt+Shift+S";
-const SIZES = { tiny: [96, 96, 56], small: [280, 400, 64], large: [320, 470, 88] };
+const W = 400, H = 380; // the clear window Sprig stands in; empty parts let clicks through
 const $ = (id) => document.getElementById(id);
-const say = (t) => { $("say").textContent = t; };
-let desktop = null, mcp = null, dict = null, quiet = false, lastCount = null, listening = false, stopTimer = null;
-try { quiet = localStorage.getItem("sprig.quiet") === "1"; } catch {}
+const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+let desktop = null, mcp = null, quiet = store.get("sprig.quiet", "0") === "1", count = null, last = null, menuOpen = false, sayTimer = null;
 
-function setStatus(kind, text) {
-  const s = $("status");
-  s.className = "chip " + kind;
-  $("statusText").textContent = text;
-  s.classList.remove("bump"); void s.offsetWidth; if (kind === "need") s.classList.add("bump");
+const buddy = $("buddy");
+function mood(cls, ms) { buddy.classList.remove(cls); void buddy.offsetWidth; buddy.classList.add(cls); setTimeout(() => buddy.classList.remove(cls), ms); }
+
+function say(text, kind = "", hold = 0) {
+  const b = $("sayBubble");
+  clearTimeout(sayTimer);
+  if (!text || menuOpen) { b.hidden = true; return; }
+  $("say").textContent = text; $("say").className = kind;
+  if (b.hidden) { b.hidden = false; b.classList.remove("in"); void b.offsetWidth; b.classList.add("in"); }
+  if (hold) sayTimer = setTimeout(() => { b.hidden = true; }, hold);
 }
 
-// Counts only: the widget never shows, speaks or notifies a card title.
+// Counts only: Sprig never shows, speaks or notifies a card title.
 function countFrom(payload) {
   const p = payload?.structuredContent ?? payload;
   if (Array.isArray(p?.needs_your_yes)) return p.needs_your_yes.length;
-  const txt = typeof p === "string" ? p : JSON.stringify(p ?? "");
-  const m = txt.match(/Needs your yes: (\d+)/);
+  const m = JSON.stringify(p ?? "").match(/Needs your yes: (\d+)/);
   return m ? Number(m[1]) : null;
 }
-
-function showCount(n) {
-  $("needSmall").textContent = n == null ? "" : String(n);
-  if (quiet) { setStatus("quiet", "Quiet mode, nudges paused"); }
-  else if (n == null) setStatus("off", "Desk not connected");
-  else if (n === 0) setStatus("live", "All clear");
-  else setStatus("need", n === 1 ? "Something needs you" : `${n} things need you`);
-  desktop?.app?.dock?.setBadge(!quiet && n ? String(n) : "").catch(() => {});
-  if (!quiet && n && lastCount != null && n > lastCount) {
-    desktop?.notification?.show({ body: "Something in the desk needs your yes." }).catch(() => {});
-  }
-  lastCount = n;
+function render() {
+  const c = $("needChip");
+  c.textContent = count == null ? "?" : String(count);
+  c.className = count ? "need" : "off";
+  $("quietChip").textContent = quiet ? "On" : "Off";
+  $("quietChip").className = quiet ? "on" : "off";
+  $("quiet").setAttribute("aria-checked", String(quiet));
+  desktop?.app?.dock?.setBadge(!quiet && count ? String(count) : "").catch(() => {});
+  if (quiet) return say("");
+  if (count) say(count === 1 ? "Something needs your yes." : `${count} things need your yes.`, "need");
+  else say("");
+}
+function setCount(n) {
+  const grew = n != null && last != null && n > last;
+  count = n; render();
+  if (grew && !quiet) { mood("waving", 700); desktop?.notification?.show({ body: "Something in the desk needs your yes." }).catch(() => {}); }
+  if (n != null) last = n;
 }
 
-function applyQuiet() {
-  $("quiet").setAttribute("aria-pressed", String(quiet));
-  $("quietLabel").textContent = quiet ? "Quiet mode is on" : "Quiet mode is off";
-  try { localStorage.setItem("sprig.quiet", quiet ? "1" : "0"); } catch {}
-  showCount(lastCount);
+// Menu
+function openMenu(open) {
+  menuOpen = open;
+  $("menu").hidden = !open;
+  buddy.setAttribute("aria-expanded", String(open));
+  if (open) { $("sayBubble").hidden = true; $("menu").classList.remove("in"); void $("menu").offsetWidth; $("menu").classList.add("in"); }
+  else { openNote(false); render(); }
 }
-$("quiet").onclick = () => { quiet = !quiet; applyQuiet(); };
-
-function setSize(name) {
-  const [w, h, s] = SIZES[name];
-  document.body.classList.toggle("tiny", name === "tiny");
-  document.documentElement.style.setProperty("--s", s + "px");
-  document.querySelectorAll("[data-size]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.size === name)));
-  desktop?.window?.place({ pin: "bottom_right", width: w, height: h }).catch(() => {});
-  try { localStorage.setItem("sprig.size", name); } catch {}
-}
-document.querySelectorAll("[data-size]").forEach((b) => (b.onclick = () => setSize(b.dataset.size)));
-$("status").ondblclick = () => setSize("small");
-
-function openNote(open = true) {
+function openNote(open) {
   $("note").classList.toggle("open", open);
   $("noteBtn").setAttribute("aria-expanded", String(open));
-  if (open) { if (document.body.classList.contains("tiny")) setSize("small"); $("text").focus(); }
+  if (open) setTimeout(() => $("text").focus(), 0);
 }
 $("noteBtn").onclick = () => openNote(!$("note").classList.contains("open"));
-$("cancel").onclick = () => { $("text").value = ""; $("noteSay").textContent = ""; };
+$("quiet").onclick = () => { quiet = !quiet; store.set("sprig.quiet", quiet ? "1" : "0"); render(); };
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && menuOpen) { openMenu(false); buddy.focus(); } });
+buddy.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); mood("laughing", 900); openMenu(!menuOpen); } });
 
-// Push to talk: starts only on a press, stops on the next press or after 60 seconds. Never listens in the background.
-function setListening(on) {
-  listening = on;
-  document.body.classList.toggle("listening", on);
-  $("banner").classList.toggle("on", on);
-  $("mic").setAttribute("aria-pressed", String(on));
-  $("mic").classList.toggle("rec", on);
-  $("mic").textContent = on ? "Stop" : "Talk";
-  clearTimeout(stopTimer);
-  if (on) stopTimer = setTimeout(() => dict?.stop().catch(() => {}), 60000);
+function setSize(px) {
+  document.documentElement.style.setProperty("--s", px + "px");
+  document.querySelectorAll("[data-size]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.size === String(px))));
+  store.set("sprig.size", String(px));
 }
-function toggleTalk() {
-  if (!dict) { openNote(); $("noteSay").textContent = "Talking isn't offered in this window yet; type the note instead."; return; }
-  if (listening) { dict.stop().catch(() => {}); return; }
-  openNote();
-  dict.start().catch((e) => { setListening(false); $("noteSay").textContent = String(e?.message || e).includes("not_granted") ? "Microphone not allowed, so typing only." : "Couldn't start listening. Try again or type."; });
-}
-$("mic").onclick = toggleTalk;
+document.querySelectorAll("[data-size]").forEach((b) => (b.onclick = () => setSize(Number(b.dataset.size))));
+setSize(Number(store.get("sprig.size", "132")) || 132);
+buddy.addEventListener("wheel", (e) => { if (!e.ctrlKey) return; e.preventDefault(); const s = Math.max(80, Math.min(200, (Number(store.get("sprig.size", "132")) || 132) + (e.deltaY < 0 ? 12 : -12))); setSize(s); }, { passive: false });
+$("hide").onclick = () => { openMenu(false); desktop?.window?.hide().catch(() => {}); };
+
+// Drag the whole clear window by Sprig; a press without movement is a click (laugh and menu).
+let drag = null;
+buddy.addEventListener("pointerdown", async (e) => {
+  buddy.setPointerCapture(e.pointerId);
+  drag = { x: e.screenX, y: e.screenY, moved: false, b: null };
+  if (desktop?.window) drag.b = await desktop.window.getBounds().catch(() => null);
+});
+buddy.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  const dx = e.screenX - drag.x, dy = e.screenY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+  drag.moved = true;
+  if (drag.b) desktop.window.setBounds({ x: Math.round(drag.b.x + dx), y: Math.round(drag.b.y + dy) }).catch(() => {});
+});
+buddy.addEventListener("pointerup", () => {
+  const was = drag; drag = null;
+  if (was && !was.moved) { mood("laughing", 900); openMenu(!menuOpen); }
+});
+
+// Let clicks fall through the clear parts of the window to whatever is underneath.
+let through = null;
+function passThrough(on) { if (through === on || !desktop?.window?.setIgnoreMouseEvents) return; through = on; desktop.window.setIgnoreMouseEvents(on, { forward: true }).catch(() => {}); }
+document.addEventListener("mousemove", (e) => { if (drag) return; passThrough(!e.target.closest("#buddy,.bubble")); });
+document.addEventListener("mouseleave", () => passThrough(true));
 
 $("send").onclick = async () => {
   const notes = $("text").value.trim();
-  if (!notes) { $("noteSay").textContent = "Write or say something first."; return; }
-  if (!mcp) { $("noteSay").textContent = "The desk isn't connected here. Copy the note into the desk's Intake instead."; return; }
+  if (!notes) { $("noteSay").textContent = "Write something first."; return; }
+  if (!mcp) { $("noteSay").textContent = "The desk isn't connected here. Use Talk in the desk instead."; return; }
   $("send").disabled = true; $("noteSay").textContent = "Sending to the desk";
   try {
     await mcp.callTool(SERVER, "propose_items", { notes, title: "Note from Sprig", request_id: "sprig-" + Date.now() });
-    $("text").value = "";
-    $("noteSay").textContent = "";
-    mcp.invalidate(SERVER, "whats_waiting_on_me").catch(() => {});
+    $("text").value = ""; $("noteSay").textContent = "";
     const a = document.createElement("a"); a.href = DESK + "/intake"; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Needs your yes";
     $("noteSay").append("Sent. It waits in ", a, " until someone approves it.");
+    mood("laughing", 900);
+    mcp.invalidate(SERVER, "whats_waiting_on_me").catch(() => {});
   } catch (e) {
-    $("noteSay").textContent = e?.code === "server_not_connected" ? "Connect the HR Initiative Desk connector in Claude, then try again." : "The desk didn't take it. Nothing was saved; try again.";
+    $("noteSay").textContent = e?.code === "server_not_connected" ? "Add the HR Initiative Desk connector in Claude, then try again." : e?.code === "approval_required" ? "Allow the desk for Sprig, then press Send again." : "The desk didn't take it. Try again.";
   } finally { $("send").disabled = false; }
 };
 
 function drawIcon() {
   const c = document.createElement("canvas"); c.width = c.height = 256;
   const x = c.getContext("2d");
-  x.fillStyle = "#e3f0e5"; x.beginPath(); x.roundRect(0, 0, 256, 256, 56); x.fill();
-  const img = new Image();
-  const svg = document.querySelector(".me").outerHTML.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"');
-  return new Promise((res) => { img.onload = () => { x.drawImage(img, 28, 24, 200, 200); res(c.toDataURL("image/png")); }; img.onerror = () => res(c.toDataURL("image/png")); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
+  const svg = buddy.querySelector("svg").outerHTML.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg" width="232" height="232"').replace(/class="[^"]*"/g, "");
+  return new Promise((res) => { const img = new Image(); img.onload = () => { x.drawImage(img, 12, 14, 232, 232); res(c.toDataURL("image/png")); }; img.onerror = () => res(null); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
+}
+function drawTray() {
+  const c = document.createElement("canvas"); c.width = c.height = 36; const x = c.getContext("2d");
+  x.fillStyle = "#000"; x.beginPath(); x.roundRect(5, 13, 26, 19, 3); x.fill(); x.fillRect(5, 9, 11, 6);
+  x.beginPath(); x.ellipse(13, 6, 5, 3, -0.6, 0, 7); x.fill();
+  return c.toDataURL("image/png");
+}
+
+// The window: frameless, clear, on top. Options are applied once and compared first,
+// because a changed option rebuilds the window and reloads the page.
+const WANT = { frame: false, transparent: true, alwaysOnTop: true, resizable: false, hasShadow: false, maximizable: false, fullscreenable: false };
+async function shapeWindow() {
+  const w = desktop.window;
+  let tries = Number(sessionStorage.getItem("sprig.shape") || 0);
+  const cur = await w.getOptions().catch(() => null);
+  const same = cur && Object.entries(WANT).every(([k, v]) => cur.applied?.[k] === v);
+  if (!same && tries < 2) {
+    sessionStorage.setItem("sprig.shape", String(tries + 1));
+    const r = await w.setOptions(WANT).catch((e) => ({ error: e }));
+    if (r?.reloading) return false;
+  }
+  sessionStorage.setItem("sprig.shape", "0");
+  await w.place({ anchor: "bottom_right", margin: 16, width: W, height: H }).catch(() => {});
+  w.setVisibleOnAllWorkspaces?.(true, { visibleOnFullScreen: true }).catch(() => {});
+  passThrough(true);
+  return true;
 }
 
 async function boot() {
-  [desktop, mcp, dict] = await Promise.all([claude.use("desktop"), claude.use("mcp"), claude.use("dictation")]);
-  if (dict) {
-    $("mic").hidden = false;
-    dict.onPartial?.(({ text }) => { $("noteSay").textContent = text; });
-    dict.onFinal?.(({ text }) => { const t = $("text"); t.value = (t.value ? t.value + " " : "") + text; $("noteSay").textContent = ""; });
-    dict.onState?.(({ state }) => setListening(state === "listening"));
-  }
+  [desktop, mcp] = await Promise.all([claude.use("desktop"), claude.use("mcp")]);
   if (desktop?.window) {
-    drawIcon().then((u) => desktop.app.dock.setIcon(u)).catch(() => {});
-    // Same options every load, or the window reloads forever. Not transparent: a transparent window gets no microphone.
-    desktop.window.setOptions({ frame: false, alwaysOnTop: true, resizable: true, hasShadow: true, backgroundColor: "#fbf8f1", minWidth: 96, minHeight: 96, width: 280, height: 400 })
-      .then((r) => { if (r.applied === "next_open") say("Quit and reopen Sprig once to float it on top."); })
-      .catch(() => say("Floating on top wasn't allowed. Sprig still works as a normal window."));
-    desktop.window.setVisibleOnAllWorkspaces?.(true).catch(() => {});
-    desktop.globalShortcut.register(HOTKEY, () => { desktop.window.show().catch(() => {}); toggleTalk(); })
-      .then((ok) => { $("hotkeyHint").textContent = ok ? "Alt+Shift+S" : ""; })
-      .catch(() => {});
-    desktop.tray?.set({ title: "Sprig", toolTip: "HR Initiative Desk companion", menu: [
+    if (!(await shapeWindow())) return;
+    drawIcon().then((u) => u && desktop.app.dock.setIcon(u)).catch(() => {});
+    desktop.globalShortcut.register(HOTKEY, () => { desktop.window.show().catch(() => {}); openMenu(true); openNote(true); }).catch(() => {});
+    desktop.tray?.set({ icon: drawTray(), title: "Sprig", toolTip: "HR Initiative Desk buddy", menu: [
+      { label: "Show Sprig", click: () => desktop.window.show().catch(() => {}) },
       { label: "Join the Live Room", href: DESK + "/room" },
       { label: "Open Needs your yes", href: DESK + "/intake" },
-      { type: "separator" },
-      { label: "Show Sprig", click: () => desktop.window.show().catch(() => {}) },
     ] }).catch(() => {});
-    let size = "small"; try { size = localStorage.getItem("sprig.size") || "small"; } catch {}
-    setSize(SIZES[size] ? size : "small");
-  } else if (desktop?.install) {
-    const st = await desktop.install.state().catch(() => "unavailable");
+    say("Hi, I'm Sprig. Click me.", "", 4000);
+  } else {
+    document.body.classList.add("page");
+    const box = $("install");
+    const st = await desktop?.install?.state().catch(() => "unavailable");
+    box.hidden = false;
     if (st === "available" || (st === "installed" && desktop.install.open)) {
-      const b = $("install"); b.style.display = "flex";
-      if (st === "installed") b.lastChild.textContent = "Open Sprig on your desktop";
-      b.onclick = () => (st === "installed" ? desktop.install.open() : desktop.install.request()).catch(() => {});
-    } else say("To float Sprig over other windows, open this page in the Claude desktop app and choose Install as app.");
+      box.innerHTML = '<p style="margin:0 0 8px">Put Sprig on your desktop, floating over your other windows.</p><button class="mini go" id="inst"></button>';
+      $("inst").textContent = st === "installed" ? "Open Sprig" : "Install Sprig";
+      $("inst").onclick = () => (st === "installed" ? desktop.install.open() : desktop.install.request()).catch(() => {});
+    } else box.textContent = "To float Sprig over your other windows, open this in the Claude desktop app and choose Install as app.";
   }
   if (mcp) {
     mcp.watchTool(SERVER, "whats_waiting_on_me", {}, (ev) => {
-      if (ev?.type === "data") showCount(countFrom(ev.result?.payload));
+      if (ev?.type === "data") setCount(countFrom(ev.result?.payload));
       else if (ev?.type === "error") {
         const c = ev.error?.code;
-        if (["approval_required", "not_in_manifest", "needs_reauth", "server_not_connected", "blocked_by_policy"].includes(c)) { showCount(null); lastCount = null; }
-        if (c === "approval_required" || c === "not_in_manifest") $("connect").hidden = false;
-        if (c === "server_not_connected") say("Add the HR Initiative Desk connector in Claude settings, then reopen Sprig.");
-        if (c === "needs_reauth") say("Reconnect the HR Initiative Desk connector in Claude settings.");
+        if (c === "approval_required" || c === "not_in_manifest") { $("connect").hidden = false; say("Click me, then let me read desk counts."); }
+        if (["approval_required", "not_in_manifest", "needs_reauth", "server_not_connected", "blocked_by_policy"].includes(c)) { count = null; render(); }
       }
     }, { refetchInterval: 120000 });
-    // A watch never asks for consent; this one press does, then the watch keeps counts fresh.
-    $("connect").onclick = () => mcp.callTool(SERVER, "whats_waiting_on_me", {}).then((r) => { $("connect").hidden = true; showCount(countFrom(r.payload)); }).catch(() => say("The desk wasn't allowed. Counts stay off."));
-  } else showCount(null);
-  applyQuiet();
+    $("connect").onclick = () => mcp.callTool(SERVER, "whats_waiting_on_me", {}).then((r) => { $("connect").hidden = true; setCount(countFrom(r.payload)); }).catch(() => say("The desk wasn't allowed, so no counts.", "", 4000));
+  }
+  render();
 }
-boot().catch(() => showCount(null));
+boot().catch((e) => { console.error(e); render(); });
 }
 </script>
 </body>
