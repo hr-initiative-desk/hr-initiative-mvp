@@ -2,6 +2,7 @@
 
 Micro build for a 48-hour hackathon (Task Management App track). Next.js on Vercel, Convex (data and live sync), Clerk (sign-in with a guest path), LiveKit, Claude or OpenAI. The plan started on Supabase; see `docs/DECISIONS.md`. Plan: `docs/PLAN.md`. Product brief: `prompts/product.md`. Contracts in `docs/contracts/` are binding once Mo approves them.
 Starting fresh (new account or session)? Read `docs/handoffs/HRID_NewAccount_Handoff_261205_EVE.md` first: rules, red lines, design bar, Sprig, voice, env and checks.
+Everything agentic (the AI help dial, owner and date reading, task assignment, Desk agent, follow-ups, Sprig, suggested deadlines, MCP server, brief delivery, documents), with where the code is and why each call was made: `docs/AGENTIC.md`.
 Mode: Fast. Build type: Micro. Tags: project: hrid.
 
 ## Laws (gates enforce these)

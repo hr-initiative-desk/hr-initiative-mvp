@@ -10,6 +10,7 @@ import { shortDate } from "@/ui/format";
 import type { Edits } from "./DeskProvider";
 import { topicOnly } from "@/lib/sensitivity/topicOnly";
 import { suggestOwner } from "@/lib/people/suggest";
+import { routeTeam, teamOf } from "@/lib/people/teams";
 import type { Profile } from "@/lib/people/profiles";
 import { areaName } from "@/ui/kit";
 import { profiles as pc } from "@/ui/copy/profiles";
@@ -88,6 +89,9 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
   const [used, setUsed] = useState(false);
   // After an Undo of an AI-filled owner the card stays ownerless: no suggestion box pops back up in its place.
   const hint = owner.trim() || (pk.owner === "" && fill.owner) ? null : suggestOwner({ title: title.trim() || d.title, detail: d.detail, sourceQuote: d.source_quote, hrFunction: area, ownerName: owner }, profiles);
+  // The notes gave the card to a team: it stays with the team until a person is picked. The route is a suggestion only.
+  const team = teamOf(owner);
+  const route = team ? routeTeam(team, profiles) : null;
   const named = owner.trim() || hint?.kind === "pick" ? [] : namedInQuote(d.source_quote, [...people, ...profiles.map((x) => x.name)]);
   const today = localToday();
   const dueQuick = due ? [] : quickDates(today);
@@ -176,6 +180,14 @@ export default function ProposalCard({ p, n, busy, onApprove, onReject, onApprov
           <div data-testid="owner-named" className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm text-ink-body" title={copy.desk.ownerNamedRule}>
             <span className="text-muted">{copy.desk.ownerNamed}:</span>
             {named.map((name) => <Button key={name} size="sm" icon={User} disabled={busy} onClick={() => { setOwner(name); setUsed(true); }}>{pc.use(name)}</Button>)}
+          </div>
+        ) : null}
+        {route ? (
+          <div data-testid="team-route" className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border border-line bg-stone px-3 py-2 text-sm text-ink-body" title={pc.teamOwner.rule}>
+            <Sparkles size={15} aria-hidden className="shrink-0 text-laurel-ink" />
+            <span className="min-w-0">{pc.teamOwner.owns(route.team)} {route.kind === "lead" ? pc.teamOwner.lead(route.team, route.name) : route.kind === "member" ? pc.teamOwner.member(route.team, route.name) : route.kind === "any" ? pc.teamOwner.any(route.team, route.names) : pc.teamOwner.none(route.team)}</span>
+            {route.kind === "lead" || route.kind === "member" ? <Button size="sm" icon={User} disabled={busy} className="ml-auto" onClick={() => { setOwner(route.name); setUsed(true); }}>{pc.use(route.name)}</Button> : null}
+            {route.kind === "any" ? route.names.map((n) => <Button key={n} size="sm" icon={User} disabled={busy} onClick={() => { setOwner(n); setUsed(true); }}>{pc.use(n)}</Button>) : null}
           </div>
         ) : null}
         {hint?.kind === "pick" ? (

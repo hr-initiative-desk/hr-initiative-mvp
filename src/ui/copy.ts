@@ -198,7 +198,8 @@ export const copy = {
   },
   flags: {
     owner_not_in_text: "Owner removed: name not in the notes",
-    owner_not_person: "Owner removed: a tool or team, not a person",
+    owner_not_person: "Owner removed: a tool, not a person",
+    owner_is_team: "A team owns this until you pick a person",
     due_not_in_text: "Date removed: not in the notes",
     quote_not_found: "Quote not found word for word",
     date_unresolved: "Relative date: add the meeting date",
