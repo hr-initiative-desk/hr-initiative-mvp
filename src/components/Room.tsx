@@ -20,6 +20,7 @@ import { useAgentic } from "@/components/desk/useAgentic";
 import { handoff as hc } from "@/ui/copy/handoff";
 import { useDesk } from "@/components/desk/DeskProvider";
 import RoomInvite, { type Invitee } from "@/components/RoomInvite";
+import RoomSchedule from "@/components/RoomSchedule";
 import { roomInvite as ri } from "@/ui/copy/roomInvite";
 import { addSampleCall } from "@/lib/room/calls";
 import { convexClient } from "@/components/ConvexClerk";
@@ -331,9 +332,10 @@ export default function Room({ liveReady, relay = null }: { liveReady: boolean; 
           <span aria-hidden className={`mt-1.5 size-2.5 shrink-0 rounded-full ${status === "live" ? "bg-ok motion-safe:animate-pulse" : status === "muted" ? "bg-porphyry" : status === "solo" ? "bg-ink" : "bg-line-strong"}`} />
           <span><strong className="font-semibold">{g.stateLabel[status]}.</strong> <span className="text-ink">{statusText}</span></span>
         </div>
-        <div className="mt-3 flex flex-wrap items-start gap-2">
+        <div className="relative mt-3 flex flex-wrap items-start gap-2">
           {sample ? <RoomInvite people={invitees} sample onSend={sendSampleInvite} after={inside ? null : ri.sampleAfterConsent} />
             : desk.mode === "live" ? <RoomInvite people={invitees} sample={false} onSend={sendInvite} /> : null}
+          {sample || desk.mode === "live" ? <RoomSchedule people={invitees} sample={sample} /> : null}
           {sample ? <Button variant="ghost" icon={Bell} onClick={previewIncoming} title={ri.previewHint} data-testid="room-preview-call">{ri.previewIncoming}</Button> : null}
         </div>
         {!inside ? (

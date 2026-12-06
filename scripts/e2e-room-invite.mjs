@@ -69,6 +69,20 @@ async function run(browser, width, query) {
   await page.waitForTimeout(3000);
   check(`${tag}: Leave cancels a pending sample join`, (await page.getByTestId("room-sample-people").count()) === 0);
 
+  // Schedule ahead: the calendar file downloads with one event that opens the room; sample invites say they are samples.
+  await page.getByTestId("room-schedule").click();
+  const box = await page.locator("#room-schedule").boundingBox();
+  check(`${tag}: schedule popover fits the screen`, Boolean(box) && box.x >= 0 && box.x + box.width <= width + 1, box ? `${Math.round(box.x)}..${Math.round(box.x + box.width)}` : "");
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("room-schedule-ics").click()]);
+  const ics = await (await dl.createReadStream()).toArray().then((b) => Buffer.concat(b).toString("utf8"));
+  check(`${tag}: schedule downloads a calendar file for the room`, dl.suggestedFilename().endsWith(".ics") && ics.includes("BEGIN:VEVENT") && ics.replace(/\r\n /g, "").includes("/room"));
+  await page.locator("#room-schedule label").filter({ hasText: "Priya Shah" }).click();
+  await page.getByTestId("room-schedule-invite").click();
+  check(`${tag}: scheduled sample invite says sample`, /Sample: Priya Shah would get a join invite/.test(await page.getByTestId("room-schedule-said").innerText()));
+  check(`${tag}: no Google button on the demo`, (await page.getByTestId("room-schedule-google").count()) === 0);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/room-schedule-${width}${query ? "-demo" : ""}.png` });
+  await page.keyboard.press("Escape");
+
   // Keyboard: opening the walkthrough moves focus to its controls, closing returns it to Play.
   await page.getByRole("button", { name: "Close the walkthrough" }).click();
   check(`${tag}: focus returns to Play`, await page.evaluate(() => document.activeElement?.getAttribute("data-testid") === "walk-play"));
