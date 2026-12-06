@@ -541,3 +541,8 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Moving between pages fades the new page in (opacity only, so fixed dialogs are never trapped). The page a visit starts on does not fade, so a hard load stays still.
 - An arrow in any button or link leans 3 px toward where it goes on hover or keyboard focus.
 - All of it is off under reduced motion; the check then shows whole.
+
+## Roadmap page (2026-12-06)
+- New `/roadmap` page, after Talent Brand Studio's: one meeting's path through the desk as a route of six steps (Bring in, Read, Decide, Work, Follow through, Learn), each marked live or building, with lanes below for Live, Building, Next and Later. Picking a step narrows the lanes in place and keeps the pick in `?step=` so a link can share it. "See what shipped each day" opens What's new.
+- Honest by rule: an item is live only when it is on main. Copy in `src/ui/copy/roadmap.ts`; a shipped item moves to Live in the PR that ships it. Linked from the footer and the sitemap, and listed in `/sitemap.xml`.
+- `scripts/e2e-undo.mjs`: "reset clears the desk" now checks that Reset demo loads a fresh demo desk, which it has done since PR 195.

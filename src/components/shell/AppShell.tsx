@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { legal } from "@/ui/copy/legal";
 import { sitemap as sitemapCopy } from "@/ui/copy/sitemap";
+import { roadmap as roadmapCopy } from "@/ui/copy/roadmap";
 import FeedbackDialog, { openFeedback } from "@/components/legal/FeedbackDialog";
 import { BookOpen, Compass, Inbox, KanbanSquare, LayoutGrid, LayoutList, Radio, RotateCcw, Search, Settings, Sparkles, SunMedium, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -27,6 +28,7 @@ import { copy } from "@/ui/copy";
 import CommandPalette, { openPalette } from "@/components/shell/CommandPalette";
 import UndoToast from "@/components/shell/UndoToast";
 import RoomCallToast from "@/components/shell/RoomCallToast";
+import RoomCallsSync from "@/components/shell/RoomCallsSync";
 import Landing from "@/components/shell/Landing";
 import A11yMenu from "@/components/shell/A11yMenu";
 import OfflinePill from "@/components/shell/OfflinePill";
@@ -142,7 +144,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
   const footer = (
     <footer aria-label={legal.nav.label} className="mt-12 flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-4 text-sm">
-      {([["/welcome", legal.nav.about], ["/map", sitemapCopy.footer], ["/privacy", legal.nav.privacy], ["/terms", legal.nav.terms]] as const).map(([href, label]) => (
+      {([["/welcome", legal.nav.about], ["/map", sitemapCopy.footer], ["/roadmap", roadmapCopy.footer], ["/privacy", legal.nav.privacy], ["/terms", legal.nav.terms]] as const).map(([href, label]) => (
         <Link key={href} href={href} aria-current={path.startsWith(href) ? "page" : undefined} className="font-semibold text-muted underline-offset-2 hover:text-ink hover:underline">{label}</Link>
       ))}
       {/* Feedback opens a dialog over the page rather than leaving it. */}
@@ -154,7 +156,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   );
 
   // Sprig as her own app (/sprig, the installed app and the desktop app's window): just Sprig, no rail or bars.
-  if (path === "/sprig" || path.startsWith("/sprig/")) return <>{children}<SprigPopHost /></>;
+  if (path === "/sprig" || path.startsWith("/sprig/")) return <>{children}<SprigPopHost /><RoomCallsSync /></>;
 
   // The landing page stands on its own, without the rail.
   if (path === "/welcome" || path.startsWith("/oauth/")) {
@@ -265,6 +267,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <UndoToast />
           <ReminderEngine />
           <RoomCallToast />
+          <RoomCallsSync />
           <SprigPopHost />
           <Landing />
         </div>

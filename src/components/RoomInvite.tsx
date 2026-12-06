@@ -9,7 +9,7 @@ import { roomInvite as t } from "@/ui/copy/roomInvite";
 
 export type Invitee = { id: string; name: string };
 
-export default function RoomInvite({ people, sample, onSend, after }: { people: Invitee[]; sample: boolean; onSend: (ids: string[]) => Promise<boolean>; after?: string | null }) {
+export default function RoomInvite({ people, sample, onSend, after }: { people: Invitee[]; sample: boolean; onSend: (ids: string[]) => Promise<boolean | string>; after?: string | null }) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -31,9 +31,10 @@ export default function RoomInvite({ people, sample, onSend, after }: { people: 
     if (!ids.length || busy) return;
     setBusy(true);
     const names = people.filter((p) => picked.has(p.id)).map((p) => p.name).join(", ");
-    const ok = await onSend(ids).catch(() => false);
+    const res = await onSend(ids).catch(() => false);
+    const ok = res === true;
     setBusy(false);
-    setSaid(ok ? { ok, text: sample ? t.sampleSent(names) : t.sent(names) } : { ok, text: sample ? t.sampleAlready : t.failed });
+    setSaid(ok ? { ok, text: sample ? t.sampleSent(names) : t.sent(names) } : { ok, text: typeof res === "string" ? res : sample ? t.sampleAlready : t.failed });
     if (ok) { setOpen(false); setPicked(new Set()); }
   }
 
