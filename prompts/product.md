@@ -1,4 +1,4 @@
-version: product-v2.6 (2026-12-05)
+version: product-v2.7 (2026-12-06)
 
 The product brief for HR Initiative Desk, written as a prompt for Claude Code and for teammates. Part 1 is the current brief and changes as the product changes. Part 2 is the original kickoff prompt, trimmed to the product ask (personal framing removed). Keep both in step with `docs/PLAN.md` and `docs/DECISIONS.md`.
 
@@ -20,7 +20,7 @@ Why it wins: other entries ship a Kanban board with AI subtasks. This one shows 
 ## What is built (on `main`)
 - Must-have flow: Intake (paste or load sample notes, read, review proposals with flagged blanks, sealed badge, RASCI, approve or reject), Work board with a sealed lane, history and undo.
 - Trust proof: "View as a colleague" on People shows zero sealed rows, filtered where the data is read.
-- Should-have done: Monday brief from shareable items only. An owner can turn on a weekly email of it in Settings (Monday 8 AM their time, one typed address, Send me one now, Turn off, history; unsubscribe link in each email). Sent through Resend from a Convex hourly cron; without `RESEND_API_KEY` on Convex every send is a dry run. Rules: `convex/briefMail.ts`, `src/lib/brief/email.ts`, `docs/BRIEF_EMAIL.md`.
+- Should-have done: Monday brief from shareable items only. An owner can turn on a weekly email of it in Settings (Monday 8 AM their time, one typed address, Send me one now, Turn off, history; unsubscribe link in each email). Sent through Resend from a Convex hourly cron; without `RESEND_API_KEY` on Convex every send is a dry run. Rules: `convex/briefMail.ts`, `src/lib/brief/email.ts`, `docs/BRIEF_EMAIL.md`. The same brief can post to one Slack channel (owner pastes an incoming webhook link; it stays on the server; `convex/briefSlack.ts`, `src/lib/brief/slack.ts`).
 - People profiles (R19): title, the areas each person owns, start date and an avatar chip; owners edit them on People. When the notes name no owner, Intake suggests one from area or title only, with its reason, and a person still clicks Use and approves (never workload, tenure or anything a person did). Fixtures: `evals/fixtures/owner-suggestions.md`.
 - Beyond the brief: Today page with "Ask the desk", People (accountability web with a second RACI table view, counts never ratings), Work pressure map, Live room (typed or dictated lines, AI punctuation tidy as a proposal, send to desk), Settings and admin, guided tour, simulated AI outage with notes kept.
 - Desk as an MCP server (`/api/mcp`, `docs/MCP.md`): Claude or any MCP client reads shared cards (never sealed) with source quotes and proposes new work that waits for a person's yes; Claude on the web, Claude Desktop and ChatGPT connect by signing in (OAuth 2.1 with PKCE, consent page, revoke in Settings), other clients by a key made, tested and revoked in Settings; calls are logged with counts only. Five slash-command workflows (Monday email, project status, handoff pack, meeting prep, rehearse an HR session) draft from shared cards, and `propose_items` with `dry_run` shows what would be shared and sealed without saving (`prompts/mcp-workflows.md`).
@@ -61,4 +61,5 @@ Decide with me before writing code: (1) stack, defaulting to Next.js on Vercel p
 | product-v2 | 2026-12-05 | Added Part 1, the current brief: Convex, Clerk and LiveKit stack, what is built, magic link still open |
 | product-v2.1 | 2026-12-05 | Part 2 trimmed to the product ask: removed the personal framing from the end of the kickoff prompt |
 | product-v2.2 | 2026-12-05 | Planned: success metrics and admin insights panel (PRD section 13.1) |
+| product-v2.7 | 2026-12-06 | Monday brief to Slack: owner connects one channel by incoming webhook, same schedule and rules as the email |
 | product-v2.6 | 2026-12-05 | Monday brief email: owner turns on a weekly email in Settings (Resend, Convex cron, dry run without a key) |

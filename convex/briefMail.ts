@@ -27,7 +27,7 @@ import { buildBriefEmail, cleanEmail, isDue, localNow, localParts, nextMonday } 
 export const LIMIT = { perHour: 3, perDay: 10, history: 12, tz: 64 };
 export const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const DEFAULT_FROM = "HR Initiative Desk <onboarding@resend.dev>";
-const site = () => (process.env.SITE_URL ?? "https://hr-initiative-mvp.vercel.app").replace(/\/+$/, "");
+export const site = () => (process.env.SITE_URL ?? "https://hr-initiative-mvp.vercel.app").replace(/\/+$/, "");
 export const sendingLive = () => typeof process.env.RESEND_API_KEY === "string" && process.env.RESEND_API_KEY.length > 0;
 
 /** Convex seeds crypto in mutations; fine here because this token can only turn the email off (B7). */
@@ -37,13 +37,13 @@ function newToken(): string {
   return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-async function isOwner(ctx: QueryCtx, userId: string, ws: Id<"workspaces">) {
+export async function isOwner(ctx: QueryCtx, userId: string, ws: Id<"workspaces">) {
   const row = await ctx.db.query("members").withIndex("by_ws_user", (q) => q.eq("workspaceId", ws).eq("userId", userId)).first();
   return row?.role === "owner";
 }
 
 /** B1: the current desk, if `me` is an owner of it. */
-async function ownerDesk(ctx: QueryCtx, me: string | null): Promise<Doc<"workspaces"> | null> {
+export async function ownerDesk(ctx: QueryCtx, me: string | null): Promise<Doc<"workspaces"> | null> {
   if (!me) return null;
   const ws = await currentDemo(ctx);
   return ws && ws.archivedAt === undefined && (await isOwner(ctx, me, ws._id)) ? ws : null;
@@ -58,7 +58,7 @@ async function setupFor(ctx: QueryCtx, ws: Id<"workspaces">): Promise<Doc<"brief
 }
 
 /** B3: shared items only, as plain domain objects. */
-async function shareable(ctx: QueryCtx, ws: Id<"workspaces">): Promise<Item[]> {
+export async function shareable(ctx: QueryCtx, ws: Id<"workspaces">): Promise<Item[]> {
   const rows = await ctx.db.query("items").withIndex("by_ws", (q) => q.eq("workspaceId", ws)).collect();
   return rows.filter((r) => r.sealed === false).map((r) => ({
     id: r._id, workspaceId: r.workspaceId, createdBy: r.createdBy, proposalId: r.proposalId, title: r.title, detail: r.detail,
@@ -82,7 +82,7 @@ export const mySetup = query({
     const ws = await ownerDesk(ctx, id?.subject ?? null);
     if (!ws) return { owner: false as const };
     const row = await setupFor(ctx, ws._id);
-    const logs = await ctx.db.query("briefMailLog").withIndex("by_ws_at", (q) => q.eq("workspaceId", ws._id)).order("desc").take(LIMIT.history);
+    const logs = (await ctx.db.query("briefMailLog").withIndex("by_ws_at", (q) => q.eq("workspaceId", ws._id)).order("desc").take(LIMIT.history * 3)).filter((g) => g.channel !== "slack").slice(0, LIMIT.history);
     const myEmail = typeof id?.email === "string" ? cleanEmail(id.email) : null;
     return {
       owner: true as const,
@@ -159,7 +159,7 @@ export const reserveNow = internalMutation({
     if (!row || !row.enabled) return { ok: false, code: "NoAddress" };
     const now = Date.now();
     const recent = await ctx.db.query("briefMailLog").withIndex("by_ws_at", (q) => q.eq("workspaceId", ws._id).gt("at", now - 86_400_000)).collect();
-    const sends = recent.filter((g) => g.kind === "now");
+    const sends = recent.filter((g) => g.kind === "now" && g.channel !== "slack");
     if (sends.filter((g) => g.at > now - 3_600_000).length >= LIMIT.perHour || sends.length >= LIMIT.perDay) return { ok: false, code: "RateLimited" };
     const m = compose(ws, await shareable(ctx, ws._id), row, new Date(now));
     const logId = await ctx.db.insert("briefMailLog", { workspaceId: ws._id, kind: "now", status: "pending", email: row.email, cards: m.cards, held: m.held, at: now, actor: me, error: null });

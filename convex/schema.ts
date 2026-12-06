@@ -72,8 +72,16 @@ export default defineSchema({
     // Addresses that turned the email off from their own link. An owner cannot switch them back on (only the person, signed in with that email).
     optedOut: v.optional(v.array(v.string())),
   }).index("by_ws", ["workspaceId"]).index("by_token", ["token"]).index("by_enabled", ["enabled"]),
-  // What the desk emailed: when, why, to whom, how many cards, and how it went. Counts only, never card text.
+  // Weekly Monday brief to one Slack channel (convex/briefSlack.ts). One row per desk, set by an owner. `webhook` is a Slack
+  // incoming webhook URL the owner pasted: a secret, never sent back to the browser (only `label` and the last 4 characters).
+  briefSlack: defineTable({
+    workspaceId: v.id("workspaces"), webhook: v.string(), label: v.string(), enabled: v.boolean(), tz: v.string(), offsetMinutes: v.number(),
+    setBy: v.string(), updatedAt: v.string(), lastWeek: v.union(v.string(), v.null()),
+  }).index("by_ws", ["workspaceId"]).index("by_enabled", ["enabled"]),
+  // What the desk emailed or posted: when, why, where, how many cards, and how it went. Counts only, never card text.
+  // `channel` is absent on email rows made before Slack existed; for Slack rows `email` holds the channel label.
   briefMailLog: defineTable({
+    channel: v.optional(v.union(v.literal("email"), v.literal("slack"))),
     workspaceId: v.id("workspaces"), kind: v.union(v.literal("scheduled"), v.literal("now"), v.literal("off")),
     status: v.union(v.literal("pending"), v.literal("sent"), v.literal("dry_run"), v.literal("failed"), v.literal("off")),
     email: v.string(), cards: v.number(), held: v.number(), at: v.number(), actor: v.string(), error: v.union(v.string(), v.null()),
