@@ -98,6 +98,21 @@ describe("built-in reader: review fixes (no invented owners or dates)", () => {
     const ps = await read(["Dana will prep the Friday report for the board.", "Jordan will make sure 3/4 of managers complete training."].join("\n"));
     for (const p of ps) expect(p.due.date).toBeNull();
   });
+  it("the day an event opens or runs is not a deadline (eval fixture 17)", async () => {
+    const ps = await read([
+      "- Wellness Week will open on January 11 and still needs a lead.",
+      "- The benefits fair runs on Friday and needs two volunteers.",
+      "- Kickoff is on Dec 14. Someone has to book the room.",
+    ].join("\n"));
+    expect(ps.length).toBeGreaterThan(0);
+    for (const p of ps) expect(p.due.date).toBeNull();
+  });
+  it("still reads a deadline that follows the event day on the same line", async () => {
+    const ps = await read("- Wellness Week will open on January 11. Wren will book the speakers by Dec 18.");
+    expect(ps.find((p) => /speakers/.test(p.source_quote))?.due.date).toBe("2026-12-18");
+    const publish = await read("Hana will publish the final handbook to all staff on Jan 4.");
+    expect(publish[0]?.due.date).toBe("2027-01-04");
+  });
   it("keeps a real commitment that starts with ok", async () => {
     const ps = await read("Sam Okafor: ok so we need to ship the FAQ by Friday.");
     expect(ps.some((p) => /FAQ/.test(p.title))).toBe(true);

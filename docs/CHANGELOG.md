@@ -331,6 +331,27 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Mo: the voice was too fast and the script too dry. Voice settings: speed 0.92 to 0.86, stability 0.6 to 0.42, style 0 to 0.3 (same model, same credits per character). Browser fallback rate 0.88. A longer beat between lines in the Tour (2.2 s) and Sprig daily (2.2 s).
 - Every Tour and Sprig daily line rewritten: contractions, short sentences, warmth, small wins ("Nice!", "Ta-da!"). Sealed topics get a hushed "Shh..." that is fixed copy and never says a sealed card's words. Lines run about a third longer, so voice credits per tour rise about the same.
 
+## Judge's-eye walkthrough report (2026-12-05)
+- `docs/WALKTHROUGH_TASK2.md`: the Task 2 walkthrough of the live guest demo at 1440 and 390 px (10 findings), with a status table: 1, 2, 5 and 6 fixed (PRs 73, 76, 78, 85), 3 and 4 partly, 7 to 10 open or questions for Mo.
+- By Akbari (Group 40).
+
+## A double click moves one card (2026-12-05)
+- On Work, a card's move arrow only blocked repeat clicks on its own card. The card slides away, the next card slides up under the mouse, and the second click of a double click moved that card too. One guard shared by every card (`src/lib/cards/moveGuard.ts`) now drops a move that comes within 0.6 s of the last one. Deliberate moves a second apart still work, and Undo is unchanged.
+- Tests first (watched to fail), `npm run verify` green. Checked by hand: on the live guest demo a double click moved 2 cards (Open 9 to 7); on `npm run dev` with the fix it moves 1; two single clicks 1.5 s apart move 2. No console errors.
+- Finding 8 of the Task 2 walkthrough, by Akbari (Group 40).
+
+## Five more eval meetings (board items 17 and 29, Akbari)
+- `evals/fixtures/all-fixtures.md` now has twenty fictional meetings (16 to 20 here; main took 11 to 15 for other fixtures first). New: 16 a transcript where "I'll" makes the speaker the owner and the person asking is not; 17 an AI notes summary with names mid line and topics ("Open Enrollment", "Wellness Week") that must never be owners; 18 sensitive items in plain words (accommodation, performance improvement plan) that even the free reader must seal; 19 numeric dates, end of month, a year rollover, a done item and a declined task; 20 two people named Alex, so "Alex, can you" keeps just "Alex".
+- Parser test updated first and watched to fail.
+- The new fixtures caught one reader bug: in fixture 17 it gave "Wellness Week will open on January 11 and still needs a lead" a due date of January 11, which is when the week opens, not a deadline. Fixed with Mo's OK in `src/lib/ai/local.ts`: an "on <date>" right after an event word (opens, starts, runs, closes, is, and the like) is skipped, and a real deadline later in the line is still read. Two tests in `local.test.ts`, watched to fail first. `evals/baseline.json` is unchanged.
+- Eval run `evals/results/2026-12-05T213304_local_extract-v2`: 15 fixtures, 3 safety failures (the known 06 to 08, which need a model reader), 90% of items found.
+- Merged with main on Dec 6, which had already added fixtures 11 to 15: these five are now 16 to 20, and the event-word date fix sits beside main's vague and section dates.
+
+## Team board workflow: pull requests keep flowing, section 2.1 stays current (2026-12-06)
+- Mo: ten pull requests sat open for hours and the board drifted, so teammates could not tell what was left. New `.github/workflows/team-board.yml` runs every 5 minutes and on every pull request event.
+- It merges docs-only pull requests (docs, root Markdown; never `docs/contracts/`, `CLAUDE.md`, `AGENTS.md`, `prompts/` or `.github/`) once `verify` is green and they have no conflicts, labels a conflicted one `needs-update` and tells its author once, and leaves code pull requests for a review. The label `hold` keeps any pull request out.
+- It rebuilds `docs/product/BOARD.md` (section 2.1 as Markdown: open to claim, claimed, open pull requests and what each waits for, merged in the last day, done), folds `[item:N]` tags into `ASSIGNMENTS.json`, refreshes the PRD snapshot, and posts the board to the issue "Progress board (live)".
+- Rules in `scripts/lib/board.mjs`, 10 tests in `scripts/lib/board.test.mjs` (now part of `npm run verify`). With the optional `BOARD_BOT_TOKEN` secret it can merge past the required review and commit the board to main; without it, it labels, posts the issue and merges wherever the default token is allowed.
 ## Approval heat map and AI help levels (2026-12-06)
 - Mo's call (D-006): what waits for a person is decided by risk, not a blanket rule. New `src/lib/agentic/risk.ts` scores each action on reach, reversibility and sensitivity (plus unsure) into five bands, and maps each AI help level to what runs by itself.
 - Line up now puts complete standard cards (owner and date stated by the notes or filled by the desk, nothing flagged or ambiguous, not from another app) on the board by itself after an 8 second hold with a Stop button, then says how many. Stopped cards stay Ready for one press. Sealed, one-person, flagged and other-app cards wait for a person at every level.
