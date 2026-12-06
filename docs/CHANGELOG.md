@@ -423,3 +423,5 @@ Append-only. Newest at the bottom. Tags: project: hrid · build_type: micro
 - Settings, AI and rules: "AI models" picks Haiku 5.5 or Sonnet 5.5 for each AI job. Kept in this browser, sent as `x-ai-models`, cleaned on the server, ignored for guests.
 - Reading notes defaults to Sonnet 5.5 (was Opus 5.5). No default is Opus now; Opus is not pickable.
 - Docs: `docs/AI_MODELS.md` updated (picker, Luna vs Haiku).
+## Sprig is a she (2026-12-06)
+- Pronouns for Sprig are she and her everywhere: the Pop out Sprig promo ("Pop her out and she floats over your other windows."), the pop-out window copy and comments, the installed-app prototype, AGENTIC.md and the e2e checks. The Tour and Sprig daily speak as "I", so they needed no change. Earlier entries above keep their original wording (append-only).

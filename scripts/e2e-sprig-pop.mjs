@@ -1,6 +1,6 @@
-// Pop out Sprig (Sprig himself is the interface: big living character, speech bubble, menu bubble), checked against a running site (default: live). Runs in Chromium, which has Document Picture-in-Picture.
+// Pop out Sprig (Sprig herself is the interface: big living character, speech bubble, menu bubble), checked against a running site (default: live). Runs in Chromium, which has Document Picture-in-Picture.
 // Proves: the header button shows where the API exists and is absent where it does not; the pop-out window shows a counts-only
-// speech line and status (counts only, never a proposal title); pressing Sprig makes him laugh for 0.9 s and opens the menu; the
+// speech line and status (counts only, never a proposal title); pressing Sprig makes her laugh for 0.9 s and opens the menu; the
 // Live Room and Intake links point at the right pages; Quiet mode flips the status and is remembered; push to talk shows its "Listening" banner only while listening and stops on Stop and after 60 seconds;
 // a typed note sent from the window lands in Needs your yes as a proposal (the built-in reader, so no AI key is spent).
 // Chromium cannot screenshot the pop-out window itself, so shots clone its document into a 340 by 600 page.
@@ -101,10 +101,10 @@ try {
     check("the menu is closed until Sprig is pressed", !(await pipEl(page, "sprig-pop-menu")) && (await inPip(page, (w) => w.document.querySelector('[data-testid="sprig-pop-sprig"]').getAttribute("aria-expanded"))) === "false");
     await shotPip(browser, page, "idle-bubble-light");
     await openMenu(page);
-    check("pressing Sprig opens the menu and makes him laugh (closed-eye arcs, open mouth)", await inPip(page, (w) => w.document.querySelector('[data-testid="sprig-pop-sprig"]').getAttribute("data-laugh") === "true" && w.getComputedStyle(w.document.querySelector(".sprig-laugh-face")).opacity === "1" && w.getComputedStyle(w.document.querySelector(".sprig-calm-face")).opacity === "0"));
+    check("pressing Sprig opens the menu and makes her laugh (closed-eye arcs, open mouth)", await inPip(page, (w) => w.document.querySelector('[data-testid="sprig-pop-sprig"]').getAttribute("data-laugh") === "true" && w.getComputedStyle(w.document.querySelector(".sprig-laugh-face")).opacity === "1" && w.getComputedStyle(w.document.querySelector(".sprig-calm-face")).opacity === "0"));
     await shotPip(browser, page, "laugh-menu-light");
     await page.clock.fastForward(950);
-    check("the laugh lasts 0.9 s, then he calms", await until(page, (w) => w.document.querySelector('[data-testid="sprig-pop-sprig"]').getAttribute("data-laugh") === "false" && w.getComputedStyle(w.document.querySelector(".sprig-laugh-face")).opacity === "0"));
+    check("the laugh lasts 0.9 s, then she calms", await until(page, (w) => w.document.querySelector('[data-testid="sprig-pop-sprig"]').getAttribute("data-laugh") === "false" && w.getComputedStyle(w.document.querySelector(".sprig-laugh-face")).opacity === "0"));
     check("the speech bubble steps aside while the menu is open", !(await pipEl(page, "sprig-pop-say-bubble")));
     await openNote(page);
     check("the chip reads All clear, N things need you or Something needs you", /^(All clear|\d+ things? needs? you|Something needs you)$/.test(chip), chip);
@@ -253,7 +253,7 @@ try {
     const { ctx, page, errors } = await demo(browser);
     const promo = page.getByTestId("sprig-promo");
     await promo.waitFor({ timeout: 15_000 }).catch(() => {});
-    check("promo: a fresh guest sees the Pop out Sprig card on Today with Sprig on it", (await promo.count()) === 1 && (await promo.locator(".sprig").count()) === 1 && /Meet Sprig\. Pop him out and he floats over your other windows\./.test(await promo.innerText()));
+    check("promo: a fresh guest sees the Pop out Sprig card on Today with Sprig on it", (await promo.count()) === 1 && (await promo.locator(".sprig").count()) === 1 && /Meet Sprig\. Pop her out and she floats over your other windows\./.test(await promo.innerText()));
     check("promo: the card sits above the tour welcome banner", await page.evaluate(() => { const a = document.querySelector('[data-testid="sprig-promo"]'), b = document.querySelector('[aria-labelledby="welcome-title"]'); return !!a && (!b || !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)); }));
     const hb = button(page);
     check("promo: the header button is the filled attention style with a text label", (await hb.getAttribute("data-attention")) === "true" && (await hb.innerText()).trim() === "Pop out Sprig" && await hb.evaluate((e) => getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)" && getComputedStyle(e).animationName !== "none" && getComputedStyle(e).animationIterationCount === "3"));
