@@ -1139,6 +1139,30 @@
       "prs": [
         224
       ]
+    },
+    {
+      "n": 98,
+      "id": "guides-sources-mcp-tour",
+      "title": "Guides for meeting sources, MCP, reminders; 16 stop tour (PR 228)",
+      "size": "S",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        228
+      ]
+    },
+    {
+      "n": 99,
+      "id": "hover-seams",
+      "title": "Hover seams fixed in radar and pressure map lists (PR 226)",
+      "size": "S",
+      "status": "done",
+      "owners": [],
+      "moscow": "Could",
+      "prs": [
+        226
+      ]
     }
   ]
 }

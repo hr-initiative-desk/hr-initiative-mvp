@@ -80,9 +80,9 @@ function Glance({ icon: Icon, title, line, onOpen, chip }: { icon: LucideIcon; t
     <li>
       <button type="button" onClick={onOpen}
         className="group flex h-full w-full cursor-pointer flex-col gap-2 rounded-xl border border-line bg-raised px-4 py-3.5 text-left shadow-1 transition-colors duration-150 hover:border-line-strong hover:bg-stone active:bg-stone-2">
-        <span className="flex items-center gap-2.5">
+        <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
           <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-line bg-stone text-ink-body transition-colors duration-150 group-hover:bg-raised" aria-hidden><Icon size={18} /></span>
-          <span className="min-w-0 flex-1 font-semibold text-ink">{title}</span>
+          <span className="min-w-0 flex-1 font-semibold break-words text-ink">{title}</span>
           {chip}
         </span>
         <span className="text-sm text-ink-body">{line}</span>
@@ -199,9 +199,9 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader title={c.title} subtitle={c.subtitle} />
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-8">
-        <nav aria-label={h.navLabel} className="min-w-0 lg:sticky lg:top-16 lg:self-start">
-          <ul className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0 lg:pb-0" data-testid="settings-nav">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[232px_minmax(0,1fr)] xl:gap-8">
+        <nav aria-label={h.navLabel} className="min-w-0 xl:sticky xl:top-16 xl:self-start">
+          <ul className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 xl:mx-0 xl:flex-col xl:overflow-visible xl:px-0 xl:pb-0" data-testid="settings-nav">
             {SECTIONS.map((s) => {
               const Icon = ICONS[s];
               const on = section === s;
@@ -219,7 +219,7 @@ export default function SettingsPage() {
 
         <div ref={contentRef} className="min-w-0 scroll-mt-20">
           {pane("overview", (
-            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3" data-testid="settings-overview">
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-3" data-testid="settings-overview">
               <Glance icon={ShieldCheck} title={h.sections.ai.label} line={`${h.glance.readers(readers.length)}. ${h.glance.level(agentic.levels[level].name)}.`} onOpen={() => go("ai")} />
               <Glance icon={Coins} title={h.sections.usage.label} line={spend.real ? spend.text : h.glance.spendSample} onOpen={() => go("usage")} chip={spend.real ? undefined : <Chip tone="laurel">{h.usage.sample}</Chip>} />
               <Glance icon={Gauge} title={h.sections.insights.label} line={h.glance.insights(visible)} onOpen={() => go("insights")} />

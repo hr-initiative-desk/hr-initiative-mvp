@@ -52,7 +52,8 @@
     "e2e:sprig-app": "node scripts/e2e-sprig-app.mjs",
     "e2e:demo": "node scripts/e2e-demo.mjs",
     "e2e:guides": "node scripts/e2e-guides.mjs",
-    "guides:shots": "node scripts/guide-shots.mjs"
+    "guides:shots": "node scripts/guide-shots.mjs",
+    "e2e:overflow": "node scripts/e2e-overflow.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

@@ -395,7 +395,8 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
 :root[data-text="125"] { font-size: 125%; }
 :root[data-text="150"] { font-size: 150%; }
 /* With bigger text a long chip may wrap onto a second line instead of running past the edge of its card. */
-:root[data-text] [data-chip] { white-space: normal; }
+:root[data-text] button { white-space: normal; max-width: 100%; }
+:root[data-text] [data-chip], :root[data-text] [data-chip] > span, [data-chip].whitespace-normal > span { white-space: normal; overflow: visible; text-overflow: clip; }
 
 /* The Desk: a chip or number pops once when it lands; three bars move while the desk is talking. Off under reduced motion. */
 @keyframes desk-pop { 0% { transform: scale(.85); opacity: .4; } 60% { transform: scale(1.06); opacity: 1; } 100% { transform: none; } }
@@ -642,6 +643,13 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
   --role-i-ink: #e6e6e6;
 }
 
+/* Containment: in a grid with no column template, an item may shrink below its content. Without this (`grid gap-2`) the grid sizes its one
+   track to the longest nowrap row, and the rows push out of their card when the window is narrow (Mo, Dec 6: Documents rows on a
+   laptop with a side panel open). In the base layer with zero specificity, so any min-w utility still wins. */
+@layer base {
+  :where(.grid:not([class*="grid-cols"])) > * { min-width: 0; }
+}
+
 /* Thumb targets: on a touch screen or a phone-width window, every button, select, text field, summary and standalone link
    is at least 44 x 44 px (a mouse keeps the denser 36 to 40 px sizes). Unlayered on purpose, so it wins over the size utilities.
    Links inside a sentence are inline boxes, where a minimum height has no effect, so they stay as they are. The visually hidden
@@ -657,6 +665,9 @@ dialog.drawer[open] { animation: drawer-in .22s ease-out; }
     min-width: 44px;
   }
   a.sr-only:not(:focus) { min-width: 0; min-height: 0; }
+  /* Chart bars share the chart's width (30 days in a phone-wide box); 44 px each would push the page sideways. The chart is one
+     tab stop with arrow keys, and the readout above it names the day. */
+  button.chart-bar { min-width: 0; }
   footer a, a[class*="inline-flex"], a[class*="size-"] { display: inline-flex; align-items: center; }
   footer a { padding-inline: 4px; }
   input[type="checkbox"], input[type="radio"] { min-width: 24px; min-height: 24px; }
