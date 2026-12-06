@@ -10,6 +10,7 @@ import { Sprig } from "@/components/desk/Sprig";
 import { useDesk } from "@/components/desk/DeskProvider";
 import { togglePop, usePopOpen, usePopSupported } from "@/components/desk/SprigPop";
 import { Button } from "@/ui/kit";
+import { HelpTip } from "@/components/shell/HelpTip";
 import { PROMO_KEY, PROMO_SESSION_KEY, showPromo } from "@/lib/sprig/promo";
 import { sprigPop as t } from "@/ui/copy/sprigPop";
 
@@ -47,6 +48,7 @@ export function SprigPromo() {
           <Button variant="primary" icon={PictureInPicture2} data-testid="sprig-promo-pop" onClick={togglePop}>{open ? t.promo.open : t.promo.button}</Button>
         ) : null}
         <a href={flags.demo ? "/sprig?demo=1" : "/sprig"} data-testid="sprig-promo-app" title={t.promo.appHint} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-line-strong bg-surface px-3.5 font-semibold text-ink no-underline transition-colors duration-150 hover:bg-stone active:bg-stone-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laurel"><AppWindow size={18} aria-hidden />{t.promo.app}</a>
+        <HelpTip tip="sprigApp" className="self-center" />
         <Button data-testid="sprig-promo-dismiss" aria-label={t.promo.dismissLabel} onClick={dismiss}>{t.promo.dismiss}</Button>
       </div>
     </section>

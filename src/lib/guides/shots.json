@@ -1,0 +1,266 @@
+{
+  "today": {
+    "file": "today.jpg",
+    "width": 1280,
+    "height": 800,
+    "targets": {
+      "dial": {
+        "x": 595,
+        "y": 11,
+        "w": 252,
+        "h": 38
+      },
+      "sprig": {
+        "x": 866,
+        "y": 10,
+        "w": 212,
+        "h": 40
+      },
+      "pop": {
+        "x": 1099,
+        "y": 10,
+        "w": 143,
+        "h": 40
+      },
+      "stops": {
+        "x": 278,
+        "y": 167,
+        "w": 963,
+        "h": 504
+      },
+      "nav": {
+        "x": 14,
+        "y": 214,
+        "w": 212,
+        "h": 218
+      }
+    }
+  },
+  "dial-fill": {
+    "file": "dial-fill.jpg",
+    "width": 284,
+    "height": 70,
+    "targets": {}
+  },
+  "stops": {
+    "file": "stops.jpg",
+    "width": 987,
+    "height": 528,
+    "targets": {}
+  },
+  "promo": {
+    "file": "promo.jpg",
+    "width": 987,
+    "height": 166,
+    "targets": {}
+  },
+  "followups": {
+    "file": "followups.jpg",
+    "width": 574,
+    "height": 795,
+    "targets": {}
+  },
+  "documents": {
+    "file": "documents.jpg",
+    "width": 574,
+    "height": 428,
+    "targets": {}
+  },
+  "brief": {
+    "file": "brief.jpg",
+    "width": 417,
+    "height": 575,
+    "targets": {}
+  },
+  "intake": {
+    "file": "intake.jpg",
+    "width": 1280,
+    "height": 800,
+    "targets": {
+      "list": {
+        "x": 704,
+        "y": 293,
+        "w": 524,
+        "h": 488
+      },
+      "proposal": {
+        "x": 712,
+        "y": 293,
+        "w": 493,
+        "h": 348
+      },
+      "filled": {
+        "x": 752,
+        "y": 363,
+        "w": 453,
+        "h": 128
+      },
+      "approve": {
+        "x": 752,
+        "y": 585,
+        "w": 110,
+        "h": 40
+      },
+      "sort": {
+        "x": 712,
+        "y": 175,
+        "w": 306,
+        "h": 16
+      }
+    }
+  },
+  "intake-top": {
+    "file": "intake-top.jpg",
+    "width": 1280,
+    "height": 800,
+    "targets": {
+      "notes": {
+        "x": 299,
+        "y": 999,
+        "w": 351,
+        "h": 319
+      },
+      "read": {
+        "x": 299,
+        "y": 1498,
+        "w": 151,
+        "h": 40
+      },
+      "sample": {
+        "x": 459,
+        "y": 1498,
+        "w": 150,
+        "h": 40
+      },
+      "sources": {
+        "x": 278,
+        "y": 258,
+        "w": 393,
+        "h": 446
+      }
+    }
+  },
+  "dial-auto": {
+    "file": "dial-auto.jpg",
+    "width": 433,
+    "height": 70,
+    "targets": {}
+  },
+  "work": {
+    "file": "work.jpg",
+    "width": 1280,
+    "height": 800,
+    "targets": {
+      "views": {
+        "x": 278,
+        "y": 234,
+        "w": 326,
+        "h": 46
+      },
+      "filters": {
+        "x": 278,
+        "y": 296,
+        "w": 963,
+        "h": 36
+      },
+      "card": {
+        "x": 293,
+        "y": 411,
+        "w": 444,
+        "h": 237
+      }
+    }
+  },
+  "projects": {
+    "file": "projects.jpg",
+    "width": 1280,
+    "height": 800,
+    "targets": {}
+  },
+  "sealed": {
+    "file": "sealed.jpg",
+    "width": 338,
+    "height": 496,
+    "targets": {}
+  },
+  "people": {
+    "file": "people.jpg",
+    "width": 1280,
+    "height": 800,
+    "targets": {
+      "team": {
+        "x": 299,
+        "y": 345,
+        "w": 587,
+        "h": 692
+      },
+      "web": {
+        "x": 299,
+        "y": 1095,
+        "w": 587,
+        "h": 32
+      },
+      "load": {
+        "x": 299,
+        "y": 1885,
+        "w": 587,
+        "h": 32
+      }
+    }
+  },
+  "levels": {
+    "file": "levels.jpg",
+    "width": 723,
+    "height": 444,
+    "targets": {}
+  },
+  "models": {
+    "file": "models.jpg",
+    "width": 723,
+    "height": 566,
+    "targets": {}
+  },
+  "brief-email": {
+    "file": "brief-email.jpg",
+    "width": 723,
+    "height": 800,
+    "targets": {}
+  },
+  "invite": {
+    "file": "invite.jpg",
+    "width": 723,
+    "height": 542,
+    "targets": {}
+  },
+  "demo": {
+    "file": "demo.jpg",
+    "width": 723,
+    "height": 347,
+    "targets": {}
+  },
+  "usage": {
+    "file": "usage.jpg",
+    "width": 723,
+    "height": 800,
+    "targets": {}
+  },
+  "sprig-app": {
+    "file": "sprig-app.jpg",
+    "width": 1280,
+    "height": 800,
+    "targets": {}
+  },
+  "sprig-daily": {
+    "file": "sprig-daily.jpg",
+    "width": 1280,
+    "height": 800,
+    "targets": {
+      "switch": {
+        "x": 743,
+        "y": 10,
+        "w": 336,
+        "h": 40
+      }
+    }
+  }
+}

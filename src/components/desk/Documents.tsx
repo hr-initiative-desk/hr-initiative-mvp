@@ -1,5 +1,6 @@
 "use client";
 
+import { HelpTip } from "@/components/shell/HelpTip";
 // Document drafting: from one card, the documents that fit it (src/lib/documents/suggest.ts: a policy update memo, an announcement,
 // an offer letter, a policy acknowledgment, a one page brief), and a weekly status report from the board.
 // The AI (or the built-in reader) only finds values for a fixed template's blanks; every value is checked word for word against
@@ -107,7 +108,7 @@ export default function DocumentsPanel() {
   };
   return (
     <div id="documents" className="scroll-mt-6">
-    <Panel title={c.title} icon={FileText} meta={c.meta(drafts, approved)} id="docs">
+    <Panel title={c.title} icon={FileText} meta={c.meta(drafts, approved)} id="docs" tip={<HelpTip tip="documents" />}>
       <p className="mb-3 max-w-[68ch] text-sm text-muted">{c.intro}</p>
       <div className="mb-4 grid gap-3 rounded-lg border border-line bg-stone p-3.5">
         <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
