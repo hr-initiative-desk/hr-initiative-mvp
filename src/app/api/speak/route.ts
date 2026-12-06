@@ -6,7 +6,7 @@ import { NextResponse, connection } from "next/server";
 import { z } from "zod";
 import { allow } from "@/lib/rateLimit";
 import { speakable, MAX_SPEECH } from "@/lib/voice/script";
-import { cloudVoiceOn, synthesize } from "@/lib/voice/eleven";
+import { cloudVoiceOn, synthesize, voiceLabel } from "@/lib/voice/eleven";
 
 const clerkOn = Boolean(process.env.CLERK_SECRET_KEY && process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
 const Body = z.object({ text: z.string().min(1).max(MAX_SPEECH * 2) });
@@ -41,5 +41,5 @@ export async function POST(req: Request) {
 
   const out = await synthesize(said.text, process.env);
   if (!out.ok) return fail(out.code, 502);
-  return new NextResponse(out.audio, { headers: { "content-type": "audio/mpeg", "cache-control": "no-store" } });
+  return new NextResponse(out.audio, { headers: { "content-type": "audio/mpeg", "cache-control": "no-store", "x-sprig-voice": voiceLabel(process.env) } });
 }
