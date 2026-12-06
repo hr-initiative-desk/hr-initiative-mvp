@@ -66,7 +66,7 @@ export function render(d: Doc): RBlock[] {
     switch (b.kind) {
       case "h": {
         if (b.num) { sec++; clause = 0; out.push({ kind: "h", runs: runs(b.text, d), num: `${sec}.` }); }
-        else out.push({ kind: "h", runs: runs(b.text, d) });
+        else { sec = 0; out.push({ kind: "h", runs: runs(b.text, d) }); }
         break;
       }
       case "p": {

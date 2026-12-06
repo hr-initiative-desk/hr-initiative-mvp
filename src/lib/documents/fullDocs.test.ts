@@ -102,7 +102,7 @@ describe("no invention in the full documents", () => {
 describe("template text", () => {
   it("has no em or en dashes and no brand or client names", () => {
     const all = JSON.stringify([POLICY_FULL, SOP, AGREEMENT, FAQ, CHECKLIST, OFFER, ACK, TOPICS], (_k, v) => (v instanceof RegExp ? "" : v));
-    expect(all).not.toMatch(/[–—]/);
+    expect(all).not.toMatch(new RegExp("[\\u2013\\u2014]"));
     expect(all).not.toMatch(/rivani|black lion|poprouser|black briar/i);
   });
   it("every slot names a field of its template or a topic word", () => {

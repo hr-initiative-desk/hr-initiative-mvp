@@ -29,6 +29,8 @@ function fieldsOf(type: DocType, v: unknown): Fields {
     const value = str(x?.value, 2000);
     const from = (typeof x?.from === "string" && ORIGINS.has(x.from) ? x.from : null) as Origin;
     // A value with no known origin is dropped, never relabelled as a person's own words.
+    // A person-only field (pay, the company, the other party) can only hold a person's words, whatever the stored origin says.
+    if (!f.from.length && from !== "you") return [f.key, { value: "", from: null }];
     return [f.key, from && value ? { value, from } : { value: "", from: null }];
   }));
 }

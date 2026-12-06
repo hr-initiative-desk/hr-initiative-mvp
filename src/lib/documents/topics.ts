@@ -168,10 +168,11 @@ export const TOPICS: Topic[] = [TRAVEL, REMOTE, ONBOARDING, RECRUITING, ENROLLME
 export const topicOf = (key: string | null | undefined) => TOPICS.find((t) => t.key === key) ?? null;
 
 /** The topic pack for this document and card, or null. The title decides first; the notes are read only when the title says nothing. */
-export function pickTopic(type: DocType, card: { title: string; detail?: string | null; sourceQuote?: string; project?: string | null }): string | null {
+export function pickTopic(type: DocType, card: { title: string; detail?: string | null; sourceQuote?: string }): string | null {
   const fits = TOPICS.filter((t) => t.docs.includes(type));
   const inTitle = fits.find((t) => t.match.test(card.title ?? ""));
   if (inTitle) return inTitle.key;
-  const rest = [card.detail ?? "", card.sourceQuote ?? "", card.project ?? ""].join(" \n ");
+  // Never the project name: "Q1 hiring and onboarding" must not turn an interview SOP into the onboarding steps.
+  const rest = [card.detail ?? "", card.sourceQuote ?? ""].join(" \n ");
   return fits.find((t) => t.match.test(rest))?.key ?? null;
 }

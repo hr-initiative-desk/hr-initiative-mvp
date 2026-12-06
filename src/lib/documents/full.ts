@@ -36,7 +36,7 @@ const history: Block[] = [
 export const POLICY_FULL: Template = {
   type: "policy",
   name: "Policy",
-  legal: false,
+  legal: true,
   vars: { subject: "{{policy}}" },
   fields: [
     { key: "policy", label: "Policy name", required: true, from: ["title", "quote", "detail", "project"] },
@@ -120,7 +120,7 @@ export const POLICY_FULL: Template = {
 export const SOP: Template = {
   type: "sop",
   name: "Standard operating procedure",
-  legal: false,
+  legal: true,
   vars: { subject: "{{process}}", scope: "the work from the first request to the last record" },
   fields: [
     { key: "process", label: "Procedure name", required: true, from: ["title", "quote", "detail", "project"] },
@@ -276,7 +276,7 @@ export const AGREEMENT: Template = {
 export const FAQ: Template = {
   type: "faq",
   name: "FAQ",
-  legal: false,
+  legal: true,
   vars: { subject: "{{faq}}" },
   fields: [
     { key: "faq", label: "Topic", required: true, from: ["title", "quote", "detail", "project"] },

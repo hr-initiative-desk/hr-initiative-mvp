@@ -51,6 +51,13 @@ describe("suggestDocs", () => {
       for (const x of fit) expect(OFFERED).toContain(x);
     }
   });
+  it("does not fire on a bare word outside document work, or on a document that is only the topic of a message", () => {
+    for (const t of ["Process the January payroll", "Post the job ad for new hires", "Review vendor offers", "Onboarding call with Priya",
+      "Email managers about the policy change", "Send the reminder to acknowledge the policy", "Review the vendor contracts"]) {
+      expect(suggestDocs(card(t)), t).toEqual([]);
+    }
+    expect(suggestDocs(card("Update the handbook"))).toEqual(["policy"]);
+  });
   it("keeps every real document one click away for a card the words miss", () => {
     expect([...otherDocs([])].sort()).toEqual([...OFFERED].sort());
   });

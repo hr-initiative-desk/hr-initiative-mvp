@@ -10,7 +10,7 @@ const INK = "1F1A14", GREEN = "1D3B2A", GOLD = "8A6A2F", SAND = "F5F0E8", HAIR =
 
 export async function toDocx(blocks: RBlock[], o: { draft: boolean; title: string; company?: string }): Promise<Blob> {
   const d = await import("docx");
-  const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, Header, Footer, BorderStyle, ShadingType, PageNumber, TabStopType, LevelFormat } = d;
+  const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, Header, Footer, BorderStyle, ShadingType, PageNumber, TabStopType, LevelFormat, Tab } = d;
   const FONT = "Calibri";
   const WIDTH = 9360;
   const runOf = (r: Run, extra: Record<string, unknown> = {}) => "text" in r
@@ -129,7 +129,7 @@ export async function toDocx(blocks: RBlock[], o: { draft: boolean; title: strin
         border: { top: line("B9975B", 4) }, tabStops: [{ type: TabStopType.RIGHT, position: WIDTH }],
         children: [
           new TextRun({ text: foot, font: FONT, size: 16, color: "888888" }),
-          new TextRun({ children: ["\tPage ", PageNumber.CURRENT, " of ", PageNumber.TOTAL_PAGES], font: FONT, size: 16, color: GREY, bold: true }),
+          new TextRun({ children: [new Tab(), "Page ", PageNumber.CURRENT, " of ", PageNumber.TOTAL_PAGES], font: FONT, size: 16, color: GREY, bold: true }),
         ],
       })] }) },
       children,

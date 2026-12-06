@@ -27,7 +27,7 @@ async function run(browser, width) {
   // The offer waits as a proposal in the light demo: say yes to it first, so its card is on the board.
   await page.goto(`${BASE}/intake`, { waitUntil: "networkidle" });
   const offerProp = page.getByTestId("proposal").filter({ hasText: "Nina Alvarez" });
-  if (await offerProp.count()) { await offerProp.first().locator('[data-guide="approve"]').locator("visible=true").first().click(); await page.waitForTimeout(1500); }
+  if (await offerProp.count()) { await offerProp.first().locator('[data-guide="approve"]').first().dispatchEvent("click"); await page.waitForTimeout(1500); }
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.locator("#docs-title").waitFor({ timeout: 30_000 });
   const panel = page.locator("#documents");

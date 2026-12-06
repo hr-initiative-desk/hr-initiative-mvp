@@ -147,11 +147,11 @@ export default function DocumentsPanel() {
         <p className="text-xs text-muted">{c.typeHint[pick && offered.length ? type : "status_report"]}</p>
       </div>
       {docs.length === 0 ? <p className="text-sm text-muted">{c.empty}</p> : (
-        <ul className="grid gap-2" aria-label={c.title}>
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-2" aria-label={c.title}>
           {docs.slice(0, 6).map((d, i) => (
-            <li key={d.id} style={{ "--i": i } as CSSProperties} className="doc-row">
+            <li key={d.id} style={{ "--i": i } as CSSProperties} className="doc-row min-w-0">
               <button type="button" onClick={() => openDocument({ docId: d.id })} aria-label={c.open(docTitle(d))}
-                className="group flex w-full cursor-pointer items-center gap-3 rounded-lg border border-line bg-raised px-3 py-2.5 text-left transition-colors duration-150 hover:border-muted hover:bg-stone active:bg-stone-2">
+                className="group flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-lg border border-line bg-raised px-3 py-2.5 text-left transition-colors duration-150 hover:border-muted hover:bg-stone active:bg-stone-2">
                 <span aria-hidden className="doc-thumb grid size-10 shrink-0 place-items-center rounded-md border border-line-strong bg-surface text-laurel-ink">
                   {d.status === "approved" ? <Stamp size={18} /> : <FileSignature size={18} />}
                 </span>
@@ -159,7 +159,7 @@ export default function DocumentsPanel() {
                   <span className="block truncate font-semibold text-ink">{docTitle(d)}</span>
                   <span className="block truncate text-sm text-muted">{d.cardTitle ? c.forCard(d.cardTitle) : c.fromBoard}{d.status === "draft" && blanks(d.type, d.fields, d.topic).length ? `, ${c.blanksLeft(blanks(d.type, d.fields, d.topic).length)}` : ""}</span>
                 </span>
-                <StatusChip d={d} />
+                <span className="shrink-0"><StatusChip d={d} /></span>
               </button>
             </li>
           ))}
@@ -182,11 +182,11 @@ export function DrawerDocuments({ item }: { item: Item }) {
         <>
           <DrawerDocButtons item={item} />
           {mine.length ? (
-            <ul className="mt-2 grid gap-1.5">
+            <ul className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-1.5">
               {mine.map((d) => (
-                <li key={d.id}>
+                <li key={d.id} className="min-w-0">
                   <button type="button" onClick={() => openDocument({ docId: d.id })} className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-line px-2.5 py-1.5 text-left text-sm hover:border-muted hover:bg-stone">
-                    <span className="truncate font-semibold text-ink">{docTitle(d)}</span><StatusChip d={d} />
+                    <span className="min-w-0 truncate font-semibold text-ink">{docTitle(d)}</span><span className="shrink-0"><StatusChip d={d} /></span>
                   </button>
                 </li>
               ))}
@@ -284,7 +284,7 @@ function Paper({ blocks, approved, approvedAt, ...p }: { blocks: RBlock[]; appro
         </table>
       );
       case "grid": return (
-        <div key={i} style={st} data-part className="overflow-x-auto">
+        <div key={i} style={st} data-part tabIndex={0} role="region" aria-label={c.studio.table} className="overflow-x-auto">
           <table className="w-full border-collapse text-[13.5px]">
             <thead><tr>{b.head.map((h, j) => <th key={j} scope="col" className="border border-[#cbc3b3] bg-[#f5f0e8] px-2 py-1.5 text-left text-[11.5px] font-bold tracking-[.05em] text-[#1d3b2a] uppercase">{h}</th>)}</tr></thead>
             <tbody>{b.rows.map((r, j) => <tr key={j} className="[break-inside:avoid]">{r.map((x, k) => <td key={k} className="border border-[#cbc3b3] px-2 py-1.5 align-top">{R(x)}</td>)}</tr>)}</tbody>
@@ -294,7 +294,7 @@ function Paper({ blocks, approved, approvedAt, ...p }: { blocks: RBlock[]; appro
       case "items": {
         if (b.check) return (
           <ul key={i} style={st} data-part className="grid gap-1.5">
-            {b.items.map((x, j) => <li key={j} className="flex items-start gap-2.5"><span aria-hidden className="mt-[5px] size-3.5 shrink-0 rounded-[3px] border-[1.5px] border-[#5e450a]/70" />{R(x)}</li>)}
+            {b.items.map((x, j) => <li key={j} className="flex items-start gap-2.5"><span aria-hidden className="mt-[5px] size-3.5 shrink-0 rounded-[3px] border-[1.5px] border-[#5e450a]/70" /><span className="sr-only">{c.studio.box} </span><span className="min-w-0">{R(x)}</span></li>)}
           </ul>
         );
         const L = b.ordered ? "ol" : "ul";
@@ -313,7 +313,7 @@ function Paper({ blocks, approved, approvedAt, ...p }: { blocks: RBlock[]; appro
         </div>
       );
       case "break": return (
-        <div key={i} data-part data-break className="doc-break relative my-4 -mx-[clamp(20px,6vw,64px)] border-t-2 border-dashed border-[#d9d1c1]">
+        <div key={i} data-part data-break role="separator" aria-label={c.studio.newPage} className="doc-break relative my-4 -mx-[clamp(20px,6vw,64px)] border-t-2 border-dashed border-[#d9d1c1]">
           <span data-noprint className="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-white px-2 text-[11px] font-semibold tracking-[.12em] text-[#8a8170] uppercase">{c.studio.newPage}</span>
         </div>
       );
@@ -332,7 +332,7 @@ function Paper({ blocks, approved, approvedAt, ...p }: { blocks: RBlock[]; appro
           </dl>
         );
         return (
-          <div key={i} style={st} data-part className="overflow-x-auto">
+          <div key={i} style={st} data-part tabIndex={0} role="region" aria-label={c.studio.table} className="overflow-x-auto">
             <table className="w-full border-collapse text-sm">
               <thead><tr>{b.head.map((h, j) => <th key={j} scope="col" className="border border-[#cbc3b3] bg-[#f1e6cc] px-2 py-1.5 text-left font-semibold">{h}</th>)}</tr></thead>
               <tbody>{b.rows.map((r, j) => <tr key={j}>{r.map((x, k) => <td key={k} className="border border-[#cbc3b3] px-2 py-1.5 tabular-nums">{x}</td>)}</tr>)}</tbody>
@@ -535,7 +535,7 @@ export function DocumentStudio() {
           <Button variant="icon" size="sm" icon={X} aria-label={c.studio.close} onClick={close} />
         </header>
         <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:grid-cols-[minmax(280px,360px)_minmax(0,1fr)] md:overflow-hidden">
-          <aside data-noprint aria-label={c.studio.fields} className="min-h-0 border-b border-line bg-raised p-4 md:overflow-y-auto md:border-r md:border-b-0 sm:p-5">
+          <aside data-noprint aria-label={c.studio.fields} className="border-b border-line bg-raised p-4 md:min-h-0 md:overflow-y-auto md:border-r md:border-b-0 sm:p-5">
             {busy && !doc ? (
               <div className="grid gap-3">
                 {drafting.run ? <RunProgress testId="doc-run" run={drafting.run} onCancel={close} /> : <p className="font-semibold">{c.studio.writing}</p>}
@@ -580,7 +580,7 @@ export function DocumentStudio() {
               </div>
             ) : note ? <p role="alert" className="rounded-md border border-porphyry-line bg-porphyry-soft px-3 py-2 text-sm text-ink">{note}</p> : null}
           </aside>
-          <div className="doc-desk min-h-0 bg-stone p-3 sm:p-6 md:overflow-y-auto" tabIndex={0} role="region" aria-label={c.studio.preview}>
+          <div className="doc-desk bg-stone p-3 sm:p-6 md:min-h-0 md:overflow-y-auto" tabIndex={0} role="region" aria-label={c.studio.preview}>
             {doc ? <Paper key={`${doc.id}-${doc.status}`} blocks={blocks} approved={approved} approvedAt={doc.approvedAt} hot={hot} setHot={setHot} onPick={pick} /> : busy ? (
               <div aria-hidden className="doc-paper mx-auto grid w-full max-w-[720px] gap-4 rounded-md border border-line bg-white px-[clamp(20px,6vw,64px)] py-14 shadow-2">
                 {[40, 70, 95, 88, 92, 60, 80].map((w, i) => <div key={i} style={{ width: `${w}%`, "--i": i } as CSSProperties} className="doc-skel h-4 rounded bg-[#efe9dd]" />)}
